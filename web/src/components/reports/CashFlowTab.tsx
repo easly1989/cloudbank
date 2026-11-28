@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { getTrend } from "../../api/client";
 import { useChartColors } from "../../chartPalette";
 import { toCivilDate } from "../../civilDate";
-import { formatAxisMinor, formatMinor } from "../../money";
+import { formatAxisMinor, formatMagnitude, formatMinor } from "../../money";
 import { Chart, type ChartHandle } from "../Chart";
 import { Figure, Figures } from "./Figures";
 import { type ReportContext, csvAmount, periodName, periodPhrase, shortDay } from "./reportContext";
@@ -104,6 +104,7 @@ export function CashFlowTab({ ctx }: { ctx: ReportContext }) {
         axisTick: { show: false },
         axisLabel: { rotate: 0, hideOverlap: true },
       },
+      // Signed ticks: the Kept line shares this axis and goes below zero too.
       yAxis: { type: "value", axisLabel: { formatter: (v: number) => formatAxisMinor(v, fmt) } },
       series: [
         {
@@ -117,6 +118,8 @@ export function CashFlowTab({ ctx }: { ctx: ReportContext }) {
           name: t("reports.cashflow.out"),
           type: "bar",
           barMaxWidth: 26,
+          // Drawn below zero; the tooltip says how much, like the Out figure (#805).
+          tooltip: { valueFormatter: (v: unknown) => formatMagnitude(Number(v) || 0, fmt) },
           data: buckets.map((b) => ({ ...partial(b, colors.out), value: b.out })),
         },
         {
@@ -188,12 +191,12 @@ export function CashFlowTab({ ctx }: { ctx: ReportContext }) {
           />
           <Figure
             label={t("reports.cashflow.in")}
-            value={signed(totalIn)}
+            value={formatMinor(totalIn, fmt)}
             color={totalIn ? colors.in : undefined}
           />
           <Figure
             label={t("reports.cashflow.out")}
-            value={formatMinor(totalOut, fmt)}
+            value={formatMagnitude(totalOut, fmt)}
             color={totalOut ? colors.out : undefined}
           />
         </Figures>
@@ -262,13 +265,13 @@ export function CashFlowTab({ ctx }: { ctx: ReportContext }) {
                     )}
                   </td>
                   <td className={classes.wideOnly} style={{ color: b.in ? colors.in : undefined }}>
-                    {signed(b.in, plain)}
+                    {formatMinor(b.in, plain)}
                   </td>
                   <td
                     className={classes.wideOnly}
                     style={{ color: b.out ? colors.out : undefined }}
                   >
-                    {formatMinor(b.out, plain)}
+                    {formatMagnitude(b.out, plain)}
                   </td>
                   <td
                     style={{ color: b.kept < 0 ? colors.out : b.kept > 0 ? colors.in : undefined }}

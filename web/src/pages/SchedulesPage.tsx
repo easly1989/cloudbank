@@ -33,7 +33,7 @@ import { PageHeader } from "../components/PageHeader";
 import { useProposal } from "../components/proposalData";
 import { SubscriptionProposal } from "../components/SubscriptionProposal";
 import { Figure, Figures } from "../components/reports/Figures";
-import { formatMinor } from "../money";
+import { formatMagnitude, formatMinor } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
 import {
@@ -336,6 +336,8 @@ export function SchedulesPage() {
     timeZone: "UTC",
   }).format(new Date(`${month}-01T00:00:00Z`));
   const fmt = (n: number) => formatMinor(n, money.base);
+  // Out totals are stored negative; a figure labelled "out" says how much (#805).
+  const size = (n: number) => formatMagnitude(n, money.base);
 
   const addButton = (
     <Button data-tour="schedules-add" onClick={() => openSchedule(null)}>
@@ -483,10 +485,10 @@ export function SchedulesPage() {
       <Figure
         big
         label={t("schedules.fig.outYear")}
-        value={fmt(perPeriod.year.out)}
+        value={size(perPeriod.year.out)}
         color={expenseColor}
         sub={t("schedules.fig.perMonthFrom", {
-          amount: fmt(perPeriod.month.out),
+          amount: size(perPeriod.month.out),
           count: schedules.length,
         })}
         subSensitive

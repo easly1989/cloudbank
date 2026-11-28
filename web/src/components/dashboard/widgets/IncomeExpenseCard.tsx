@@ -187,9 +187,16 @@ function IncomeExpenseChart({
         data: points.map((p) => p.month),
         axisLabel: { rotate: points.length > 14 ? 60 : 30 },
       },
+      // Expense is drawn below zero, but a tick says how much (#805). With the net
+      // line shown the ticks keep their sign, since net goes below zero too.
       yAxis: {
         type: "value",
-        axisLabel: { formatter: (v: number) => (base ? formatAxisMinor(v, base) : String(v)) },
+        axisLabel: {
+          formatter: (v: number) => {
+            const tick = showNet ? v : Math.abs(v);
+            return base ? formatAxisMinor(tick, base) : String(tick);
+          },
+        },
       },
       series: [
         {

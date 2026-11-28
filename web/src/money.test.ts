@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatAxisMinor,
+  formatMagnitude,
   formatMinor,
   formatNumber,
   type MoneyFormat,
@@ -55,6 +56,33 @@ describe("formatMinor", () => {
         symbolPrefix: true,
       }),
     ).toBe("-$0.99");
+  });
+});
+
+describe("formatMagnitude", () => {
+  const eur: MoneyFormat = {
+    fracDigits: 2,
+    decimalChar: ",",
+    groupChar: ".",
+    symbol: "€",
+    symbolPrefix: false,
+  };
+
+  it("shows a spent total as how much, the same whichever sign it is stored with", () => {
+    expect(formatMagnitude(-1922544, eur)).toBe("19.225,44 €");
+    expect(formatMagnitude(1922544, eur)).toBe("19.225,44 €");
+  });
+
+  it("never prints a sign, a prefix symbol included", () => {
+    const usd: MoneyFormat = {
+      ...eur,
+      decimalChar: ".",
+      groupChar: ",",
+      symbol: "$",
+      symbolPrefix: true,
+    };
+    expect(formatMagnitude(-99, usd)).toBe("$0.99");
+    expect(formatMagnitude(0, usd)).toBe("$0.00");
   });
 });
 

@@ -136,6 +136,8 @@ test("each report tab answers its question", async ({ page }) => {
   await test.step("spending: this month, ranked, against last month", async () => {
     await page.goto("/reports");
     await expect(page.getByTestId("spending-total")).toContainText("530");
+    // "Spent" already says the direction: the total shows how much (#805).
+    await expect(page.getByTestId("spending-total")).not.toContainText("-");
     const rows = page.getByTestId("spending-row");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("Home");

@@ -94,6 +94,12 @@ Change `api/openapi.yaml` first; run `make gen`; commit generated files in the s
 
 - **Money never float.** `int64` minor units everywhere; `internal/money` (Go) and
   `src/money.ts` (web) are the only parse/format paths.
+- **Spent is shown as how much (#805).** A figure whose label says the direction (Spent,
+  Out, To pay, Earned, In) is a positive amount, formatted with `formatMagnitude`; the
+  label and the expense or income colour carry the direction. A figure whose label does
+  not say it (a transaction, a balance, Net, Kept, a category's total) keeps its sign. A
+  chart may draw expenses below zero; its axis ticks then say how much, unless a signed
+  line (Net, Kept) shares the axis.
 - **Transaction dates are civil dates.** `YYYY-MM-DD`, no timezone. Only audit timestamps
   are UTC RFC3339.
 - **Wallet isolation.** Never query wallet-scoped data without the wallet from context;
