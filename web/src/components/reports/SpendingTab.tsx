@@ -87,6 +87,9 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
     }));
     return { rows: out, total: Math.abs(query.data?.total ?? 0) };
   }, [query.data, prevQuery.data, colors]);
+  // A row's share is of the rows shown. The total also nets the refunds of a
+  // row refunded in full, which is no row (#807), so it can be smaller.
+  const shareOf = rows.reduce((sum, r) => sum + r.amount, 0);
   const prevTotal = prevQuery.data ? Math.abs(prevQuery.data.total) : undefined;
 
   const [expanded, setExpanded] = useState(false);
@@ -117,7 +120,7 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
         ...rows.map((r) => [
           labelOf(r.key, r.label),
           csvAmount(r.amount, fmt.fracDigits),
-          total ? ((r.amount / total) * 100).toFixed(1) : "0",
+          shareOf ? ((r.amount / shareOf) * 100).toFixed(1) : "0",
           ...(r.prev !== undefined ? [csvAmount(r.prev, fmt.fracDigits)] : []),
         ]),
       ],
@@ -125,7 +128,7 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
     return () => setExport(null);
     // labelOf only reads t and groupBy, both already here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, total, prevTotal, by, fmt, period.from, prevName, setExport, t]);
+  }, [rows, shareOf, prevTotal, by, fmt, period.from, prevName, setExport, t]);
 
   const tone = type === "expense" ? colors.out : colors.in;
 
@@ -200,7 +203,7 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
                   key={r.key}
                   row={{ ...r, label: labelOf(r.key, r.label) }}
                   max={Math.max(...rows.map((x) => Math.max(x.amount, x.prev ?? 0)))}
-                  total={total}
+                  total={shareOf}
                   up={type === "expense" ? colors.attention : undefined}
                   pressed={!isPhone && r.key === selected}
                   fmt={fmt}
@@ -220,7 +223,7 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
                     color: colors.other,
                   }}
                   max={Math.max(...rows.map((x) => Math.max(x.amount, x.prev ?? 0)))}
-                  total={total}
+                  total={shareOf}
                   up={type === "expense" ? colors.attention : undefined}
                   pressed={false}
                   fmt={fmt}
@@ -399,9 +402,12 @@ function Drill({ ctx, row, bare = false }: { ctx: ReportContext; row: Row; bare?
       preset: period.from ? ("custom" as const) : ("all" as const),
       from: period.from ?? "",
       to: period.to ?? "",
-      // The register's amounts are signed: this keeps the one side the report shows.
-      amountMax: type === "expense" ? -1 : state.filters.amountMax,
-      amountMin: type === "income" ? 1 : state.filters.amountMin,
+      // A category is all of one kind, refunds included (#807): its filter is
+      // enough. A payee or a tag can hold both, and the register has no filter
+      // for a category's kind, so it keeps the one sign the report shows; a
+      // refund the row counted is left out there.
+      amountMax: type === "expense" && by !== "category" ? -1 : state.filters.amountMax,
+      amountMin: type === "income" && by !== "category" ? 1 : state.filters.amountMin,
       categoryId: by === "category" ? Number(row.key) : state.filters.categoryId,
       payeeId: by === "payee" ? Number(row.key) : state.filters.payeeId,
       tags: by === "tag" ? [row.label] : state.filters.tags,

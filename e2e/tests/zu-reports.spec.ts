@@ -67,11 +67,11 @@ async function seed(page: Page) {
         type: "savings",
         initialBalance: 0,
       });
-      const cat = async (name: string) =>
-        (await call("POST", `${base}/categories`, { name })).id;
+      const cat = async (name: string, isIncome = false) =>
+        (await call("POST", `${base}/categories`, { name, isIncome })).id;
       const home = await cat("Home");
       const food = await cat("Food");
-      const salary = await cat("Salary");
+      const salary = await cat("Salary", true);
       const txn = (
         date: string,
         amount: number,
