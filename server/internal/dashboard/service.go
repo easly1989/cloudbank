@@ -201,8 +201,8 @@ func (s *Service) Build(ctx context.Context, walletID int64, from, to, groupBy s
 	return out, nil
 }
 
-// incomeExpense buckets income (amount > 0) and expense (amount < 0) by month
-// over the trailing ieMonths window ending today (0 = all dates, from the
+// incomeExpense buckets income and expense by month (by category kind, see
+// MonthlyIncomeExpense) over the trailing ieMonths window ending today (0 = all dates, from the
 // earliest transaction), in base currency. Internal transfers are excluded so
 // the totals reflect real money in and out.
 func (s *Service) incomeExpense(ctx context.Context, walletID int64, today string, ieMonths int, curByID map[int64]db.Currency, base db.Currency) ([]MonthPoint, error) {
@@ -300,26 +300,31 @@ func (s *Service) topCategories(ctx context.Context, walletID int64, from, to st
 	}
 	parentOf := make(map[int64]sql.NullInt64, len(categories))
 	nameOf := make(map[int64]string, len(categories))
+	income := make(map[int64]bool, len(categories))
 	for _, c := range categories {
 		parentOf[c.ID] = c.ParentID
 		nameOf[c.ID] = c.Name
+		income[c.ID] = c.IsIncome != 0
 	}
 
-	// Roll subcategory spending up to the top-level category; keep only expenses.
+	// Roll subcategory spending up to the top-level category. Only expense
+	// categories count, each by its net: a refund lowers its spending, as the
+	// Categories page counts it and the income/expense chart now does (#807).
 	byParent := make(map[int64]int64)
 	for _, r := range rows {
-		if !r.CategoryID.Valid {
+		if !r.CategoryID.Valid || income[r.CategoryID.Int64] {
 			continue
-		}
-		baseAmount := convertToBase(r.Amount, curByID[r.CurrencyID], base)
-		if baseAmount >= 0 {
-			continue // income / zero: not "where money goes"
 		}
 		top := r.CategoryID.Int64
 		if p := parentOf[top]; p.Valid {
 			top = p.Int64
 		}
-		byParent[top] += -baseAmount
+		byParent[top] -= convertToBase(r.Amount, curByID[r.CurrencyID], base)
+	}
+	for id, spent := range byParent {
+		if spent <= 0 {
+			delete(byParent, id) // refunded in full, or more: nothing spent
+		}
 	}
 
 	return topSlices(byParent, nameOf), nil

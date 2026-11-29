@@ -141,6 +141,11 @@ describe("lastTwelveMonths", () => {
     expect(lastTwelveMonths("2026-09-30")).toEqual({ from: "2025-10-01", to: "2026-09-30" });
     expect(lastTwelveMonths("2026-12-31")).toEqual({ from: "2026-01-01", to: "2026-12-31" });
   });
+  it("keeps 19 December 2025 inside on 29 November 2026 (#807)", () => {
+    // The Tags page counted a use from that day under "the last 12 months":
+    // right, since the window starts on 30 November 2025.
+    expect(lastTwelveMonths("2026-11-29")).toEqual({ from: "2025-11-30", to: "2026-11-29" });
+  });
   it("takes 28 February for a leap day", () => {
     expect(lastTwelveMonths("2028-02-29")).toEqual({ from: "2027-03-01", to: "2028-02-29" });
   });

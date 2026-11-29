@@ -84,3 +84,24 @@ func TestTagActivity(t *testing.T) {
 		t.Fatalf("before = %+v, want trip, empty, last 2025-06-01", before.Tags)
 	}
 }
+
+// The tags page asks for the last 12 months, from the day after a year ago to
+// today, both included (#807): a use on the first day counts, one the day
+// before does not.
+func TestTagActivityWindowEdges(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	for _, date := range []string{"2025-11-29", "2025-11-30", "2025-12-19"} {
+		in := transaction.Input{AccountID: f.acc, Date: date, Amount: -1000, CategoryID: iptr(f.food), Tags: []string{"christmas"}}
+		if _, err := f.ts.Create(ctx, f.wid, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := f.s.TagActivity(ctx, f.wid, "2025-11-30", "2026-11-29")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Tags) != 1 || got.Tags[0].Count != 2 || got.Tags[0].Amount != -2000 || got.Tags[0].LastDate != "2025-12-19" {
+		t.Fatalf("tags = %+v, want christmas: 2 uses, -2000, last 2025-12-19", got.Tags)
+	}
+}

@@ -461,9 +461,13 @@ type Querier interface {
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
 	MaxTransactionID(ctx context.Context) (int64, error)
 	MaxWalletTransactionID(ctx context.Context, walletID int64) (int64, error)
-	// Per-month income (amount > 0) and expense (amount < 0) totals in a date range,
-	// excluding internal transfers (payment_mode 5), with each row's account
-	// currency for base conversion. Drives the dashboard income/expense chart.
+	// Per-month income and expense totals in a date range, excluding internal
+	// transfers (payment_mode 5), with each row's account currency for base
+	// conversion. Drives the dashboard income/expense chart. A line counts by its
+	// category's kind (#807): one in an expense category is spending even when it
+	// is money in, so a refund lowers the spending, as the Categories page and the
+	// budget count it. A line with no category counts by its sign. A split counts
+	// once per line, under the line's own category.
 	MonthlyIncomeExpense(ctx context.Context, arg MonthlyIncomeExpenseParams) ([]MonthlyIncomeExpenseRow, error)
 	MoveAssignmentsToPayee(ctx context.Context, arg MoveAssignmentsToPayeeParams) error
 	MoveAttachmentsByIDs(ctx context.Context, arg MoveAttachmentsByIDsParams) error

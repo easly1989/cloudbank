@@ -117,11 +117,12 @@ func TestDashboardTopCategories(t *testing.T) {
 		WalletID: wid, Name: "Groceries", ParentID: sql.NullInt64{Int64: food.ID, Valid: true},
 	})
 	car, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Car"})
+	salary, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Salary", IsIncome: 1})
 
 	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-03-10", Amount: -3000, CategoryID: iptr(groceries.ID)})
 	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-03-12", Amount: -2000, CategoryID: iptr(car.ID)})
-	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-03-15", Amount: 9000, CategoryID: iptr(food.ID)}) // income: excluded
-	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-09-01", Amount: -8000, CategoryID: iptr(car.ID)}) // out of range
+	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-03-15", Amount: 9000, CategoryID: iptr(salary.ID)}) // income: excluded
+	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-09-01", Amount: -8000, CategoryID: iptr(car.ID)})   // out of range
 
 	data, err := ds.Build(ctx, wid, "2026-03-01", "2026-03-31", GroupByCategory, 12)
 	if err != nil {
@@ -136,6 +137,45 @@ func TestDashboardTopCategories(t *testing.T) {
 	}
 	if data.TopCategories[1].CategoryID != car.ID || data.TopCategories[1].Amount != 2000 {
 		t.Fatalf("slice 1 = %+v, want Car 2000", data.TopCategories[1])
+	}
+}
+
+// A refund in an expense category lowers that category's spending, on the
+// breakdown and on the income/expense series, the way the Categories page
+// counts it (#807). A category refunded in full drops out of the breakdown.
+func TestDashboardRefundLowersSpending(t *testing.T) {
+	ds, ts, q, wid := newFixture(t)
+	ctx := context.Background()
+	acc := account(t, q, wid, eur(t, q, wid), 0, 0, "Main")
+	now := time.Now().UTC()
+	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+
+	clothing, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Clothing"})
+	gifts, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Gifts"})
+	salary, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Salary", IsIncome: 1})
+	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: first, Amount: -5000, CategoryID: iptr(clothing.ID)})
+	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: first, Amount: 1000, CategoryID: iptr(clothing.ID)})
+	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: first, Amount: -800, CategoryID: iptr(gifts.ID)})
+	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: first, Amount: 800, CategoryID: iptr(gifts.ID)})
+	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: first, Amount: 20000, CategoryID: iptr(salary.ID)})
+	// A split: 3000 of clothes and 500 back on a salary line.
+	_, err := ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: first, Amount: -2500, Splits: []transaction.Split{
+		{CategoryID: iptr(clothing.ID), Amount: -3000},
+		{CategoryID: iptr(salary.ID), Amount: 500},
+	}})
+	if err != nil {
+		t.Fatalf("split: %v", err)
+	}
+
+	data, err := ds.Build(ctx, wid, first, now.Format("2006-01-02"), GroupByCategory, 1)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if len(data.TopCategories) != 1 || data.TopCategories[0].CategoryID != clothing.ID || data.TopCategories[0].Amount != 7000 {
+		t.Fatalf("top categories = %+v, want only Clothing 7000", data.TopCategories)
+	}
+	if p := data.IncomeExpense[0]; p.Income != 20500 || p.Expense != 7000 {
+		t.Fatalf("this month = %+v, want income 20500 expense 7000", p)
 	}
 }
 

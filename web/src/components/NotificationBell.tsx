@@ -35,6 +35,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
 import {
+  getBills,
   getNotificationSettings,
   listNotifications,
   markAllNotificationsRead,
@@ -42,6 +43,7 @@ import {
   NOTIFICATION_SETTINGS_KEY,
   setNotificationSettings,
   type AppNotification,
+  type Bill,
   type NotificationKind,
 } from "../api/client";
 import { useWallet } from "../wallet/WalletProvider";
@@ -81,6 +83,24 @@ const KIND_ICON: Record<NotificationKind, React.ReactNode> = {
 
 const SECTIONS: BellSection[] = ["today", "week", "earlier"];
 
+/**
+ * The open wallet's overdue bills, worked out now as Schedules does (#807).
+ * The stored "bills" reminders are written by a daily job, so a bill that went
+ * overdue since would otherwise leave the bell saying there is nothing new.
+ */
+function useOverdueBills(): Bill[] {
+  const { currentWallet } = useWallet();
+  const walletId = currentWallet?.id ?? 0;
+  const { data } = useQuery({
+    queryKey: ["bills", walletId],
+    queryFn: () => getBills(walletId),
+    enabled: walletId > 0,
+    // Part of the shell: its failure must not take the page down (queryClient.ts).
+    throwOnError: false,
+  });
+  return (data?.bills ?? []).filter((b) => b.state === "overdue");
+}
+
 function Panel({ phone, onDone }: { phone: boolean; onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
@@ -96,7 +116,13 @@ function Panel({ phone, onDone }: { phone: boolean; onDone: () => void }) {
   const markOne = useMutation({ mutationFn: markNotificationRead, onSettled: refresh });
   const markAll = useMutation({ mutationFn: markAllNotificationsRead, onSettled: refresh });
   const items = data?.items ?? [];
+  const overdue = useOverdueBills();
   const now = new Date();
+  const day = new Intl.DateTimeFormat(i18n.language, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 
   const open = (n: AppNotification) => {
     if (!n.read) markOne.mutate(n.id);
@@ -124,13 +150,42 @@ function Panel({ phone, onDone }: { phone: boolean; onDone: () => void }) {
         )}
       </Group>
       <Divider />
-      {items.length === 0 ? (
+      {items.length === 0 && overdue.length === 0 ? (
         <Text c="dimmed" fz={14} px={14} py={24} ta="center">
           {t("notif.empty")}
         </Text>
       ) : (
         <ScrollArea.Autosize mah={phone ? "calc(85vh - 120px)" : 460} type="scroll">
           <Stack gap={2} p={6}>
+            {overdue.length > 0 && (
+              <button
+                type="button"
+                className="cb-note"
+                data-testid="bell-overdue"
+                onClick={() => {
+                  onDone();
+                  navigate("/schedules");
+                }}
+              >
+                <span className="cb-note-kind">
+                  <IconCalendarDue size={16} color="var(--cb-attention)" />
+                </span>
+                <Box style={{ minWidth: 0 }}>
+                  <Text fz={14} fw={650} lh={1.3}>
+                    {t("notif.overdue", { count: overdue.length })}
+                  </Text>
+                  <Text fz={13} c="dimmed" lh={1.4} lineClamp={2}>
+                    {overdue.length === 1
+                      ? t("notif.overdueBill", {
+                          name: overdue[0].name,
+                          date: day.format(new Date(`${overdue[0].dueDate}T00:00:00Z`)),
+                        })
+                      : overdue.map((b) => b.name).join(", ")}
+                  </Text>
+                </Box>
+                <span />
+              </button>
+            )}
             {SECTIONS.map((section) => {
               const notes = items.filter((n) => bellSection(n.createdAt, now) === section);
               if (notes.length === 0) return null;
@@ -225,22 +280,32 @@ export function NotificationBell({
     refetchInterval: 60_000,
   });
   const unread = data?.unread ?? 0;
+  const overdue = useOverdueBills().length;
+  // An unread bills reminder already counts these bills: count them once. The
+  // live ones stay in the count until paid, whatever is marked read.
+  const reminded = (data?.items ?? []).some((n) => n.kind === "bills" && !n.read);
+  const count = unread + (reminded ? 0 : overdue);
   const close = () => setOpened(false);
 
   const button = (
     <Indicator
-      label={unread > 99 ? "99+" : unread}
+      label={count > 99 ? "99+" : count}
       size={16}
       offset={5}
       color="blue"
-      disabled={!unread}
+      disabled={!count}
     >
       <ActionIcon
         variant={variant}
         color="gray"
         size={size}
         radius={phone ? "xl" : undefined}
-        aria-label={unread ? t("notif.bellLabel", { count: unread }) : t("notif.title")}
+        aria-label={[
+          unread ? t("notif.bellLabel", { count: unread }) : t("notif.title"),
+          overdue ? t("notif.overdue", { count: overdue }) : "",
+        ]
+          .filter(Boolean)
+          .join(", ")}
         aria-haspopup="dialog"
         aria-expanded={opened}
         onClick={() => setOpened((o) => !o)}
