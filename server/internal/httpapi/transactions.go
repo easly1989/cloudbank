@@ -82,6 +82,19 @@ func (h *transactionHandlers) registerPage(w http.ResponseWriter, r *http.Reques
 		return &n, true
 	}
 	badFlag := ""
+	// small reads a count or a code as an int, so nothing is narrowed later.
+	small := func(key string) (*int, bool) {
+		v := q.Get(key)
+		if v == "" {
+			return nil, true
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			bad(key + " must be a whole number")
+			return nil, false
+		}
+		return &n, true
+	}
 	flag := func(key string) bool {
 		switch q.Get(key) {
 		case "", "false", "0":
@@ -110,11 +123,11 @@ func (h *transactionHandlers) registerPage(w http.ResponseWriter, r *http.Reques
 		bad(badFlag + " must be true or false")
 		return
 	}
-	limit, ok := num("limit")
+	limit, ok := small("limit")
 	if !ok {
 		return
 	}
-	offset, ok := num("offset")
+	offset, ok := small("offset")
 	if !ok {
 		return
 	}
@@ -122,13 +135,13 @@ func (h *transactionHandlers) registerPage(w http.ResponseWriter, r *http.Reques
 		bad(fmt.Sprintf("limit must be between 1 and %d", transaction.MaxRegisterLimit))
 		return
 	}
-	rq.Limit = int(*limit)
+	rq.Limit = *limit
 	if offset != nil {
 		if *offset < 0 {
 			bad("offset must not be negative")
 			return
 		}
-		rq.Offset = int(*offset)
+		rq.Offset = *offset
 	}
 	if rq.Sort != "" {
 		if _, ok := transaction.RegisterSorts[rq.Sort]; !ok {
@@ -154,13 +167,8 @@ func (h *transactionHandlers) registerPage(w http.ResponseWriter, r *http.Reques
 		bad("at most 50 tags of at most 100 characters")
 		return
 	}
-	status, ok := num("status")
-	if !ok {
+	if rq.Status, ok = small("status"); !ok {
 		return
-	}
-	if status != nil {
-		s := int(*status)
-		rq.Status = &s
 	}
 	for key, dst := range map[string]**int64{
 		"payeeId": &rq.PayeeID, "categoryId": &rq.CategoryID,
