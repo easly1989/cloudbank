@@ -46,9 +46,12 @@ type Filter struct {
 	// Uncategorised keeps only transactions with no category; a split carries
 	// its categories on its lines, so it is not uncategorised.
 	Uncategorised bool
-	// Type keeps only money going out (TypeExpense) or coming in (TypeIncome);
-	// anything else keeps both. Statistics and drill-down read it: a split's
-	// lines are judged one by one, since one split can hold both.
+	// Type keeps only spending (TypeExpense) or income (TypeIncome); anything
+	// else keeps both. A line counts by its category's kind, so a refund in an
+	// expense category is spending that lowers it, as the dashboard and the
+	// Categories page count it (#807); a line with no category counts by its
+	// sign. Statistics and drill-down read it: a split's lines are judged one
+	// by one, since one split can hold both.
 	Type string
 }
 
@@ -64,16 +67,27 @@ const (
 	TypeIncome  = "income"
 )
 
-// signCond is the " AND …" fragment keeping the amounts in col that match
-// Filter.Type, or "" when the type keeps both.
-func signCond(typ, col string) string {
+// typeCond is the " AND …" fragment keeping the lines that match Filter.Type,
+// or "" when the type keeps both: a line in a category of that kind, or one
+// with no category whose amount has that sign.
+func typeCond(typ, catCol, amountCol string) string {
 	switch typ {
 	case TypeExpense:
-		return " AND " + col + " < 0"
+		return " AND ((" + catCol + " IS NULL AND " + amountCol + " < 0) OR " + catCol + " IN (SELECT id FROM categories WHERE is_income = 0))"
 	case TypeIncome:
-		return " AND " + col + " > 0"
+		return " AND ((" + catCol + " IS NULL AND " + amountCol + " > 0) OR " + catCol + " IN (SELECT id FROM categories WHERE is_income = 1))"
 	}
 	return ""
+}
+
+// txnTypeCond is typeCond for a whole transaction: a split by its lines, when
+// one of them is of the type, and any other by its own category and amount.
+func txnTypeCond(typ string) string {
+	plain := typeCond(typ, "t.category_id", "t.amount")
+	if plain == "" {
+		return ""
+	}
+	return " AND ((t.is_split = 0" + plain + ") OR (t.is_split = 1 AND t.id IN (SELECT transaction_id FROM splits WHERE 1 = 1" + typeCond(typ, "category_id", "amount") + ")))"
 }
 
 // transferLegIDs is a sub-SELECT of every transaction that is a leg of a transfer.
@@ -264,10 +278,17 @@ func (s *Service) Statistics(ctx context.Context, walletID int64, f Filter, grou
 	}
 
 	out := Result{GroupBy: groupBy, Groups: []Group{}}
+	byTime := groupBy == GroupMonth || groupBy == GroupYear
 	for _, key := range order {
 		a := byKey[key]
-		out.Groups = append(out.Groups, Group{Key: key, Label: a.label, Amount: a.amount})
 		out.Total += a.amount
+		// A category, payee or tag refunded in full, or more, has nothing of
+		// the type left: it is no row. The total still counts its refund, so it
+		// matches the dashboard. A month keeps its row: it is a point in time.
+		if !byTime && ((f.Type == TypeExpense && a.amount >= 0) || (f.Type == TypeIncome && a.amount <= 0)) {
+			continue
+		}
+		out.Groups = append(out.Groups, Group{Key: key, Label: a.label, Amount: a.amount})
 	}
 	sortGroups(out.Groups)
 	out.Currency = currencyInfo(base)
@@ -281,17 +302,17 @@ func (s *Service) Count(ctx context.Context, walletID int64, f Filter) (int64, e
 	if err != nil {
 		return 0, err
 	}
-	sign := signCond(f.Type, "t.amount")
+	sign := typeCond(f.Type, "t.category_id", "t.amount")
 	if len(catIDs) > 0 {
 		ph := placeholders(len(catIDs))
-		parts = append(parts, "((t.category_id IN ("+ph+")"+sign+") OR t.id IN (SELECT transaction_id FROM splits WHERE category_id IN ("+ph+")"+signCond(f.Type, "amount")+"))")
+		parts = append(parts, "((t.category_id IN ("+ph+")"+sign+") OR t.id IN (SELECT transaction_id FROM splits WHERE category_id IN ("+ph+")"+typeCond(f.Type, "category_id", "amount")+"))")
 		for range 2 {
 			for _, id := range catIDs {
 				args = append(args, id)
 			}
 		}
 	} else if sign != "" {
-		parts = append(parts, "(t.is_split = 0"+sign+" OR t.id IN (SELECT transaction_id FROM splits WHERE 1 = 1"+signCond(f.Type, "amount")+"))")
+		parts = append(parts, "(t.is_split = 0"+sign+" OR t.id IN (SELECT transaction_id FROM splits WHERE 1 = 1"+typeCond(f.Type, "category_id", "amount")+"))")
 	}
 	var n int64
 	err = s.db.QueryRowContext(ctx, `
@@ -372,7 +393,7 @@ SELECT CAST(grp AS TEXT) AS key, label, currency_id, CAST(SUM(amount) AS INTEGER
   WHERE s.category_id IS NOT NULL AND c.no_report = 0 AND (par.id IS NULL OR par.no_report = 0) AND %[3]s%[5]s%[7]s
 )
 GROUP BY grp, currency_id`, keyExpr, labelExpr, where, nonSplitCat, splitCat,
-			signCond(f.Type, "t.amount"), signCond(f.Type, "s.amount"))
+			typeCond(f.Type, "t.category_id", "t.amount"), typeCond(f.Type, "s.category_id", "s.amount"))
 		return q, append(nsArgs, spArgs...), nil
 
 	case GroupPayee, GroupTag, GroupMonth, GroupYear:
@@ -388,21 +409,39 @@ GROUP BY grp, currency_id`, keyExpr, labelExpr, where, nonSplitCat, splitCat,
 		case GroupYear:
 			keyExpr, labelExpr = "substr(t.date, 1, 4)", "substr(t.date, 1, 4)"
 		}
-		catCond := ""
+		// Plain transactions, then split lines one by one under their parent's
+		// payee, tags and date, so a split's lines are judged by their own
+		// categories as in the category groupings.
+		plainCat, splitCat := "", ""
+		plainArgs := append([]any{}, args...)
+		splitArgs := append([]any{}, args...)
 		if catIn != "" {
-			catCond = fmt.Sprintf(catIn, "t.category_id")
+			plainCat = fmt.Sprintf(catIn, "t.category_id")
+			splitCat = fmt.Sprintf(catIn, "s.category_id")
 			for _, id := range catIDs {
-				args = append(args, id)
+				plainArgs = append(plainArgs, id)
+				splitArgs = append(splitArgs, id)
 			}
 		}
+		splitArgs = append(splitArgs, walletID)
 		q := fmt.Sprintf(`
-SELECT CAST(%[1]s AS TEXT) AS key, %[2]s AS label, a.currency_id AS currency_id, CAST(SUM(t.amount) AS INTEGER) AS total
-FROM transactions t
-JOIN accounts a ON a.id = t.account_id
-LEFT JOIN payees p ON p.id = t.payee_id%[5]s
-WHERE %[3]s%[4]s%[6]s
-GROUP BY %[1]s, a.currency_id`, keyExpr, labelExpr, where, catCond, extraJoin, signCond(f.Type, "t.amount"))
-		return q, args, nil
+SELECT CAST(grp AS TEXT) AS key, label, currency_id, CAST(SUM(amount) AS INTEGER) AS total FROM (
+  SELECT %[1]s AS grp, %[2]s AS label, a.currency_id AS currency_id, t.amount AS amount
+  FROM transactions t
+  JOIN accounts a ON a.id = t.account_id
+  LEFT JOIN payees p ON p.id = t.payee_id%[5]s
+  WHERE t.is_split = 0 AND %[3]s%[4]s%[6]s
+  UNION ALL
+  SELECT %[1]s AS grp, %[2]s AS label, a.currency_id AS currency_id, s.amount AS amount
+  FROM splits s
+  JOIN transactions t ON t.id = s.transaction_id
+  JOIN accounts a ON a.id = t.account_id
+  LEFT JOIN payees p ON p.id = t.payee_id%[5]s
+  WHERE %[3]s%[7]s AND (s.category_id IS NULL OR s.category_id NOT IN (%[9]s))%[8]s
+)
+GROUP BY grp, currency_id`, keyExpr, labelExpr, where, plainCat, extraJoin,
+			typeCond(f.Type, "t.category_id", "t.amount"), splitCat, typeCond(f.Type, "s.category_id", "s.amount"), noReportCatIDs)
+		return q, append(plainArgs, splitArgs...), nil
 	}
 	return "", nil, fmt.Errorf("report: invalid group %q", groupBy)
 }
@@ -485,7 +524,7 @@ LIMIT 500`
 // groupCond builds the transaction-level condition selecting one group bucket,
 // keeping only amounts of the given type (see Filter.Type).
 func (s *Service) groupCond(ctx context.Context, walletID int64, groupBy, key, typ string) (string, []any, error) {
-	sign := signCond(typ, "t.amount")
+	sign := txnTypeCond(typ)
 	switch groupBy {
 	case GroupPayee:
 		if key == "0" || key == "" {
@@ -523,8 +562,8 @@ func (s *Service) groupCond(ctx context.Context, walletID int64, groupBy, key, t
 		for _, v := range ids {
 			args = append(args, v)
 		}
-		// A split belongs to the group through a line of the right sign.
-		cond := "((t.category_id IN (" + ph + ")" + sign + ") OR t.id IN (SELECT transaction_id FROM splits WHERE category_id IN (" + ph + ")" + signCond(typ, "amount") + "))"
+		// A split belongs to the group through a line of the right type.
+		cond := "((t.category_id IN (" + ph + ")" + typeCond(typ, "t.category_id", "t.amount") + ") OR t.id IN (SELECT transaction_id FROM splits WHERE category_id IN (" + ph + ")" + typeCond(typ, "category_id", "amount") + "))"
 		return cond, args, nil
 	}
 	return "1 = 0", nil, nil

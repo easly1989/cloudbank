@@ -13981,7 +13981,7 @@ export interface operations {
                 noFlags?: boolean;
                 /** @description only transactions with no category (a split is not) */
                 uncategorised?: boolean;
-                /** @description only money going out (expense) or coming in (income); a split's lines are judged one by one. Default: both */
+                /** @description only spending (expense) or income: a line counts by its category's kind, so a refund in an expense category is spending, and a line with no category by its sign; a split's lines are judged one by one. Default: both */
                 type?: "expense" | "income";
                 format?: "json" | "csv";
             };
@@ -14025,7 +14025,7 @@ export interface operations {
                 noFlags?: boolean;
                 /** @description only transactions with no category (a split is not) */
                 uncategorised?: boolean;
-                /** @description only money going out (expense) or coming in (income); a split's lines are judged one by one. Default: both */
+                /** @description only spending (expense) or income: a line counts by its category's kind, so a refund in an expense category is spending, and a line with no category by its sign; a split's lines are judged one by one. Default: both */
                 type?: "expense" | "income";
             };
             header?: never;
