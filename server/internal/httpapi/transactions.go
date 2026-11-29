@@ -2,9 +2,12 @@ package httpapi
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -49,12 +52,140 @@ func (h *transactionHandlers) register(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if r.URL.Query().Get("limit") != "" {
+		h.registerPage(w, r, accountID)
+		return
+	}
 	rows, summary, err := h.svc.Register(r.Context(), accountID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not load register")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"rows": rows, "summary": summary})
+}
+
+// registerPage answers one window of the register when a limit is asked for
+// (#844); without one the register answers the whole account, as before.
+func (h *transactionHandlers) registerPage(w http.ResponseWriter, r *http.Request, accountID int64) {
+	q := r.URL.Query()
+	bad := func(msg string) { writeError(w, http.StatusBadRequest, "invalid", msg) }
+	num := func(key string) (*int64, bool) {
+		v := q.Get(key)
+		if v == "" {
+			return nil, true
+		}
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			bad(key + " must be a whole number")
+			return nil, false
+		}
+		return &n, true
+	}
+	badFlag := ""
+	// small reads a count or a code as an int, so nothing is narrowed later.
+	small := func(key string) (*int, bool) {
+		v := q.Get(key)
+		if v == "" {
+			return nil, true
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			bad(key + " must be a whole number")
+			return nil, false
+		}
+		return &n, true
+	}
+	flag := func(key string) bool {
+		switch q.Get(key) {
+		case "", "false", "0":
+			return false
+		case "true", "1":
+			return true
+		}
+		badFlag = key
+		return false
+	}
+
+	rq := transaction.RegisterQuery{
+		Sort:          q.Get("sort"),
+		Desc:          flag("desc"),
+		Today:         q.Get("today"),
+		From:          q.Get("from"),
+		To:            q.Get("to"),
+		Tags:          slices.DeleteFunc(slices.Clone(q["tag"]), func(t string) bool { return t == "" }),
+		Text:          q.Get("q"),
+		HideFuture:    flag("hideFuture"),
+		Transfers:     q.Get("transfers"),
+		NoFlags:       flag("noFlags"),
+		Uncategorised: flag("uncategorised"),
+	}
+	if badFlag != "" {
+		bad(badFlag + " must be true or false")
+		return
+	}
+	limit, ok := small("limit")
+	if !ok {
+		return
+	}
+	offset, ok := small("offset")
+	if !ok {
+		return
+	}
+	if *limit < 1 || *limit > transaction.MaxRegisterLimit {
+		bad(fmt.Sprintf("limit must be between 1 and %d", transaction.MaxRegisterLimit))
+		return
+	}
+	rq.Limit = *limit
+	if offset != nil {
+		if *offset < 0 {
+			bad("offset must not be negative")
+			return
+		}
+		rq.Offset = *offset
+	}
+	if rq.Sort != "" {
+		if _, ok := transaction.RegisterSorts[rq.Sort]; !ok {
+			bad("unknown sort")
+			return
+		}
+	}
+	if rq.Transfers != "" && rq.Transfers != transaction.TransfersOnly && rq.Transfers != transaction.TransfersNone {
+		bad("transfers must be only or none")
+		return
+	}
+	for _, d := range []string{rq.Today, rq.From, rq.To} {
+		if d != "" && !isCivilDate(d) {
+			bad("dates must be YYYY-MM-DD")
+			return
+		}
+	}
+	if utf8.RuneCountInString(rq.Text) > 200 {
+		bad("q must be at most 200 characters")
+		return
+	}
+	if len(rq.Tags) > 50 || slices.ContainsFunc(rq.Tags, func(t string) bool { return utf8.RuneCountInString(t) > 100 }) {
+		bad("at most 50 tags of at most 100 characters")
+		return
+	}
+	if rq.Status, ok = small("status"); !ok {
+		return
+	}
+	for key, dst := range map[string]**int64{
+		"payeeId": &rq.PayeeID, "categoryId": &rq.CategoryID,
+		"amountMin": &rq.AmountMin, "amountMax": &rq.AmountMax,
+	} {
+		v, ok := num(key)
+		if !ok {
+			return
+		}
+		*dst = v
+	}
+	page, err := h.svc.RegisterPage(r.Context(), accountID, rq)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not load register")
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
 }
 
 func (h *transactionHandlers) search(w http.ResponseWriter, r *http.Request) {
