@@ -50,6 +50,17 @@ export function formatMinor(amount: number, fmt: MoneyFormat): string {
 }
 
 /**
+ * Format an amount as "how much", with no sign (#805). A figure whose label
+ * already says the direction (Spent, Out, To pay, Earned) shows its size, and
+ * the label and the expense or income colour carry the direction. An amount
+ * whose label does not say it (a transaction, a balance, Net, Kept) keeps its
+ * sign and goes through formatMinor.
+ */
+export function formatMagnitude(amount: number, fmt: MoneyFormat): string {
+  return formatMinor(Math.abs(amount), fmt);
+}
+
+/**
  * Format a plain quantity (kilometres, litres) with the currency's separators, so
  * a distance reads "4.551" on the same page as an amount reading "4.551,00 €".
  * toLocaleString would follow the browser's locale instead, and put "4,551"

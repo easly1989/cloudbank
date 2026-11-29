@@ -128,7 +128,6 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
   }, [rows, total, prevTotal, by, fmt, period.from, prevName, setExport, t]);
 
   const tone = type === "expense" ? colors.out : colors.in;
-  const signed = (v: number) => (type === "expense" ? -v : v);
 
   return (
     <Stack gap="lg">
@@ -139,7 +138,7 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
           label={t(`reports.spending.total.${type}${current ? "SoFar" : ""}`, {
             when: periodPhrase(period, t, i18n.language, "in"),
           })}
-          value={formatMinor(signed(total), fmt)}
+          value={formatMinor(total, fmt)}
           color={total ? tone : undefined}
           sub={state.filters.transfers === "none" ? t("reports.spending.noTransfers") : undefined}
         />

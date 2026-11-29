@@ -187,9 +187,13 @@ test("Settings › Personalization turns the footer off", async ({ page }) => {
       r.url().endsWith("/api/v1/auth/me") && r.request().method() === "PATCH",
   );
   // A row's switch is named by the row; its track takes the click.
-  await page
-    .getByRole("switch", { name: "Show the footer" })
-    .uncheck({ force: true });
+  const footer = page.getByRole("switch", { name: "Show the footer" });
+  await expect(footer).toBeChecked();
+  // A click, then a check that waits: the switch follows the cached
+  // preferences, which update a tick after the click, so uncheck() can read
+  // the old state back and fail.
+  await footer.click({ force: true });
+  await expect(footer).not.toBeChecked();
   await save;
   await page.goto("/accounts");
   await expect(page.getByRole("link", { name: "Source code" })).toHaveCount(0);

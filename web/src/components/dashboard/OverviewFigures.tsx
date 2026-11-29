@@ -106,16 +106,9 @@ export function OverviewFigures({
           label={t("overview.earned")}
           base={base}
           amount={earned}
-          sign="+"
           colour={incomeColor}
         />
-        <MoneyFigure
-          label={t("overview.spent")}
-          base={base}
-          amount={spent}
-          sign="−"
-          colour={expenseColor}
-        />
+        <MoneyFigure label={t("overview.spent")} base={base} amount={spent} colour={expenseColor} />
         <KeptFigure label={t("overview.kept")} kept={kept} locale={locale} />
       </FigureStrip>
     </Group>
@@ -209,25 +202,18 @@ function MoneyFigure({
   label,
   amount,
   base,
-  sign = "",
   headline,
   colour,
 }: {
   label: ReactNode;
   amount: number;
   base: CurrencyInfo;
-  sign?: string;
   headline?: boolean;
   colour?: string;
 }) {
   const shown = useCountUp(amount);
   return (
-    <Figure
-      label={label}
-      headline={headline}
-      colour={colour}
-      value={`${sign}${formatMinor(shown, base)}`}
-    />
+    <Figure label={label} headline={headline} colour={colour} value={formatMinor(shown, base)} />
   );
 }
 
