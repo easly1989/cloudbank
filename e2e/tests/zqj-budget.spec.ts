@@ -141,6 +141,16 @@ test("budget: the month's answer, lines, the sheet, this year only and remove", 
     await expect(row(ids.salary)).toContainText("all in");
   });
 
+  await test.step("on a phone, a line keeps its parent and says how far over", async () => {
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(row(ids.dining)).toContainText("Food › Dining");
+    await expect(row(ids.dining)).toContainText(
+      /over by 30[,.]00\s?€ of 50[,.]00\s?€/,
+    );
+    await page.setViewportSize(desktop);
+  });
+
   await test.step("Add to budget on a line with none opens the sheet", async () => {
     await page
       .getByTestId(`budget-loose-${ids.health}`)

@@ -326,6 +326,7 @@
     "expectedIncome": "Expected income",
     "toCome": "+ {{amount}} to come",
     "over": "{{amount}} over",
+    "overOf": "<amber>over by {{over}}</amber> of {{plan}}",
     "toGo": "{{amount}} to go",
     "toGoOf": "{{left}} to go of {{plan}}",
     "allIn": "all in",

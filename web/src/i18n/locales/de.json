@@ -326,6 +326,7 @@
     "expectedIncome": "Erwartete Einnahmen",
     "toCome": "+ {{amount}} kommen noch",
     "over": "{{amount}} drüber",
+    "overOf": "<amber>{{over}} drüber</amber> von {{plan}}",
     "toGo": "noch {{amount}}",
     "toGoOf": "noch {{left}} von {{plan}}",
     "allIn": "alles da",

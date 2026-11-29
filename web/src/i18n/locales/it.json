@@ -326,6 +326,7 @@
     "expectedIncome": "Entrate previste",
     "toCome": "+ {{amount}} in arrivo",
     "over": "{{amount}} sforati",
+    "overOf": "<amber>sforati di {{over}}</amber> su {{plan}}",
     "toGo": "{{amount}} da ricevere",
     "toGoOf": "{{left}} da ricevere su {{plan}}",
     "allIn": "tutto arrivato",
@@ -865,7 +866,7 @@
     "col": {
       "goal": "Obiettivo",
       "saved": "Messo da parte",
-      "target": "Obiettivo",
+      "target": "Traguardo",
       "gettingThere": "Per arrivarci"
     },
     "by": "Entro {{month}}",
@@ -918,7 +919,7 @@
     "sheet": {
       "addTitle": "Nuovo obiettivo",
       "name": "Nome",
-      "target": "Obiettivo",
+      "target": "Traguardo",
       "by": "Entro",
       "keptIn": "Tenuto in",
       "noAccount": "Nessun conto",

@@ -9,7 +9,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   type BudgetLine,
@@ -513,10 +513,11 @@ export function BudgetPhoneList({
     return left >= 0 ? (
       t("budget.leftOf", { left: money(left), plan: money(l.plan) })
     ) : (
-      <>
-        <span className={classes.amber}>{t("budget.over", { amount: money(-left) })}</span>{" "}
-        {money(l.plan)}
-      </>
+      <Trans
+        i18nKey="budget.overOf"
+        values={{ over: money(-left), plan: money(l.plan) }}
+        components={{ amber: <span className={classes.amber} /> }}
+      />
     );
   };
   // A row opens its plan wherever it is tapped. Its name is the button, not the
@@ -532,7 +533,7 @@ export function BudgetPhoneList({
           onClick={() => actions.onEdit(l)}
         >
           <UnstyledButton className={classes.prowTop} onClick={stop(() => actions.onEdit(l))}>
-            <b className={loose ? classes.dim : undefined}>{loose ? pathOf(l) : l.name}</b>
+            <b className={loose ? classes.dim : undefined}>{pathOf(l)}</b>
             <span data-cb-sensitive className={classes.prowMeta}>
               {loose ? <span className={classes.mono}>{money(l.spent + l.coming)}</span> : meta(l)}
             </span>
