@@ -326,6 +326,7 @@
     "expectedIncome": "Receita prevista",
     "toCome": "+ {{amount}} por vir",
     "over": "{{amount}} acima",
+    "overOf": "<amber>{{over}} acima</amber> de {{plan}}",
     "toGo": "faltam {{amount}}",
     "toGoOf": "faltam {{left}} de {{plan}}",
     "allIn": "tudo recebido",
