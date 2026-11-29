@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -530,5 +531,71 @@ func TestMergingRegisterRowsAndUndo(t *testing.T) {
 	}
 	if r := admin.do(http.MethodDelete, undo, nil, true); r.StatusCode != http.StatusNotFound {
 		t.Fatalf("second undo = %d, want 404", r.StatusCode)
+	}
+}
+
+// The register answers a window when asked for one (#844), checks what it is
+// asked, keeps answering the whole account without a limit, and stays the
+// wallet members' only.
+func TestRegisterPageEndpoint(t *testing.T) {
+	admin := newTestAPI(t)
+	wid, acc := makeAccount(t, admin)
+	base := "/api/v1/wallets/" + strconv.FormatInt(wid, 10)
+	for i := 1; i <= 5; i++ {
+		admin.do(http.MethodPost, base+"/transactions", map[string]any{
+			"accountId": acc, "date": "2026-11-0" + strconv.Itoa(i), "amount": -100 * i, "memo": "Caffè " + strconv.Itoa(i),
+		}, true).Body.Close()
+	}
+	reg := base + "/transactions/register?accountId=" + strconv.FormatInt(acc, 10)
+
+	var page struct {
+		Rows []struct {
+			Date           string `json:"date"`
+			RunningBalance int64  `json:"runningBalance"`
+		} `json:"rows"`
+		Total       int64          `json:"total"`
+		Offset      int            `json:"offset"`
+		HiddenNewer int64          `json:"hiddenNewer"`
+		Summary     map[string]any `json:"summary"`
+	}
+	r := admin.do(http.MethodGet, reg+"&limit=2&offset=1&q=CAFF%C3%88&today=2026-11-04", nil, false)
+	if r.StatusCode != http.StatusOK {
+		t.Fatalf("page = %d", r.StatusCode)
+	}
+	if err := json.NewDecoder(r.Body).Decode(&page); err != nil {
+		t.Fatal(err)
+	}
+	r.Body.Close()
+	// Newest first: 11-05 is skipped by the offset, then 11-04 and 11-03.
+	if page.Total != 5 || page.Offset != 1 || len(page.Rows) != 2 || page.Rows[0].Date != "2026-11-04" ||
+		page.Rows[0].RunningBalance != -1000 || page.Summary == nil {
+		t.Fatalf("page = %+v", page)
+	}
+
+	for _, q := range []string{"&limit=0", "&limit=501", "&limit=x", "&limit=5&offset=-1", "&limit=5&sort=memo",
+		"&limit=5&transfers=some", "&limit=5&from=2026-13-01", "&limit=5&status=x", "&limit=5&payeeId=x",
+		"&limit=5&hideFuture=yes", "&limit=5&q=" + strings.Repeat("%C3%A8", 201)} {
+		if r := admin.do(http.MethodGet, reg+q, nil, false); r.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", q, r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+	}
+
+	var whole map[string]any
+	r = admin.do(http.MethodGet, reg, nil, false)
+	if err := json.NewDecoder(r.Body).Decode(&whole); err != nil {
+		t.Fatal(err)
+	}
+	r.Body.Close()
+	if rows, _ := whole["rows"].([]any); len(rows) != 5 || len(whole) != 2 {
+		t.Fatalf("whole register = %d rows, keys %v; want 5 rows, rows and summary only", len(rows), whole)
+	}
+
+	admin.do(http.MethodPost, "/api/v1/admin/users", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
+	bob := admin.fork()
+	bob.do(http.MethodPost, "/api/v1/auth/login", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
+	if r := bob.do(http.MethodGet, reg+"&limit=2", nil, false); r.StatusCode != http.StatusNotFound {
+		t.Fatalf("bob = %d, want 404", r.StatusCode)
 	}
 }

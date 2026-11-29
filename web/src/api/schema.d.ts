@@ -2940,7 +2940,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The full account ledger with running balance and headline balances */
+        /**
+         * The account ledger with running balance and headline balances, whole or a window of it
+         * @description Without `limit`, the whole account in chronological order (date, then id). With `limit`, one window of the rows the filters keep, newest first unless `sort` says otherwise, plus `total` and `hiddenNewer` (#844). The running balance is always the whole account's, before any filter. The text search and the filters mean what they mean in the register.
+         */
         get: operations["getAccountRegister"];
         put?: never;
         post?: never;
@@ -12631,6 +12634,31 @@ export interface operations {
         parameters: {
             query: {
                 accountId: number;
+                /** @description rows in the window; absent: the whole account */
+                limit?: number;
+                /** @description rows of the filtered, sorted register to skip */
+                offset?: number;
+                /** @description column to sort by; ties stay newest first and empty names sort last; absent: newest first */
+                sort?: "date" | "payee" | "category" | "note" | "status" | "amount" | "runningBalance";
+                desc?: boolean;
+                /** @description the reader's civil date, for hideFuture and the summary; absent: today in UTC */
+                today?: string;
+                from?: string;
+                to?: string;
+                status?: number;
+                payeeId?: number;
+                /** @description the category and its subcategories */
+                categoryId?: number;
+                /** @description rows carrying any of these tags */
+                tag?: string[];
+                amountMin?: number;
+                amountMax?: number;
+                /** @description case-blind text in the note, the info, the payee or the category */
+                q?: string;
+                hideFuture?: boolean;
+                transfers?: "only" | "none";
+                noFlags?: boolean;
+                uncategorised?: boolean;
             };
             header?: never;
             path: {
@@ -12649,6 +12677,18 @@ export interface operations {
                     "application/json": {
                         rows: components["schemas"]["RegisterRow"][];
                         summary: components["schemas"]["RegisterSummary"];
+                        /**
+                         * Format: int64
+                         * @description with limit: how many rows the filters keep
+                         */
+                        total?: number;
+                        /** @description with limit: the offset asked for */
+                        offset?: number;
+                        /**
+                         * Format: int64
+                         * @description with limit: rows newer than the newest one kept that the filters hide
+                         */
+                        hiddenNewer?: number;
                     };
                 };
             };

@@ -1,0 +1,543 @@
+package transaction
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
+
+	"github.com/easly1989/cloudbank/server/internal/store/db"
+)
+
+// RegisterQuery asks for one window of an account's register, with the
+// register's filters and sort applied in SQL (#844). The browser used to fetch
+// the whole account and do this itself; on a 57k-row account that was 19 MB.
+//
+// Every filter means what it meant in the browser (registerFilterModel.ts):
+// they combine with AND, the date bounds are inclusive and come resolved from
+// the client, a category takes its direct children with it, tags match any of
+// those given, and the text is a case-blind substring of the note, the info,
+// the payee or the category. Case folding is Go's, which differs from the
+// browser's only for a Greek final sigma.
+type RegisterQuery struct {
+	Offset int
+	Limit  int
+	// Sort is a column id (see RegisterSorts); empty is the register's own
+	// order, newest first. Rows that tie keep newest first, and an empty name
+	// sorts last whichever way the column points, as in the browser.
+	Sort string
+	Desc bool
+	// Today is the reader's civil date, for "hide future" and the headline
+	// balances; empty means today in UTC.
+	Today         string
+	From          string
+	To            string
+	Status        *int
+	PayeeID       *int64
+	CategoryID    *int64
+	Tags          []string
+	AmountMin     *int64
+	AmountMax     *int64
+	Text          string
+	HideFuture    bool
+	Transfers     string // "", TransfersOnly or TransfersNone
+	NoFlags       bool
+	Uncategorised bool
+}
+
+// Values of RegisterQuery.Transfers.
+const (
+	TransfersOnly = "only"
+	TransfersNone = "none"
+)
+
+// MaxRegisterLimit caps one window.
+const MaxRegisterLimit = 500
+
+// RegisterPage is one window of the register.
+type RegisterPage struct {
+	Rows    []RegisterRow   `json:"rows"`
+	Summary RegisterSummary `json:"summary"`
+	// Total is how many rows the filters keep.
+	Total  int64 `json:"total"`
+	Offset int   `json:"offset"`
+	// HiddenNewer is how many rows newer than the newest one kept the filters
+	// hide (the register's notice); zero when none are kept.
+	HiddenNewer int64 `json:"hiddenNewer"`
+}
+
+// registerSort is what a sortable column compares.
+type registerSort struct {
+	expr string
+	// name: a payee or category name, sorted by groups (namedWindow).
+	name string
+	// text: a note, empties last, compared in Unicode order by SQLite.
+	text bool
+}
+
+// RegisterSorts are the columns the register sorts by; tx is the alias for
+// the transaction's own columns (registerFilter).
+var RegisterSorts = map[string]registerSort{
+	"date":           {expr: "b.date"},
+	"payee":          {expr: "b.payee_id", name: "payee"},
+	"category":       {expr: "b.category_id", name: "category"},
+	"note":           {expr: "tx.memo", text: true},
+	"status":         {expr: "b.status"},
+	"amount":         {expr: "b.amount"},
+	"runningBalance": {expr: "b.running_delta"},
+}
+
+// registerBalances is every row of the account with its running balance, in
+// the account's own order: the balance belongs to the whole ledger, so it is
+// worked out before any filter (the index on account, date, id covers it).
+// Only a sort by the balance needs it for every row; any other window works
+// out the balance of its own rows (runningDeltas).
+const registerBalances = `WITH b AS (
+  SELECT t.id, t.date, t.amount, t.status, t.payee_id, t.category_id,
+         SUM(t.amount) OVER (ORDER BY t.date, t.id ROWS UNBOUNDED PRECEDING) AS running_delta
+  FROM transactions t
+  WHERE t.account_id = ?
+)
+`
+
+// reader runs the register's reads, all in one transaction (see RegisterPage).
+type reader interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// RegisterPage returns one window of the account's register: the rows the
+// filters keep, sorted, from Offset, at most Limit of them. Its reads share one
+// transaction, so the total, the rows and their balances are of one moment.
+func (s *Service) RegisterPage(ctx context.Context, accountID int64, q RegisterQuery) (RegisterPage, error) {
+	tx, err := s.read.BeginTx(ctx, nil)
+	if err != nil {
+		return RegisterPage{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	acc, err := db.New(tx).GetAccount(ctx, accountID)
+	if err != nil {
+		return RegisterPage{}, err
+	}
+	today := q.Today
+	if today == "" {
+		today = time.Now().UTC().Format(dateLayout)
+	}
+	out := RegisterPage{Rows: []RegisterRow{}, Offset: q.Offset}
+	if out.Summary, err = registerSummary(ctx, tx, accountID, acc.InitialBalance, today); err != nil {
+		return RegisterPage{}, err
+	}
+
+	src, args := registerSource(accountID, q, today)
+	var newest string
+	if err := tx.QueryRowContext(ctx,
+		"SELECT COUNT(*), COALESCE(MAX(b.date), '') "+src, args...,
+	).Scan(&out.Total, &newest); err != nil {
+		return RegisterPage{}, err
+	}
+	if out.Total > 0 {
+		// Every row after the newest kept one is one the filters hide.
+		if err := tx.QueryRowContext(ctx,
+			"SELECT COUNT(*) FROM transactions WHERE account_id = ? AND date > ?", accountID, newest,
+		).Scan(&out.HiddenNewer); err != nil {
+			return RegisterPage{}, err
+		}
+	}
+	if out.Total == 0 || int64(q.Offset) >= out.Total {
+		return out, nil
+	}
+
+	var ids []int64
+	delta := map[int64]int64{}
+	sort := RegisterSorts[q.Sort]
+	switch {
+	case q.Sort == "runningBalance":
+		src, args := registerSourceWindowed(accountID, q, today)
+		err = eachRow(ctx, tx, registerBalances+"SELECT b.id, b.running_delta "+src+" ORDER BY "+registerOrder(q)+" LIMIT ? OFFSET ?",
+			append(args, q.Limit, q.Offset), func(id, d int64) { ids = append(ids, id); delta[id] = d })
+	case sort.name != "":
+		ids, err = namedWindow(ctx, tx, acc.WalletID, src, args, q)
+	default:
+		err = eachRow(ctx, tx, "SELECT b.id, 0 "+src+" ORDER BY "+registerOrder(q)+" LIMIT ? OFFSET ?",
+			append(args, q.Limit, q.Offset), func(id, _ int64) { ids = append(ids, id) })
+	}
+	if err != nil {
+		return RegisterPage{}, err
+	}
+
+	byID, err := registerRows(ctx, tx, ids)
+	if err != nil {
+		return RegisterPage{}, err
+	}
+	if q.Sort != "runningBalance" {
+		if delta, err = runningDeltas(ctx, tx, accountID, byID); err != nil {
+			return RegisterPage{}, err
+		}
+	}
+	for _, id := range ids {
+		r := byID[id]
+		r.RunningBalance = acc.InitialBalance + delta[id]
+		out.Rows = append(out.Rows, r)
+	}
+	return out, nil
+}
+
+// eachRow runs a query of (id, number) rows and hands each to fn.
+func eachRow(ctx context.Context, rd reader, query string, args []any, fn func(id, n int64)) error {
+	rows, err := rd.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id, n int64
+		if err := rows.Scan(&id, &n); err != nil {
+			return err
+		}
+		fn(id, n)
+	}
+	return rows.Err()
+}
+
+// namedWindow is the window of a sort by payee or by category. Sorting the
+// rows in SQLite would compare names in Go about a million times on a large
+// account, so the names are put in order here instead, once each: the rows
+// are counted per name, the names walked in order up to the window, and only
+// the names the window falls on are read, newest first within each. Names
+// that compare equal are one group, and rows with no name come last, as in
+// the browser.
+func namedWindow(ctx context.Context, rd *sql.Tx, walletID int64, src string, args []any, q RegisterQuery) ([]int64, error) {
+	col := RegisterSorts[q.Sort].expr
+	counts := map[int64]int64{} // id 0: no name
+	err := eachRow(ctx, rd, "SELECT COALESCE("+col+", 0), COUNT(*) "+src+" GROUP BY "+col, args,
+		func(id, n int64) { counts[id] += n })
+	if err != nil {
+		return nil, err
+	}
+	groups, err := nameGroups(ctx, db.New(rd), walletID, q.Sort)
+	if err != nil {
+		return nil, err
+	}
+	if q.Desc {
+		slices.Reverse(groups)
+	}
+	// Rows whose name is empty, or unknown, sort last both ways.
+	named := map[int64]bool{}
+	for _, g := range groups {
+		for _, id := range g {
+			named[id] = true
+		}
+	}
+	var unnamed []int64
+	for id := range counts {
+		if !named[id] {
+			unnamed = append(unnamed, id)
+		}
+	}
+	groups = append(groups, unnamed)
+
+	var ids []int64
+	skip, want := int64(q.Offset), int64(q.Limit)
+	for _, g := range groups {
+		var n int64
+		for _, id := range g {
+			n += counts[id]
+		}
+		if n == 0 {
+			continue
+		}
+		if skip >= n {
+			skip -= n
+			continue
+		}
+		in := marks(len(g))
+		cond := col + " IN (" + in + ")"
+		if slices.Contains(g, 0) {
+			cond = "(" + cond + " OR " + col + " IS NULL)"
+		}
+		gargs := append([]any{}, args...)
+		for _, id := range g {
+			gargs = append(gargs, id)
+		}
+		gargs = append(gargs, want, skip)
+		err := eachRow(ctx, rd, "SELECT b.id, 0 "+src+" AND "+cond+" ORDER BY b.date DESC, b.id DESC LIMIT ? OFFSET ?",
+			gargs, func(id, _ int64) { ids = append(ids, id) })
+		if err != nil {
+			return nil, err
+		}
+		want -= min(want, n-skip)
+		skip = 0
+		if want == 0 {
+			break
+		}
+	}
+	return ids, nil
+}
+
+// nameGroups is the wallet's payees or categories in name order, Unicode
+// order as the browser's localeCompare, as groups of ids whose names compare
+// equal. Empty names are left out.
+func nameGroups(ctx context.Context, rq *db.Queries, walletID int64, kind string) ([][]int64, error) {
+	type named struct {
+		id   int64
+		name string
+	}
+	var names []named
+	if kind == "payee" {
+		ps, err := rq.ListPayeesForWallet(ctx, walletID)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range ps {
+			names = append(names, named{p.ID, p.Name})
+		}
+	} else {
+		cs, err := rq.ListCategoriesForWallet(ctx, walletID)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range cs {
+			names = append(names, named{c.ID, c.Name})
+		}
+	}
+	names = slices.DeleteFunc(names, func(n named) bool { return n.name == "" })
+	col := collate.New(language.Und)
+	slices.SortStableFunc(names, func(a, b named) int { return col.CompareString(a.name, b.name) })
+	var groups [][]int64
+	for i, n := range names {
+		if i == 0 || col.CompareString(names[i-1].name, n.name) != 0 {
+			groups = append(groups, nil)
+		}
+		groups[len(groups)-1] = append(groups[len(groups)-1], n.id)
+	}
+	return groups, nil
+}
+
+// runningDeltas is the running sum of the account's amounts at each of the
+// given rows: the sum before the oldest of them, then the account's rows from
+// the oldest to the newest of them in (date, id) order. The sums stay in
+// SQLite, and only the window's own rows come back.
+func runningDeltas(ctx context.Context, rd reader, accountID int64, rows map[int64]RegisterRow) (map[int64]int64, error) {
+	out := make(map[int64]int64, len(rows))
+	if len(rows) == 0 {
+		return out, nil
+	}
+	first := true
+	var lo, hi RegisterRow
+	for _, r := range rows {
+		if first || r.Date < lo.Date || (r.Date == lo.Date && r.ID < lo.ID) {
+			lo = r
+		}
+		if first || r.Date > hi.Date || (r.Date == hi.Date && r.ID > hi.ID) {
+			hi = r
+		}
+		first = false
+	}
+	var before int64
+	if err := rd.QueryRowContext(ctx,
+		"SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE account_id = ? AND (date, id) < (?, ?)",
+		accountID, lo.Date, lo.ID,
+	).Scan(&before); err != nil {
+		return nil, err
+	}
+	args := []any{accountID, lo.Date, lo.ID, hi.Date, hi.ID}
+	for id := range rows {
+		args = append(args, id)
+	}
+	err := eachRow(ctx, rd, `
+SELECT id, s FROM (
+  SELECT id, SUM(amount) OVER (ORDER BY date, id ROWS UNBOUNDED PRECEDING) AS s
+  FROM transactions
+  WHERE account_id = ? AND (date, id) >= (?, ?) AND (date, id) <= (?, ?)
+) WHERE id IN (`+marks(len(rows))+`)`, args, func(id, sum int64) { out[id] = before + sum })
+	return out, err
+}
+
+// registerSource is the FROM and WHERE of the rows q keeps, straight from the
+// transactions (alias b), and its arguments. It always has a WHERE, so a
+// caller can add an AND.
+func registerSource(accountID int64, q RegisterQuery, today string) (string, []any) {
+	where, joins, args, _ := registerFilter(q, today, "b")
+	where = append([]string{"b.account_id = ?"}, where...)
+	return "FROM transactions b" + joins + " WHERE " + strings.Join(where, " AND "), append([]any{accountID}, args...)
+}
+
+// registerSourceWindowed is registerSource over registerBalances (alias b,
+// with tx for the transaction's own columns), for a sort by the balance. Its
+// arguments start with the account id that registerBalances reads.
+func registerSourceWindowed(accountID int64, q RegisterQuery, today string) (string, []any) {
+	where, joins, args, needsTx := registerFilter(q, today, "tx")
+	src := "FROM b"
+	if needsTx {
+		src += " JOIN transactions tx ON tx.id = b.id"
+	}
+	src += joins
+	if len(where) > 0 {
+		src += " WHERE " + strings.Join(where, " AND ")
+	}
+	return src, append([]any{accountID}, args...)
+}
+
+// isTransfer holds for a row that is a leg of a transfer, looking up only that
+// row in the transfers' two indexes.
+const isTransfer = "EXISTS (SELECT 1 FROM transfers WHERE txn_from_id = b.id) OR EXISTS (SELECT 1 FROM transfers WHERE txn_to_id = b.id)"
+
+// registerFilter is the conditions keeping the rows q asks for, the joins they
+// need, and their arguments; tx names the alias holding memo and info, and
+// needsTx says whether a condition or the sort reads it.
+func registerFilter(q RegisterQuery, today, tx string) (where []string, joins string, args []any, needsTx bool) {
+	// One call folds the four texts, kept apart by a character no search holds.
+	text := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(q.Text)), "\x1f", "")
+	needsTx = text != "" || q.Sort == "note"
+
+	if q.HideFuture {
+		where = append(where, "b.date <= ?")
+		args = append(args, today)
+	}
+	switch q.Transfers {
+	case TransfersOnly:
+		where = append(where, "("+isTransfer+")")
+	case TransfersNone:
+		where = append(where, "NOT ("+isTransfer+")")
+	}
+	if q.NoFlags {
+		where = append(where, "b.status = 0")
+	}
+	if q.Uncategorised {
+		where = append(where, "b.category_id IS NULL")
+	}
+	if q.From != "" {
+		where = append(where, "b.date >= ?")
+		args = append(args, q.From)
+	}
+	if q.To != "" {
+		where = append(where, "b.date <= ?")
+		args = append(args, q.To)
+	}
+	if q.Status != nil {
+		where = append(where, "b.status = ?")
+		args = append(args, *q.Status)
+	}
+	if q.PayeeID != nil {
+		where = append(where, "b.payee_id = ?")
+		args = append(args, *q.PayeeID)
+	}
+	if q.CategoryID != nil {
+		where = append(where, "b.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?)")
+		args = append(args, *q.CategoryID, *q.CategoryID)
+	}
+	if len(q.Tags) > 0 {
+		where = append(where, "b.id IN (SELECT tt.transaction_id FROM transaction_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tg.name IN ("+marks(len(q.Tags))+"))")
+		for _, tag := range q.Tags {
+			args = append(args, tag)
+		}
+	}
+	if q.AmountMin != nil {
+		where = append(where, "b.amount >= ?")
+		args = append(args, *q.AmountMin)
+	}
+	if q.AmountMax != nil {
+		where = append(where, "b.amount <= ?")
+		args = append(args, *q.AmountMax)
+	}
+	if text != "" {
+		where = append(where, "instr(cb_lower(COALESCE("+tx+".memo, '') || char(31) || COALESCE("+tx+".info, '') || char(31) || "+
+			"COALESCE(p.name, '') || char(31) || COALESCE(c.name, '')), ?) > 0")
+		args = append(args, text)
+		joins = " LEFT JOIN payees p ON p.id = b.payee_id LEFT JOIN categories c ON c.id = b.category_id"
+	}
+	return where, joins, args, needsTx
+}
+
+// registerOrder is the ORDER BY for q, for any sort but a name: its column,
+// then newest first.
+func registerOrder(q RegisterQuery) string {
+	const newest = "b.date DESC, b.id DESC"
+	sort, ok := RegisterSorts[q.Sort]
+	if !ok {
+		return newest
+	}
+	dir := "ASC"
+	if q.Desc {
+		dir = "DESC"
+	}
+	if sort.text {
+		expr := strings.Replace(sort.expr, "tx.", "b.", 1)
+		return fmt.Sprintf("(COALESCE(%[1]s, '') = '') ASC, %[1]s COLLATE cb_text %[2]s, %[3]s", expr, dir, newest)
+	}
+	return fmt.Sprintf("%s %s, %s", sort.expr, dir, newest)
+}
+
+// registerSummary is the account's headline balances as of today.
+func registerSummary(ctx context.Context, rd reader, accountID, initial int64, today string) (RegisterSummary, error) {
+	var future, upToToday, bank int64
+	err := rd.QueryRowContext(ctx, `
+SELECT COALESCE(SUM(amount), 0),
+       COALESCE(SUM(CASE WHEN date <= ? THEN amount END), 0),
+       COALESCE(SUM(CASE WHEN date <= ? AND status = ? THEN amount END), 0)
+FROM transactions WHERE account_id = ?`, today, today, StatusReconciled, accountID,
+	).Scan(&future, &upToToday, &bank)
+	return RegisterSummary{Bank: initial + bank, Today: initial + upToToday, Future: initial + future}, err
+}
+
+// registerRows reads the rows of a window, with what the register shows of
+// each (names, tags, transfer, attachments), keyed by id.
+func registerRows(ctx context.Context, rd reader, ids []int64) (map[int64]RegisterRow, error) {
+	out := make(map[int64]RegisterRow, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := rd.QueryContext(ctx, `
+SELECT t.id, t.account_id, t.date, t.amount, t.payment_mode, t.status, t.info,
+       t.payee_id, t.category_id, t.memo, t.is_split, t.created_at, t.updated_at,
+       p.name, c.name, tr.id, ot.account_id,
+       COALESCE((SELECT group_concat(tg.name, ',') FROM transaction_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.transaction_id = t.id), ''),
+       (SELECT COUNT(*) FROM attachments a WHERE a.transaction_id = t.id),
+       CAST(t.import_ref LIKE 'mail:%' AS INTEGER)
+FROM transactions t
+LEFT JOIN payees p ON p.id = t.payee_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN transfers tr ON tr.txn_from_id = t.id OR tr.txn_to_id = t.id
+LEFT JOIN transactions ot ON ot.id = (CASE WHEN tr.txn_from_id = t.id THEN tr.txn_to_id ELSE tr.txn_from_id END)
+WHERE t.id IN (`+marks(len(ids))+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			r                                     RegisterRow
+			paymentMode, status, isSplit, attach  int64
+			payeeID, categoryID, transferID, trAc sql.NullInt64
+			payee, category                       sql.NullString
+			tags                                  any
+			fromMail                              int64
+		)
+		if err := rows.Scan(&r.ID, &r.AccountID, &r.Date, &r.Amount, &paymentMode, &status, &r.Info,
+			&payeeID, &categoryID, &r.Memo, &isSplit, &r.CreatedAt, &r.UpdatedAt,
+			&payee, &category, &transferID, &trAc, &tags, &attach, &fromMail); err != nil {
+			return nil, err
+		}
+		r.PaymentMode, r.Status, r.IsSplit = int(paymentMode), int(status), isSplit != 0
+		r.PayeeID, r.CategoryID = idPtr(payeeID), idPtr(categoryID)
+		r.TransferID, r.TransferAccountID = idPtr(transferID), idPtr(trAc)
+		r.PayeeName, r.CategoryName = payee.String, category.String
+		r.Tags, r.AttachmentCount, r.FromMail = splitTags(tags), int(attach), fromMail != 0
+		out[r.ID] = r
+	}
+	return out, rows.Err()
+}
+
+// marks is n comma-separated placeholders.
+func marks(n int) string {
+	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
+}

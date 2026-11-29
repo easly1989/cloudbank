@@ -107,9 +107,10 @@ type Input struct {
 
 // Service implements transaction management.
 type Service struct {
-	db *sql.DB
-	q  *db.Queries // write pool (mutations)
-	rq *db.Queries // read pool (read-only methods)
+	db   *sql.DB
+	read *sql.DB     // read pool, for the queries built at run time (register pages)
+	q    *db.Queries // write pool (mutations)
+	rq   *db.Queries // read pool (read-only methods)
 	// purgeAttachments, when set, removes the backing files of the given
 	// transactions' attachments. The DB rows cascade on transaction delete; this
 	// hook cleans the on-disk files. It is injected to avoid a hard dependency on
@@ -120,14 +121,14 @@ type Service struct {
 // NewService builds a Service backed by the write connection pool for both
 // reads and writes.
 func NewService(write *sql.DB) *Service {
-	return &Service{db: write, q: db.New(write), rq: db.New(write)}
+	return &Service{db: write, read: write, q: db.New(write), rq: db.New(write)}
 }
 
 // NewServiceWithRead builds a Service whose read-only methods (register, list,
 // get, duplicate/tag/vehicle lookups) run on the read pool while mutations use
 // the single write connection (WAL allows concurrent readers).
 func NewServiceWithRead(read, write *sql.DB) *Service {
-	return &Service{db: write, q: db.New(write), rq: db.New(read)}
+	return &Service{db: write, read: read, q: db.New(write), rq: db.New(read)}
 }
 
 // SetAttachmentPurger wires the attachment file cleanup invoked when a

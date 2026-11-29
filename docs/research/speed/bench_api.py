@@ -95,6 +95,15 @@ CASES = [
     ("vehicles", f"{W}/vehicles"),
     # Register.
     ("register (first account)", f"{W}/transactions/register?accountId={A}"),
+    # Register windows (#844): what the paged register asks for. Before #844 the
+    # server ignores limit and answers the whole account.
+    ("register page, newest 200", f"{W}/transactions/register?accountId={A}&limit=200&today={today}"),
+    ("register page, deep 200", f"{W}/transactions/register?accountId={A}&limit=200&offset=20000&today={today}"),
+    ("register page, by payee", f"{W}/transactions/register?accountId={A}&limit=200&sort=payee&today={today}"),
+    ("register page, by amount", f"{W}/transactions/register?accountId={A}&limit=200&sort=amount&today={today}"),
+    ("register page, by balance", f"{W}/transactions/register?accountId={A}&limit=200&sort=runningBalance&desc=true&today={today}"),
+    ("register page, not reconciled", f"{W}/transactions/register?accountId={A}&limit=200&status=0&today={today}"),
+    ("register page, search 'shop'", f"{W}/transactions/register?accountId={A}&limit=200&q=shop&today={today}"),
     ("transactions page 100", f"{W}/transactions?accountId={A}&limit=100"),
     ("search 'shop'", f"{W}/transactions/search?q=shop&limit=100"),
     # Budget.
