@@ -263,6 +263,7 @@ export function TransactionsPage() {
             total: pages.total,
             index: pages.index,
             at: pages.at,
+            marks: pages.marks,
             key: pages.key,
             onRange,
             everyRow,
@@ -275,6 +276,7 @@ export function TransactionsPage() {
       pages.total,
       pages.index,
       pages.at,
+      pages.marks,
       pages.key,
       onRange,
       everyRow,
@@ -436,8 +438,9 @@ export function TransactionsPage() {
     [paged, pages.hiddenNewer, rows, filteredRows],
   );
   // The reconciled rows a status filter hides; the register marks where they were (#480).
-  // Not paged yet (#848): from the loaded rows alone, a line could say the
-  // ledger is reconciled up to it when a row not loaded says otherwise.
+  // Paged, the server works the lines out with each page (#848): from the
+  // loaded rows alone, a line could say the ledger is reconciled up to it when
+  // a row not loaded says otherwise.
   const reconciledHidden = useMemo(
     () => (paged ? [] : hiddenReconciled(rows, filters, categoriesQuery.data ?? [])),
     // `today` is an intentional recompute trigger, as for filteredRows.

@@ -1,7 +1,7 @@
 // Pure, URL-serializable filter model for the register. Filtering runs
 // client-side over the full account ledger so it is instant and combines (AND)
 // without affecting the server-computed running balance on each row.
-import type { Category, RegisterRow } from "../api/client";
+import type { Category, ReconciledMark, RegisterRow } from "../api/client";
 import { toCivilDate } from "../civilDate";
 
 // Civil date of a local calendar day — never via toISOString(), which is UTC.
@@ -299,17 +299,11 @@ export function hiddenReconciled(
   );
 }
 
-/** A line standing for a run of hidden reconciled rows (see reconciledMarks). */
-export interface ReconciledMark {
-  /** The visible row the line sits above, or the number of visible rows for one after the last. */
-  before: number;
-  count: number;
-  /** The run's oldest and newest dates, civil `YYYY-MM-DD`. */
-  from: string;
-  to: string;
-  /** Every older transaction of the account is reconciled, so the line closes the ledger. */
-  closesLedger: boolean;
-}
+/**
+ * A line standing for a run of hidden reconciled rows (see reconciledMarks);
+ * paged, the server's answer has the same shape (#848).
+ */
+export type { ReconciledMark };
 
 /**
  * Where the hidden reconciled rows would sit, as lines between the visible ones.

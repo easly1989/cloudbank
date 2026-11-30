@@ -88,6 +88,68 @@ func browserRegister(all []RegisterRow, q RegisterQuery, today string, childOf m
 	return ids
 }
 
+// browserMarks is the lines the browser draws for hidden reconciled rows
+// (#480), on the whole account, before #848: RegisterTable's gate (newest
+// first only), hiddenReconciled and reconciledMarks in registerFilterModel.ts.
+// visible is browserRegister's answer for q.
+func browserMarks(all []RegisterRow, q RegisterQuery, today string, childOf map[int64]int64, visible []int64) []ReconciledMark {
+	out := []ReconciledMark{}
+	newestFirst := q.Sort == "" || (q.Sort == "date" && q.Desc)
+	hides := (q.Status != nil && *q.Status != StatusReconciled) || q.NoFlags
+	if !newestFirst || !hides {
+		return out
+	}
+	hq := q
+	hq.Status, hq.NoFlags, hq.Sort, hq.Desc = nil, false, "", false
+	status := map[int64]int{}
+	date := map[int64]string{}
+	for _, r := range all {
+		status[r.ID], date[r.ID] = r.Status, r.Date
+	}
+	hidden := map[int64]bool{}
+	for _, id := range browserRegister(all, hq, today, childOf) {
+		if status[id] == StatusReconciled {
+			hidden[id] = true
+		}
+	}
+	if len(visible) == 0 || len(hidden) == 0 {
+		return out
+	}
+	at := map[int64]int{}
+	for i, id := range visible {
+		at[id] = i
+	}
+	var run *ReconciledMark
+	older := true
+	for i := len(all) - 1; i >= 0; i-- { // the ledger, newest first
+		r := all[i]
+		if k, ok := at[r.ID]; ok {
+			if run != nil {
+				run.Before = int64(k)
+				out = append(out, *run)
+			}
+			run, older = nil, true
+			continue
+		}
+		if r.Status != StatusReconciled {
+			older = false
+		}
+		if !hidden[r.ID] {
+			continue
+		}
+		if run == nil {
+			run = &ReconciledMark{From: r.Date, To: r.Date}
+		}
+		run.Count++
+		run.From, run.To = min(run.From, r.Date), max(run.To, r.Date)
+	}
+	if run != nil {
+		run.Before, run.ClosesLedger = int64(len(visible)), older
+		out = append(out, *run)
+	}
+	return out
+}
+
 // An account of mixed rows, then every filter and sort, one at a time and
 // combined, paged: the server answers what the browser worked out.
 func TestRegisterPageMatchesTheBrowser(t *testing.T) {
@@ -136,7 +198,7 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	today := "2026-02-03"
-	st1, st0 := 1, 0
+	st1, st0, st2 := 1, 0, StatusReconciled
 	minAmt, maxAmt := int64(-5000), int64(3000)
 	queries := []RegisterQuery{
 		{},
@@ -146,6 +208,14 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 		{Tags: []string{"trip"}}, {Tags: []string{"trip", "work"}}, {AmountMin: &minAmt}, {AmountMax: &maxAmt},
 		{Text: "caffè"}, {Text: " CAFFÈ "}, {Text: "éclair"}, {Text: "épic"}, {Text: "nothing like it"},
 		{Text: "a", Status: &st1, From: "2026-01-02", HideFuture: true},
+		// Status filters that hide reconciled rows, with the others (#848).
+		{Status: &st2}, {Status: &st2, NoFlags: true}, {NoFlags: true, Text: "caf"},
+		{Status: &st1, CategoryID: &food.ID}, {Status: &st0, Tags: []string{"work"}},
+		{Status: &st0, Transfers: TransfersNone}, {Status: &st1, Transfers: TransfersOnly},
+		{Status: &st0, From: "2026-01-03", To: "2026-02-04"}, {Status: &st1, HideFuture: true, PayeeID: payees[1]},
+		{Status: &st0, Uncategorised: true}, {Status: &st1, AmountMin: &minAmt, AmountMax: &maxAmt},
+		{Status: &st0, Sort: "date", Desc: true}, {Status: &st0, Sort: "date"}, {NoFlags: true, Sort: "amount", Desc: true},
+		{Status: &st1, Sort: "payee", Desc: true}, {Status: &st0, Sort: "runningBalance", Desc: true},
 	}
 	for _, sortBy := range []string{"date", "payee", "category", "note", "status", "amount", "runningBalance"} {
 		queries = append(queries, RegisterQuery{Sort: sortBy}, RegisterQuery{Sort: sortBy, Desc: true},
@@ -155,11 +225,14 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 	for _, r := range all {
 		balance[r.ID], date[r.ID], byID[r.ID] = r.RunningBalance, r.Date, r
 	}
+	lines := 0
 	for i, rq := range queries {
 		want := browserRegister(all, rq, today, childOf)
+		wantMarks := browserMarks(all, rq, today, childOf, want)
 		rq.Today = today
 		rq.Limit = 7
 		var got []int64
+		gotMarks := []ReconciledMark{}
 		for rq.Offset = 0; ; rq.Offset += rq.Limit {
 			page, err := s.RegisterPage(ctx, acc, rq)
 			if err != nil {
@@ -192,6 +265,7 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 					t.Fatalf("query %d %+v: row %d balance %d, want %d", i, rq, r.ID, r.RunningBalance, balance[r.ID])
 				}
 			}
+			gotMarks = append(gotMarks, page.ReconciledMarks...)
 			if len(page.Rows) < rq.Limit {
 				break
 			}
@@ -199,6 +273,11 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Fatalf("query %d %+v:\n got %v\nwant %v", i, rq, got, want)
 		}
+		// The pages' lines, laid end to end, are the browser's (#848).
+		if !slices.Equal(gotMarks, wantMarks) {
+			t.Fatalf("query %d %+v: reconciled lines\n got %+v\nwant %+v", i, rq, gotMarks, wantMarks)
+		}
+		lines += len(wantMarks)
 
 		// The selection is the same rows in the same order, whatever the window.
 		sel, err := s.RegisterSelection(ctx, acc, rq)
@@ -233,6 +312,11 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 		}
 	}
 
+	// The data gives lines to compare, not only none.
+	if lines < 30 {
+		t.Errorf("%d reconciled lines over every query; the data should give more", lines)
+	}
+
 	// A row of another account is not found, kept by the filters or not.
 	legs, _, err := s.Register(ctx, other.ID)
 	if err != nil || len(legs) == 0 {
@@ -252,6 +336,92 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 		if r.RunningBalance != w.RunningBalance || r.PayeeName != w.PayeeName || r.CategoryName != w.CategoryName ||
 			!slices.Equal(r.Tags, w.Tags) || (r.TransferID == nil) != (w.TransferID == nil) || r.Memo != w.Memo {
 			t.Fatalf("row %d = %+v, want %+v", r.ID, r, w)
+		}
+	}
+}
+
+// The lines for hidden reconciled rows, case by case (#848): a run above the
+// first row, runs across page edges and among rows of one date, and a last
+// line that closes the ledger only when every older row is reconciled, a
+// row the date filter hides included. Every page size gives the same lines.
+func TestRegisterPageReconciledMarks(t *testing.T) {
+	s, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	add := func(acc int64, rows ...string) {
+		for _, r := range rows { // "date status", ids in this order
+			var in Input
+			in.AccountID, in.Date, in.Amount = acc, r[:10], -100
+			in.Status = int(r[11] - '0')
+			if _, err := s.Create(ctx, wid, in); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// Newest first: a 03-05 R, b 03-01 U, c 02-25 R, e 02-20 R, f2 02-20 U,
+	// d 02-20 R, f 02-10 U, g 02-01 R, h 01-15 C.
+	add(acc, "2026-03-05 2", "2026-03-01 0", "2026-02-25 2", "2026-02-20 2", "2026-02-20 0",
+		"2026-02-20 2", "2026-02-10 0", "2026-02-01 2", "2026-01-15 1")
+	other, _ := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: wid, Name: "Other", Type: "checking", CurrencyID: 1, Position: 2})
+	add(other.ID, "2026-02-01 2", "2026-02-10 0", "2026-02-20 2", "2026-02-25 2", "2026-03-01 0")
+
+	st0, st1, st2 := 0, 1, StatusReconciled
+	m := func(before, count int64, from, to string, closes bool) ReconciledMark {
+		return ReconciledMark{Before: before, Count: count, From: from, To: to, ClosesLedger: closes}
+	}
+	ofOne := []ReconciledMark{
+		m(0, 1, "2026-03-05", "2026-03-05", false), m(1, 2, "2026-02-20", "2026-02-25", false),
+		m(2, 1, "2026-02-20", "2026-02-20", false), m(3, 1, "2026-02-01", "2026-02-01", false),
+	}
+	cases := []struct {
+		acc  int64
+		q    RegisterQuery
+		want []ReconciledMark
+	}{
+		{acc, RegisterQuery{Status: &st0}, ofOne},
+		{acc, RegisterQuery{Status: &st0, Sort: "date", Desc: true}, ofOne},
+		// The cleared row of 01-15 is outside the dates, and still not reconciled.
+		{acc, RegisterQuery{Status: &st0, From: "2026-02-01"}, ofOne},
+		{acc, RegisterQuery{Status: &st1}, []ReconciledMark{m(0, 5, "2026-02-01", "2026-03-05", false)}},
+		{acc, RegisterQuery{NoFlags: true, To: "2026-02-28"}, []ReconciledMark{
+			m(0, 2, "2026-02-20", "2026-02-25", false), m(1, 1, "2026-02-20", "2026-02-20", false),
+			m(2, 1, "2026-02-01", "2026-02-01", false),
+		}},
+		{other.ID, RegisterQuery{Status: &st0}, []ReconciledMark{
+			m(1, 2, "2026-02-20", "2026-02-25", false), m(2, 1, "2026-02-01", "2026-02-01", true),
+		}},
+		// No line when the reconciled rows are on screen, or the order is another.
+		{acc, RegisterQuery{}, nil},
+		{acc, RegisterQuery{Status: &st2}, nil},
+		{acc, RegisterQuery{From: "2026-02-15"}, nil},
+		{acc, RegisterQuery{Status: &st0, Sort: "date"}, nil},
+		{acc, RegisterQuery{Status: &st0, Sort: "amount", Desc: true}, nil},
+		{acc, RegisterQuery{Status: &st0, To: "2025-12-31"}, nil},
+	}
+	for i, c := range cases {
+		for _, limit := range []int{1, 2, 3, 10} {
+			rq := c.q
+			rq.Limit = limit
+			got := []ReconciledMark{}
+			for rq.Offset = 0; ; rq.Offset += limit {
+				page, err := s.RegisterPage(ctx, c.acc, rq)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, mk := range page.ReconciledMarks {
+					// Each line belongs to the page of the row below it, or the last page.
+					if mk.Before < int64(rq.Offset) || mk.Before > int64(rq.Offset+len(page.Rows)) ||
+						(mk.Before == int64(rq.Offset+len(page.Rows)) && mk.Before != page.Total) {
+						t.Errorf("case %d limit %d: line %+v on the page at %d", i, limit, mk, rq.Offset)
+					}
+				}
+				got = append(got, page.ReconciledMarks...)
+				if len(page.Rows) < limit || int64(rq.Offset+limit) >= page.Total {
+					break
+				}
+			}
+			if !slices.Equal(got, c.want) && (len(got) > 0 || len(c.want) > 0) {
+				t.Errorf("case %d limit %d:\n got %+v\nwant %+v", i, limit, got, c.want)
+			}
 		}
 	}
 }

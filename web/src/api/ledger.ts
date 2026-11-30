@@ -212,6 +212,24 @@ export interface RegisterWindow extends RegisterPage {
   offset: number;
   /** Rows newer than the newest one kept that the filters hide. */
   hiddenNewer: number;
+  /**
+   * The lines for the reconciled rows the status filter hides (#848): the one
+   * above each row of the window and, on the window holding the last row, the
+   * one after it. `before` is a place in the whole ledger.
+   */
+  reconciledMarks: ReconciledMark[];
+}
+
+/** A line standing for a run of hidden reconciled rows (#480). */
+export interface ReconciledMark {
+  /** The row the line sits above, or the number of rows for one after the last. */
+  before: number;
+  count: number;
+  /** The run's oldest and newest dates, civil `YYYY-MM-DD`. */
+  from: string;
+  to: string;
+  /** Every older transaction of the account is reconciled, so the line closes the ledger. */
+  closesLedger: boolean;
 }
 
 /**

@@ -3094,6 +3094,14 @@ paths:
                   total: { type: integer, format: int64, description: "with limit: how many rows the filters keep" }
                   offset: { type: integer, description: "with limit: the offset asked for" }
                   hiddenNewer: { type: integer, format: int64, description: "with limit: rows newer than the newest one kept that the filters hide" }
+                  reconciledMarks:
+                    type: array
+                    description: >-
+                      With limit: the lines standing for runs of reconciled rows the status filter hides (#480, #848),
+                      only when `status` is not reconciled or `noFlags` is set and the register runs newest first
+                      (no `sort`, or `sort=date&desc=true`). The window holds the line above each of its rows and,
+                      when it holds the last row, the line after it.
+                    items: { $ref: "#/components/schemas/ReconciledMark" }
                 required: [rows, summary]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -5755,6 +5763,16 @@ components:
         future: { type: integer, format: int64, description: "initial + all amounts" }
         reconciled: { type: integer, format: int64, description: "the register only: initial + every reconciled amount, whatever its date (#846)" }
       required: [bank, today, future]
+    ReconciledMark:
+      type: object
+      description: A line standing for a run of hidden reconciled rows between two rows the filters keep (#480).
+      properties:
+        before: { type: integer, format: int64, description: "index of the kept row the line sits above, or total for a line after the last one" }
+        count: { type: integer, format: int64, description: "reconciled rows in the run" }
+        from: { type: string, format: date, description: "the run's oldest date" }
+        to: { type: string, format: date, description: "the run's newest date" }
+        closesLedger: { type: boolean, description: "every older row of the account is reconciled; only on the line after the last row" }
+      required: [before, count, from, to, closesLedger]
     Template:
       type: object
       properties:

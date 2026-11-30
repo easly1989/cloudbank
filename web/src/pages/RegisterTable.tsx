@@ -714,7 +714,8 @@ export function RegisterTable({
   // anything else, "where they would sit" and "reconciled up to here" mean
   // nothing. A line is drawn beside its row rather than as an item of its own,
   // which keeps every index in this table the index of a transaction.
-  // Paged, there are none yet (#848): see hiddenReconciled in TransactionsPage.
+  // Paged, the server works them out with each page, by the same rule (#848),
+  // and `before` is the row's place in the ledger.
   const marks = useMemo(() => {
     const newestFirst = !sort || (sort.id === "date" && sort.desc);
     if (isPaged || !newestFirst || !ledgerRows || !hiddenReconciled?.length) return [];
@@ -725,15 +726,19 @@ export function RegisterTable({
       hiddenReconciled,
     );
   }, [isPaged, sort, ledgerRows, hiddenReconciled, tableRows]);
-  const markAbove = useMemo(() => new Map(marks.map((m) => [m.before, m])), [marks]);
-  const markAfter = markAbove.get(tableRows.length) ?? null;
+  const pagedMarks = paged?.marks;
+  const markAbove = useMemo(
+    () => pagedMarks ?? new Map(marks.map((m) => [m.before, m])),
+    [pagedMarks, marks],
+  );
+  const markAfter = markAbove.get(count) ?? null;
 
   const rowHeight = useCallback(
     (index: number) =>
       baseRowHeight(index) +
       (markAbove.has(index) ? DIVIDER_HEIGHT : 0) +
-      (markAfter && index === tableRows.length - 1 ? DIVIDER_HEIGHT : 0),
-    [baseRowHeight, markAbove, markAfter, tableRows.length],
+      (markAfter && index === count - 1 ? DIVIDER_HEIGHT : 0),
+    [baseRowHeight, markAbove, markAfter, count],
   );
   const placeholderHeight = useCallback(() => ROW_HEIGHT, []);
 
@@ -755,10 +760,12 @@ export function RegisterTable({
   // that appear or move over the same rows would overlap them. Keyed on where
   // the lines are, not on rowHeight: that is rebuilt with the rows, and
   // measuring re-renders, so it would measure forever.
-  const marksAt = marks.map((m) => m.before).join(",");
+  // Paged, the rows drawn take their heights as they are drawn (see below):
+  // measuring would put every row back to a placeholder's height.
+  const marksAt = isPaged ? "" : marks.map((m) => m.before).join(",");
   useEffect(() => {
-    virtualizer.measure();
-  }, [virtualizer, marksAt]);
+    if (!isPaged) virtualizer.measure();
+  }, [virtualizer, marksAt, isPaged]);
 
   // Another account, filter or sort is another ledger: it starts at its top,
   // with heights of its own and no cursor carried over from the last one.
@@ -1323,7 +1330,7 @@ export function RegisterTable({
                   const onCursor = r.id === cursorId;
                   const landed = onCursor && r.id === landOnId;
                   const above = markAbove.get(vi.index);
-                  const after = markAfter && vi.index === tableRows.length - 1 ? markAfter : null;
+                  const after = markAfter && vi.index === count - 1 ? markAfter : null;
                   // A line above the row pushes it down; one after it sits below.
                   const rowTop = vi.start + (above ? DIVIDER_HEIGHT : 0);
                   const tint = selected.has(r.id)

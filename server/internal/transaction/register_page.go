@@ -69,6 +69,26 @@ type RegisterPage struct {
 	// HiddenNewer is how many rows newer than the newest one kept the filters
 	// hide (the register's notice); zero when none are kept.
 	HiddenNewer int64 `json:"hiddenNewer"`
+	// ReconciledMarks are the lines standing for runs of hidden reconciled
+	// rows (#480, #848) that belong to this window: the one above each of its
+	// rows, and, on the window holding the last row, the one after it.
+	ReconciledMarks []ReconciledMark `json:"reconciledMarks"`
+}
+
+// ReconciledMark is a line standing for a run of reconciled rows the status
+// filter hides, between two rows the filters keep (registerFilterModel.ts
+// reconciledMarks).
+type ReconciledMark struct {
+	// Before is the index of the kept row the line sits above, or Total for a
+	// line after the last one.
+	Before int64 `json:"before"`
+	Count  int64 `json:"count"`
+	// From and To are the run's oldest and newest dates.
+	From string `json:"from"`
+	To   string `json:"to"`
+	// ClosesLedger: every older row of the account is reconciled; only ever
+	// on the line after the last row.
+	ClosesLedger bool `json:"closesLedger"`
 }
 
 // registerSort is what a sortable column compares.
@@ -128,7 +148,7 @@ func (s *Service) RegisterPage(ctx context.Context, accountID int64, q RegisterQ
 	if today == "" {
 		today = time.Now().UTC().Format(dateLayout)
 	}
-	out := RegisterPage{Rows: []RegisterRow{}, Offset: q.Offset}
+	out := RegisterPage{Rows: []RegisterRow{}, Offset: q.Offset, ReconciledMarks: []ReconciledMark{}}
 	if out.Summary, err = registerSummary(ctx, tx, accountID, acc.InitialBalance, today); err != nil {
 		return RegisterPage{}, err
 	}
@@ -170,6 +190,95 @@ func (s *Service) RegisterPage(ctx context.Context, accountID int64, q RegisterQ
 		r := byID[id]
 		r.RunningBalance = acc.InitialBalance + delta[id]
 		out.Rows = append(out.Rows, r)
+	}
+	if out.ReconciledMarks, err = reconciledMarks(ctx, tx, accountID, q, today, src, args, out.Rows, out.Total); err != nil {
+		return RegisterPage{}, err
+	}
+	return out, nil
+}
+
+// reconciledMarks is the lines of a window (rows, at q.Offset of total kept
+// rows) standing for the reconciled rows the status filter hides (#480), as
+// the browser draws them: only when the status filter hides reconciled rows
+// ("not reconciled", "cleared", "no status") and the register runs newest
+// first. Hidden reconciled rows that pass every other filter and sit between
+// the same two kept rows make one line, above the older of the two; those
+// older than the last kept row make one line after it, which closes the
+// ledger when every older row of the account is reconciled.
+//
+// The window owns the line above each of its rows and, when it holds the last
+// row, the line after it, so a run across a page edge is counted whole: the
+// rows read are those after the kept row before the window (a page's first
+// line runs back to it) and down to the window's last row, or to the start
+// of the account for the last window.
+func reconciledMarks(ctx context.Context, rd reader, accountID int64, q RegisterQuery, today, src string, args []any, rows []RegisterRow, total int64) ([]ReconciledMark, error) {
+	out := []ReconciledMark{}
+	newestFirst := q.Sort == "" || (q.Sort == "date" && q.Desc)
+	hides := (q.Status != nil && *q.Status != StatusReconciled) || q.NoFlags
+	if !newestFirst || !hides || len(rows) == 0 {
+		return out, nil
+	}
+	// The kept row before the window: the oldest kept row newer than its first.
+	first, last := rows[0], rows[len(rows)-1]
+	var bound string
+	var bargs []any
+	if q.Offset > 0 {
+		var date string
+		var id int64
+		err := rd.QueryRowContext(ctx, "SELECT b.date, b.id "+src+" AND (b.date, b.id) > (?, ?) ORDER BY b.date, b.id LIMIT 1",
+			append(slices.Clone(args), first.Date, first.ID)...).Scan(&date, &id)
+		if err != nil {
+			return nil, err
+		}
+		bound += " AND (b.date, b.id) < (?, ?)"
+		bargs = append(bargs, date, id)
+	}
+	end := int64(q.Offset+len(rows)) >= total
+	if !end {
+		bound += " AND (b.date, b.id) >= (?, ?)"
+		bargs = append(bargs, last.Date, last.ID)
+	}
+	// The hidden reconciled rows: every filter but the status ones, reconciled.
+	hq := q
+	hq.Status, hq.NoFlags = nil, false
+	hsrc, hargs := registerSource(accountID, hq, today)
+	// Kept and hidden rows together, newest first; each hidden row's gap is
+	// how many kept rows of the window are newer, so its line sits above the
+	// kept row at Offset + gap.
+	query := `SELECT gap, COUNT(*), MIN(date), MAX(date) FROM (
+  SELECT date, hid, SUM(1 - hid) OVER (ORDER BY date DESC, id DESC ROWS UNBOUNDED PRECEDING) AS gap FROM (
+    SELECT b.date, b.id, 0 AS hid ` + src + bound + `
+    UNION ALL
+    SELECT b.date, b.id, 1 ` + hsrc + ` AND b.status = ?` + bound + `
+  )
+) WHERE hid = 1 GROUP BY gap ORDER BY gap`
+	qargs := slices.Concat(args, bargs, hargs, []any{StatusReconciled}, bargs)
+	r, err := rd.QueryContext(ctx, query, qargs...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	for r.Next() {
+		var m ReconciledMark
+		var gap int64
+		if err := r.Scan(&gap, &m.Count, &m.From, &m.To); err != nil {
+			return nil, err
+		}
+		m.Before = int64(q.Offset) + gap
+		out = append(out, m)
+	}
+	if err := r.Err(); err != nil {
+		return nil, err
+	}
+	if n := len(out); n > 0 && out[n-1].Before == total {
+		var open int
+		if err := rd.QueryRowContext(ctx,
+			"SELECT EXISTS (SELECT 1 FROM transactions WHERE account_id = ? AND status <> ? AND (date, id) < (?, ?))",
+			accountID, StatusReconciled, last.Date, last.ID,
+		).Scan(&open); err != nil {
+			return nil, err
+		}
+		out[n-1].ClosesLedger = open == 0
 	}
 	return out, nil
 }

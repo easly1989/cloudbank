@@ -6114,6 +6114,31 @@ export interface components {
              */
             reconciled?: number;
         };
+        /** @description A line standing for a run of hidden reconciled rows between two rows the filters keep (#480). */
+        ReconciledMark: {
+            /**
+             * Format: int64
+             * @description index of the kept row the line sits above, or total for a line after the last one
+             */
+            before: number;
+            /**
+             * Format: int64
+             * @description reconciled rows in the run
+             */
+            count: number;
+            /**
+             * Format: date
+             * @description the run's oldest date
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description the run's newest date
+             */
+            to: string;
+            /** @description every older row of the account is reconciled; only on the line after the last row */
+            closesLedger: boolean;
+        };
         Template: {
             /** Format: int64 */
             id: number;
@@ -12738,6 +12763,8 @@ export interface operations {
                          * @description with limit: rows newer than the newest one kept that the filters hide
                          */
                         hiddenNewer?: number;
+                        /** @description With limit: the lines standing for runs of reconciled rows the status filter hides (#480, #848), only when `status` is not reconciled or `noFlags` is set and the register runs newest first (no `sort`, or `sort=date&desc=true`). The window holds the line above each of its rows and, when it holds the last row, the line after it. */
+                        reconciledMarks?: components["schemas"]["ReconciledMark"][];
                     };
                 };
             };
