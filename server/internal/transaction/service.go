@@ -452,6 +452,9 @@ type RegisterSummary struct {
 	Bank   int64 `json:"bank"`   // initial + reconciled amounts dated on or before today
 	Today  int64 `json:"today"`  // initial + amounts dated on or before today
 	Future int64 `json:"future"` // initial + all amounts
+	// Reconciled is initial + every reconciled amount, whatever its date: the
+	// reconcile's cleared balance before the rows ticked (#846).
+	Reconciled int64 `json:"reconciled"`
 }
 
 // Register returns the full account ledger in chronological order (date, then
@@ -469,7 +472,7 @@ func (s *Service) Register(ctx context.Context, accountID int64) ([]RegisterRow,
 	}
 	today := time.Now().UTC().Format(dateLayout)
 	out := make([]RegisterRow, 0, len(rows))
-	sum := RegisterSummary{Bank: acc.InitialBalance, Today: acc.InitialBalance, Future: acc.InitialBalance}
+	sum := RegisterSummary{Bank: acc.InitialBalance, Today: acc.InitialBalance, Future: acc.InitialBalance, Reconciled: acc.InitialBalance}
 	for _, r := range rows {
 		row := RegisterRow{
 			Transaction: Transaction{
@@ -499,6 +502,9 @@ func (s *Service) Register(ctx context.Context, accountID int64) ([]RegisterRow,
 		// not-yet-reconciled rows count toward Today/Future, not Bank.
 		if r.Status == StatusReconciled && r.Date <= today {
 			sum.Bank += r.Amount
+		}
+		if r.Status == StatusReconciled {
+			sum.Reconciled += r.Amount
 		}
 		out = append(out, row)
 	}

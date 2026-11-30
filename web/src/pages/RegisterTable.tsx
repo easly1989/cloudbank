@@ -93,7 +93,7 @@ import {
   ROW_TYPE,
 } from "./registerTheme";
 import { RegisterSidePanel } from "./RegisterSidePanel";
-import type { PagedLedger } from "./registerPaging";
+import { shiftRange, type PagedLedger, type ShiftRange } from "./registerPaging";
 import type { PanelId, RegisterPanels } from "./registerPanels";
 import {
   isSortable,
@@ -405,7 +405,15 @@ export function RegisterTable({
     (id?: number | null) => accounts.find((a) => a.id === id)?.name,
     [accounts],
   );
-  const allSelected = display.length > 0 && display.every((r) => selected.has(r.id));
+  // Paged (#846), the loaded rows are not the ledger: every row is picked when
+  // every loaded one is and, unless all are loaded, the header box picked this
+  // very ledger and the selection still holds as many rows as it has.
+  const [allFor, setAllFor] = useState<string | null>(null);
+  const allSelected = paged
+    ? paged.total > 0 &&
+      display.every((r) => selected.has(r.id)) &&
+      (paged.index.length >= paged.total || (allFor === paged.key && selected.size >= paged.total))
+    : display.length > 0 && display.every((r) => selected.has(r.id));
 
   // The note has its own column when shown, so the payee stops repeating it.
   const noteShown = !!columnVisibility.note;
@@ -815,6 +823,38 @@ export function RegisterTable({
     </Box>
   );
 
+  // Paged (#846), a Shift range from `anchor` (or else `fallback`) to the row
+  // clicked: from the loaded rows when they hold every row between the two,
+  // otherwise from the server's list of every row. `missing` runs when neither
+  // is in the ledger any more.
+  const pagedRange = (
+    clicked: number,
+    anchor: number | null,
+    fallback: number | null,
+    missing: () => void,
+  ) => {
+    if (!paged) return;
+    // The click has moved the anchor among the loaded rows; it is the range's
+    // to say where it is.
+    selectAnchorRef.current = anchor;
+    const apply = (range: ShiftRange | null) => {
+      if (!range) return missing();
+      selectAnchorRef.current = range.anchor;
+      onToggleAll(range.ids, true);
+    };
+    const loaded = shiftRange(
+      tableRows.map((x) => x.original.id),
+      paged.index,
+      clicked,
+      anchor,
+      fallback,
+    );
+    if (loaded !== undefined) return apply(loaded);
+    void paged.everyRow().then((ids) => {
+      if (ids) apply(shiftRange(ids, null, clicked, anchor, fallback) ?? null);
+    });
+  };
+
   // The cursor's row in `display`, and where it is in the ledger.
   const cursorRow = useMemo(() => display.findIndex((r) => r.id === cursorId), [display, cursorId]);
   const cursorIndex = paged ? (cursorRow >= 0 ? paged.index[cursorRow] : cursorAt) : cursorRow;
@@ -1136,13 +1176,27 @@ export function RegisterTable({
                   size="xs"
                   aria-label={t("register.selectAll")}
                   checked={allSelected}
-                  indeterminate={!allSelected && display.some((r) => selected.has(r.id))}
-                  onChange={(e) =>
-                    onToggleAll(
-                      display.map((r) => r.id),
-                      e.currentTarget.checked,
-                    )
+                  indeterminate={
+                    !allSelected &&
+                    (paged ? selected.size > 0 : display.some((r) => selected.has(r.id)))
                   }
+                  onChange={(e) => {
+                    const on = e.currentTarget.checked;
+                    // Paged, every row of the ledger, from the server unless all
+                    // are loaded.
+                    if (paged && paged.index.length < paged.total) {
+                      const key = paged.key;
+                      void paged.everyRow().then((ids) => {
+                        if (!ids) return;
+                        onToggleAll(ids, on);
+                        setAllFor(on ? key : null);
+                      });
+                    } else
+                      onToggleAll(
+                        display.map((r) => r.id),
+                        on,
+                      );
+                  }}
                 />
               </Box>
               {table.getHeaderGroups()[0].headers.map((h) => (
@@ -1273,6 +1327,7 @@ export function RegisterTable({
                         }
                         onMouseDown={rowMouseDown}
                         onClick={(e) => {
+                          const anchor = selectAnchorRef.current;
                           const sel = rowClick(
                             e,
                             tableRows.map((x) => x.original.id),
@@ -1282,6 +1337,11 @@ export function RegisterTable({
                           );
                           if (!sel) putCursor(r.id, vi.index);
                           else if (sel.mode === "toggle") onToggleSelect(r.id);
+                          else if (paged)
+                            pagedRange(r.id, anchor, cursorId, () => {
+                              selectAnchorRef.current = r.id;
+                              onToggleAll([r.id], true);
+                            });
                           else
                             onToggleAll(
                               tableRows.slice(sel.from, sel.to + 1).map((rr) => rr.original.id),
@@ -1355,6 +1415,15 @@ export function RegisterTable({
                               e.stopPropagation();
                               // Shift+click selects the contiguous range from the anchor
                               // row to this one (preventDefault stops the plain toggle).
+                              // Paged, the anchor may be on a page not loaded.
+                              if (paged && e.shiftKey && selectAnchorRef.current != null) {
+                                e.preventDefault();
+                                pagedRange(r.id, selectAnchorRef.current, null, () => {
+                                  selectAnchorRef.current = r.id;
+                                  onToggleSelect(r.id);
+                                });
+                                return;
+                              }
                               const anchorAt =
                                 selectAnchorRef.current == null
                                   ? -1

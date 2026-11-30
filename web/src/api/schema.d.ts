@@ -2953,6 +2953,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/transactions/register/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Every row the register's filters keep, with what a selection needs of each
+         * @description The rows a window of the register would page through with the same filters and sort, all of them and in that order, as columns: id, amount and status, plus the transfer of each transfer leg and the split rows (#846). Select-all and a Shift range past the loaded pages ask for it. Takes the register's filter and sort parameters; `limit` and `offset` are ignored.
+         */
+        get: operations["getAccountRegisterSelection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/transactions/search": {
         parameters: {
             query?: never;
@@ -6064,6 +6086,11 @@ export interface components {
              * @description initial + all amounts
              */
             future: number;
+            /**
+             * Format: int64
+             * @description the register only: initial + every reconciled amount, whatever its date (#846)
+             */
+            reconciled?: number;
         };
         Template: {
             /** Format: int64 */
@@ -12689,6 +12716,62 @@ export interface operations {
                          * @description with limit: rows newer than the newest one kept that the filters hide
                          */
                         hiddenNewer?: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAccountRegisterSelection: {
+        parameters: {
+            query: {
+                accountId: number;
+                sort?: "date" | "payee" | "category" | "note" | "status" | "amount" | "runningBalance";
+                desc?: boolean;
+                /** @description the reader's civil date, for hideFuture; absent: today in UTC */
+                today?: string;
+                from?: string;
+                to?: string;
+                status?: number;
+                payeeId?: number;
+                /** @description the category and its subcategories */
+                categoryId?: number;
+                /** @description rows carrying any of these tags */
+                tag?: string[];
+                amountMin?: number;
+                amountMax?: number;
+                q?: string;
+                hideFuture?: boolean;
+                transfers?: "only" | "none";
+                noFlags?: boolean;
+                uncategorised?: boolean;
+            };
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows, in the register's order; the arrays are parallel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ids: number[];
+                        /** @description minor units of the account's currency */
+                        amounts: number[];
+                        statuses: number[];
+                        /** @description the transfer id of each row that is a transfer leg, by row id */
+                        transfers: {
+                            [key: string]: number;
+                        };
+                        /** @description the rows that are split */
+                        splits: number[];
                     };
                 };
             };

@@ -152,20 +152,7 @@ func (s *Service) RegisterPage(ctx context.Context, accountID int64, q RegisterQ
 		return out, nil
 	}
 
-	var ids []int64
-	delta := map[int64]int64{}
-	sort := RegisterSorts[q.Sort]
-	switch {
-	case q.Sort == "runningBalance":
-		src, args := registerSourceWindowed(accountID, q, today)
-		err = eachRow(ctx, tx, registerBalances+"SELECT b.id, b.running_delta "+src+" ORDER BY "+registerOrder(q)+" LIMIT ? OFFSET ?",
-			append(args, q.Limit, q.Offset), func(id, d int64) { ids = append(ids, id); delta[id] = d })
-	case sort.name != "":
-		ids, err = namedWindow(ctx, tx, acc.WalletID, src, args, q)
-	default:
-		err = eachRow(ctx, tx, "SELECT b.id, 0 "+src+" ORDER BY "+registerOrder(q)+" LIMIT ? OFFSET ?",
-			append(args, q.Limit, q.Offset), func(id, _ int64) { ids = append(ids, id) })
-	}
+	ids, delta, err := registerWindow(ctx, tx, acc.WalletID, accountID, q, today, src, args)
 	if err != nil {
 		return RegisterPage{}, err
 	}
@@ -183,6 +170,115 @@ func (s *Service) RegisterPage(ctx context.Context, accountID int64, q RegisterQ
 		r := byID[id]
 		r.RunningBalance = acc.InitialBalance + delta[id]
 		out.Rows = append(out.Rows, r)
+	}
+	return out, nil
+}
+
+// registerWindow is the ids of q's window in the register's order, src and
+// args being registerSource's, and, sorted by the balance, each one's running
+// sum (only that sort works it out for every row).
+func registerWindow(ctx context.Context, tx *sql.Tx, walletID, accountID int64, q RegisterQuery, today, src string, args []any) ([]int64, map[int64]int64, error) {
+	var ids []int64
+	delta := map[int64]int64{}
+	var err error
+	switch {
+	case q.Sort == "runningBalance":
+		src, args := registerSourceWindowed(accountID, q, today)
+		err = eachRow(ctx, tx, registerBalances+"SELECT b.id, b.running_delta "+src+" ORDER BY "+registerOrder(q)+" LIMIT ? OFFSET ?",
+			append(args, q.Limit, q.Offset), func(id, d int64) { ids = append(ids, id); delta[id] = d })
+	case RegisterSorts[q.Sort].name != "":
+		ids, err = namedWindow(ctx, tx, walletID, src, args, q)
+	default:
+		err = eachRow(ctx, tx, "SELECT b.id, 0 "+src+" ORDER BY "+registerOrder(q)+" LIMIT ? OFFSET ?",
+			append(args, q.Limit, q.Offset), func(id, _ int64) { ids = append(ids, id) })
+	}
+	return ids, delta, err
+}
+
+// RegisterSelection is every row the register's filters keep, in the
+// register's order, with what a selection of them needs (#846): its sum, the
+// reconcile and the merge check. Select-all and a Shift range past the loaded
+// pages ask for it, so a selection holds rows that were never loaded. Columns,
+// not one object per row: about 1.5 MB at 100k rows.
+type RegisterSelection struct {
+	IDs      []int64 `json:"ids"`
+	Amounts  []int64 `json:"amounts"`
+	Statuses []int   `json:"statuses"`
+	// Transfers is the transfer of each row that is a leg of one, by row id.
+	Transfers map[int64]int64 `json:"transfers"`
+	// Splits is the rows that are split.
+	Splits []int64 `json:"splits"`
+}
+
+// RegisterSelection returns every row q keeps (its Offset and Limit aside),
+// in the order RegisterPage pages them, read in one transaction.
+func (s *Service) RegisterSelection(ctx context.Context, accountID int64, q RegisterQuery) (RegisterSelection, error) {
+	out := RegisterSelection{IDs: []int64{}, Amounts: []int64{}, Statuses: []int{}, Transfers: map[int64]int64{}, Splits: []int64{}}
+	tx, err := s.read.BeginTx(ctx, nil)
+	if err != nil {
+		return out, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	acc, err := db.New(tx).GetAccount(ctx, accountID)
+	if err != nil {
+		return out, err
+	}
+	today := q.Today
+	if today == "" {
+		today = time.Now().UTC().Format(dateLayout)
+	}
+	src, args := registerSource(accountID, q, today)
+
+	// What each row needs, read over the same rows: a list of 100k ids would
+	// not fit in one query's parameters.
+	type facts struct {
+		amount   int64
+		status   int
+		split    bool
+		transfer sql.NullInt64
+	}
+	byID := map[int64]facts{}
+	rows, err := tx.QueryContext(ctx, "SELECT b.id, b.amount, b.status, b.is_split, "+
+		"COALESCE((SELECT id FROM transfers WHERE txn_from_id = b.id), (SELECT id FROM transfers WHERE txn_to_id = b.id)) "+src, args...)
+	if err != nil {
+		return out, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			id    int64
+			f     facts
+			split int64
+		)
+		if err := rows.Scan(&id, &f.amount, &f.status, &split, &f.transfer); err != nil {
+			return out, err
+		}
+		f.split = split != 0
+		byID[id] = f
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	if len(byID) == 0 {
+		return out, nil
+	}
+
+	q.Offset, q.Limit = 0, len(byID)
+	ids, _, err := registerWindow(ctx, tx, acc.WalletID, accountID, q, today, src, args)
+	if err != nil {
+		return out, err
+	}
+	for _, id := range ids {
+		f := byID[id]
+		out.IDs = append(out.IDs, id)
+		out.Amounts = append(out.Amounts, f.amount)
+		out.Statuses = append(out.Statuses, f.status)
+		if f.transfer.Valid {
+			out.Transfers[id] = f.transfer.Int64
+		}
+		if f.split {
+			out.Splits = append(out.Splits, id)
+		}
 	}
 	return out, nil
 }
@@ -475,14 +571,16 @@ func registerOrder(q RegisterQuery) string {
 
 // registerSummary is the account's headline balances as of today.
 func registerSummary(ctx context.Context, rd reader, accountID, initial int64, today string) (RegisterSummary, error) {
-	var future, upToToday, bank int64
+	var future, upToToday, bank, reconciled int64
 	err := rd.QueryRowContext(ctx, `
 SELECT COALESCE(SUM(amount), 0),
        COALESCE(SUM(CASE WHEN date <= ? THEN amount END), 0),
-       COALESCE(SUM(CASE WHEN date <= ? AND status = ? THEN amount END), 0)
-FROM transactions WHERE account_id = ?`, today, today, StatusReconciled, accountID,
-	).Scan(&future, &upToToday, &bank)
-	return RegisterSummary{Bank: initial + bank, Today: initial + upToToday, Future: initial + future}, err
+       COALESCE(SUM(CASE WHEN date <= ? AND status = ? THEN amount END), 0),
+       COALESCE(SUM(CASE WHEN status = ? THEN amount END), 0)
+FROM transactions WHERE account_id = ?`, today, today, StatusReconciled, StatusReconciled, accountID,
+	).Scan(&future, &upToToday, &bank, &reconciled)
+	return RegisterSummary{Bank: initial + bank, Today: initial + upToToday, Future: initial + future,
+		Reconciled: initial + reconciled}, err
 }
 
 // registerRows reads the rows of a window, with what the register shows of

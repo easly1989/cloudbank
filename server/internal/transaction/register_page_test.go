@@ -150,9 +150,9 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 		queries = append(queries, RegisterQuery{Sort: sortBy}, RegisterQuery{Sort: sortBy, Desc: true},
 			RegisterQuery{Sort: sortBy, Desc: true, Text: "caf", CategoryID: &food.ID})
 	}
-	balance, date := map[int64]int64{}, map[int64]string{}
+	balance, date, byID := map[int64]int64{}, map[int64]string{}, map[int64]RegisterRow{}
 	for _, r := range all {
-		balance[r.ID], date[r.ID] = r.RunningBalance, r.Date
+		balance[r.ID], date[r.ID], byID[r.ID] = r.RunningBalance, r.Date, r
 	}
 	for i, rq := range queries {
 		want := browserRegister(all, rq, today, childOf)
@@ -198,13 +198,26 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Fatalf("query %d %+v:\n got %v\nwant %v", i, rq, got, want)
 		}
+
+		// The selection is the same rows in the same order, whatever the window.
+		sel, err := s.RegisterSelection(ctx, acc, rq)
+		if err != nil {
+			t.Fatalf("query %d %+v: selection: %v", i, rq, err)
+		}
+		if !slices.Equal(sel.IDs, want) || len(sel.Amounts) != len(want) || len(sel.Statuses) != len(want) {
+			t.Fatalf("query %d %+v: selection\n got %v\nwant %v", i, rq, sel.IDs, want)
+		}
+		for k, id := range sel.IDs {
+			r := byID[id]
+			tr, isTransfer := sel.Transfers[id]
+			if sel.Amounts[k] != r.Amount || sel.Statuses[k] != r.Status || slices.Contains(sel.Splits, id) != r.IsSplit ||
+				isTransfer != (r.TransferID != nil) || (isTransfer && tr != *r.TransferID) {
+				t.Fatalf("query %d: selection row %d = %d %d %d %v, want %+v", i, id, sel.Amounts[k], sel.Statuses[k], tr, isTransfer, r)
+			}
+		}
 	}
 
 	// A row of a page is the register's row, running balance included.
-	byID := map[int64]RegisterRow{}
-	for _, r := range all {
-		byID[r.ID] = r
-	}
 	page, err := s.RegisterPage(ctx, acc, RegisterQuery{Limit: 50, Offset: 10, Today: today})
 	if err != nil {
 		t.Fatal(err)
@@ -277,8 +290,9 @@ func TestRegisterPageNoticeAndSummary(t *testing.T) {
 	if page.Total != 1 || page.HiddenNewer != 2 {
 		t.Errorf("total %d, hidden newer %d; want 1 and 2", page.Total, page.HiddenNewer)
 	}
-	if page.Summary != (RegisterSummary{Bank: 700, Today: 500, Future: 100}) {
-		t.Errorf("summary = %+v, want bank 700, today 500, future 100", page.Summary)
+	// Reconciled counts the reconciled row dated after today, which bank leaves out.
+	if page.Summary != (RegisterSummary{Bank: 700, Today: 500, Future: 100, Reconciled: 300}) {
+		t.Errorf("summary = %+v, want bank 700, today 500, future 100, reconciled 300", page.Summary)
 	}
 	page, err = s.RegisterPage(ctx, acc, RegisterQuery{Limit: 10, Offset: 10, Text: "nothing"})
 	if err != nil {

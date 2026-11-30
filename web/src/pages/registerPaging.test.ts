@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { RegisterRow, RegisterWindow } from "../api/client";
 import { emptyFilters } from "./registerFilterModel";
-import { filterParams, loadedRows, pagesFor, sortParams } from "./registerPaging";
+import {
+  filterParams,
+  loadedRows,
+  pagedCleared,
+  pagesFor,
+  selectionRows,
+  shiftRange,
+  sortParams,
+} from "./registerPaging";
 
 const row = (id: number) => ({ id }) as RegisterRow;
 const page = (offset: number, ids: number[]) =>
@@ -121,5 +129,94 @@ describe("loadedRows", () => {
     const { rows, index } = loadedRows([page(0, [9, 10, 11]), page(3, [11, 12])], [20, 10]);
     expect(rows.map((r) => r.id)).toEqual([9, 10, 11, 12]);
     expect(index).toEqual([0, 1, 2, 4]);
+  });
+});
+
+describe("shiftRange", () => {
+  // Loaded: rows 10 to 14 at ledger 0 to 4, then 20 and 21 at 200 and 201.
+  const ids = [10, 11, 12, 13, 14, 20, 21];
+  const index = [0, 1, 2, 3, 4, 200, 201];
+
+  it("takes the loaded rows when they hold every row between the two", () => {
+    expect(shiftRange(ids, index, 13, 11, null)).toEqual({ ids: [11, 12, 13], anchor: 11 });
+    expect(shiftRange(ids, index, 10, 12, null)).toEqual({ ids: [10, 11, 12], anchor: 12 });
+    // No anchor: the cursor, then the row clicked alone.
+    expect(shiftRange(ids, index, 12, null, 14)).toEqual({ ids: [12, 13, 14], anchor: 14 });
+    expect(shiftRange(ids, index, 12, null, null)).toEqual({ ids: [12], anchor: 12 });
+  });
+
+  it("asks the server when a row between is not loaded, or the anchor is not", () => {
+    expect(shiftRange(ids, index, 20, 12, null)).toBeUndefined();
+    expect(shiftRange(ids, index, 12, 99, 14)).toBeUndefined();
+    expect(shiftRange(ids, index, 12, null, 99)).toBeUndefined();
+  });
+
+  it("over every row, falls back from a gone anchor to the cursor, else says so", () => {
+    const every = [10, 11, 12, 13, 14, 15, 16];
+    expect(shiftRange(every, null, 15, 11, null)).toEqual({
+      ids: [11, 12, 13, 14, 15],
+      anchor: 11,
+    });
+    expect(shiftRange(every, null, 12, 99, 14)).toEqual({ ids: [12, 13, 14], anchor: 14 });
+    expect(shiftRange(every, null, 12, 99, null)).toBeNull();
+    expect(shiftRange(every, null, 99, 11, null)).toBeNull();
+  });
+});
+
+describe("selectionRows", () => {
+  it("turns the server's columns into rows, in the ledger's order", () => {
+    const rows = selectionRows(
+      {
+        ids: [3, 1, 2],
+        amounts: [-500, 1200, -1],
+        statuses: [2, 0, 1],
+        transfers: { 1: 7 },
+        splits: [2],
+      },
+      4,
+    );
+    expect([...rows.keys()]).toEqual([3, 1, 2]);
+    expect(rows.get(3)).toEqual({
+      accountId: 4,
+      amount: -500,
+      status: 2,
+      transferId: null,
+      isSplit: false,
+    });
+    expect(rows.get(1)).toEqual({
+      accountId: 4,
+      amount: 1200,
+      status: 0,
+      transferId: 7,
+      isSplit: false,
+    });
+    expect(rows.get(2)).toEqual({
+      accountId: 4,
+      amount: -1,
+      status: 1,
+      transferId: null,
+      isSplit: true,
+    });
+  });
+});
+
+describe("pagedCleared", () => {
+  it("comes to the unpaged cleared balance", () => {
+    const initial = 1000;
+    const ledger = [
+      { id: 1, amount: -200, status: 2 }, // reconciled, not picked
+      { id: 2, amount: 50, status: 2 }, // reconciled and picked
+      { id: 3, amount: -30, status: 1 }, // cleared, picked
+      { id: 4, amount: -7, status: 0 }, // picked
+      { id: 5, amount: 400, status: 0 }, // neither
+    ];
+    const selected = new Set([2, 3, 4]);
+    const unpaged = ledger.reduce(
+      (s, r) => (r.status === 2 || selected.has(r.id) ? s + r.amount : s),
+      initial,
+    );
+    const reconciled = ledger.reduce((s, r) => (r.status === 2 ? s + r.amount : s), initial);
+    const picked = ledger.filter((r) => selected.has(r.id));
+    expect(pagedCleared(picked, reconciled)).toBe(unpaged);
   });
 });
