@@ -193,6 +193,8 @@ export interface RegisterSummary {
   bank: number;
   today: number;
   future: number;
+  /** Initial + every reconciled amount, whatever its date: reconcile's cleared balance (#846). */
+  reconciled?: number;
 }
 
 export interface RegisterPage {
@@ -228,6 +230,27 @@ export const getRegisterWindow = (
   p.set("limit", String(limit));
   p.set("offset", String(offset));
   return api.get<RegisterWindow>(`/api/v1/wallets/${walletId}/transactions/register?${p}`);
+};
+
+/**
+ * Every row the register's filters keep, in its order, with what a selection
+ * needs of each (#846): parallel columns, plus the transfer of each transfer
+ * leg by row id and the split rows. `query` is as for getRegisterWindow.
+ */
+export interface RegisterSelection {
+  ids: number[];
+  amounts: number[];
+  statuses: number[];
+  transfers: Record<string, number>;
+  splits: number[];
+}
+
+export const getRegisterSelection = (walletId: number, accountId: number, query = "") => {
+  const p = new URLSearchParams(query);
+  p.set("accountId", String(accountId));
+  return api.get<RegisterSelection>(
+    `/api/v1/wallets/${walletId}/transactions/register/selection?${p}`,
+  );
 };
 
 // --- Wallet-wide register search ---

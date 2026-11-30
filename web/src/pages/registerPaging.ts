@@ -5,9 +5,15 @@
 // A row whose page has not arrived yet is a placeholder.
 import { useDebouncedValue } from "@mantine/hooks";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getRegisterWindow, type RegisterRow, type RegisterWindow } from "../api/client";
+import {
+  getRegisterSelection,
+  getRegisterWindow,
+  type RegisterRow,
+  type RegisterSelection,
+  type RegisterWindow,
+} from "../api/client";
 import { toCivilDate } from "../civilDate";
 import { dateBounds, isSortable, type Filters, type RegisterSort } from "./registerFilterModel";
 
@@ -132,6 +138,86 @@ export interface PagedLedger extends Omit<LoadedRows, "rows"> {
   key: string;
   /** The rows on screen, so the pages under them are asked for. */
   onRange: (start: number, end: number) => void;
+  /**
+   * The id of every row of the ledger, in its order, from the server (#846):
+   * for select-all and a Shift range past the loaded rows. Null when the
+   * answer failed or is for a ledger that has changed since.
+   */
+  everyRow: () => Promise<number[] | null>;
+}
+
+/**
+ * What the selection needs of a row (#846): its sum, the reconcile and the
+ * merge check. A loaded row is one; a row the selection holds but that is not
+ * loaded keeps what was read of it.
+ */
+export type Picked = Pick<
+  RegisterRow,
+  "accountId" | "amount" | "status" | "transferId" | "isSplit"
+>;
+
+/** The server's selection as rows, by id, in the ledger's order. */
+export function selectionRows(s: RegisterSelection, accountId: number): Map<number, Picked> {
+  const splits = new Set(s.splits);
+  return new Map(
+    s.ids.map((id, i) => [
+      id,
+      {
+        accountId,
+        amount: s.amounts[i],
+        status: s.statuses[i],
+        transferId: s.transfers[id] ?? null,
+        isSplit: splits.has(id),
+      },
+    ]),
+  );
+}
+
+/**
+ * The reconcile's cleared balance when the rows are a few pages (#846): the
+ * server's `reconciled` (initial + every reconciled amount) plus the picked
+ * rows not reconciled yet. Unpaged, it is initial + every row reconciled or
+ * picked, which comes to the same.
+ */
+export const pagedCleared = (picked: Pick<Picked, "amount" | "status">[], reconciled: number) =>
+  picked.reduce((s, r) => (r.status === 2 ? s : s + r.amount), reconciled);
+
+/** A Shift range: its rows, and the row it starts from, the anchor from then on. */
+export interface ShiftRange {
+  ids: number[];
+  anchor: number;
+}
+
+/**
+ * The rows a Shift range covers, from the anchor (or else `fallback`, the
+ * cursor) to the row clicked, in `ids`, the ledger's order. Given `index`,
+ * `ids` are the loaded rows and `index` their places in the ledger: undefined
+ * when they cannot say, because the row it starts from is not loaded or a row
+ * between the two is not, and the server's list of every row has to. Without
+ * it, `ids` are every row, and null means neither the anchor nor the fallback
+ * is among them.
+ */
+export function shiftRange(
+  ids: number[],
+  index: number[] | null,
+  clicked: number,
+  anchor: number | null,
+  fallback: number | null,
+): ShiftRange | null | undefined {
+  const to = ids.indexOf(clicked);
+  if (to < 0) return index ? undefined : null;
+  let from = to;
+  const starts = [anchor, fallback].filter((id): id is number => id != null);
+  if (starts.length > 0) {
+    // Loaded, a start that is not there may only be on a page not loaded.
+    from = index
+      ? ids.indexOf(starts[0])
+      : (starts.map((id) => ids.indexOf(id)).find((i) => i >= 0) ?? -1);
+    if (from < 0) return index ? undefined : null;
+  }
+  const [lo, hi] = from < to ? [from, to] : [to, from];
+  if (index && index[hi] - index[lo] !== hi - lo) return undefined;
+  return { ids: ids.slice(lo, hi + 1), anchor: ids[from] };
 }
 
 // Module-level, so useQueries only combines again when an answer changes. The
@@ -226,6 +312,17 @@ export function useRegisterPages({
   });
   if (loaded.head && last?.page !== loaded.head) setLast({ accountId, page: loaded.head });
   const shown = loaded.head ?? kept;
+
+  // Every row of the ledger, asked for only when wanted (#846), with the very
+  // request the pages make; an answer for a ledger that has changed is dropped.
+  const live = useRef(key);
+  useEffect(() => {
+    live.current = key;
+  }, [key]);
+  const everyRow = useCallback(async () => {
+    const s = await getRegisterSelection(walletId, Number(accountId), query);
+    return live.current === key ? s : null;
+  }, [walletId, accountId, query, key]);
   return {
     ...loaded,
     total: shown?.total ?? 0,
@@ -234,5 +331,6 @@ export function useRegisterPages({
     hiddenNewer: loaded.head?.hiddenNewer ?? 0,
     answered: loaded.head != null,
     key,
+    everyRow,
   };
 }

@@ -3097,6 +3097,51 @@ paths:
                 required: [rows, summary]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/wallets/{walletId}/transactions/register/selection:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getAccountRegisterSelection
+      summary: Every row the register's filters keep, with what a selection needs of each
+      description: >-
+        The rows a window of the register would page through with the same filters and sort, all of
+        them and in that order, as columns: id, amount and status, plus the transfer of each transfer
+        leg and the split rows (#846). Select-all and a Shift range past the loaded pages ask for it.
+        Takes the register's filter and sort parameters; `limit` and `offset` are ignored.
+      parameters:
+        - { name: accountId, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [date, payee, category, note, status, amount, runningBalance] } }
+        - { name: desc, in: query, required: false, schema: { type: boolean } }
+        - { name: today, in: query, required: false, schema: { type: string, format: date }, description: "the reader's civil date, for hideFuture; absent: today in UTC" }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: status, in: query, required: false, schema: { type: integer } }
+        - { name: payeeId, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: categoryId, in: query, required: false, schema: { type: integer, format: int64 }, description: "the category and its subcategories" }
+        - { name: tag, in: query, required: false, schema: { type: array, items: { type: string } }, style: form, explode: true, description: "rows carrying any of these tags" }
+        - { name: amountMin, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: amountMax, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: hideFuture, in: query, required: false, schema: { type: boolean } }
+        - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
+        - { name: noFlags, in: query, required: false, schema: { type: boolean } }
+        - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: The rows, in the register's order; the arrays are parallel.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ids: { type: array, items: { type: integer, format: int64 } }
+                  amounts: { type: array, items: { type: integer, format: int64 }, description: "minor units of the account's currency" }
+                  statuses: { type: array, items: { type: integer } }
+                  transfers: { type: object, additionalProperties: { type: integer, format: int64 }, description: "the transfer id of each row that is a transfer leg, by row id" }
+                  splits: { type: array, items: { type: integer, format: int64 }, description: "the rows that are split" }
+                required: [ids, amounts, statuses, transfers, splits]
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/transactions/search:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -5666,6 +5711,7 @@ components:
         bank: { type: integer, format: int64, description: "initial + cleared/reconciled amounts" }
         today: { type: integer, format: int64, description: "initial + amounts dated on or before today" }
         future: { type: integer, format: int64, description: "initial + all amounts" }
+        reconciled: { type: integer, format: int64, description: "the register only: initial + every reconciled amount, whatever its date (#846)" }
       required: [bank, today, future]
     Template:
       type: object

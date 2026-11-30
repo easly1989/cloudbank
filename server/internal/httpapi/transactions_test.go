@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -596,6 +597,64 @@ func TestRegisterPageEndpoint(t *testing.T) {
 	bob := admin.fork()
 	bob.do(http.MethodPost, "/api/v1/auth/login", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
 	if r := bob.do(http.MethodGet, reg+"&limit=2", nil, false); r.StatusCode != http.StatusNotFound {
+		t.Fatalf("bob = %d, want 404", r.StatusCode)
+	}
+}
+
+// The register's selection (#846) is every row its filters keep, in its order,
+// with their amounts and states; it checks what it is asked and answers only
+// the wallet's members, about the wallet's own accounts.
+func TestRegisterSelectionEndpoint(t *testing.T) {
+	admin := newTestAPI(t)
+	wid, acc := makeAccount(t, admin)
+	base := "/api/v1/wallets/" + strconv.FormatInt(wid, 10)
+	for i := 1; i <= 5; i++ {
+		admin.do(http.MethodPost, base+"/transactions", map[string]any{
+			"accountId": acc, "date": "2026-11-0" + strconv.Itoa(i), "amount": -100 * i, "status": i % 3, "memo": "Caffè " + strconv.Itoa(i),
+		}, true).Body.Close()
+	}
+	sel := base + "/transactions/register/selection?accountId=" + strconv.FormatInt(acc, 10)
+
+	var got struct {
+		IDs       []int64          `json:"ids"`
+		Amounts   []int64          `json:"amounts"`
+		Statuses  []int            `json:"statuses"`
+		Transfers map[string]int64 `json:"transfers"`
+		Splits    []int64          `json:"splits"`
+	}
+	// The window's filters and sort, but every row: 11-02 to 11-04 by amount,
+	// smallest first, whatever limit is sent.
+	r := admin.do(http.MethodGet, sel+"&from=2026-11-02&to=2026-11-04&sort=amount&limit=1", nil, false)
+	if r.StatusCode != http.StatusOK {
+		t.Fatalf("selection = %d", r.StatusCode)
+	}
+	if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	r.Body.Close()
+	if len(got.IDs) != 3 || !slices.Equal(got.Amounts, []int64{-400, -300, -200}) ||
+		!slices.Equal(got.Statuses, []int{1, 0, 2}) || got.Transfers == nil || got.Splits == nil {
+		t.Fatalf("selection = %+v", got)
+	}
+
+	for _, q := range []string{"&sort=memo", "&transfers=some", "&from=2026-13-01", "&status=x", "&payeeId=x",
+		"&hideFuture=yes", "&q=" + strings.Repeat("%C3%A8", 201)} {
+		if r := admin.do(http.MethodGet, sel+q, nil, false); r.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", q, r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+	}
+
+	// Another wallet's account is not found from this wallet.
+	_, elsewhere := makeAccount(t, admin)
+	if r := admin.do(http.MethodGet, base+"/transactions/register/selection?accountId="+strconv.FormatInt(elsewhere, 10), nil, false); r.StatusCode != http.StatusNotFound {
+		t.Fatalf("another wallet's account = %d, want 404", r.StatusCode)
+	}
+	admin.do(http.MethodPost, "/api/v1/admin/users", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
+	bob := admin.fork()
+	bob.do(http.MethodPost, "/api/v1/auth/login", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
+	if r := bob.do(http.MethodGet, sel, nil, false); r.StatusCode != http.StatusNotFound {
 		t.Fatalf("bob = %d, want 404", r.StatusCode)
 	}
 }

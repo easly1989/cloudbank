@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
@@ -35,6 +36,7 @@ func (h *transactionHandlers) walletRoutes(r chi.Router) {
 	r.Delete("/transactions/merge", h.undoMerge)
 	r.Post("/transactions/merge-mail", h.mergeMail)
 	r.Get("/transactions/register", h.register)
+	r.Get("/transactions/register/selection", h.registerSelection)
 	r.Get("/transactions/search", h.search)
 	r.Get("/transactions/duplicates", h.duplicates)
 	r.Route("/transactions/{transactionId}", func(r chi.Router) {
@@ -69,20 +71,12 @@ func (h *transactionHandlers) register(w http.ResponseWriter, r *http.Request) {
 func (h *transactionHandlers) registerPage(w http.ResponseWriter, r *http.Request, accountID int64) {
 	q := r.URL.Query()
 	bad := func(msg string) { writeError(w, http.StatusBadRequest, "invalid", msg) }
-	num := func(key string) (*int64, bool) {
-		v := q.Get(key)
-		if v == "" {
-			return nil, true
-		}
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil {
-			bad(key + " must be a whole number")
-			return nil, false
-		}
-		return &n, true
+	rq, msg := registerQuery(q)
+	if msg != "" {
+		bad(msg)
+		return
 	}
-	badFlag := ""
-	// small reads a count or a code as an int, so nothing is narrowed later.
+	// small reads a count as an int, so nothing is narrowed later.
 	small := func(key string) (*int, bool) {
 		v := q.Get(key)
 		if v == "" {
@@ -94,34 +88,6 @@ func (h *transactionHandlers) registerPage(w http.ResponseWriter, r *http.Reques
 			return nil, false
 		}
 		return &n, true
-	}
-	flag := func(key string) bool {
-		switch q.Get(key) {
-		case "", "false", "0":
-			return false
-		case "true", "1":
-			return true
-		}
-		badFlag = key
-		return false
-	}
-
-	rq := transaction.RegisterQuery{
-		Sort:          q.Get("sort"),
-		Desc:          flag("desc"),
-		Today:         q.Get("today"),
-		From:          q.Get("from"),
-		To:            q.Get("to"),
-		Tags:          slices.DeleteFunc(slices.Clone(q["tag"]), func(t string) bool { return t == "" }),
-		Text:          q.Get("q"),
-		HideFuture:    flag("hideFuture"),
-		Transfers:     q.Get("transfers"),
-		NoFlags:       flag("noFlags"),
-		Uncategorised: flag("uncategorised"),
-	}
-	if badFlag != "" {
-		bad(badFlag + " must be true or false")
-		return
 	}
 	limit, ok := small("limit")
 	if !ok {
@@ -143,49 +109,108 @@ func (h *transactionHandlers) registerPage(w http.ResponseWriter, r *http.Reques
 		}
 		rq.Offset = *offset
 	}
-	if rq.Sort != "" {
-		if _, ok := transaction.RegisterSorts[rq.Sort]; !ok {
-			bad("unknown sort")
-			return
-		}
-	}
-	if rq.Transfers != "" && rq.Transfers != transaction.TransfersOnly && rq.Transfers != transaction.TransfersNone {
-		bad("transfers must be only or none")
-		return
-	}
-	for _, d := range []string{rq.Today, rq.From, rq.To} {
-		if d != "" && !isCivilDate(d) {
-			bad("dates must be YYYY-MM-DD")
-			return
-		}
-	}
-	if utf8.RuneCountInString(rq.Text) > 200 {
-		bad("q must be at most 200 characters")
-		return
-	}
-	if len(rq.Tags) > 50 || slices.ContainsFunc(rq.Tags, func(t string) bool { return utf8.RuneCountInString(t) > 100 }) {
-		bad("at most 50 tags of at most 100 characters")
-		return
-	}
-	if rq.Status, ok = small("status"); !ok {
-		return
-	}
-	for key, dst := range map[string]**int64{
-		"payeeId": &rq.PayeeID, "categoryId": &rq.CategoryID,
-		"amountMin": &rq.AmountMin, "amountMax": &rq.AmountMax,
-	} {
-		v, ok := num(key)
-		if !ok {
-			return
-		}
-		*dst = v
-	}
 	page, err := h.svc.RegisterPage(r.Context(), accountID, rq)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not load register")
 		return
 	}
 	writeJSON(w, http.StatusOK, page)
+}
+
+// registerSelection answers every row the register's filters keep, with what
+// a selection needs of each (#846): select-all and a Shift range past the
+// loaded pages. It reads the same filters and sort as registerPage.
+func (h *transactionHandlers) registerSelection(w http.ResponseWriter, r *http.Request) {
+	accountID, ok := h.requireAccountInWallet(w, r)
+	if !ok {
+		return
+	}
+	rq, msg := registerQuery(r.URL.Query())
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, "invalid", msg)
+		return
+	}
+	sel, err := h.svc.RegisterSelection(r.Context(), accountID, rq)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not load register")
+		return
+	}
+	writeJSON(w, http.StatusOK, sel)
+}
+
+// registerQuery reads the register's filters and sort, the same for a window
+// and for the selection so the two cannot keep different rows; the message
+// says what is wrong, empty when nothing is.
+func registerQuery(q url.Values) (transaction.RegisterQuery, string) {
+	badFlag := ""
+	flag := func(key string) bool {
+		switch q.Get(key) {
+		case "", "false", "0":
+			return false
+		case "true", "1":
+			return true
+		}
+		badFlag = key
+		return false
+	}
+	rq := transaction.RegisterQuery{
+		Sort:          q.Get("sort"),
+		Desc:          flag("desc"),
+		Today:         q.Get("today"),
+		From:          q.Get("from"),
+		To:            q.Get("to"),
+		Tags:          slices.DeleteFunc(slices.Clone(q["tag"]), func(t string) bool { return t == "" }),
+		Text:          q.Get("q"),
+		HideFuture:    flag("hideFuture"),
+		Transfers:     q.Get("transfers"),
+		NoFlags:       flag("noFlags"),
+		Uncategorised: flag("uncategorised"),
+	}
+	if badFlag != "" {
+		return rq, badFlag + " must be true or false"
+	}
+	if rq.Sort != "" {
+		if _, ok := transaction.RegisterSorts[rq.Sort]; !ok {
+			return rq, "unknown sort"
+		}
+	}
+	if rq.Transfers != "" && rq.Transfers != transaction.TransfersOnly && rq.Transfers != transaction.TransfersNone {
+		return rq, "transfers must be only or none"
+	}
+	for _, d := range []string{rq.Today, rq.From, rq.To} {
+		if d != "" && !isCivilDate(d) {
+			return rq, "dates must be YYYY-MM-DD"
+		}
+	}
+	if utf8.RuneCountInString(rq.Text) > 200 {
+		return rq, "q must be at most 200 characters"
+	}
+	if len(rq.Tags) > 50 || slices.ContainsFunc(rq.Tags, func(t string) bool { return utf8.RuneCountInString(t) > 100 }) {
+		return rq, "at most 50 tags of at most 100 characters"
+	}
+	// The status is a code, read as an int so nothing is narrowed later.
+	if v := q.Get("status"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return rq, "status must be a whole number"
+		}
+		rq.Status = &n
+	}
+	for key, dst := range map[string]**int64{
+		"payeeId": &rq.PayeeID, "categoryId": &rq.CategoryID,
+		"amountMin": &rq.AmountMin, "amountMax": &rq.AmountMax,
+	} {
+		v := q.Get(key)
+		if v == "" {
+			continue
+		}
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return rq, key + " must be a whole number"
+		}
+		*dst = &n
+	}
+	return rq, ""
 }
 
 func (h *transactionHandlers) search(w http.ResponseWriter, r *http.Request) {

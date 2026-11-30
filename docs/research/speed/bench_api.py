@@ -104,6 +104,9 @@ CASES = [
     ("register page, by balance", f"{W}/transactions/register?accountId={A}&limit=200&sort=runningBalance&desc=true&today={today}"),
     ("register page, not reconciled", f"{W}/transactions/register?accountId={A}&limit=200&status=0&today={today}"),
     ("register page, search 'shop'", f"{W}/transactions/register?accountId={A}&limit=200&q=shop&today={today}"),
+    # Select-all and a wide Shift range on the paged register (#846): every row.
+    ("register selection, all", f"{W}/transactions/register/selection?accountId={A}&today={today}"),
+    ("register selection, by payee", f"{W}/transactions/register/selection?accountId={A}&sort=payee&today={today}"),
     ("transactions page 100", f"{W}/transactions?accountId={A}&limit=100"),
     ("search 'shop'", f"{W}/transactions/search?q=shop&limit=100"),
     # Budget.

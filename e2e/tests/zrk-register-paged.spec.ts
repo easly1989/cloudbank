@@ -140,6 +140,90 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     );
   });
 
+  // Every row of the ledger, asked for only when the loaded rows cannot say (#846).
+  const everyRow = (url: URL) =>
+    url.pathname.endsWith("/transactions/register/selection") &&
+    url.searchParams.get("accountId") === String(ids.account);
+  // The selection bar: the count, then what the rows come to.
+  const bar = (count: number) =>
+    page.getByText(`${count} selected`).locator("..");
+
+  await test.step("a Shift range reaches rows that are not loaded", async () => {
+    // Row 445 is near the top; at the end, its page is no longer loaded.
+    await ledger.getByText("Paged row 445").click({ modifiers: ["Control"] });
+    await expect(bar(1)).toBeVisible();
+    await ledger.focus();
+    await page.keyboard.press("End");
+    await expect(ledger).toContainText("Paged row 010");
+    await expect(ledger).not.toContainText("Paged row 445");
+    // The row picked is still counted, though it is not loaded any more.
+    await expect(bar(1)).toContainText(/1[.,]00/);
+    const asked = page.waitForRequest((r) => everyRow(new URL(r.url())));
+    await ledger.getByText("Paged row 010").click({ modifiers: ["Shift"] });
+    await asked;
+    // Rows 445 down to 010: 436 of them, at -1.00 each.
+    await expect(bar(436)).toContainText(/436[.,]00/);
+    await bar(436).getByRole("button", { name: "Clear" }).click();
+  });
+
+  // The row's own checkbox, found from its note.
+  const box = (note: string) =>
+    ledger
+      .getByText(note)
+      .locator("xpath=ancestor::div[.//input[@type='checkbox']][1]")
+      .getByRole("checkbox", { name: "Select row" });
+
+  await test.step("so does a Shift click on a checkbox", async () => {
+    await ledger.focus();
+    await page.keyboard.press("Home");
+    await box("Paged row 445").click();
+    await page.keyboard.press("End");
+    await expect(ledger).toContainText("Paged row 010");
+    const asked = page.waitForRequest((r) => everyRow(new URL(r.url())));
+    await box("Paged row 010").click({ modifiers: ["Shift"] });
+    await asked;
+    await expect(bar(436)).toContainText(/436[.,]00/);
+    await bar(436).getByRole("button", { name: "Clear" }).click();
+  });
+
+  await test.step("two rows pages apart can be merged", async () => {
+    await ledger.focus();
+    await page.keyboard.press("Home");
+    await ledger.getByText("Paged row 450").click({ modifiers: ["Control"] });
+    await page.keyboard.press("End");
+    await ledger.getByText("Paged row 001").click({ modifiers: ["Control"] });
+    await expect(bar(2)).toContainText(/2[.,]00/);
+    await expect(
+      bar(2).getByRole("button", { name: "Merge", exact: true }),
+    ).toBeVisible();
+    await bar(2).getByRole("button", { name: "Clear" }).click();
+  });
+
+  await test.step("select all takes every row, loaded or not", async () => {
+    const asked = page.waitForRequest((r) => everyRow(new URL(r.url())));
+    const all = page.getByRole("checkbox", { name: "Select all" });
+    await all.click();
+    await asked;
+    await expect(bar(450)).toContainText(/450[.,]00/);
+    await expect(all).toBeChecked();
+    await bar(450).getByRole("button", { name: "Clear" }).click();
+  });
+
+  await test.step("reconcile counts the rows that are not loaded", async () => {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Reconcile" }).click();
+    await page.getByRole("checkbox", { name: "Select all" }).click();
+    await expect(
+      page.getByText("Cleared balance", { exact: true }).locator(".."),
+    ).toContainText(/450[.,]00/);
+    await page.getByLabel("Statement balance").fill("-450");
+    await expect(
+      page.getByText("Difference", { exact: true }).locator(".."),
+    ).toContainText(/(^|[^\d])0[.,]00/);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByLabel("Statement balance")).toBeHidden();
+  });
+
   await test.step("a search is answered by the server", async () => {
     // Which pages the search asks for: a new search starts at its own top.
     const offsets: string[] = [];

@@ -71,7 +71,14 @@ import { mergeBlock } from "./mergeRows";
 import { clearedFacets, registerChips } from "./registerChips";
 import { noPanels, type PanelId, type RegisterPanels } from "./registerPanels";
 import { RegisterToolbar } from "./RegisterToolbar";
-import { pagedRegister, useRegisterPages, type PagedLedger } from "./registerPaging";
+import {
+  pagedCleared,
+  pagedRegister,
+  selectionRows,
+  useRegisterPages,
+  type PagedLedger,
+  type Picked,
+} from "./registerPaging";
 import {
   applyFilters,
   hiddenNewerCount,
@@ -233,12 +240,35 @@ export function TransactionsPage() {
     [paged, rows, filters, categoriesQuery.data, today], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const summary = paged ? pages.summary : registerQuery.data?.summary;
+  // Paged (#846), what the selection knows of the rows it holds that are not
+  // loaded: read when they were picked, or from the server's list of every row.
+  const [picks, setPicks] = useState<Map<number, Picked>>(() => new Map());
+  const { everyRow: askEveryRow } = pages;
+  const everyRow = useCallback(async () => {
+    try {
+      const s = await askEveryRow();
+      if (!s) return null;
+      const known = selectionRows(s, Number(accountId));
+      setPicks((p) => new Map([...p, ...known]));
+      return s.ids;
+    } catch (err) {
+      notifyError(err);
+      return null;
+    }
+  }, [askEveryRow, accountId]);
   const pagedLedger = useMemo<PagedLedger | undefined>(
     () =>
       paged
-        ? { total: pages.total, index: pages.index, at: pages.at, key: pages.key, onRange }
+        ? {
+            total: pages.total,
+            index: pages.index,
+            at: pages.at,
+            key: pages.key,
+            onRange,
+            everyRow,
+          }
         : undefined,
-    [paged, pages.total, pages.index, pages.at, pages.key, onRange],
+    [paged, pages.total, pages.index, pages.at, pages.key, onRange, everyRow],
   );
 
   // The row that was just saved, and for how long it stays marked. A saved
@@ -331,6 +361,7 @@ export function TransactionsPage() {
   if (accountId !== selectionFor) {
     setSelectionFor(accountId);
     setSelected(new Set());
+    if (paged) setPicks(new Map());
     setReconcile(false);
   }
   // ?reconcile=1 opens the register reconciling: the accounts page's ⋯ →
@@ -341,20 +372,43 @@ export function TransactionsPage() {
     setReconcileLinked(true);
     setReconcile(true);
   }
-  const toggleSelect = (id: number) =>
+  // Paged, a selected row that is loaded is kept as it is now, for when it
+  // scrolls away: picked, edited or ticked, the copy follows it.
+  const loadedById = useMemo(
+    () => (paged ? new Map(rows.map((r) => [r.id, r])) : null),
+    [paged, rows],
+  );
+  const stalePicks = paged ? rows.filter((r) => selected.has(r.id) && picks.get(r.id) !== r) : [];
+  if (stalePicks.length > 0)
+    setPicks((p) => new Map([...p, ...stalePicks.map((r) => [r.id, r] as const)]));
+  // Paged, a row unselected drops what was kept of it.
+  const forget = (ids: number[]) =>
+    setPicks((p) => {
+      const next = new Map(p);
+      ids.forEach((id) => next.delete(id));
+      return next;
+    });
+  const toggleSelect = (id: number) => {
+    if (paged && selected.has(id)) forget([id]);
     setSelected((s) => {
       const next = new Set(s);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  const toggleAll = (ids: number[], on: boolean) =>
+  };
+  const toggleAll = (ids: number[], on: boolean) => {
+    if (paged && !on) forget(ids);
     setSelected((s) => {
       const next = new Set(s);
       ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
       return next;
     });
-  const clearSelection = () => setSelected(new Set());
+  };
+  const clearSelection = () => {
+    setSelected(new Set());
+    if (paged) setPicks(new Map());
+  };
   // The rows being merged (#786): the two selected, or the one whose menu
   // said "Merge with…".
   const [merging, setMerging] = useState<RegisterRow[]>([]);
@@ -378,18 +432,30 @@ export function TransactionsPage() {
     [paged, rows, filters, categoriesQuery.data, today], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  // The selected rows, as much as the selection needs of each. Paged (#846), a
+  // selected row may not be loaded: what was read of it stands in, and a
+  // loaded row is always taken as it is now.
+  const picked = useMemo<Picked[]>(
+    () =>
+      loadedById
+        ? [...selected].flatMap((id) => {
+            const r = loadedById.get(id) ?? picks.get(id);
+            return r ? [r] : [];
+          })
+        : rows.filter((r) => selected.has(r.id)),
+    [loadedById, picks, rows, selected],
+  );
   const selectionTotals = useMemo(() => {
     let total = 0;
     let inflow = 0;
     let outflow = 0;
-    for (const r of rows) {
-      if (!selected.has(r.id)) continue;
+    for (const r of picked) {
       total += r.amount;
       if (r.amount >= 0) inflow += r.amount;
       else outflow += r.amount;
     }
     return { total, inflow, outflow };
-  }, [rows, selected]);
+  }, [picked]);
 
   const remove = useMutation({
     mutationFn: (id: number) => deleteTransaction(walletId, id),
@@ -439,10 +505,17 @@ export function TransactionsPage() {
     },
     onError,
   });
-  const selectedRows = rows.filter((r) => selected.has(r.id));
+  // Paged, the merge dialog gets the selected rows that were loaded at some
+  // point; one only ever read from the server's list is #847's.
+  const selectedRows = paged
+    ? picked.filter((r): r is RegisterRow => "runningBalance" in r)
+    : rows.filter((r) => selected.has(r.id));
   // One row picked: "Merge with…" asks for the other; two: "Merge".
-  const canMerge = selectedRows.length === 1 || selectedRows.length === 2;
-  const mergeWhy = canMerge ? mergeBlock(selectedRows) : null;
+  // Paged, a row never loaded cannot reach the dialog yet (#847), so merge
+  // waits until every selected row was loaded.
+  const canMerge =
+    (picked.length === 1 || picked.length === 2) && selectedRows.length === picked.length;
+  const mergeWhy = canMerge ? mergeBlock(picked) : null;
   const refreshMerged = () => {
     invalidate();
     for (const key of ["review", "dashboard"])
@@ -771,6 +844,13 @@ export function TransactionsPage() {
             account={account}
             rows={rows}
             selected={selected}
+            // Paged (#846), the rows are a few pages: the server's reconciled
+            // total plus the ticked rows not reconciled yet.
+            cleared={
+              paged
+                ? pagedCleared(picked, summary?.reconciled ?? account.initialBalance)
+                : undefined
+            }
             fmt={fmt}
             onFinish={() => {
               const ids = [...selected];
@@ -840,7 +920,7 @@ export function TransactionsPage() {
                 onDelete={deleteSelected}
                 onClear={clearSelection}
                 onMerge={canMerge ? () => setMerging(selectedRows) : undefined}
-                mergeLabel={t(selectedRows.length === 1 ? "merge.with" : "merge.action")}
+                mergeLabel={t(picked.length === 1 ? "merge.with" : "merge.action")}
                 mergeWhy={
                   mergeWhy
                     ? t(mergeWhy === "accounts" ? "merge.why.accounts" : "merge.why.kind")
@@ -1103,6 +1183,7 @@ function ReconcilePanel({
   account,
   rows,
   selected,
+  cleared,
   fmt,
   onFinish,
   onCancel,
@@ -1110,6 +1191,8 @@ function ReconcilePanel({
   account: Account;
   rows: RegisterRow[];
   selected: Set<number>;
+  /** The cleared balance when `rows` are not the whole account (#846). */
+  cleared?: number;
   fmt: MoneyFormat;
   onFinish: () => void;
   onCancel: () => void;
@@ -1123,10 +1206,12 @@ function ReconcilePanel({
     account.currencyDecimalChar,
   );
   // Cleared balance = initial + amounts already reconciled or ticked this session.
-  const clearedBalance = rows.reduce(
-    (s, r) => (r.status === 2 || selected.has(r.id) ? s + r.amount : s),
-    account.initialBalance,
-  );
+  const clearedBalance =
+    cleared ??
+    rows.reduce(
+      (s, r) => (r.status === 2 || selected.has(r.id) ? s + r.amount : s),
+      account.initialBalance,
+    );
   const diff = statementMinor === null ? null : statementMinor - clearedBalance;
 
   return (
