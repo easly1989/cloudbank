@@ -3,7 +3,6 @@ import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
 import { DEFAULT_LANGUAGE, languages, normalizeLanguage, type LanguageCode } from "./languages";
-import en from "./locales/en.json";
 
 type Tree = { [key: string]: string | Tree };
 
@@ -27,10 +26,11 @@ export function withMany<T extends Tree>(tree: T): T {
   return out as T;
 }
 
-// Every language but English is a file of its own, fetched the first time it
-// is used (the service worker keeps it for offline use afterwards). English is
-// in the bundle: it is the fallback, so it must be there before anything else.
-const loaders = import.meta.glob<{ default: Tree }>(["./locales/*.json", "!./locales/en.json"]);
+// Every language is a file of its own, fetched the first time it is used (the
+// service worker keeps it for offline use afterwards), so a reader downloads
+// only the languages they read. English is the fallback: it loads with the
+// reader's language, before the first render, and is precached (#835).
+const loaders = import.meta.glob<{ default: Tree }>("./locales/*.json");
 
 const lazyLocales: BackendModule = {
   type: "backend",
@@ -63,8 +63,6 @@ export const i18nReady = i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: { en: { translation: withMany(en) } },
-    partialBundledLanguages: true,
     fallbackLng: DEFAULT_LANGUAGE,
     supportedLngs: supportedLanguages,
     interpolation: { escapeValue: false },
