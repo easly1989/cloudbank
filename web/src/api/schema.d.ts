@@ -2975,6 +2975,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/transactions/register/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Where one row sits in the register under its filters and sort
+         * @description The 0-based index of the transaction among the rows a window of the register would page through with the same filters and sort, or null when the filters hide it (#847). A link to one row lands on it without loading the pages before it. Takes the register's filter and sort parameters; `limit` and `offset` are ignored. A transaction that is not the account's is a 404.
+         */
+        get: operations["getAccountRegisterPosition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/transactions/search": {
         parameters: {
             query?: never;
@@ -12772,6 +12794,55 @@ export interface operations {
                         };
                         /** @description the rows that are split */
                         splits: number[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAccountRegisterPosition: {
+        parameters: {
+            query: {
+                accountId: number;
+                transactionId: number;
+                sort?: "date" | "payee" | "category" | "note" | "status" | "amount" | "runningBalance";
+                desc?: boolean;
+                /** @description the reader's civil date, for hideFuture; absent: today in UTC */
+                today?: string;
+                from?: string;
+                to?: string;
+                status?: number;
+                payeeId?: number;
+                /** @description the category and its subcategories */
+                categoryId?: number;
+                /** @description rows carrying any of these tags */
+                tag?: string[];
+                amountMin?: number;
+                amountMax?: number;
+                q?: string;
+                hideFuture?: boolean;
+                transfers?: "only" | "none";
+                noFlags?: boolean;
+                uncategorised?: boolean;
+            };
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The row's place. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description the row's 0-based index in the filtered, sorted register; null when the filters hide it */
+                        index: number | null;
                     };
                 };
             };

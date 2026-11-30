@@ -8,6 +8,7 @@ import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  getRegisterPosition,
   getRegisterSelection,
   getRegisterWindow,
   type RegisterRow,
@@ -144,6 +145,14 @@ export interface PagedLedger extends Omit<LoadedRows, "rows"> {
    * answer failed or is for a ledger that has changed since.
    */
   everyRow: () => Promise<number[] | null>;
+  /** Whether the server has answered this ledger, so `total` is its own. */
+  answered: boolean;
+  /**
+   * Where a row sits in the ledger, from the server (#847): for a link to one
+   * row whose page is not loaded. Null when the filters hide it, the row is
+   * not there, or the answer is for a ledger that has changed since.
+   */
+  positionOf: (id: number) => Promise<number | null>;
 }
 
 /**
@@ -323,6 +332,19 @@ export function useRegisterPages({
     const s = await getRegisterSelection(walletId, Number(accountId), query);
     return live.current === key ? s : null;
   }, [walletId, accountId, query, key]);
+  // Where one row is, with the same request (#847). A row the filters hide, or
+  // one not there any more, is not landed on, as unpaged: nothing to say.
+  const positionOf = useCallback(
+    async (id: number) => {
+      try {
+        const { index } = await getRegisterPosition(walletId, Number(accountId), id, query);
+        return live.current === key ? index : null;
+      } catch {
+        return null;
+      }
+    },
+    [walletId, accountId, query, key],
+  );
   return {
     ...loaded,
     total: shown?.total ?? 0,
@@ -332,5 +354,6 @@ export function useRegisterPages({
     answered: loaded.head != null,
     key,
     everyRow,
+    positionOf,
   };
 }
