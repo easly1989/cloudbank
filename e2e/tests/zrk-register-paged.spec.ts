@@ -386,4 +386,39 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
       "Paged row 450",
     );
   });
+
+  await test.step("Merge with… finds a row by its amount or its day", async () => {
+    // Two rows older than the rest, each alone at its amount or its day: the
+    // newest 100 rows do not hold them, and no note says what to type.
+    await page.evaluate(
+      async ([h, wallet, account]) => {
+        const add = (date: string, amount: number, memo: string) =>
+          fetch(`/api/v1/wallets/${wallet}/transactions`, {
+            method: "POST",
+            headers: h,
+            body: JSON.stringify({ accountId: account, date, amount, memo }),
+          });
+        await add("2023-05-17", -12345, "Paged odd amount");
+        await add("2023-06-21", -100, "Paged odd day");
+      },
+      [H, ids.wallet, ids.account] as const,
+    );
+    await page.goto(`/transactions?account=${ids.account}`);
+    await ledger.getByText("Paged row 449").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Merge with…" }).click();
+    const pick = page.getByRole("dialog", { name: "Merge with…" });
+    const other = pick.getByLabel("Another row of this account");
+    // The amount, typed unsigned, finds the row at -123.45.
+    await other.fill("123.45");
+    await expect(
+      page.getByRole("option", { name: /Paged odd amount/ }),
+    ).toBeVisible();
+    await expect(page.getByRole("option")).toHaveCount(1);
+    // The day, in the user's date format (ISO by default).
+    await other.fill("2023-06-21");
+    await expect(
+      page.getByRole("option", { name: /Paged odd day/ }),
+    ).toBeVisible();
+    await expect(page.getByRole("option")).toHaveCount(1);
+  });
 });
