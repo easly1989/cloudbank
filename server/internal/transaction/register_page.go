@@ -283,6 +283,53 @@ func (s *Service) RegisterSelection(ctx context.Context, accountID int64, q Regi
 	return out, nil
 }
 
+// RegisterPosition is where the row id sits in the register q asks for (#847):
+// its 0-based index among the rows the filters keep, in the order RegisterPage
+// pages them, and false when the filters hide it. A row that is not the
+// account's is ErrNotFound. The order is registerWindow's own, read whole as
+// RegisterSelection reads it, so the two cannot disagree for any sort.
+func (s *Service) RegisterPosition(ctx context.Context, accountID, id int64, q RegisterQuery) (int, bool, error) {
+	tx, err := s.read.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var mine int
+	if err := tx.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM transactions WHERE id = ? AND account_id = ?", id, accountID,
+	).Scan(&mine); err != nil {
+		return 0, false, err
+	}
+	if mine == 0 {
+		return 0, false, ErrNotFound
+	}
+	acc, err := db.New(tx).GetAccount(ctx, accountID)
+	if err != nil {
+		return 0, false, err
+	}
+	today := q.Today
+	if today == "" {
+		today = time.Now().UTC().Format(dateLayout)
+	}
+	src, args := registerSource(accountID, q, today)
+	var kept, total int
+	if err := tx.QueryRowContext(ctx,
+		"SELECT COUNT(*), COALESCE(SUM(b.id = ?), 0) "+src, append([]any{id}, args...)...,
+	).Scan(&total, &kept); err != nil {
+		return 0, false, err
+	}
+	if kept == 0 {
+		return 0, false, nil
+	}
+	q.Offset, q.Limit = 0, total
+	ids, _, err := registerWindow(ctx, tx, acc.WalletID, accountID, q, today, src, args)
+	if err != nil {
+		return 0, false, err
+	}
+	at := slices.Index(ids, id)
+	return at, at >= 0, nil
+}
+
 // eachRow runs a query of (id, number) rows and hands each to fn.
 func eachRow(ctx context.Context, rd reader, query string, args []any, fn func(id, n int64)) error {
 	rows, err := rd.QueryContext(ctx, query, args...)

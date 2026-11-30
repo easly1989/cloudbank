@@ -658,3 +658,93 @@ func TestRegisterSelectionEndpoint(t *testing.T) {
 		t.Fatalf("bob = %d, want 404", r.StatusCode)
 	}
 }
+
+// A row's position in the register (#847): its index under the register's
+// filters and sort, null when they hide it; it checks what it is asked and
+// answers only the wallet's members, about the wallet's own accounts and rows.
+func TestRegisterPositionEndpoint(t *testing.T) {
+	admin := newTestAPI(t)
+	wid, acc := makeAccount(t, admin)
+	base := "/api/v1/wallets/" + strconv.FormatInt(wid, 10)
+	var ids []int64
+	for i := 1; i <= 5; i++ {
+		r := admin.do(http.MethodPost, base+"/transactions", map[string]any{
+			"accountId": acc, "date": "2026-11-0" + strconv.Itoa(i), "amount": -100 * i, "memo": "Caffè " + strconv.Itoa(i),
+		}, true)
+		var created struct {
+			ID int64 `json:"id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&created); err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		ids = append(ids, created.ID)
+	}
+	pos := func(c *testClient, account, id int64, query string) (int, *int) {
+		r := c.do(http.MethodGet, base+"/transactions/register/position?accountId="+strconv.FormatInt(account, 10)+
+			"&transactionId="+strconv.FormatInt(id, 10)+query, nil, false)
+		defer r.Body.Close()
+		var got struct {
+			Index *int `json:"index"`
+		}
+		if r.StatusCode == http.StatusOK {
+			if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return r.StatusCode, got.Index
+	}
+
+	// Newest first, 11-02 is fourth; by amount, smallest first, fourth too.
+	for query, want := range map[string]int{"": 3, "&sort=amount": 3, "&sort=amount&desc=true": 1, "&q=caff%C3%A8%202": 0} {
+		if code, at := pos(admin, acc, ids[1], query); code != http.StatusOK || at == nil || *at != want {
+			t.Errorf("%q = %d %v, want %d", query, code, at, want)
+		}
+	}
+	// The filters hide it: an index of null.
+	if code, at := pos(admin, acc, ids[1], "&from=2026-11-03"); code != http.StatusOK || at != nil {
+		t.Errorf("hidden = %d %v, want 200 and null", code, at)
+	}
+
+	for _, q := range []string{"&sort=memo", "&transfers=some", "&from=2026-13-01", "&status=x", "&hideFuture=yes",
+		"&q=" + strings.Repeat("%C3%A8", 201)} {
+		if code, _ := pos(admin, acc, ids[1], q); code != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", q, code)
+		}
+	}
+	for _, id := range []string{"", "x", "0"} {
+		r := admin.do(http.MethodGet, base+"/transactions/register/position?accountId="+strconv.FormatInt(acc, 10)+"&transactionId="+id, nil, false)
+		if r.StatusCode != http.StatusBadRequest {
+			t.Errorf("transactionId %q = %d, want 400", id, r.StatusCode)
+		}
+		r.Body.Close()
+	}
+
+	// Another wallet's account, and a row of another account, are not found.
+	otherWallet, elsewhere := makeAccount(t, admin)
+	if code, _ := pos(admin, elsewhere, ids[1], ""); code != http.StatusNotFound {
+		t.Fatalf("another wallet's account = %d, want 404", code)
+	}
+	r := admin.do(http.MethodPost, "/api/v1/wallets/"+strconv.FormatInt(otherWallet, 10)+"/transactions", map[string]any{
+		"accountId": elsewhere, "date": "2026-11-01", "amount": -100,
+	}, true)
+	var foreign struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&foreign); err != nil {
+		t.Fatal(err)
+	}
+	r.Body.Close()
+	if code, _ := pos(admin, acc, foreign.ID, ""); code != http.StatusNotFound {
+		t.Fatalf("another wallet's row = %d, want 404", code)
+	}
+	if code, _ := pos(admin, acc, foreign.ID+1000, ""); code != http.StatusNotFound {
+		t.Fatalf("no such row = %d, want 404", code)
+	}
+	admin.do(http.MethodPost, "/api/v1/admin/users", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
+	bob := admin.fork()
+	bob.do(http.MethodPost, "/api/v1/auth/login", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
+	if code, _ := pos(bob, acc, ids[1], ""); code != http.StatusNotFound {
+		t.Fatalf("bob = %d, want 404", code)
+	}
+}

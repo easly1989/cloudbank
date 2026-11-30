@@ -951,6 +951,10 @@ export function RegisterTable({
 
   // Paged, a row that is not loaded may only have scrolled away, and the cursor
   // waits for it; a placeholder under the cursor hands it its row on arrival.
+  // While its row is loaded, the cursor's place follows it (a row added above
+  // moves it down), so it is still right once the row's page goes.
+  if (paged && cursorRow >= 0 && paged.index[cursorRow] !== cursorAt)
+    setCursorAt(paged.index[cursorRow]);
   const arrivedAtCursor = paged && cursorId == null ? tableRows[rowIndex(cursorAt)] : undefined;
   if (arrivedAtCursor) setCursorId(arrivedAtCursor.original.id);
   useEffect(() => {
@@ -959,17 +963,33 @@ export function RegisterTable({
 
   // Once per arrival: the rows may load after the page, so this waits for the
   // row to be there, then does not pull the cursor back if the reader moves it.
+  // Paged, a row not loaded is found by the server (#847), asked once per
+  // ledger: one the filters hide waits, as unpaged, for a filter that shows it.
   const landedFor = useRef<number | null>(null);
+  const askedFor = useRef("");
   useEffect(() => {
     if (landOnId == null || landedFor.current === landOnId) return;
+    const land = (at: number) => {
+      landedFor.current = landOnId;
+      setCursorId(landOnId);
+      setCursorAt(at);
+      virtualizer.scrollToIndex(at, { align: "center" });
+    };
     const i = display.findIndex((r) => r.id === landOnId);
-    if (i < 0) return;
-    landedFor.current = landOnId;
-    // Paged, only a row already loaded is found (a jump to any row is #847).
-    const at = paged ? paged.index[i] : i;
-    setCursorId(landOnId);
-    setCursorAt(at);
-    virtualizer.scrollToIndex(at, { align: "center" });
+    if (i >= 0) {
+      // A question still out for an earlier link no longer lands.
+      askedFor.current = "";
+      land(paged ? paged.index[i] : i);
+      return;
+    }
+    // Not before the ledger has its length: there is nowhere to scroll to.
+    const ask = `${landOnId}|${paged?.key}`;
+    if (!paged?.answered || askedFor.current === ask) return;
+    askedFor.current = ask;
+    void paged.positionOf(landOnId).then((at) => {
+      // Only the latest question lands: the link may have changed meanwhile.
+      if (at != null && askedFor.current === ask && landedFor.current !== landOnId) land(at);
+    });
   }, [landOnId, display, virtualizer, paged]);
 
   const columnsPanel = (

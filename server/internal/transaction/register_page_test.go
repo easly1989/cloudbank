@@ -2,6 +2,7 @@ package transaction
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand"
 	"slices"
@@ -215,6 +216,30 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 				t.Fatalf("query %d: selection row %d = %d %d %d %v, want %+v", i, id, sel.Amounts[k], sel.Statuses[k], tr, isTransfer, r)
 			}
 		}
+
+		// A row's position is its place in those pages, or hidden (#847);
+		// every ninth row of the account, kept or not.
+		for k, r := range all {
+			if k%9 != 0 {
+				continue
+			}
+			at, kept, err := s.RegisterPosition(ctx, acc, r.ID, rq)
+			if err != nil {
+				t.Fatalf("query %d: position of %d: %v", i, r.ID, err)
+			}
+			if w := slices.Index(want, r.ID); kept != (w >= 0) || (kept && at != w) {
+				t.Fatalf("query %d %+v: position of %d = %d %v, want %d", i, rq, r.ID, at, kept, w)
+			}
+		}
+	}
+
+	// A row of another account is not found, kept by the filters or not.
+	legs, _, err := s.Register(ctx, other.ID)
+	if err != nil || len(legs) == 0 {
+		t.Fatalf("other account: %d rows, %v", len(legs), err)
+	}
+	if _, _, err := s.RegisterPosition(ctx, acc, legs[0].ID, RegisterQuery{}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another account's row: %v, want ErrNotFound", err)
 	}
 
 	// A row of a page is the register's row, running balance included.

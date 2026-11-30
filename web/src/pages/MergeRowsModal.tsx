@@ -11,16 +11,17 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import { IconLock } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ApiError,
   type RegisterRow,
   findDuplicateTransactions,
+  getRegisterWindow,
   getTransaction,
   mergeRows,
 } from "../api/client";
@@ -34,6 +35,7 @@ import {
   MERGE_FIELDS,
   bankFirst,
   defaultPicks,
+  likelyWindow,
   mergeBlock,
   mergedRow,
   sameField,
@@ -93,9 +95,12 @@ export function MergeRowsModal({
 }: {
   walletId: number;
   /** One or two register rows. */
-  rows: RegisterRow[];
-  /** The account's register, where the other row is picked from. */
-  ledger: RegisterRow[];
+  rows: MergeRow[];
+  /**
+   * The account's register, where the other row is picked from. Absent when
+   * the register is paged (#847): the server finds the other row.
+   */
+  ledger?: RegisterRow[];
   fmt: MoneyFormat;
   accountName: string;
   onClose: () => void;
@@ -104,7 +109,7 @@ export function MergeRowsModal({
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
-  const [partner, setPartner] = useState<RegisterRow | null>(null);
+  const [partner, setPartner] = useState<MergeRow | null>(null);
   const pair = rows.length === 2 ? rows : partner ? [rows[0], partner] : null;
   return (
     <Modal
@@ -117,7 +122,7 @@ export function MergeRowsModal({
       {pair ? (
         <MergeChoices
           walletId={walletId}
-          rows={pair as [RegisterRow, RegisterRow]}
+          rows={pair as [MergeRow, MergeRow]}
           fmt={fmt}
           accountName={accountName}
           phone={phone}
@@ -166,6 +171,14 @@ function Foot({ phone, children }: { phone: boolean; children: ReactNode }) {
   );
 }
 
+// Rows the "another row" list shows, newest first, as many as it showed of the
+// whole register.
+const OTHER_ROWS = 100;
+// The server's longest search (#844), in characters.
+const MAX_SEARCH = 200;
+// Every row of a few days at one amount fits one window (MaxRegisterLimit).
+const LIKELY_ROWS = 500;
+
 /** "Merge with…": the rows likely to be the same movement, or any other. */
 function PickOther({
   walletId,
@@ -177,35 +190,95 @@ function PickOther({
   onPick,
 }: {
   walletId: number;
-  row: RegisterRow;
-  ledger: RegisterRow[];
+  row: MergeRow;
+  ledger?: RegisterRow[];
   fmt: MoneyFormat;
   phone: boolean;
   onClose: () => void;
-  onPick: (r: RegisterRow) => void;
+  onPick: (r: MergeRow) => void;
 }) {
   const { t } = useTranslation();
   const fmtDate = useDateFormat();
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [picked, setPicked] = useState<MergeRow | null>(null);
+  const chosen = picked ? String(picked.id) : null;
+  // Paged (#847), the register is not in memory: the server finds the rows.
+  const paged = ledger == null;
+  const canMerge = (r: MergeRow) => r.id !== row.id && mergeBlock([row, r]) === null;
   const mergeable = useMemo(
-    () => ledger.filter((r) => r.id !== row.id && mergeBlock([row, r]) === null),
+    () => (ledger ?? []).filter((r) => r.id !== row.id && mergeBlock([row, r]) === null),
     [ledger, row],
   );
   const byId = useMemo(() => new Map(mergeable.map((r) => [r.id, r])), [mergeable]);
+  // Unpaged, the row picked as the register has it now.
+  const pick = picked && (paged ? picked : byId.get(picked.id));
   // The duplicate finder's: same account and amount, within three days.
   const likely = useQuery({
     queryKey: ["duplicates", walletId, row.accountId, row.date, row.amount],
     queryFn: () => findDuplicateTransactions(walletId, row.accountId, row.date, row.amount),
   });
-  const candidates = (likely.data ?? []).flatMap((d) => byId.get(d.id) ?? []);
-  const describe = (r: RegisterRow) =>
-    `${fmtDate(r.date)} · ${r.payeeName || r.memo || "—"} · ${formatMinor(r.amount, fmt)}`;
-  const options = useMemo(
-    () => [...mergeable].reverse().map((r) => ({ value: String(r.id), label: describe(r) })),
+  // Paged, the duplicate finder's rows as the register has them.
+  const found = likely.data ?? [];
+  const likelyRows = useQuery({
+    queryKey: ["merge-likely", walletId, row.accountId, row.amount, found.map((d) => d.id).join()],
+    enabled: paged && found.length > 0,
+    throwOnError: false,
+    // Rows merged or deleted a moment ago are not offered from a cache.
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: () =>
+      getRegisterWindow(walletId, row.accountId, 0, LIKELY_ROWS, likelyWindow(found, row.amount)),
+  });
+  const likelyById = useMemo(
+    () => new Map((likelyRows.data?.rows ?? []).filter(canMerge).map((r) => [r.id, r])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mergeable],
+    [likelyRows.data, row],
   );
-  const picked = chosen ? byId.get(Number(chosen)) : undefined;
+  const candidates = found.flatMap((d) => (paged ? likelyById : byId).get(d.id) ?? []);
+  // Paged, the other rows are the register's newest, or those its search finds
+  // (the register's own: note, info, payee and category). The search the list
+  // shows after a pick is the picked row's label, not something typed.
+  const [search, setSearch] = useState("");
+  const describe = (r: MergeRow) =>
+    `${fmtDate(r.date)} · ${r.payeeName || r.memo || "—"} · ${formatMinor(r.amount, fmt)}`;
+  const typed = picked && search === describe(picked) ? "" : search.trim();
+  const [asked] = useDebouncedValue([...typed].slice(0, MAX_SEARCH).join(""), 250);
+  const others = useQuery({
+    queryKey: ["merge-others", walletId, row.accountId, asked],
+    enabled: paged,
+    throwOnError: false,
+    staleTime: 0,
+    gcTime: 0,
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      getRegisterWindow(
+        walletId,
+        row.accountId,
+        0,
+        OTHER_ROWS,
+        asked ? new URLSearchParams({ q: asked }).toString() : "",
+      ),
+  });
+  const otherRows = useMemo(
+    () => (others.data?.rows ?? []).filter(canMerge),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [others.data, row],
+  );
+  const otherById = useMemo(() => new Map(otherRows.map((r) => [r.id, r])), [otherRows]);
+  const options = useMemo(
+    () =>
+      // Paged, the row picked stays an option when a new search leaves it out.
+      (paged
+        ? picked && !otherById.has(picked.id)
+          ? [picked, ...otherRows]
+          : otherRows
+        : [...mergeable].reverse()
+      ).map((r) => ({
+        value: String(r.id),
+        label: describe(r),
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paged, picked, otherRows, otherById, mergeable],
+  );
 
   return (
     <Stack gap={12}>
@@ -215,7 +288,7 @@ function PickOther({
       <Text fz={13} fw={500}>
         {t("merge.pickLikely")}
       </Text>
-      {likely.isLoading ? (
+      {likely.isLoading || likelyRows.isLoading ? (
         <Loader size="sm" />
       ) : candidates.length === 0 ? (
         <Text fz={14} c="dimmed">
@@ -232,7 +305,7 @@ function PickOther({
                 name="merge-partner"
                 checked={checked}
                 tabIndex={rovingTab(checked, anyChecked, i === 0)}
-                onClick={() => setChosen(String(r.id))}
+                onClick={() => setPicked(r)}
                 p="8px 12px"
                 radius={INNER_RADIUS}
                 bg={checked ? "var(--mantine-primary-color-light)" : undefined}
@@ -251,17 +324,23 @@ function PickOther({
         placeholder={t("merge.pickOtherPlaceholder")}
         data={options}
         value={chosen}
-        onChange={setChosen}
+        onChange={(v) =>
+          setPicked(v ? ((paged ? otherById : byId).get(Number(v)) ?? picked) : null)
+        }
         searchable
         clearable
-        limit={100}
+        limit={OTHER_ROWS}
         comboboxProps={{ withinPortal: true }}
+        // Paged, the server has searched already.
+        {...(paged
+          ? { searchValue: search, onSearchChange: setSearch, filter: ({ options: o }) => o }
+          : {})}
       />
       <Foot phone={phone}>
         <Button variant="default" onClick={onClose}>
           {t("common.cancel")}
         </Button>
-        <Button disabled={!picked} onClick={() => picked && onPick(picked)}>
+        <Button disabled={!pick} onClick={() => pick && onPick(pick)}>
           {t("merge.next")}
         </Button>
       </Foot>
@@ -280,7 +359,7 @@ function MergeChoices({
   onMerged,
 }: {
   walletId: number;
-  rows: [RegisterRow, RegisterRow];
+  rows: [MergeRow, MergeRow];
   fmt: MoneyFormat;
   accountName: string;
   phone: boolean;
@@ -299,7 +378,7 @@ function MergeChoices({
     queryKey: ["merge-rows", walletId, rows[0].id, rows[1].id],
     queryFn: async () => {
       const [a, b] = await Promise.all(rows.map((r) => getTransaction(walletId, r.id)));
-      const named = (full: typeof a, r: RegisterRow): MergeRow => ({
+      const named = (full: typeof a, r: MergeRow): MergeRow => ({
         ...full,
         payeeName: r.payeeName,
         categoryName: r.categoryName,

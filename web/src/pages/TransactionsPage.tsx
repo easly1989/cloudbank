@@ -67,7 +67,7 @@ import { RegisterBankRow } from "./RegisterBankRow";
 import { RegisterFilters } from "./RegisterFilters";
 import { RegisterTable } from "./RegisterTable";
 import { MergeRowsModal } from "./MergeRowsModal";
-import { mergeBlock } from "./mergeRows";
+import { mergeBlock, type MergeRow } from "./mergeRows";
 import { clearedFacets, registerChips } from "./registerChips";
 import { noPanels, type PanelId, type RegisterPanels } from "./registerPanels";
 import { RegisterToolbar } from "./RegisterToolbar";
@@ -266,9 +266,21 @@ export function TransactionsPage() {
             key: pages.key,
             onRange,
             everyRow,
+            answered: pages.answered,
+            positionOf: pages.positionOf,
           }
         : undefined,
-    [paged, pages.total, pages.index, pages.at, pages.key, onRange, everyRow],
+    [
+      paged,
+      pages.total,
+      pages.index,
+      pages.at,
+      pages.key,
+      onRange,
+      everyRow,
+      pages.answered,
+      pages.positionOf,
+    ],
   );
 
   // The row that was just saved, and for how long it stays marked. A saved
@@ -411,7 +423,7 @@ export function TransactionsPage() {
   };
   // The rows being merged (#786): the two selected, or the one whose menu
   // said "Merge with…".
-  const [merging, setMerging] = useState<RegisterRow[]>([]);
+  const [merging, setMerging] = useState<MergeRow[]>([]);
 
   // Sum of the selected register rows (net, plus inflow/outflow split) so the
   // bulk bar can show a subtotal of the current selection (HomeBank-style).
@@ -505,17 +517,42 @@ export function TransactionsPage() {
     },
     onError,
   });
-  // Paged, the merge dialog gets the selected rows that were loaded at some
-  // point; one only ever read from the server's list is #847's.
-  const selectedRows = paged
-    ? picked.filter((r): r is RegisterRow => "runningBalance" in r)
-    : rows.filter((r) => selected.has(r.id));
   // One row picked: "Merge with…" asks for the other; two: "Merge".
-  // Paged, a row never loaded cannot reach the dialog yet (#847), so merge
-  // waits until every selected row was loaded.
-  const canMerge =
-    (picked.length === 1 || picked.length === 2) && selectedRows.length === picked.length;
+  const canMerge = picked.length === 1 || picked.length === 2;
   const mergeWhy = canMerge ? mergeBlock(picked) : null;
+  // The rows the merge dialog opens on. Paged (#847), a selected row that was
+  // never loaded (picked from the server's list of every row) is read whole,
+  // with the names the register would give it.
+  const openMerge = async () => {
+    if (!paged) {
+      setMerging(rows.filter((r) => selected.has(r.id)));
+      return;
+    }
+    const whole = (r: Picked | undefined): r is RegisterRow => r != null && "runningBalance" in r;
+    try {
+      // The names, waited for when the lists have not arrived yet.
+      const [payees, categories] = await Promise.all([
+        payeesQuery.data ?? payeesQuery.refetch().then((q) => q.data),
+        categoriesQuery.data ?? categoriesQuery.refetch().then((q) => q.data),
+      ]);
+      // As the register's: a name that is not there is absent, not empty.
+      const named = (t: Transaction): MergeRow => ({
+        ...t,
+        payeeName: payees?.find((p) => p.id === t.payeeId)?.name,
+        categoryName: categories?.find((c) => c.id === t.categoryId)?.name,
+      });
+      setMerging(
+        await Promise.all(
+          [...selected].map(async (id): Promise<MergeRow> => {
+            const r = loadedById?.get(id) ?? picks.get(id);
+            return whole(r) ? r : named(await getTransaction(walletId, id));
+          }),
+        ),
+      );
+    } catch (err) {
+      notifyError(err);
+    }
+  };
   const refreshMerged = () => {
     invalidate();
     for (const key of ["review", "dashboard"])
@@ -919,7 +956,7 @@ export function TransactionsPage() {
                 onEdit={() => setBulkEditOpen(true)}
                 onDelete={deleteSelected}
                 onClear={clearSelection}
-                onMerge={canMerge ? () => setMerging(selectedRows) : undefined}
+                onMerge={canMerge ? () => void openMerge() : undefined}
                 mergeLabel={t(picked.length === 1 ? "merge.with" : "merge.action")}
                 mergeWhy={
                   mergeWhy
@@ -966,7 +1003,7 @@ export function TransactionsPage() {
           key={merging.map((r) => r.id).join()}
           walletId={walletId}
           rows={merging}
-          ledger={rows}
+          ledger={paged ? undefined : rows}
           fmt={fmt}
           accountName={account.name}
           onClose={() => setMerging([])}

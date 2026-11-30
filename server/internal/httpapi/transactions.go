@@ -37,6 +37,7 @@ func (h *transactionHandlers) walletRoutes(r chi.Router) {
 	r.Post("/transactions/merge-mail", h.mergeMail)
 	r.Get("/transactions/register", h.register)
 	r.Get("/transactions/register/selection", h.registerSelection)
+	r.Get("/transactions/register/position", h.registerPosition)
 	r.Get("/transactions/search", h.search)
 	r.Get("/transactions/duplicates", h.duplicates)
 	r.Route("/transactions/{transactionId}", func(r chi.Router) {
@@ -136,6 +137,38 @@ func (h *transactionHandlers) registerSelection(w http.ResponseWriter, r *http.R
 		return
 	}
 	writeJSON(w, http.StatusOK, sel)
+}
+
+// registerPosition answers where one row sits in the register under its filters
+// and sort (#847), or that they hide it: a link to one row (?txn=) lands on it
+// with the pages around it not loaded. A row that is not the account's is a 404.
+func (h *transactionHandlers) registerPosition(w http.ResponseWriter, r *http.Request) {
+	accountID, ok := h.requireAccountInWallet(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	id, err := strconv.ParseInt(q.Get("transactionId"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid", "transactionId is required")
+		return
+	}
+	rq, msg := registerQuery(q)
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, "invalid", msg)
+		return
+	}
+	at, kept, err := h.svc.RegisterPosition(r.Context(), accountID, id, rq)
+	switch {
+	case errors.Is(err, transaction.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "transaction not found")
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "internal", "could not load register")
+	case !kept:
+		writeJSON(w, http.StatusOK, map[string]any{"index": nil})
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"index": at})
+	}
 }
 
 // registerQuery reads the register's filters and sort, the same for a window

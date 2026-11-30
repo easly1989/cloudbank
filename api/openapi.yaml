@@ -3142,6 +3142,48 @@ paths:
                 required: [ids, amounts, statuses, transfers, splits]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/wallets/{walletId}/transactions/register/position:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getAccountRegisterPosition
+      summary: Where one row sits in the register under its filters and sort
+      description: >-
+        The 0-based index of the transaction among the rows a window of the register would page
+        through with the same filters and sort, or null when the filters hide it (#847). A link to one
+        row lands on it without loading the pages before it. Takes the register's filter and sort
+        parameters; `limit` and `offset` are ignored. A transaction that is not the account's is a 404.
+      parameters:
+        - { name: accountId, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: transactionId, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [date, payee, category, note, status, amount, runningBalance] } }
+        - { name: desc, in: query, required: false, schema: { type: boolean } }
+        - { name: today, in: query, required: false, schema: { type: string, format: date }, description: "the reader's civil date, for hideFuture; absent: today in UTC" }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: status, in: query, required: false, schema: { type: integer } }
+        - { name: payeeId, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: categoryId, in: query, required: false, schema: { type: integer, format: int64 }, description: "the category and its subcategories" }
+        - { name: tag, in: query, required: false, schema: { type: array, items: { type: string } }, style: form, explode: true, description: "rows carrying any of these tags" }
+        - { name: amountMin, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: amountMax, in: query, required: false, schema: { type: integer, format: int64 } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: hideFuture, in: query, required: false, schema: { type: boolean } }
+        - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
+        - { name: noFlags, in: query, required: false, schema: { type: boolean } }
+        - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: The row's place.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  index: { type: integer, nullable: true, description: "the row's 0-based index in the filtered, sorted register; null when the filters hide it" }
+                required: [index]
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/transactions/search:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }

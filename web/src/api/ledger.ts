@@ -253,6 +253,25 @@ export const getRegisterSelection = (walletId: number, accountId: number, query 
   );
 };
 
+/**
+ * Where one row sits in the register under `query` (#847): its 0-based index
+ * among the rows the filters keep, in the register's order, or null when the
+ * filters hide it. `query` is as for getRegisterWindow.
+ */
+export const getRegisterPosition = (
+  walletId: number,
+  accountId: number,
+  transactionId: number,
+  query = "",
+) => {
+  const p = new URLSearchParams(query);
+  p.set("accountId", String(accountId));
+  p.set("transactionId", String(transactionId));
+  return api.get<{ index: number | null }>(
+    `/api/v1/wallets/${walletId}/transactions/register/position?${p}`,
+  );
+};
+
 // --- Wallet-wide register search ---
 
 export interface SearchRow extends Transaction {
