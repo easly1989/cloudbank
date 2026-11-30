@@ -1,0 +1,175 @@
+import { expect, test } from "@playwright/test";
+
+// The register in pages (#845), behind its switch: it asks for the pages on
+// screen plus a margin, draws a placeholder where a page has not arrived, and
+// sends the filters to the server. Named "zrk-" so it runs after the main
+// journey, whose admin it reuses; it also sets itself up alone.
+
+const H = {
+  "Content-Type": "application/json",
+  "X-Requested-With": "XMLHttpRequest",
+};
+const CREDENTIALS = { username: "admin", password: "supersecret1" };
+// More than two pages of 200, so the last rows are on a page of their own.
+const ROWS = 450;
+
+test.use({ viewport: { width: 1440, height: 1000 } });
+
+test("the paged register loads its pages as it scrolls", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem("cb.pagedRegister", "1"));
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const ids = await page.evaluate(
+    async ([h, creds, rows]) => {
+      const call = async (method: string, url: string, body?: unknown) => {
+        const r = await fetch(url, {
+          method,
+          headers: h,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        return r.status === 204 ? null : r.json();
+      };
+      const needsSetup = (await call("GET", "/api/v1/setup/status"))
+        .needsSetup as boolean;
+      await call(
+        "POST",
+        needsSetup ? "/api/v1/setup" : "/api/v1/auth/login",
+        needsSetup ? { ...creds, email: "a@b.com" } : creds,
+      );
+      const me = await call("GET", "/api/v1/auth/me");
+      await call("PATCH", "/api/v1/auth/me", {
+        preferences: {
+          ...me.preferences,
+          tutorialSeen: true,
+          tourOffers: false,
+        },
+      });
+      const w = await call("POST", "/api/v1/wallets", {
+        title: `Paged ${Date.now()}`,
+        baseCurrency: "EUR",
+      });
+      const a = await call("POST", `/api/v1/wallets/${w.id}/accounts`, {
+        name: "Current",
+        type: "bank",
+      });
+      // One row a day, so "Paged row 450" is the newest and "Paged row 001"
+      // the oldest; posted a few at a time.
+      const day = (n: number) =>
+        new Date(Date.UTC(2024, 0, 1) + n * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+      for (let n = 1; n <= rows; n += 25) {
+        await Promise.all(
+          Array.from({ length: Math.min(25, rows - n + 1) }, (_, k) =>
+            call("POST", `/api/v1/wallets/${w.id}/transactions`, {
+              accountId: a.id,
+              date: day(n + k),
+              amount: -100,
+              memo: `Paged row ${String(n + k).padStart(3, "0")}`,
+            }),
+          ),
+        );
+      }
+      return { wallet: w.id as number, account: a.id as number };
+    },
+    [H, CREDENTIALS, ROWS] as const,
+  );
+  await page.evaluate(
+    (id) => localStorage.setItem("cb.currentWalletId", String(id)),
+    ids.wallet,
+  );
+
+  const register = (offset: number) => (url: URL) =>
+    url.pathname.endsWith("/transactions/register") &&
+    url.searchParams.get("accountId") === String(ids.account) &&
+    url.searchParams.get("offset") === String(offset);
+
+  const ledger = page.getByRole("region", { name: "Account ledger" });
+  const placeholders = ledger.locator('[aria-busy="true"]');
+
+  await test.step("the first page, not the whole account", async () => {
+    const first = page.waitForRequest((r) => register(0)(new URL(r.url())));
+    await page.goto(`/transactions?account=${ids.account}`);
+    expect(new URL((await first).url()).searchParams.get("limit")).toBe("200");
+    await expect(ledger).toContainText("Paged row 450");
+    await expect(ledger).toContainText("Paged row 449");
+  });
+
+  await test.step("a page on its way is a placeholder, then its rows", async () => {
+    // The last page waits until the placeholder has been seen.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(register(400), async (route) => {
+      await held;
+      await route.continue();
+    });
+    await ledger.focus();
+    await page.keyboard.press("End");
+    await expect(placeholders.first()).toBeVisible();
+    await expect(placeholders.first()).toContainText(
+      "Loading this transaction…",
+    );
+    release();
+    await expect(ledger).toContainText("Paged row 001");
+    await expect(ledger).toContainText("Paged row 010");
+    await expect(placeholders).toHaveCount(0);
+    await page.unroute(register(400));
+  });
+
+  await test.step("a sort is the server's, and starts at the top", async () => {
+    const byDate = page
+      .getByRole("button", { name: "Sort by this column" })
+      .filter({ hasText: "Date" });
+    const sorted = page.waitForRequest(
+      (r) =>
+        register(0)(new URL(r.url())) &&
+        new URL(r.url()).searchParams.get("sort") === "date",
+    );
+    await byDate.click();
+    await sorted;
+    // Oldest first, from the first page, though the ledger was at its end.
+    await expect(ledger.getByText(/^Paged row \d{3}$/).first()).toHaveText(
+      "Paged row 001",
+    );
+    // Back to the register's own order: the sort is a saved preference.
+    await byDate.click();
+    await byDate.click();
+    await expect(ledger.getByText(/^Paged row \d{3}$/).first()).toHaveText(
+      "Paged row 450",
+    );
+  });
+
+  await test.step("a search is answered by the server", async () => {
+    // Which pages the search asks for: a new search starts at its own top.
+    const offsets: string[] = [];
+    page.on("request", (r) => {
+      const url = new URL(r.url());
+      if (
+        register(Number(url.searchParams.get("offset")))(url) &&
+        url.searchParams.has("q")
+      )
+        offsets.push(url.searchParams.get("offset")!);
+    });
+    const asked = page.waitForRequest(
+      (r) =>
+        register(0)(new URL(r.url())) &&
+        new URL(r.url()).searchParams.get("q") === "Paged row 12",
+    );
+    await page
+      .getByRole("textbox", { name: "Search the register" })
+      .fill("Paged row 12");
+    await asked;
+    // Rows 120 to 129: ten of them, and the 321 newer ones are hidden.
+    await expect(ledger).toContainText("Paged row 129");
+    await expect(ledger).toContainText("Paged row 120");
+    await expect(ledger).not.toContainText("Paged row 450");
+    await expect(
+      page.getByText("321 newer transactions are hidden by this filter"),
+    ).toBeVisible();
+    // The server's count is the ledger's length: ten rows, none still loading.
+    await expect(ledger.getByRole("button", { name: "Edit" })).toHaveCount(10);
+    await expect(placeholders).toHaveCount(0);
+    expect(new Set(offsets)).toEqual(new Set(["0"]));
+  });
+});

@@ -1597,6 +1597,7 @@
       "action": "Clear the filter"
     },
     "sortBy": "Sort by this column",
+    "loadingRow": "Loading this transaction…",
     "resizeColumn": "Drag to change this column's width",
     "moveColumnLeft": "Move {{name}} left",
     "moveColumnRight": "Move {{name}} right",

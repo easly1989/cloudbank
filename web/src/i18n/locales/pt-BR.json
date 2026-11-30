@@ -1597,6 +1597,7 @@
       "action": "Limpar o filtro"
     },
     "sortBy": "Ordenar por esta coluna",
+    "loadingRow": "Carregando o lançamento…",
     "resizeColumn": "Arraste para mudar a largura desta coluna",
     "moveColumnLeft": "Mover {{name}} para a esquerda",
     "moveColumnRight": "Mover {{name}} para a direita",

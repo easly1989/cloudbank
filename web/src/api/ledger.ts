@@ -203,6 +203,33 @@ export interface RegisterPage {
 export const getRegister = (walletId: number, accountId: number) =>
   api.get<RegisterPage>(`/api/v1/wallets/${walletId}/transactions/register?accountId=${accountId}`);
 
+/** One window of the register, filtered and sorted by the server (#844). */
+export interface RegisterWindow extends RegisterPage {
+  /** How many rows the filters keep. */
+  total: number;
+  offset: number;
+  /** Rows newer than the newest one kept that the filters hide. */
+  hiddenNewer: number;
+}
+
+/**
+ * `limit` rows of the register from `offset`, newest first unless `query`
+ * (filters and sort, as registerPaging.ts writes them) says otherwise.
+ */
+export const getRegisterWindow = (
+  walletId: number,
+  accountId: number,
+  offset: number,
+  limit: number,
+  query = "",
+) => {
+  const p = new URLSearchParams(query);
+  p.set("accountId", String(accountId));
+  p.set("limit", String(limit));
+  p.set("offset", String(offset));
+  return api.get<RegisterWindow>(`/api/v1/wallets/${walletId}/transactions/register?${p}`);
+};
+
 // --- Wallet-wide register search ---
 
 export interface SearchRow extends Transaction {

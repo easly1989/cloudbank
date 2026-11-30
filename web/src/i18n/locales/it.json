@@ -1597,6 +1597,7 @@
       "action": "Azzera il filtro"
     },
     "sortBy": "Ordina per questa colonna",
+    "loadingRow": "Caricamento della transazione…",
     "resizeColumn": "Trascina per cambiare la larghezza della colonna",
     "moveColumnLeft": "Sposta {{name}} a sinistra",
     "moveColumnRight": "Sposta {{name}} a destra",
