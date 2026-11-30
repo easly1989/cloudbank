@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { RegisterRow, RegisterWindow } from "../api/client";
+import type { ReconciledMark, RegisterRow, RegisterWindow } from "../api/client";
 import { emptyFilters } from "./registerFilterModel";
 import {
   filterParams,
+  loadedMarks,
   loadedRows,
   pagedCleared,
   pagesFor,
@@ -129,6 +130,52 @@ describe("loadedRows", () => {
     const { rows, index } = loadedRows([page(0, [9, 10, 11]), page(3, [11, 12])], [20, 10]);
     expect(rows.map((r) => r.id)).toEqual([9, 10, 11, 12]);
     expect(index).toEqual([0, 1, 2, 4]);
+  });
+});
+
+describe("loadedMarks", () => {
+  const mark = (before: number, count = 1, closesLedger = false): ReconciledMark => ({
+    before,
+    count,
+    from: "2026-02-01",
+    to: "2026-02-01",
+    closesLedger,
+  });
+  const marked = (offset: number, ids: number[], total: number, marks: ReconciledMark[]) =>
+    ({ ...page(offset, ids), total, reconciledMarks: marks }) as RegisterWindow;
+
+  it("lays every page's lines at their place in the ledger, the last one after the end", () => {
+    const got = loadedMarks(
+      [
+        marked(0, [1, 2], 4, [mark(0), mark(1, 3)]),
+        marked(2, [3, 4], 4, [mark(2), mark(4, 2, true)]),
+      ],
+      [1, 2],
+      4,
+    );
+    expect([...got.keys()].sort()).toEqual([0, 1, 2, 4]);
+    expect(got.get(1)!.count).toBe(3);
+    expect(got.get(4)!.closesLedger).toBe(true);
+  });
+
+  it("takes only the lines a page speaks for, the newest answer where two do", () => {
+    const got = loadedMarks(
+      [
+        // An old last page of a ledger that has grown: its line after the end
+        // is now mid-ledger, on rows the newer page holds.
+        marked(2, [3, 4], 4, [mark(4, 1, true)]),
+        marked(0, [1, 2, 3, 4, 5, 6], 6, [mark(1, 5)]),
+        marked(0, [1, 2], 6, [mark(1, 2)]),
+      ],
+      [1, 3, 2],
+      6,
+    );
+    expect([...got.keys()]).toEqual([1]);
+    expect(got.get(1)!.count).toBe(5);
+  });
+
+  it("is empty for pages without lines", () => {
+    expect(loadedMarks([page(0, [1])], [], 1).size).toBe(0);
   });
 });
 

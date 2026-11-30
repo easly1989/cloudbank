@@ -11,6 +11,7 @@ import {
   getRegisterPosition,
   getRegisterSelection,
   getRegisterWindow,
+  type ReconciledMark,
   type RegisterRow,
   type RegisterSelection,
   type RegisterWindow,
@@ -131,8 +132,36 @@ export function loadedRows(windows: RegisterWindow[], updatedAt: number[] = []):
   return out;
 }
 
+/**
+ * The lines for hidden reconciled rows (#848) of the answered pages, by the
+ * ledger index of the row each sits above. A page speaks for the lines above
+ * its own rows and, if its total is the ledger's (`total`), for the one after
+ * the last row; where two pages speak for one place, the one answered last.
+ * A line from an older answer is only ever where its page's rows are, as the
+ * rows themselves: an old last page's line after the end would otherwise sit
+ * in the middle of a ledger that has grown since.
+ */
+export function loadedMarks(
+  windows: RegisterWindow[],
+  updatedAt: number[] = [],
+  total: number | null = null,
+): Map<number, ReconciledMark> {
+  const order = windows.map((_, i) => i).sort((a, b) => (updatedAt[a] ?? 0) - (updatedAt[b] ?? 0));
+  const out = new Map<number, ReconciledMark>();
+  for (const i of order) {
+    const w = windows[i];
+    const end = w.offset + w.rows.length;
+    for (const m of w.reconciledMarks ?? [])
+      if ((m.before >= w.offset && m.before < end) || (m.before === end && w.total === total))
+        out.set(m.before, m);
+  }
+  return out;
+}
+
 /** What the paged ledger needs to draw itself (RegisterTable's `paged`). */
 export interface PagedLedger extends Omit<LoadedRows, "rows"> {
+  /** The lines for hidden reconciled rows, by the ledger index of the row below (#848). */
+  marks: Map<number, ReconciledMark>;
   /** How many rows the filters keep: the ledger's length. */
   total: number;
   /** Changes with the account, the filters and the sort: the ledger starts again. */
@@ -241,12 +270,12 @@ const combine = (results: UseQueryResult<RegisterWindow>[]) => {
       at = r.dataUpdatedAt;
     }
   const done = results.filter((r) => r.data);
+  const windows = done.map((r) => r.data!);
+  const updatedAt = done.map((r) => r.dataUpdatedAt);
   return {
     head,
-    ...loadedRows(
-      done.map((r) => r.data!),
-      done.map((r) => r.dataUpdatedAt),
-    ),
+    ...loadedRows(windows, updatedAt),
+    marks: loadedMarks(windows, updatedAt, head?.total ?? null),
   };
 };
 
