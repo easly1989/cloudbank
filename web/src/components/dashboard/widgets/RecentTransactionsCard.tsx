@@ -2,7 +2,7 @@ import { Card, Group, Select, Stack, Text, Title } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { getRegister, listAccounts } from "../../../api/client";
+import { getRegisterWindow, listAccounts } from "../../../api/client";
 import { useDateFormat } from "../../../dates";
 import { formatMinor } from "../../../money";
 import { accountFmt } from "./shared";
@@ -27,12 +27,15 @@ export function RecentTransactionsCard({
   });
   const accounts = accountsQ.data ?? [];
   const account = accounts.find((a) => a.id === config.accountId) ?? accounts[0];
+  // Eight rows, newest first, are all the card shows: asking for the whole
+  // account to keep its last eight downloaded every row of it (#845). Its own
+  // key, under the register's, so whatever refreshes the register refreshes it.
   const regQ = useQuery({
-    queryKey: ["register", walletId, account?.id],
-    queryFn: () => getRegister(walletId, account!.id),
+    queryKey: ["register", walletId, account?.id, "recent"],
+    queryFn: () => getRegisterWindow(walletId, account!.id, 0, 8),
     enabled: walletId > 0 && !!account,
   });
-  const rows = (regQ.data?.rows ?? []).slice(-8).reverse();
+  const rows = regQ.data?.rows ?? [];
   return (
     <Card withBorder>
       <Group justify="space-between" mb="xs" wrap="nowrap" gap="xs">

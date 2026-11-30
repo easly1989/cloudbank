@@ -12,6 +12,7 @@ import {
   Text,
   Tooltip,
   UnstyledButton,
+  VisuallyHidden,
 } from "@mantine/core";
 import {
   IconArrowDown,
@@ -92,6 +93,7 @@ import {
   ROW_TYPE,
 } from "./registerTheme";
 import { RegisterSidePanel } from "./RegisterSidePanel";
+import type { PagedLedger } from "./registerPaging";
 import type { PanelId, RegisterPanels } from "./registerPanels";
 import {
   isSortable,
@@ -153,6 +155,12 @@ const STATUS_RECONCILED = 2;
 
 export interface RegisterTableProps {
   rows: RegisterRow[];
+  /**
+   * The register in pages (#845): `rows` are the loaded ones, already filtered
+   * and sorted by the server, and the ledger is `total` rows long, with a
+   * placeholder where a page has not arrived. Absent, `rows` is everything.
+   */
+  paged?: PagedLedger;
   accounts: Account[];
   fmt: MoneyFormat;
   selected: Set<number>;
@@ -212,6 +220,7 @@ export interface RegisterTableProps {
 // edits, c/r toggle cleared/reconciled, Delete removes.
 export function RegisterTable({
   rows,
+  paged,
   accounts,
   fmt,
   selected,
@@ -246,6 +255,13 @@ export function RegisterTable({
   const emptyRef = useRef<HTMLDivElement>(null);
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const [cursorId, setCursorId] = useState<number | null>(null);
+  // Paged, where the cursor is in the ledger: its row may not be loaded, having
+  // scrolled away or not arrived yet, and the keys still move on from there.
+  const [cursorAt, setCursorAt] = useState(-1);
+  const putCursor = (id: number | null, at: number) => {
+    setCursorId(id);
+    setCursorAt(at);
+  };
   // Right-click context menu, anchored at the cursor position.
   const [menu, setMenu] = useState<{ x: number; y: number; row: RegisterRow } | null>(null);
   // Anchor row id for shift+click range selection (the last row toggled
@@ -375,7 +391,12 @@ export function RegisterTable({
   // Newest-first display; each row keeps its chronological running balance.
   // A chosen sort replaces that order, but never recomputes the balances: see
   // sortRegisterRows.
-  const display = useMemo(() => sortRegisterRows([...rows].reverse(), sort), [rows, sort]);
+  // Paged, the server has put the rows in order already.
+  const isPaged = paged != null;
+  const display = useMemo(
+    () => (isPaged ? rows : sortRegisterRows([...rows].reverse(), sort)),
+    [isPaged, rows, sort],
+  );
   // Today's civil date (YYYY-MM-DD) for distinguishing future (scheduled) rows.
   // Reactive so a page left open past midnight stops mislabelling the new day's
   // rows as future without a manual reload.
@@ -546,6 +567,14 @@ export function RegisterTable({
     getCoreRowModel: getCoreRowModel(),
   });
   const tableRows = table.getRowModel().rows;
+  // The ledger's length, and where in `tableRows` its row `index` is: paged,
+  // the rows loaded are a few pages of a longer ledger, and the rest are
+  // placeholders (-1).
+  const count = paged ? paged.total : tableRows.length;
+  const rowIndex = useCallback(
+    (index: number) => (paged ? (paged.at.get(index) ?? -1) : index),
+    [paged],
+  );
 
   // Build the grid template from the currently visible columns (checkbox +
   // visible data columns + actions), so hidden columns reclaim their space.
@@ -663,13 +692,13 @@ export function RegisterTable({
   // Whether a row's lead column carries a second line, which decides its height.
   const baseRowHeight = useCallback(
     (index: number) => {
-      const r = tableRows[index]?.original;
+      const r = tableRows[rowIndex(index)]?.original;
       if (!r) return ROW_HEIGHT;
       const leadIsPayee = table.getVisibleLeafColumns().some((c) => c.id === "payee");
       const hasSub = leadIsPayee ? !!r.memo : r.transferId == null && !r.isSplit && !r.categoryName;
       return hasSub ? ROW_HEIGHT_WITH_SUB : ROW_HEIGHT;
     },
-    [tableRows, table],
+    [tableRows, table, rowIndex],
   );
 
   // Lines standing for the reconciled rows the status filter hides, each where
@@ -677,16 +706,17 @@ export function RegisterTable({
   // anything else, "where they would sit" and "reconciled up to here" mean
   // nothing. A line is drawn beside its row rather than as an item of its own,
   // which keeps every index in this table the index of a transaction.
+  // Paged, there are none yet (#848): see hiddenReconciled in TransactionsPage.
   const marks = useMemo(() => {
     const newestFirst = !sort || (sort.id === "date" && sort.desc);
-    if (!newestFirst || !ledgerRows || !hiddenReconciled?.length) return [];
+    if (isPaged || !newestFirst || !ledgerRows || !hiddenReconciled?.length) return [];
     const ledger = sortRegisterRows([...ledgerRows].reverse(), sort);
     return reconciledMarks(
       ledger,
       tableRows.map((r) => r.original),
       hiddenReconciled,
     );
-  }, [sort, ledgerRows, hiddenReconciled, tableRows]);
+  }, [isPaged, sort, ledgerRows, hiddenReconciled, tableRows]);
   const markAbove = useMemo(() => new Map(marks.map((m) => [m.before, m])), [marks]);
   const markAfter = markAbove.get(tableRows.length) ?? null;
 
@@ -697,6 +727,7 @@ export function RegisterTable({
       (markAfter && index === tableRows.length - 1 ? DIVIDER_HEIGHT : 0),
     [baseRowHeight, markAbove, markAfter, tableRows.length],
   );
+  const placeholderHeight = useCallback(() => ROW_HEIGHT, []);
 
   // The compiler will not memoize this component, because TanStack Virtual hands
   // back functions it cannot safely memoize. That is the trade: a register that
@@ -704,9 +735,12 @@ export function RegisterTable({
   // is cheaper than rendering every row.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
-    count: tableRows.length,
+    count,
     getScrollElement: () => parentRef.current,
-    estimateSize: rowHeight,
+    // Paged, every row starts as a placeholder's height and its own comes in
+    // through resizeItem below: an estimate that read the rows would slip new
+    // heights in where nothing holds the view still.
+    estimateSize: paged ? placeholderHeight : rowHeight,
     overscan: 12,
   });
   // The virtualizer caches every estimate until the row count changes, so lines
@@ -717,6 +751,29 @@ export function RegisterTable({
   useEffect(() => {
     virtualizer.measure();
   }, [virtualizer, marksAt]);
+
+  // Another account, filter or sort is another ledger: it starts at its top,
+  // with heights of its own and no cursor carried over from the last one.
+  const pagedKey = paged?.key;
+  const [cursorFor, setCursorFor] = useState(pagedKey);
+  if (pagedKey !== cursorFor) {
+    setCursorFor(pagedKey);
+    putCursor(null, -1);
+  }
+  useEffect(() => {
+    if (pagedKey == null) return;
+    virtualizer.measure();
+    virtualizer.scrollToOffset(0);
+  }, [virtualizer, pagedKey]);
+
+  // The rows on screen, so the pages under them are asked for.
+  const onRange = paged?.onRange;
+  const items = virtualizer.getVirtualItems();
+  const firstOnScreen = virtualizer.range?.startIndex ?? items[0]?.index ?? 0;
+  const lastOnScreen = virtualizer.range?.endIndex ?? items.at(-1)?.index ?? 0;
+  useEffect(() => {
+    onRange?.(firstOnScreen, lastOnScreen);
+  }, [onRange, firstOnScreen, lastOnScreen]);
 
   // One line: the run's date (or dates), and what it stands for. The band spans
   // the columns, but its text keeps to the visible width (100cqw of the ledger
@@ -758,22 +815,52 @@ export function RegisterTable({
     </Box>
   );
 
-  const cursorIndex = useMemo(
-    () => display.findIndex((r) => r.id === cursorId),
-    [display, cursorId],
-  );
+  // The cursor's row in `display`, and where it is in the ledger.
+  const cursorRow = useMemo(() => display.findIndex((r) => r.id === cursorId), [display, cursorId]);
+  const cursorIndex = paged ? (cursorRow >= 0 ? paged.index[cursorRow] : cursorAt) : cursorRow;
+
+  // Paged: a placeholder has a plain row's height, and the row that arrives may
+  // carry a second line. Only the rows drawn take their own height, as they are
+  // drawn: a page landing out of sight changes nothing above the view, and the
+  // virtualizer keeps the view still as rows above it grow on the way up. A
+  // cursor on screen stays on screen, and a view at the end stays there. In a
+  // microtask: resizing can flushSync a render, which React does not allow from
+  // inside an effect.
+  useEffect(() => {
+    if (!paged) return;
+    let live = true;
+    queueMicrotask(() => {
+      if (!live) return;
+      const atEnd = firstOnScreen > 0 && lastOnScreen >= paged.total - 1;
+      const shown = cursorIndex >= firstOnScreen && cursorIndex <= lastOnScreen;
+      let grew = false;
+      for (const vi of items)
+        if (paged.at.has(vi.index) && vi.size !== rowHeight(vi.index)) {
+          virtualizer.resizeItem(vi.index, rowHeight(vi.index));
+          grew = true;
+        }
+      if (!grew) return;
+      // Not while the reader scrolls: the view would be pulled back to the cursor.
+      if (shown && !virtualizer.isScrolling)
+        virtualizer.scrollToIndex(cursorIndex, { align: "auto" });
+      else if (atEnd) virtualizer.scrollToIndex(paged.total - 1, { align: "end" });
+    });
+    return () => {
+      live = false;
+    };
+  }, [paged, items, rowHeight, virtualizer, cursorIndex, firstOnScreen, lastOnScreen]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (display.length === 0) return;
-    const move = (delta: number) => {
-      const next = Math.min(
-        Math.max(cursorIndex < 0 ? 0 : cursorIndex + delta, 0),
-        display.length - 1,
-      );
-      setCursorId(display[next].id);
+    if (count === 0) return;
+    const goTo = (index: number) => {
+      const next = Math.min(Math.max(index, 0), count - 1);
+      // A row still loading takes the cursor as soon as it arrives.
+      putCursor(tableRows[rowIndex(next)]?.original.id ?? null, next);
       virtualizer.scrollToIndex(next, { align: "auto" });
     };
-    const sel = cursorIndex >= 0 ? display[cursorIndex] : null;
+    const move = (delta: number) => goTo(cursorIndex < 0 ? 0 : cursorIndex + delta);
+    // Nothing to act on while the cursor's row is a placeholder.
+    const sel = cursorRow >= 0 ? display[cursorRow] : null;
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
@@ -782,6 +869,15 @@ export function RegisterTable({
       case "ArrowUp":
         e.preventDefault();
         move(-1);
+        break;
+      case "Home":
+      case "End":
+        // Paged, the browser's own Home and End scroll to where the ends were
+        // before the rows on the way grew; the cursor goes there instead, and
+        // the view follows it as the rows arrive.
+        if (!paged) break;
+        e.preventDefault();
+        goTo(e.key === "Home" ? 0 : count - 1);
         break;
       case " ":
         if (sel) {
@@ -813,9 +909,13 @@ export function RegisterTable({
     }
   };
 
+  // Paged, a row that is not loaded may only have scrolled away, and the cursor
+  // waits for it; a placeholder under the cursor hands it its row on arrival.
+  const arrivedAtCursor = paged && cursorId == null ? tableRows[rowIndex(cursorAt)] : undefined;
+  if (arrivedAtCursor) setCursorId(arrivedAtCursor.original.id);
   useEffect(() => {
-    if (cursorId != null && !display.some((r) => r.id === cursorId)) setCursorId(null);
-  }, [display, cursorId]);
+    if (!isPaged && cursorId != null && !display.some((r) => r.id === cursorId)) setCursorId(null);
+  }, [isPaged, display, cursorId]);
 
   // Once per arrival: the rows may load after the page, so this waits for the
   // row to be there, then does not pull the cursor back if the reader moves it.
@@ -825,9 +925,12 @@ export function RegisterTable({
     const i = display.findIndex((r) => r.id === landOnId);
     if (i < 0) return;
     landedFor.current = landOnId;
+    // Paged, only a row already loaded is found (a jump to any row is #847).
+    const at = paged ? paged.index[i] : i;
     setCursorId(landOnId);
-    virtualizer.scrollToIndex(i, { align: "center" });
-  }, [landOnId, display, virtualizer]);
+    setCursorAt(at);
+    virtualizer.scrollToIndex(at, { align: "center" });
+  }, [landOnId, display, virtualizer, paged]);
 
   const columnsPanel = (
     <Stack gap={2}>
@@ -947,7 +1050,7 @@ export function RegisterTable({
       grow
       footer={
         <Button fullWidth onClick={() => onTogglePanel("filters")}>
-          {t("filters.showRows", { count: rows.length })}
+          {t("filters.showRows", { count: paged ? paged.total : rows.length })}
         </Button>
       }
     >
@@ -1127,8 +1230,21 @@ export function RegisterTable({
               <div
                 style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}
               >
-                {virtualizer.getVirtualItems().map((vi) => {
-                  const row = tableRows[vi.index];
+                {items.map((vi) => {
+                  // Where the row is among the loaded ones: the same as its
+                  // place in the ledger, except when paged.
+                  const d = rowIndex(vi.index);
+                  const row = tableRows[d];
+                  if (!row)
+                    return (
+                      <PlaceholderRow
+                        key={`loading-${vi.index}`}
+                        top={vi.start}
+                        height={vi.size}
+                        columns={visibleCols.length}
+                        gridTemplate={gridTemplate}
+                      />
+                    );
                   const r = row.original;
                   const onCursor = r.id === cursorId;
                   const landed = onCursor && r.id === landOnId;
@@ -1144,7 +1260,9 @@ export function RegisterTable({
                         ? "var(--mantine-color-default-hover)"
                         : undefined;
                   return (
-                    <Fragment key={row.id}>
+                    // Paged, a row's place among the loaded ones moves when a
+                    // page lands above it: keyed by the transaction, it stays.
+                    <Fragment key={paged ? r.id : row.id}>
                       {above && markLine(above, vi.start)}
                       {after && markLine(after, rowTop + baseRowHeight(vi.index))}
                       <div
@@ -1158,11 +1276,11 @@ export function RegisterTable({
                           const sel = rowClick(
                             e,
                             tableRows.map((x) => x.original.id),
-                            vi.index,
+                            d,
                             selectAnchorRef,
                             cursorId,
                           );
-                          if (!sel) setCursorId(r.id);
+                          if (!sel) putCursor(r.id, vi.index);
                           else if (sel.mode === "toggle") onToggleSelect(r.id);
                           else
                             onToggleAll(
@@ -1173,7 +1291,7 @@ export function RegisterTable({
                         onDoubleClick={(e) => !isMultiClick(e) && onEdit(r)}
                         onContextMenu={(e) => {
                           e.preventDefault();
-                          setCursorId(r.id);
+                          putCursor(r.id, vi.index);
                           setMenu({ x: e.clientX, y: e.clientY, row: r });
                         }}
                         style={{
@@ -1245,8 +1363,8 @@ export function RegisterTable({
                                     );
                               if (e.shiftKey && anchorAt >= 0) {
                                 e.preventDefault();
-                                const from = Math.min(anchorAt, vi.index);
-                                const to = Math.max(anchorAt, vi.index);
+                                const from = Math.min(anchorAt, d);
+                                const to = Math.max(anchorAt, d);
                                 onToggleAll(
                                   tableRows.slice(from, to + 1).map((rr) => rr.original.id),
                                   true,
@@ -1579,6 +1697,60 @@ export function LeadCell({ lead, sub, icon }: { lead?: string; sub?: Sub; icon?:
 interface Sub {
   text: string;
   attention?: boolean;
+}
+
+/**
+ * A row whose page has not arrived yet (#845): a grey bar in each column, in
+ * the slot the row will take. Busy, and with nothing to press: there is no
+ * transaction behind it yet to act on.
+ */
+export function PlaceholderRow({
+  top,
+  height,
+  columns,
+  gridTemplate,
+}: {
+  top: number;
+  height: number;
+  /** How many data columns are showing. */
+  columns: number;
+  gridTemplate: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      aria-busy="true"
+      className="cb-row-placeholder"
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: "100%",
+        transform: `translateY(${top}px)`,
+        height,
+        display: "grid",
+        gridTemplateColumns: gridTemplate,
+        gap: ROW_GAP,
+        alignItems: "center",
+        padding: `0 ${BAND_INSET}px 0 ${BAND_INSET - ROW_ACCENT}px`,
+        borderLeft: `${ROW_ACCENT}px solid transparent`,
+        borderBottom: "1px solid var(--cb-ledger-border)",
+      }}
+    >
+      <span>
+        <VisuallyHidden>{t("register.loadingRow")}</VisuallyHidden>
+      </span>
+      {Array.from({ length: columns }, (_, i) => (
+        <Box
+          key={i}
+          h={10}
+          w="60%"
+          style={{ borderRadius: 5, background: "var(--cb-ledger-border)" }}
+        />
+      ))}
+      <span />
+    </div>
+  );
 }
 
 /**

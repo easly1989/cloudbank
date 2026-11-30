@@ -1597,6 +1597,7 @@
       "action": "Effacer le filtre"
     },
     "sortBy": "Trier par cette colonne",
+    "loadingRow": "Chargement de l’opération…",
     "resizeColumn": "Faites glisser pour changer la largeur de cette colonne",
     "moveColumnLeft": "Déplacer {{name}} à gauche",
     "moveColumnRight": "Déplacer {{name}} à droite",

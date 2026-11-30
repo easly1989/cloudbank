@@ -22,7 +22,7 @@ import {
   IconWallet,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "../components/EmptyState";
 import { FigureStrip } from "../components/FigureStrip";
@@ -71,6 +71,7 @@ import { mergeBlock } from "./mergeRows";
 import { clearedFacets, registerChips } from "./registerChips";
 import { noPanels, type PanelId, type RegisterPanels } from "./registerPanels";
 import { RegisterToolbar } from "./RegisterToolbar";
+import { pagedRegister, useRegisterPages, type PagedLedger } from "./registerPaging";
 import {
   applyFilters,
   hiddenNewerCount,
@@ -134,12 +135,13 @@ export function TransactionsPage() {
   }
   const account = accounts.find((a) => String(a.id) === accountId);
 
+  // Whole account or pages (#845): read once, so a page never switches halfway.
+  const [paged] = useState(pagedRegister);
   const registerQuery = useQuery({
     queryKey: ["register", walletId, accountId],
     queryFn: () => getRegister(walletId, Number(accountId)),
-    enabled: walletId > 0 && !!accountId,
+    enabled: !paged && walletId > 0 && !!accountId,
   });
-  const rows = useMemo(() => registerQuery.data?.rows ?? [], [registerQuery.data]);
 
   const payeesQuery = useQuery({
     queryKey: ["payees", walletId],
@@ -205,10 +207,38 @@ export function TransactionsPage() {
   // Date()` default is fresh. Passing a synthetic date instead would shift the
   // preset bounds by a day in western timezones, so we don't.
   const today = useToday();
+  // Paged (#845), the server filters and sorts, and the ledger reports the rows
+  // on screen so the pages under them are asked for.
+  const [range, setRange] = useState({ start: 0, end: 0 });
+  const onRange = useCallback(
+    (start: number, end: number) =>
+      setRange((r) => (r.start === start && r.end === end ? r : { start, end })),
+    [],
+  );
+  const pages = useRegisterPages({
+    walletId,
+    accountId,
+    filters,
+    sort: user?.preferences?.registerSort ?? null,
+    range,
+    enabled: paged && walletId > 0 && !!accountId,
+  });
+  const rows = useMemo(
+    () => (paged ? pages.rows : (registerQuery.data?.rows ?? [])),
+    [paged, pages.rows, registerQuery.data],
+  );
   const filteredRows = useMemo(
-    () => applyFilters(rows, filters, categoriesQuery.data ?? []),
+    () => (paged ? rows : applyFilters(rows, filters, categoriesQuery.data ?? [])),
     // `today` is an intentional recompute trigger, not read inside the callback.
-    [rows, filters, categoriesQuery.data, today], // eslint-disable-line react-hooks/exhaustive-deps
+    [paged, rows, filters, categoriesQuery.data, today], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const summary = paged ? pages.summary : registerQuery.data?.summary;
+  const pagedLedger = useMemo<PagedLedger | undefined>(
+    () =>
+      paged
+        ? { total: pages.total, index: pages.index, at: pages.at, key: pages.key, onRange }
+        : undefined,
+    [paged, pages.total, pages.index, pages.at, pages.key, onRange],
   );
 
   // The row that was just saved, and for how long it stays marked. A saved
@@ -234,8 +264,11 @@ export function TransactionsPage() {
   const [panels, setPanels] = useState<RegisterPanels>(noPanels);
   const togglePanel = (id: PanelId) =>
     setPanels((p) => (phone ? { ...noPanels, [id]: !p[id] } : { ...p, [id]: !p[id] }));
-  // Every row is there and the filters hide them all.
-  const filteredOut = filteredRows.length === 0 && rows.length > 0;
+  // Every row is there and the filters hide them all. Paged, the server says
+  // so, and only once it has answered these filters.
+  const filteredOut = paged
+    ? pages.answered && pages.total === 0 && isActive(filters)
+    : filteredRows.length === 0 && rows.length > 0;
   const noMatch = (
     <EmptyState
       message={t("filters.noMatch")}
@@ -331,12 +364,18 @@ export function TransactionsPage() {
   // What the current filter is keeping off the top of the ledger. See
   // hiddenNewerCount: a filtered register whose newest line is weeks old looks
   // like the balance has drifted, and it hasn't.
-  const hiddenNewer = useMemo(() => hiddenNewerCount(rows, filteredRows), [rows, filteredRows]);
+  // Paged, the server counts them over the whole account.
+  const hiddenNewer = useMemo(
+    () => (paged ? pages.hiddenNewer : hiddenNewerCount(rows, filteredRows)),
+    [paged, pages.hiddenNewer, rows, filteredRows],
+  );
   // The reconciled rows a status filter hides; the register marks where they were (#480).
+  // Not paged yet (#848): from the loaded rows alone, a line could say the
+  // ledger is reconciled up to it when a row not loaded says otherwise.
   const reconciledHidden = useMemo(
-    () => hiddenReconciled(rows, filters, categoriesQuery.data ?? []),
+    () => (paged ? [] : hiddenReconciled(rows, filters, categoriesQuery.data ?? [])),
     // `today` is an intentional recompute trigger, as for filteredRows.
-    [rows, filters, categoriesQuery.data, today], // eslint-disable-line react-hooks/exhaustive-deps
+    [paged, rows, filters, categoriesQuery.data, today], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const selectionTotals = useMemo(() => {
@@ -711,14 +750,14 @@ export function TransactionsPage() {
 
         {/* On one line whatever the screen: when the three do not fit a
             phone, they step through a strip one figure high (#503). */}
-        {account && registerQuery.data && (
+        {account && summary && (
           <FigureStrip gap={32} align="flex-end" label={t("register.balances")}>
             {balances.map((key, i) => (
               <BalanceFigure
                 key={key}
                 label={t(BALANCE_LABEL[key])}
                 help={t(BALANCE_HELP[key])}
-                value={registerQuery.data.summary[key]}
+                value={summary[key]}
                 fmt={fmt}
                 lead={i === 0}
               />
@@ -765,6 +804,7 @@ export function TransactionsPage() {
       {account && (
         <RegisterTable
           rows={filteredRows}
+          paged={pagedLedger}
           ledgerRows={rows}
           hiddenReconciled={reconciledHidden}
           accounts={accounts}
