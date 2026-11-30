@@ -29,6 +29,7 @@ import { amountColor } from "../amountTone";
 import { useDateFormat } from "../dates";
 import { formatMinor, type MoneyFormat } from "../money";
 import { notifyError } from "../notifyError";
+import { useAmountParser } from "../useAmountParser";
 import { CategoryCell, LeadCell, ROW_HEIGHT, ROW_HEIGHT_WITH_SUB } from "./RegisterTable";
 import { BAND_INSET, ROW_COLUMNS, ROW_GAP, ROW_TYPE, STATUS_COLORS } from "./registerTheme";
 import {
@@ -45,6 +46,7 @@ import {
   type Picks,
   type Side,
 } from "./mergeRows";
+import { DATE_SAMPLE, mergeWindows, searchQueries } from "./mergeSearch";
 
 // Why the server refused a merge, by its code: the rows changed meanwhile.
 const MERGE_REFUSED: Record<string, string> = {
@@ -199,6 +201,7 @@ function PickOther({
 }) {
   const { t } = useTranslation();
   const fmtDate = useDateFormat();
+  const parseAmount = useAmountParser();
   const [picked, setPicked] = useState<MergeRow | null>(null);
   const chosen = picked ? String(picked.id) : null;
   // Paged (#847), the register is not in memory: the server finds the rows.
@@ -249,17 +252,25 @@ function PickOther({
     staleTime: 0,
     gcTime: 0,
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      getRegisterWindow(
-        walletId,
-        row.accountId,
-        0,
+    queryFn: async () => {
+      // The text, plus the amount and day it reads as (#855): the label's.
+      const answers = await Promise.allSettled(
+        searchQueries(
+          asked,
+          (s) => parseAmount(s, fmt.fracDigits, fmt.decimalChar),
+          fmtDate(DATE_SAMPLE),
+        ).map((q) => getRegisterWindow(walletId, row.accountId, 0, OTHER_ROWS, q)),
+      );
+      // The text search's rows stay when an amount or day question fails.
+      if (answers[0].status === "rejected") throw answers[0].reason;
+      return mergeWindows(
+        answers.flatMap((a) => (a.status === "fulfilled" ? [a.value.rows] : [])),
         OTHER_ROWS,
-        asked ? new URLSearchParams({ q: asked }).toString() : "",
-      ),
+      );
+    },
   });
   const otherRows = useMemo(
-    () => (others.data?.rows ?? []).filter(canMerge),
+    () => (others.data ?? []).filter(canMerge),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [others.data, row],
   );
