@@ -32,6 +32,7 @@ import { PageErrorBoundary } from "./components/PageErrorBoundary";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { i18nReady } from "./i18n";
 import { makeQueryClient } from "./queryClient";
+import { startPage } from "./startPage";
 
 const queryClient = makeQueryClient();
 
@@ -43,6 +44,9 @@ const appUpdate = "serviceWorker" in navigator ? startAppUpdate(registerSW) : nu
 // The frame's own data is asked for now, while the language file downloads,
 // instead of after the first render (#835).
 startBootQueries(queryClient);
+// And the page it opens on, once those have answered, rather than after the
+// first render (#849).
+startPage(location.pathname, queryClient);
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("root element not found");

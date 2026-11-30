@@ -202,9 +202,6 @@ export interface RegisterPage {
   summary: RegisterSummary;
 }
 
-export const getRegister = (walletId: number, accountId: number) =>
-  api.get<RegisterPage>(`/api/v1/wallets/${walletId}/transactions/register?accountId=${accountId}`);
-
 /** One window of the register, filtered and sorted by the server (#844). */
 export interface RegisterWindow extends RegisterPage {
   /** How many rows the filters keep. */

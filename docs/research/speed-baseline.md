@@ -335,6 +335,195 @@ These fixes would bring every main page under 0.8 s cold on desktop and under
 5 s on a slow phone, on a 100k wallet. A memory bound keeps the single
 process safe under concurrency. Fixes 1–3 give most of the gain.
 
+## 2026-11-30: the paged register, on for everyone (#849)
+
+Fix 1 shipped in slices (#844 to #848, #855) behind a `cb.pagedRegister`
+switch. #849 removes the switch. The register now always asks for 200-row
+pages, and the browser no longer filters or sorts.
+
+A first run on 30 November missed both page targets. #849 then took five more
+changes, and this section gives the run made with them, on 1 December:
+- the page the app opens on (`/` or `/transactions`) starts loading as soon
+  as `wallets` has answered, so the lazy page does not wait for its code.
+  Started with the main script instead, the page's code took the browser's
+  six connections to the server: `wallets` waited about a second for one on
+  the slow phone, and first paint went from 2.9 to 3.7 s;
+- the first page and its margin (rows 200–399) are asked for together on an
+  account's first load, not one after the other;
+- `transactions/review`, `goals` and `currencies` start when the register
+  mounts, not once the first page is in;
+- the query client keeps an answer fresh for 5 s (`staleTime`), so a
+  component that mounts after another does not ask again; polling, the
+  refresh after a save and the refetch of live data when the reader comes
+  back to the tab do not depend on it;
+- opened on the register, the app asks for its first page, the margin and
+  `review` as soon as the wallet and the account are known, with the keys the
+  page uses.
+
+The bootstrap calls (fix 8) had shipped in #863, already in the before build.
+
+**Measured:** 2026-12-01.
+- **Before:** `main` at `c5bb3a7` (3.15.0), the register users have, with the
+  switch off.
+- **After:** the #849 branch, rebased on `c5bb3a7`.
+- **Conditions:** the same as above, with each binary built from its own tree.
+  - The 100k wallet was seeded once (103k rows, "Checking" holds about 57k)
+    and copied, so both servers had the same rows.
+  - Servers ran one at a time, on 127.0.0.1:8835 and :8836. Each run started
+    a fresh server, timed the pages, then ran `bench_api.py` on the same
+    server.
+  - This machine's browser reads Italian, so the page runs are an Italian
+    reader's unless a line says English.
+  - No measured load saw a `focus` or `visibilitychange` event (120 loads),
+    so the refetch on coming back to the tab plays no part in these numbers.
+  - Another Claude session was working on the machine at the same time.
+- **Machine load:** busier than on 28 November, and unevenly.
+  - Over the three bench runs, `dashboard` for 12 months took 322–445 ms p50
+    (255 ms then), `accounts` 86–92 ms (76) and `review` 244–284 ms (246).
+  - The first run, on the before server, was the slowest of the three on
+    almost every call.
+  - Compare before and after within this section, not with the tables above.
+
+**Server code:** the server is the same in both builds. Paging was already in
+`main`; only the page changed. The server's before and after is which call
+the page makes:
+- before: the whole account;
+- after: a window of 200 rows.
+
+The window calls appear in both columns because the server answers them the
+same way. The after column is faster on most rows, but that is the order of
+the runs, not the build: a third run on the before server (A–B–A) gave about
+what the after run did. On "sorted by payee", for example, it gave
+152 / 174 ms against 204 / 223 for the first before run and 155 / 179 for
+the after run.
+
+### The server
+
+Times are p50 / p95 in ms, 30 runs after one warm-up. Sizes are KB, raw / gzip.
+
+| Call | Before | After | Size | Target p95 ≤ 150 ms |
+|---|---:|---:|---:|---|
+| whole account, `register?accountId=` (what the page asked for before) | 1,342 / 1,495 | 1,039 / 1,248 | 19,432 / 2,098 | missed (no longer on a page load) |
+| **page, newest 200** (`limit=200&offset=0`, what the page asks for now) | 52 / 69 | **41 / 51** | 71 / 8 | **met** |
+| page, 200 deep (`offset=20000`) | 48 / 75 | 38 / 54 | 70 / 8 | met |
+| page, not reconciled | 62 / 85 | 46 / 60 | 85 / 10 | met |
+| page, not reconciled, **last page** (with the reconciled lines, #848) | 38 / 64 | 33 / 50 | 59 / 7 | met |
+| page, sorted by payee | 204 / 223 | 155 / 179 | 71 / 8 | **missed** |
+| page, sorted by amount | 170 / 180 | 130 / 152 | 64 / 7 | missed, just |
+| page, sorted by balance | 157 / 170 | 119 / 146 | 70 / 8 | met in the after run |
+| page, search "shop" | 169 / 194 | 115 / 132 | 72 / 8 | met in the after run |
+| position of a deep row (#847) | 32 / 52 | 30 / 43 | <1 | met |
+| position, not reconciled | 9 / 23 | 9 / 28 | <1 | met |
+| selection, every row (#846) | 206 / 229 | 147 / 186 | 821 / 346 | missed (select-all, not a page load) |
+| selection, sorted by payee | **2,984 / 3,403** | **2,677 / 2,765** | 821 / 346 | **missed, over 18×** (select-all, not a page load) |
+
+- **The call the page opens on meets the target.** The newest 200 takes
+  51–69 ms p95 over the three runs, against 986–1,495 ms for the whole
+  account.
+- **A sort by payee does not**, by 24–73 ms. Sorting by amount, by balance
+  and a search took 132–194 ms p95, under or over 150 ms depending on the
+  run. Each sorts or matches every row of the account before it can take 200
+  of them.
+- **Select-all under a payee sort takes about 3 s** (2.8–3.4 s p95). This is
+  not on a page load. It runs when someone ticks the header box or
+  Shift-clicks past the loaded rows of a register sorted by payee. The
+  selection call (`register/selection`) sorts all 57k rows by payee name, as
+  the page call does, and the payee sort is 15–18× slower there than the
+  newest-first order. Not looked into further here.
+
+### The page
+
+The register on the 100k wallet's "Checking", 1440×900. Ready times are in ms,
+cold / warm, each the median of 3. The after build was run twice for the
+register, each time as an Italian and as an English reader: the targets are
+close, so all four runs are given.
+
+| | Before | After | Target |
+|---|---:|---:|---:|
+| **Desktop, ready** | 2,095 / 1,580; English 1,460 / 1,120 | **608 / 589**; 466 / 394; English 603 / 468, 440 / 392 | ≤ 800 / 500: cold met; warm met in 3 runs of 4 |
+| Desktop, LCP | 2,136 / 1,596 | 516 / 400 | |
+| **Slow phone, ready** | 17,425 / 14,101; English 16,730 / 13,551 | **4,718 / 1,574**; 4,699 / 1,587; English 4,707 / 1,657, 4,696 / 1,495 | ≤ 5,000 / 2,000: **met**, cold by about 300 ms |
+| Slow phone, FCP (cold) | 3,040; English 2,864 | **2,812**; 2,872; English 2,892, 2,828 | ≤ 3,000: **met** |
+| Slow phone, LCP | 17,368 / 14,012 | 5,192 / 1,952 | |
+| Slow phone, long tasks (cold) | 2,001 ms | 1,102 ms | |
+| API calls on a cold load (desktop) | 27 | 22 | |
+| API data on a load | 2,128 KB | 36 KB | |
+| JS heap after the load | 69 MB | 14–28 MB | |
+| Idle tab, 2 minutes | 21 calls, 6,377 KB | 22 calls, **95 KB** | ≤ 100 KB (50 KB/min): met |
+| Clicking from the dashboard to the register | 11 calls | 4 calls | |
+| Clicking back to the dashboard | 18 calls | 0 calls | |
+
+On the slow phone the largest paint lands after ready, cold: 4.9–5.3 s
+across the four runs. Which element it is was not looked into.
+
+The dashboard, for comparison (Italian reader): desktop 1,271 / 980 ms before
+and 990 / 686 after; slow phone 5,585 / 2,010 before and 5,400 / 1,776 after.
+Its first paint on the slow phone, cold, is 2,924 ms before and 2,904 after
+(English: 2,792 and 2,956).
+
+**Where the time goes, after.** On a cold desktop load, median run:
+- `wallets` answers at 74 ms, and the page's code is in by 103 ms;
+- `accounts` and `review` start at 185 ms, once the prefetch has its code;
+- the first page and the margin go out together at 330 ms and answer by
+  406 ms; `goals` and `currencies` answer at 441;
+- what ends last is not the register: the sidebar's `dashboard` call
+  (124 to 608 ms) and `review` (185 to 585 ms).
+- Warm, the same two decide. `dashboard` ends at 386–617 ms across the four
+  runs, and `review` at 343–554, so the 500 ms warm target rests on how long
+  those two calls take on the 100k wallet (330–520 ms for `dashboard`).
+
+On the slow phone, cold:
+- the shell's files arrive by 2.0 s and the language file by 2.1 s;
+- `setup/status` and `auth/me` answer at 2.2 s and `wallets` at 2.44 s, as
+  before the change (2.51 s);
+- first paint follows at 2.8 s;
+- the page's code starts at 2.44 s and arrives between 2.8 and 4.0 s; the
+  paging code the prefetch needs, though small, waits behind the rest and
+  arrives at 3.7 s;
+- `accounts` and `review` start at 3.7 s, the first page and the margin go
+  out together at 4.26 s and answer at 4.63–4.66 s;
+- `goals` and `currencies` answer at 4.33 s; what ends last is the page's
+  other lists (`vehicles`, `bank/connections`), at 4.7 s.
+
+Warm, with the assets cached, the slow phone is ready at 1.5–1.7 s. `wallets`
+answers at 0.61 s, `accounts` at 1.10 s, and the two pages end last, at
+1.56–1.66 s.
+
+**Requests per cold load.** `accounts`, `review`, `goals`, `currencies` and
+each of the two pages are asked for once in every measured load of the
+register. Before, `accounts` was asked for twice.
+
+**Verdict for #849.** The register no longer loads the account. Compared
+with the old register:
+- the slow phone is ready 12.7 s sooner cold and 12.5 s sooner warm;
+- the desktop is ready 1.5 s sooner cold;
+- the idle tab downloads about 1.5% as much.
+
+Against the targets:
+- **Slow phone, ready: met**, cold and warm, in all four runs: 4.70–4.72 s
+  cold and 1.50–1.66 s warm.
+- **First paint on the slow phone: met** on the register (2.81–2.89 s) and
+  the dashboard (2.90–2.96 s).
+- **Desktop, cold: met** in all four runs (440–608 ms).
+- **Desktop, warm: met in 3 runs of 4** (392, 394, 468 ms; 589 in the
+  first). The register's calls end by about 400 ms; the sidebar's
+  `dashboard` call and `review` decide it.
+- **The page calls: met** for the call a load opens on.
+
+Sorting by payee and select-all under a sort still cost more than 150 ms on
+the server.
+
+**Script changes for this run.**
+- `pages.mjs` takes `PAGES=register` to time one page and its idle tab.
+- `pages.mjs` now waits for API calls still in flight before it calls a load
+  quiet. Without that wait, the old register's 2 MB download on the slow
+  phone ended after the script had stopped, and a cold load read 5.9 s.
+- `bench_api.py` adds the position calls and the last page of "not
+  reconciled".
+- The waterfall above comes from a copy of `pages.mjs` that also keeps each
+  run's resource timings, counts focus events and can set the reader's
+  language; the timings are the script's own.
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own

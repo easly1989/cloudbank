@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { type Wallet } from "../api/client";
-import { walletsQuery } from "../bootQueries";
+import { currentWalletOf, storeWalletId, storedWalletId, walletsQuery } from "../bootQueries";
 
 interface WalletContextValue {
   wallets: Wallet[];
@@ -12,19 +12,15 @@ interface WalletContextValue {
 }
 
 const WalletContext = createContext<WalletContextValue | undefined>(undefined);
-const STORAGE_KEY = "cb.currentWalletId";
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const query = useQuery(walletsQuery);
   const wallets = query.data ?? [];
 
-  const [currentId, setCurrentId] = useState<number | null>(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? Number(stored) : null;
-  });
+  const [currentId, setCurrentId] = useState<number | null>(storedWalletId);
 
   // Resolve the current wallet, falling back to the first one.
-  const currentWallet = wallets.find((w) => w.id === currentId) ?? wallets[0] ?? null;
+  const currentWallet = currentWalletOf(wallets, currentId);
 
   // Adopt the resolved wallet — first load, or the stored id naming a wallet
   // that is gone — during render, so nothing downstream sees the stale id.
@@ -32,7 +28,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   // Remembering it is a write to the outside, and stays in an effect.
   useEffect(() => {
-    if (currentId != null) localStorage.setItem(STORAGE_KEY, String(currentId));
+    if (currentId != null) storeWalletId(currentId);
   }, [currentId]);
 
   const setCurrentWalletId = (id: number) => setCurrentId(id);

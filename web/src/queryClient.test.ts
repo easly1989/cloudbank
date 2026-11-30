@@ -109,7 +109,12 @@ describe("makeQueryClient", () => {
   };
 
   it("refetches when the tab regains focus or the network returns", () => {
-    expect(defaults?.refetchOnWindowFocus).toBe(true);
+    const onFocus = defaults?.refetchOnWindowFocus as unknown as (q: {
+      queryKey: unknown[];
+    }) => unknown;
+    // Live data even when it is seconds old (#849), the rest once stale.
+    expect(onFocus({ queryKey: ["register", 1] })).toBe("always");
+    expect(onFocus({ queryKey: ["payees", 1] })).toBe(true);
     expect(defaults?.refetchOnReconnect).toBe(true);
   });
 

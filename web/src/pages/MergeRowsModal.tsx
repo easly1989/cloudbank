@@ -19,7 +19,6 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ApiError,
-  type RegisterRow,
   findDuplicateTransactions,
   getRegisterWindow,
   getTransaction,
@@ -89,7 +88,6 @@ const FIELD_LABEL: Record<MergeField, string> = {
 export function MergeRowsModal({
   walletId,
   rows,
-  ledger,
   fmt,
   accountName,
   onClose,
@@ -98,11 +96,6 @@ export function MergeRowsModal({
   walletId: number;
   /** One or two register rows. */
   rows: MergeRow[];
-  /**
-   * The account's register, where the other row is picked from. Absent when
-   * the register is paged (#847): the server finds the other row.
-   */
-  ledger?: RegisterRow[];
   fmt: MoneyFormat;
   accountName: string;
   onClose: () => void;
@@ -135,7 +128,6 @@ export function MergeRowsModal({
         <PickOther
           walletId={walletId}
           row={rows[0]}
-          ledger={ledger}
           fmt={fmt}
           phone={phone}
           onClose={onClose}
@@ -185,7 +177,6 @@ const LIKELY_ROWS = 500;
 function PickOther({
   walletId,
   row,
-  ledger,
   fmt,
   phone,
   onClose,
@@ -193,7 +184,6 @@ function PickOther({
 }: {
   walletId: number;
   row: MergeRow;
-  ledger?: RegisterRow[];
   fmt: MoneyFormat;
   phone: boolean;
   onClose: () => void;
@@ -204,26 +194,18 @@ function PickOther({
   const parseAmount = useAmountParser();
   const [picked, setPicked] = useState<MergeRow | null>(null);
   const chosen = picked ? String(picked.id) : null;
-  // Paged (#847), the register is not in memory: the server finds the rows.
-  const paged = ledger == null;
+  // The register is not in memory (#847): the server finds the rows.
   const canMerge = (r: MergeRow) => r.id !== row.id && mergeBlock([row, r]) === null;
-  const mergeable = useMemo(
-    () => (ledger ?? []).filter((r) => r.id !== row.id && mergeBlock([row, r]) === null),
-    [ledger, row],
-  );
-  const byId = useMemo(() => new Map(mergeable.map((r) => [r.id, r])), [mergeable]);
-  // Unpaged, the row picked as the register has it now.
-  const pick = picked && (paged ? picked : byId.get(picked.id));
   // The duplicate finder's: same account and amount, within three days.
   const likely = useQuery({
     queryKey: ["duplicates", walletId, row.accountId, row.date, row.amount],
     queryFn: () => findDuplicateTransactions(walletId, row.accountId, row.date, row.amount),
   });
-  // Paged, the duplicate finder's rows as the register has them.
+  // The duplicate finder's rows as the register has them.
   const found = likely.data ?? [];
   const likelyRows = useQuery({
     queryKey: ["merge-likely", walletId, row.accountId, row.amount, found.map((d) => d.id).join()],
-    enabled: paged && found.length > 0,
+    enabled: found.length > 0,
     throwOnError: false,
     // Rows merged or deleted a moment ago are not offered from a cache.
     staleTime: 0,
@@ -236,9 +218,9 @@ function PickOther({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [likelyRows.data, row],
   );
-  const candidates = found.flatMap((d) => (paged ? likelyById : byId).get(d.id) ?? []);
-  // Paged, the other rows are the register's newest, or those its search finds
-  // (the register's own: note, info, payee and category). The search the list
+  const candidates = found.flatMap((d) => likelyById.get(d.id) ?? []);
+  // The other rows are the register's newest, or those its search finds (the
+  // register's own: note, info, payee and category). The search the list
   // shows after a pick is the picked row's label, not something typed.
   const [search, setSearch] = useState("");
   const describe = (r: MergeRow) =>
@@ -247,7 +229,6 @@ function PickOther({
   const [asked] = useDebouncedValue([...typed].slice(0, MAX_SEARCH).join(""), 250);
   const others = useQuery({
     queryKey: ["merge-others", walletId, row.accountId, asked],
-    enabled: paged,
     throwOnError: false,
     staleTime: 0,
     gcTime: 0,
@@ -277,18 +258,13 @@ function PickOther({
   const otherById = useMemo(() => new Map(otherRows.map((r) => [r.id, r])), [otherRows]);
   const options = useMemo(
     () =>
-      // Paged, the row picked stays an option when a new search leaves it out.
-      (paged
-        ? picked && !otherById.has(picked.id)
-          ? [picked, ...otherRows]
-          : otherRows
-        : [...mergeable].reverse()
-      ).map((r) => ({
+      // The row picked stays an option when a new search leaves it out.
+      (picked && !otherById.has(picked.id) ? [picked, ...otherRows] : otherRows).map((r) => ({
         value: String(r.id),
         label: describe(r),
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [paged, picked, otherRows, otherById, mergeable],
+    [picked, otherRows, otherById],
   );
 
   return (
@@ -335,23 +311,21 @@ function PickOther({
         placeholder={t("merge.pickOtherPlaceholder")}
         data={options}
         value={chosen}
-        onChange={(v) =>
-          setPicked(v ? ((paged ? otherById : byId).get(Number(v)) ?? picked) : null)
-        }
+        onChange={(v) => setPicked(v ? (otherById.get(Number(v)) ?? picked) : null)}
         searchable
         clearable
         limit={OTHER_ROWS}
         comboboxProps={{ withinPortal: true }}
-        // Paged, the server has searched already.
-        {...(paged
-          ? { searchValue: search, onSearchChange: setSearch, filter: ({ options: o }) => o }
-          : {})}
+        // The server has searched already.
+        searchValue={search}
+        onSearchChange={setSearch}
+        filter={({ options: o }) => o}
       />
       <Foot phone={phone}>
         <Button variant="default" onClick={onClose}>
           {t("common.cancel")}
         </Button>
-        <Button disabled={!pick} onClick={() => pick && onPick(pick)}>
+        <Button disabled={!picked} onClick={() => picked && onPick(picked)}>
           {t("merge.next")}
         </Button>
       </Foot>

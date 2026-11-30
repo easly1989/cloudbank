@@ -2,9 +2,10 @@ import { Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { type Account, listCurrencies, listGoals } from "../../api/client";
+import { type Account } from "../../api/client";
 import { baseFmt } from "../../components/reports/reportUtils";
 import { formatMinor } from "../../money";
+import { currenciesQuery, goalsQuery } from "../registerPaging";
 import { asideByAccount } from "./goalList";
 
 /**
@@ -15,16 +16,8 @@ import { asideByAccount } from "./goalList";
  */
 export function RegisterGoalsFigure({ walletId, account }: { walletId: number; account: Account }) {
   const { t } = useTranslation();
-  const goals = useQuery({
-    queryKey: ["goals", walletId],
-    queryFn: () => listGoals(walletId),
-    enabled: walletId > 0,
-  });
-  const currencies = useQuery({
-    queryKey: ["currencies", walletId],
-    queryFn: () => listCurrencies(walletId),
-    enabled: walletId > 0,
-  });
+  const goals = useQuery({ ...goalsQuery(walletId), enabled: walletId > 0 });
+  const currencies = useQuery({ ...currenciesQuery(walletId), enabled: walletId > 0 });
   const here = asideByAccount(goals.data ?? []).get(account.id);
   if (!here || here.amount <= 0) return null;
   const base = currencies.data?.find((c) => c.isBase);

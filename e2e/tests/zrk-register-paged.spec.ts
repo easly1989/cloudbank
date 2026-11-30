@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-// The register in pages (#845), behind its switch: it asks for the pages on
-// screen plus a margin, draws a placeholder where a page has not arrived, and
-// sends the filters to the server. Named "zrk-" so it runs after the main
-// journey, whose admin it reuses; it also sets itself up alone.
+// The register in pages (#845, on for everyone since #849): it asks for the
+// pages on screen plus a margin, draws a placeholder where a page has not
+// arrived, and sends the filters to the server. Named "zrk-" so it runs after
+// the main journey, whose admin it reuses; it also sets itself up alone.
 
 const H = {
   "Content-Type": "application/json",
@@ -17,7 +17,6 @@ test.use({ viewport: { width: 1440, height: 1000 } });
 
 test("the paged register loads its pages as it scrolls", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.addInitScript(() => localStorage.setItem("cb.pagedRegister", "1"));
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const ids = await page.evaluate(

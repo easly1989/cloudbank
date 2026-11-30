@@ -75,8 +75,9 @@ test("transfers are left out until the filters say otherwise", async ({
   const chip = page.getByRole("button", {
     name: "Remove the Including transfers filter",
   });
-  const none = statistics((u) => u.searchParams.get("transfers") === "none");
+  // Back to the first filters, whose answer is seconds old: it is shown
+  // without asking again (#849), and the first load showed what is asked.
   await chip.click();
-  await none;
   await expect(page).not.toHaveURL(/xf=/);
+  await expect(chip).toHaveCount(0);
 });

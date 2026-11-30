@@ -1,7 +1,6 @@
-// Pure, URL-serializable filter model for the register. Filtering runs
-// client-side over the full account ledger so it is instant and combines (AND)
-// without affecting the server-computed running balance on each row.
-import type { Category, ReconciledMark, RegisterRow } from "../api/client";
+// Pure, URL-serializable filter model for the register. The server applies the
+// filters (AND) and the sort to each page (#844, registerPaging.ts); the running
+// balance on each row is always the whole account's.
 import { toCivilDate } from "../civilDate";
 
 // Civil date of a local calendar day — never via toISOString(), which is UTC.
@@ -74,14 +73,6 @@ export function dateBounds(f: Filters, now = new Date()): { from?: string; to?: 
     default:
       return {};
   }
-}
-
-// categoryWithChildren returns the id set matching a category filter (the
-// category plus its direct children — the data model is two levels deep).
-export function categoryWithChildren(categoryId: number, categories: Category[]): Set<number> {
-  const ids = new Set<number>([categoryId]);
-  for (const c of categories) if (c.parentId === categoryId) ids.add(c.id);
-  return ids;
 }
 
 // activeFilterCount counts how many distinct filter facets are set (each of the
@@ -166,188 +157,28 @@ export function isActive(f: Filters): boolean {
   return activeFilterCount(f) > 0;
 }
 
-export function applyFilters(
-  rows: RegisterRow[],
-  f: Filters,
-  categories: Category[],
-  now = new Date(),
-): RegisterRow[] {
-  const { from, to } = dateBounds(f, now);
-  const today = iso(now);
-  const catIds = f.categoryId != null ? categoryWithChildren(f.categoryId, categories) : null;
-  const text = f.text.trim().toLowerCase();
-  return rows.filter((r) => {
-    if (f.hideFuture && r.date > today) return false;
-    if (f.transfers === "only" && r.transferId == null) return false;
-    if (f.transfers === "none" && r.transferId != null) return false;
-    if (f.noFlags && r.status !== 0) return false;
-    if (f.uncategorised && r.categoryId != null) return false;
-    if (from && r.date < from) return false;
-    if (to && r.date > to) return false;
-    if (f.status !== null && r.status !== f.status) return false;
-    if (f.payeeId !== null && r.payeeId !== f.payeeId) return false;
-    if (catIds && (r.categoryId == null || !catIds.has(r.categoryId))) return false;
-    if (f.tags.length > 0 && !f.tags.some((tag) => r.tags.includes(tag))) return false;
-    if (f.amountMin !== null && r.amount < f.amountMin) return false;
-    if (f.amountMax !== null && r.amount > f.amountMax) return false;
-    if (
-      text &&
-      ![r.memo, r.info, r.payeeName, r.categoryName].some((v) =>
-        (v ?? "").toLowerCase().includes(text),
-      )
-    )
-      return false;
-    return true;
-  });
-}
-
 /** Which column the register is sorted by, and in which direction. */
 export interface RegisterSort {
   id: string;
   desc: boolean;
 }
 
-/** The columns that can be sorted, and what each one actually compares. */
-const SORT_VALUE: Record<string, (r: RegisterRow) => string | number> = {
-  date: (r) => r.date,
-  payee: (r) => r.payeeName ?? "",
-  category: (r) => r.categoryName ?? "",
-  note: (r) => r.memo ?? "",
-  status: (r) => r.status,
-  amount: (r) => r.amount,
-  runningBalance: (r) => r.runningBalance,
-};
-
-export const isSortable = (columnId: string): boolean => columnId in SORT_VALUE;
-
 /**
- * Sort the register by a column, or leave it in its natural order.
- *
- * The natural order is chronological, which is what a ledger is: the running
- * balance on each row only makes sense read down the page. Sorting by anything
- * else is a way of *finding* a row, not of reading balances, so the running
- * balance stays attached to its own row rather than being recomputed.
- *
- * Rows with equal values keep their relative order (the sort is stable), so
- * sorting by payee still reads chronologically within each payee.
+ * The columns that can be sorted. The server sorts (#844): the running balance
+ * stays attached to its own row rather than being recomputed, and rows with
+ * equal values stay newest first.
  */
-export function sortRegisterRows(rows: RegisterRow[], sort: RegisterSort | null): RegisterRow[] {
-  const value = sort && SORT_VALUE[sort.id];
-  if (!sort || !value) return rows;
-  const dir = sort.desc ? -1 : 1;
-  return [...rows].sort((a, b) => {
-    const va = value(a);
-    const vb = value(b);
-    if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
-    // Locale-aware so accented payee names sort where a reader expects, and
-    // empty values sink to the bottom whichever way the column is pointing.
-    const sa = String(va);
-    const sb = String(vb);
-    if (sa === "" || sb === "") return sa === sb ? 0 : sa === "" ? 1 : -1;
-    return sa.localeCompare(sb) * dir;
-  });
-}
+const SORTABLE = new Set([
+  "date",
+  "payee",
+  "category",
+  "note",
+  "status",
+  "amount",
+  "runningBalance",
+]);
 
-/**
- * How many rows newer than the top visible one the current filter is hiding.
- *
- * Filtering a register is quietly confusing: ask for everything unreconciled and
- * the newest line on screen can be weeks old, which looks like the balance has
- * stopped matching the account. It hasn't — the newer rows are simply reconciled
- * and filtered out, and today's balance still counts them. The register says so
- * rather than leaving the reader to work it out.
- *
- * Zero when nothing is filtered away, and zero when nothing is visible at all:
- * an empty result is its own message, not this one.
- */
-export function hiddenNewerCount(all: RegisterRow[], visible: RegisterRow[]): number {
-  if (visible.length === 0 || all.length === 0) return 0;
-  const shown = new Set(visible.map((r) => r.id));
-  // Dates are civil `YYYY-MM-DD`, so a string comparison is a date comparison.
-  let newestShown = visible[0].date;
-  for (const r of visible) if (r.date > newestShown) newestShown = r.date;
-  let n = 0;
-  for (const r of all) if (r.date > newestShown && !shown.has(r.id)) n++;
-  return n;
-}
-
-/** The reconciled status code (see transactionEnums). */
-const RECONCILED = 2;
-
-/**
- * The reconciled rows the status filter is hiding, and only those (#480).
- *
- * A status filter that leaves reconciled rows out — "not reconciled", "cleared",
- * "no status" — hides exactly the rows that say how far the account has been
- * reconciled, so the register marks where they were. Any other filter leaves the
- * reconciled rows it keeps on screen, each showing its own status: there is
- * nothing to mark, and nothing is returned.
- *
- * Only rows that pass every other filter count: under a search for a payee, the
- * marks stand for that payee's reconciled rows, not the whole account's.
- */
-export function hiddenReconciled(
-  rows: RegisterRow[],
-  f: Filters,
-  categories: Category[],
-  now = new Date(),
-): RegisterRow[] {
-  const hides = (f.status !== null && f.status !== RECONCILED) || f.noFlags;
-  if (!hides) return [];
-  return applyFilters(rows, { ...f, status: null, noFlags: false }, categories, now).filter(
-    (r) => r.status === RECONCILED,
-  );
-}
-
-/**
- * A line standing for a run of hidden reconciled rows (see reconciledMarks);
- * paged, the server's answer has the same shape (#848).
- */
-export type { ReconciledMark };
-
-/**
- * Where the hidden reconciled rows would sit, as lines between the visible ones.
- *
- * `ledger` is every row of the account and `visible` the rows on screen, both in
- * the order the register shows them, newest first. Hidden reconciled rows between
- * the same two visible rows make one line: a line per day would, under "not
- * reconciled", rebuild the ledger out of lines. The last line may say the account
- * is reconciled up to it, and only says so when every older row really is — a
- * cleared row the filter also hides further down would make that untrue.
- *
- * Nothing when nothing is visible: an empty result is its own message.
- */
-export function reconciledMarks(
-  ledger: RegisterRow[],
-  visible: RegisterRow[],
-  hidden: RegisterRow[],
-): ReconciledMark[] {
-  if (visible.length === 0 || hidden.length === 0) return [];
-  const at = new Map(visible.map((r, i) => [r.id, i]));
-  const isHidden = new Set(hidden.map((r) => r.id));
-  const marks: ReconciledMark[] = [];
-  let run: Omit<ReconciledMark, "before" | "closesLedger"> | null = null;
-  // Whether every row since the last visible one is reconciled.
-  let olderReconciled = true;
-  for (const r of ledger) {
-    const i = at.get(r.id);
-    if (i !== undefined) {
-      if (run) marks.push({ ...run, before: i, closesLedger: false });
-      run = null;
-      olderReconciled = true;
-      continue;
-    }
-    if (r.status !== RECONCILED) olderReconciled = false;
-    if (!isHidden.has(r.id)) continue;
-    // Dates are civil `YYYY-MM-DD`, so a string comparison is a date comparison.
-    if (!run) run = { count: 0, from: r.date, to: r.date };
-    run.count++;
-    if (r.date < run.from) run.from = r.date;
-    if (r.date > run.to) run.to = r.date;
-  }
-  if (run) marks.push({ ...run, before: visible.length, closesLedger: olderReconciled });
-  return marks;
-}
+export const isSortable = (columnId: string): boolean => SORTABLE.has(columnId);
 
 // --- URL (de)serialization: only non-default keys are written. ---
 
@@ -404,6 +235,24 @@ export function withFilters(
   const add = filters instanceof URLSearchParams ? filters : new URLSearchParams(filters);
   for (const [k, v] of add) if (FILTER_KEYS.includes(k)) next.set(k, v);
   return next;
+}
+
+/** Where the register keeps a wallet's last filters, so coming back restores them. */
+export const savedFiltersKey = (walletId: number) => `cb.reg.filters.${walletId}`;
+
+/**
+ * The filters the register restores on arrival: the wallet's last ones, unless
+ * the address carries filters of its own or names one row (?txn=), which saved
+ * filters could hide. Null when there is nothing to restore.
+ */
+export function savedFilters(search: URLSearchParams, walletId: number): URLSearchParams | null {
+  if (isActive(parseFilters(search)) || search.has("txn")) return null;
+  try {
+    const saved = new URLSearchParams(localStorage.getItem(savedFiltersKey(walletId)) ?? "");
+    return [...saved.keys()].length > 0 ? saved : null;
+  } catch {
+    return null; // storage unavailable: the address still carries the filters
+  }
 }
 
 export function filtersToParams(f: Filters): Record<string, string> {

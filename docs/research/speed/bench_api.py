@@ -71,6 +71,18 @@ C = cats[1]["id"] if len(cats) > 1 else cats[0]["id"]
 today = time.strftime("%Y-%m-%d")
 month = (time.strftime("%Y-%m-01"), today[:8] + "30")
 
+# The paged register's other questions (#847, #848): where a deep row sits, and
+# the last page of "not reconciled", which carries the lines for the reconciled
+# rows the filter hides. Their ids and offsets come from the register itself.
+REG = f"{W}/transactions/register?accountId={A}&today={today}"
+# A server before #844 ignores limit and has no total: the whole account.
+head = json.loads(body(*call("GET", f"{REG}&limit=1")[1:3]))
+total = head.get("total", len(head["rows"]))
+deep = json.loads(body(*call("GET", f"{REG}&limit=1&offset={max(0, min(20000, total - 1))}")[1:3]))["rows"][0]["id"]
+unrec_page = json.loads(body(*call("GET", f"{REG}&limit=1&status=0")[1:3]))
+unrec = unrec_page.get("total", len(unrec_page["rows"]))
+last_unrec = max(0, (unrec - 1) // 200 * 200)
+
 R = "from=2016-01-01&to=2026-12-31"
 CASES = [
     # What every page's frame asks for.
@@ -107,6 +119,10 @@ CASES = [
     # Select-all and a wide Shift range on the paged register (#846): every row.
     ("register selection, all", f"{W}/transactions/register/selection?accountId={A}&today={today}"),
     ("register selection, by payee", f"{W}/transactions/register/selection?accountId={A}&sort=payee&today={today}"),
+    # A link to one row (#847) and the reconciled lines (#848).
+    ("register position, deep row", f"{W}/transactions/register/position?accountId={A}&transactionId={deep}&today={today}"),
+    ("register position, not rec.", f"{W}/transactions/register/position?accountId={A}&transactionId={deep}&status=0&today={today}"),
+    ("register page, not rec., last", f"{REG}&limit=200&offset={last_unrec}&status=0"),
     ("transactions page 100", f"{W}/transactions?accountId={A}&limit=100"),
     ("search 'shop'", f"{W}/transactions/search?q=shop&limit=100"),
     # Budget.
