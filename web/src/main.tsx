@@ -24,6 +24,7 @@ import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
 import { dropReauthParam } from "./api/core";
 import { reloadOnStaleChunk, startAppUpdate } from "./appUpdate";
+import { startBootQueries } from "./bootQueries";
 import { ThemedMantineProvider } from "./ThemedMantineProvider";
 import { AuthProvider } from "./auth/AuthProvider";
 import { ConfirmProvider } from "./components/confirm";
@@ -38,6 +39,10 @@ const queryClient = makeQueryClient();
 reloadOnStaleChunk();
 dropReauthParam();
 const appUpdate = "serviceWorker" in navigator ? startAppUpdate(registerSW) : null;
+
+// The frame's own data is asked for now, while the language file downloads,
+// instead of after the first render (#835).
+startBootQueries(queryClient);
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("root element not found");

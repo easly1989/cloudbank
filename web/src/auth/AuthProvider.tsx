@@ -2,9 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 
 import {
-  ApiError,
   getAuthConfig,
-  getMe,
   isTotpChallenge,
   login as apiLogin,
   logout as apiLogout,
@@ -14,6 +12,7 @@ import {
   type User,
 } from "../api/client";
 import { followOtherTabs } from "../api/preferences";
+import { meQuery } from "../bootQueries";
 
 interface AuthContextValue {
   user: User | null;
@@ -26,25 +25,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   // A save in another tab reaches this one as it happens (#576).
   useEffect(() => followOtherTabs(qc), [qc]);
-  const meQuery = useQuery({
+  const me = useQuery({
+    ...meQuery,
     // Above every page's error boundary: its failure must not blank the app (queryClient.ts).
     throwOnError: false,
-    queryKey: ["me"],
-    queryFn: async (): Promise<User | null> => {
-      try {
-        return await getMe();
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 401) return null;
-        throw err;
-      }
-    },
-    retry: false,
-    staleTime: 30_000,
   });
 
   const value: AuthContextValue = {
-    user: meQuery.data ?? null,
-    isLoading: meQuery.isLoading,
+    user: me.data ?? null,
+    isLoading: me.isLoading,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

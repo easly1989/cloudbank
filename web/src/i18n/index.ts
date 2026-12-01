@@ -28,8 +28,8 @@ export function withMany<T extends Tree>(tree: T): T {
 
 // Every language is a file of its own, fetched the first time it is used (the
 // service worker keeps it for offline use afterwards), so a reader downloads
-// only the languages they read. English is the fallback: it loads with the
-// reader's language, before the first render, and is precached (#835).
+// only the languages they read. English is the fallback and is precached; a
+// reader of another language does not wait for it (see fallbackLng) (#835).
 const loaders = import.meta.glob<{ default: Tree }>("./locales/*.json");
 
 const lazyLocales: BackendModule = {
@@ -57,13 +57,27 @@ i18n.on("languageChanged", (lng) => {
   document.documentElement.lang = lng;
 });
 
+// Every language has every key (npm run check:i18n), so the first render needs
+// only the reader's own file. English joins as the fallback once the app frame
+// is drawn (loadFallbackLanguage), instead of sharing a slow link with the
+// shell. Before that, only an unknown language (no code) falls back to it.
+let fallbackJoined = false;
+const fallbackLng = (code: string | undefined) =>
+  !code || code === DEFAULT_LANGUAGE || fallbackJoined ? [DEFAULT_LANGUAGE] : [];
+
+/** Adds English as the fallback of the language showing, and loads it. */
+export function loadFallbackLanguage(): Promise<void> {
+  fallbackJoined = true;
+  return i18n.loadLanguages(DEFAULT_LANGUAGE);
+}
+
 /** Settles once the first language is loaded: main.tsx renders after it. */
 export const i18nReady = i18n
   .use(lazyLocales)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    fallbackLng: DEFAULT_LANGUAGE,
+    fallbackLng,
     supportedLngs: supportedLanguages,
     interpolation: { escapeValue: false },
     detection: {

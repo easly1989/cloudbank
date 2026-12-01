@@ -15,6 +15,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { NotificationBell } from "../../components/NotificationBell";
 import { PageErrorBoundary } from "../../components/PageErrorBoundary";
 import { DemoChrome } from "../../demo/DemoChrome";
+import { loadFallbackLanguage } from "../../i18n";
 import { TourButton } from "../../onboarding/TourButton";
 import { usePageTour } from "../../onboarding/tourContext";
 import type { TourId } from "../../onboarding/tours";
@@ -60,6 +61,12 @@ export function SettingsLayout() {
   const { currentWallet } = useWallet();
   const { pathname, hash, key } = useLocation();
   const { setColorScheme } = useMantineColorScheme();
+
+  // The frame is drawn: English, the fallback, can download now, as in the
+  // app's layout (#835).
+  useEffect(() => {
+    void loadFallbackLanguage();
+  }, []);
 
   // Settings is outside the app's layout, which applies the stored language
   // and theme; opened straight from a link it has to apply them itself.

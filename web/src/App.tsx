@@ -4,8 +4,8 @@ import { Suspense, lazy, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
 import { takeAfterLogin } from "./afterLogin";
-import { getSetupStatus } from "./api/client";
 import { useAuth } from "./auth/AuthProvider";
+import { setupStatusQuery } from "./bootQueries";
 import { AppLayout } from "./components/AppLayout";
 import { DemoLoginPage } from "./demo/DemoLoginPage";
 import { OnboardingTourProvider } from "./onboarding/TourProvider";
@@ -117,12 +117,9 @@ function ToSetup() {
 
 export function App() {
   const setupStatus = useQuery({
+    ...setupStatusQuery,
     // Read before any boundary is set up; a failure falls through to sign-in, as before.
     throwOnError: false,
-    queryKey: ["setup-status"],
-    queryFn: getSetupStatus,
-    retry: false,
-    staleTime: 30_000,
   });
   const { user, isLoading } = useAuth();
 
