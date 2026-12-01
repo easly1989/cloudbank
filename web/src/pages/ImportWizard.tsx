@@ -20,7 +20,7 @@ import {
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconAlertTriangle, IconFileImport } from "@tabler/icons-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -151,6 +151,7 @@ export function ImportWizard() {
     setDecimalChar(m.decimalChar);
     setInvertAmount(m.invertAmount);
   };
+  const qc = useQueryClient();
   const propose = useMutation({
     mutationFn: () =>
       askPastLimit((ok) => proposeCSVMapping(walletId, { content, delimiter, hasHeader }, ok)),
@@ -263,6 +264,10 @@ export function ImportWizard() {
           decimalChar,
           invertAmount,
         }).catch(notifyError);
+      // What the imported rows change: queries are fresh for a few seconds
+      // (queryClient.ts), so a page opened right after must not reuse them.
+      for (const root of ["register", "accounts", "dashboard", "review"])
+        void qc.invalidateQueries({ queryKey: [root, walletId] });
       setCreated(res.created);
       setUpdated(res.updated ?? 0);
       setPhase("done");

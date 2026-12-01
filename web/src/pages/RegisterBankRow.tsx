@@ -4,9 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { getTransactionReview, listBankConnections, syncBankConnection } from "../api/client";
+import { listBankConnections, syncBankConnection } from "../api/client";
 import { showSyncResult, sinceNow } from "../bankSyncNotice";
 import { notifyError } from "../notifyError";
+import { reviewQuery } from "./registerPaging";
 
 /**
  * The account's line to its bank and to what wants reviewing, under the
@@ -39,11 +40,7 @@ export function RegisterBankRow({
     queryFn: () => listBankConnections(walletId),
     enabled: walletId > 0,
   });
-  const review = useQuery({
-    queryKey: ["review", walletId],
-    queryFn: () => getTransactionReview(walletId),
-    enabled: walletId > 0,
-  });
+  const review = useQuery({ ...reviewQuery(walletId), enabled: walletId > 0 });
 
   const connection = (connections.data ?? []).find((c) =>
     (c.linkedAccountIds ?? []).includes(accountId),

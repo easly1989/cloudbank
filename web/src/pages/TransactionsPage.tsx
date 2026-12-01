@@ -42,9 +42,7 @@ import {
   createTemplateFromTransaction,
   deleteTransaction,
   deleteTransfer,
-  getRegister,
   getTransaction,
-  listAccounts,
   listCategories,
   listPayees,
   listTags,
@@ -55,7 +53,6 @@ import {
 } from "../api/client";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useAmountParser } from "../useAmountParser";
-import { useToday } from "../useToday";
 import { useConfirm } from "../components/confirmContext";
 import { BulkEditModal } from "../components/BulkEditModal";
 import { TransactionForm } from "../components/TransactionForm";
@@ -72,21 +69,25 @@ import { clearedFacets, registerChips } from "./registerChips";
 import { noPanels, type PanelId, type RegisterPanels } from "./registerPanels";
 import { RegisterToolbar } from "./RegisterToolbar";
 import {
+  accountsQuery,
+  arrivesToAdd,
+  currenciesQuery,
+  goalsQuery,
   pagedCleared,
-  pagedRegister,
+  reviewQuery,
   selectionRows,
+  startAccount,
   useRegisterPages,
   type PagedLedger,
   type Picked,
 } from "./registerPaging";
 import {
-  applyFilters,
-  hiddenNewerCount,
-  hiddenReconciled,
   emptyFilters,
   filtersToParams,
   isActive,
   parseFilters,
+  savedFilters,
+  savedFiltersKey,
   withFilters,
 } from "./registerFilterModel";
 import { amountColor, attentionColor, errorColor, negativeOnlyColor } from "../amountTone";
@@ -115,12 +116,17 @@ export function TransactionsPage() {
   const { user } = useAuth();
   const walletId = currentWallet?.id ?? 0;
 
-  const accountsQuery = useQuery({
-    queryKey: ["accounts", walletId],
-    queryFn: () => listAccounts(walletId),
-    enabled: walletId > 0,
-  });
-  const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data]);
+  const accountsList = useQuery({ ...accountsQuery(walletId), enabled: walletId > 0 });
+  const accounts = useMemo(() => accountsList.data ?? [], [accountsList.data]);
+  // The header's line to the bank and its goals figure read these once the
+  // account and its first page are in; asked for now, they come with the page
+  // rather than after it (#849).
+  useEffect(() => {
+    if (walletId <= 0) return;
+    void qc.prefetchQuery(reviewQuery(walletId));
+    void qc.prefetchQuery(goalsQuery(walletId));
+    void qc.prefetchQuery(currenciesQuery(walletId));
+  }, [qc, walletId]);
   // Preselect the account named in ?account= (e.g. a deep link from global
   // search); otherwise fall back to the first account.
   const [accountId, setAccountId] = useState<string | null>(() =>
@@ -128,27 +134,16 @@ export function TransactionsPage() {
   );
   // A new entry from outside — a home-screen shortcut or shared text (#702) —
   // starts on the default account, as the overview's Add transaction does.
-  const [arrivedToAdd] = useState(() => {
-    const q = new URLSearchParams(window.location.search);
-    return q.get("new") === "1" || ["title", "text", "url"].some((k) => q.get(k)?.trim());
-  });
-  const preferred = user?.preferences?.defaultAccountId;
-  // Fall back to the first account when the chosen one is not in the list — the
-  // ?account= link named something that is gone, or nothing was chosen yet.
+  const [arrivedToAdd] = useState(() => arrivesToAdd(new URLSearchParams(window.location.search)));
   // During render, so no query below ever fires for an account that is not there.
-  if (accounts.length > 0 && !accounts.some((a) => String(a.id) === accountId)) {
-    const useDefault = arrivedToAdd && accounts.some((a) => a.id === preferred && !a.closed);
-    setAccountId(String(useDefault ? preferred : accounts[0].id));
-  }
+  const startOn = startAccount(
+    accounts,
+    accountId,
+    arrivedToAdd,
+    user?.preferences?.defaultAccountId,
+  );
+  if (startOn !== accountId) setAccountId(startOn);
   const account = accounts.find((a) => String(a.id) === accountId);
-
-  // Whole account or pages (#845): read once, so a page never switches halfway.
-  const [paged] = useState(pagedRegister);
-  const registerQuery = useQuery({
-    queryKey: ["register", walletId, accountId],
-    queryFn: () => getRegister(walletId, Number(accountId)),
-    enabled: !paged && walletId > 0 && !!accountId,
-  });
 
   const payeesQuery = useQuery({
     queryKey: ["payees", walletId],
@@ -172,8 +167,27 @@ export function TransactionsPage() {
   // and are mirrored to localStorage (per wallet) so leaving the page and coming
   // back restores them instead of resetting to empty.
   const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
-  const filtersKey = `cb.reg.filters.${walletId}`;
+  // On (re)mount, if the URL carries no filters (e.g. arrived via the sidebar,
+  // not a deep link like ?unc=1), the last-used filters for this wallet come
+  // back. They apply from the first render, before the effect below writes
+  // them into the address, so the page never asks for the unfiltered rows
+  // (prefetchRegister asked for the filtered ones already).
+  const [restoring, setRestoring] = useState(true);
+  const seed = useMemo(
+    () => ({
+      from: searchParams,
+      saved: restoring && walletId > 0 ? savedFilters(searchParams, walletId) : null,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [restoring, walletId],
+  );
+  // Done once there is nothing to restore, or the address has changed (the
+  // effect wrote the filters in, or the reader moved on).
+  if (restoring && walletId > 0 && (!seed.saved || searchParams !== seed.from)) {
+    setRestoring(false);
+  }
+  const filters = useMemo(() => parseFilters(seed.saved ?? searchParams), [seed, searchParams]);
+  const filtersKey = savedFiltersKey(walletId);
   const setFilters = (f: typeof filters) => {
     const params = filtersToParams(f);
     setSearchParams((current) => withFilters(current, params), { replace: true });
@@ -183,39 +197,17 @@ export function TransactionsPage() {
       /* storage unavailable — URL still carries the filters this session */
     }
   };
-  // On (re)mount, if the URL carries no filters (e.g. arrived via the sidebar,
-  // not a deep link like ?unc=1), restore the last-used filters for this wallet.
-  const restored = useRef(false);
   useEffect(() => {
-    if (walletId <= 0 || restored.current) return;
-    restored.current = true;
-    // An explicit URL/deep link wins, and so does arriving for one row (?txn=):
-    // saved filters could hide it.
-    if (isActive(filters) || searchParams.has("txn")) return;
-    try {
-      const saved = localStorage.getItem(filtersKey);
-      if (saved) {
-        const params = new URLSearchParams(saved);
-        if ([...params.keys()].length > 0)
-          setSearchParams((current) => withFilters(current, params), { replace: true });
-      }
-    } catch {
-      /* ignore */
-    }
+    const saved = seed.saved;
+    if (saved) setSearchParams((current) => withFilters(current, saved), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [walletId]);
+  }, [seed]);
 
   // The block above the ledger; the ledger fills the viewport down from its
   // bottom, so collapsing a section here hands its space to the ledger.
   const topRef = useRef<HTMLDivElement>(null);
-  // `today` (reactive) is only a recompute trigger here: including it in the deps
-  // makes `hideFuture` re-evaluate when the day rolls over while the page stays
-  // open (even with no other change), at which point applyFilters' own `new
-  // Date()` default is fresh. Passing a synthetic date instead would shift the
-  // preset bounds by a day in western timezones, so we don't.
-  const today = useToday();
-  // Paged (#845), the server filters and sorts, and the ledger reports the rows
-  // on screen so the pages under them are asked for.
+  // The register comes in pages (#845): the server filters and sorts, and the
+  // ledger reports the rows on screen so the pages under them are asked for.
   const [range, setRange] = useState({ start: 0, end: 0 });
   const onRange = useCallback(
     (start: number, end: number) =>
@@ -228,20 +220,13 @@ export function TransactionsPage() {
     filters,
     sort: user?.preferences?.registerSort ?? null,
     range,
-    enabled: paged && walletId > 0 && !!accountId,
+    enabled: walletId > 0 && !!accountId,
   });
-  const rows = useMemo(
-    () => (paged ? pages.rows : (registerQuery.data?.rows ?? [])),
-    [paged, pages.rows, registerQuery.data],
-  );
-  const filteredRows = useMemo(
-    () => (paged ? rows : applyFilters(rows, filters, categoriesQuery.data ?? [])),
-    // `today` is an intentional recompute trigger, not read inside the callback.
-    [paged, rows, filters, categoriesQuery.data, today], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const summary = paged ? pages.summary : registerQuery.data?.summary;
-  // Paged (#846), what the selection knows of the rows it holds that are not
-  // loaded: read when they were picked, or from the server's list of every row.
+  // The loaded rows, already filtered and sorted by the server.
+  const rows = pages.rows;
+  const summary = pages.summary;
+  // What the selection knows of the rows it holds that are not loaded (#846):
+  // read when they were picked, or from the server's list of every row.
   const [picks, setPicks] = useState<Map<number, Picked>>(() => new Map());
   const { everyRow: askEveryRow } = pages;
   const everyRow = useCallback(async () => {
@@ -256,23 +241,19 @@ export function TransactionsPage() {
       return null;
     }
   }, [askEveryRow, accountId]);
-  const pagedLedger = useMemo<PagedLedger | undefined>(
-    () =>
-      paged
-        ? {
-            total: pages.total,
-            index: pages.index,
-            at: pages.at,
-            marks: pages.marks,
-            key: pages.key,
-            onRange,
-            everyRow,
-            answered: pages.answered,
-            positionOf: pages.positionOf,
-          }
-        : undefined,
+  const pagedLedger = useMemo<PagedLedger>(
+    () => ({
+      total: pages.total,
+      index: pages.index,
+      at: pages.at,
+      marks: pages.marks,
+      key: pages.key,
+      onRange,
+      everyRow,
+      answered: pages.answered,
+      positionOf: pages.positionOf,
+    }),
     [
-      paged,
       pages.total,
       pages.index,
       pages.at,
@@ -308,11 +289,9 @@ export function TransactionsPage() {
   const [panels, setPanels] = useState<RegisterPanels>(noPanels);
   const togglePanel = (id: PanelId) =>
     setPanels((p) => (phone ? { ...noPanels, [id]: !p[id] } : { ...p, [id]: !p[id] }));
-  // Every row is there and the filters hide them all. Paged, the server says
-  // so, and only once it has answered these filters.
-  const filteredOut = paged
-    ? pages.answered && pages.total === 0 && isActive(filters)
-    : filteredRows.length === 0 && rows.length > 0;
+  // The filters hide every row: the server says so, and only once it has
+  // answered these filters.
+  const filteredOut = pages.answered && pages.total === 0 && isActive(filters);
   const noMatch = (
     <EmptyState
       message={t("filters.noMatch")}
@@ -375,7 +354,7 @@ export function TransactionsPage() {
   if (accountId !== selectionFor) {
     setSelectionFor(accountId);
     setSelected(new Set());
-    if (paged) setPicks(new Map());
+    setPicks(new Map());
     setReconcile(false);
   }
   // ?reconcile=1 opens the register reconciling: the accounts page's ⋯ →
@@ -386,16 +365,13 @@ export function TransactionsPage() {
     setReconcileLinked(true);
     setReconcile(true);
   }
-  // Paged, a selected row that is loaded is kept as it is now, for when it
-  // scrolls away: picked, edited or ticked, the copy follows it.
-  const loadedById = useMemo(
-    () => (paged ? new Map(rows.map((r) => [r.id, r])) : null),
-    [paged, rows],
-  );
-  const stalePicks = paged ? rows.filter((r) => selected.has(r.id) && picks.get(r.id) !== r) : [];
+  // A selected row that is loaded is kept as it is now, for when it scrolls
+  // away: picked, edited or ticked, the copy follows it.
+  const loadedById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const stalePicks = rows.filter((r) => selected.has(r.id) && picks.get(r.id) !== r);
   if (stalePicks.length > 0)
     setPicks((p) => new Map([...p, ...stalePicks.map((r) => [r.id, r] as const)]));
-  // Paged, a row unselected drops what was kept of it.
+  // A row unselected drops what was kept of it.
   const forget = (ids: number[]) =>
     setPicks((p) => {
       const next = new Map(p);
@@ -403,7 +379,7 @@ export function TransactionsPage() {
       return next;
     });
   const toggleSelect = (id: number) => {
-    if (paged && selected.has(id)) forget([id]);
+    if (selected.has(id)) forget([id]);
     setSelected((s) => {
       const next = new Set(s);
       if (next.has(id)) next.delete(id);
@@ -412,7 +388,7 @@ export function TransactionsPage() {
     });
   };
   const toggleAll = (ids: number[], on: boolean) => {
-    if (paged && !on) forget(ids);
+    if (!on) forget(ids);
     setSelected((s) => {
       const next = new Set(s);
       ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
@@ -421,45 +397,30 @@ export function TransactionsPage() {
   };
   const clearSelection = () => {
     setSelected(new Set());
-    if (paged) setPicks(new Map());
+    setPicks(new Map());
   };
   // The rows being merged (#786): the two selected, or the one whose menu
   // said "Merge with…".
   const [merging, setMerging] = useState<MergeRow[]>([]);
 
-  // Sum of the selected register rows (net, plus inflow/outflow split) so the
-  // bulk bar can show a subtotal of the current selection (HomeBank-style).
-  // What the current filter is keeping off the top of the ledger. See
-  // hiddenNewerCount: a filtered register whose newest line is weeks old looks
-  // like the balance has drifted, and it hasn't.
-  // Paged, the server counts them over the whole account.
-  const hiddenNewer = useMemo(
-    () => (paged ? pages.hiddenNewer : hiddenNewerCount(rows, filteredRows)),
-    [paged, pages.hiddenNewer, rows, filteredRows],
-  );
-  // The reconciled rows a status filter hides; the register marks where they were (#480).
-  // Paged, the server works the lines out with each page (#848): from the
-  // loaded rows alone, a line could say the ledger is reconciled up to it when
-  // a row not loaded says otherwise.
-  const reconciledHidden = useMemo(
-    () => (paged ? [] : hiddenReconciled(rows, filters, categoriesQuery.data ?? [])),
-    // `today` is an intentional recompute trigger, as for filteredRows.
-    [paged, rows, filters, categoriesQuery.data, today], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // What the current filter is keeping off the top of the ledger, counted by
+  // the server over the whole account: a filtered register whose newest line
+  // is weeks old looks like the balance has drifted, and it hasn't.
+  const hiddenNewer = pages.hiddenNewer;
 
-  // The selected rows, as much as the selection needs of each. Paged (#846), a
+  // The selected rows, as much as the selection needs of each (#846). A
   // selected row may not be loaded: what was read of it stands in, and a
   // loaded row is always taken as it is now.
   const picked = useMemo<Picked[]>(
     () =>
-      loadedById
-        ? [...selected].flatMap((id) => {
-            const r = loadedById.get(id) ?? picks.get(id);
-            return r ? [r] : [];
-          })
-        : rows.filter((r) => selected.has(r.id)),
-    [loadedById, picks, rows, selected],
+      [...selected].flatMap((id) => {
+        const r = loadedById.get(id) ?? picks.get(id);
+        return r ? [r] : [];
+      }),
+    [loadedById, picks, selected],
   );
+  // Sum of the selected register rows (net, plus inflow/outflow split) so the
+  // bulk bar can show a subtotal of the current selection (HomeBank-style).
   const selectionTotals = useMemo(() => {
     let total = 0;
     let inflow = 0;
@@ -523,14 +484,10 @@ export function TransactionsPage() {
   // One row picked: "Merge with…" asks for the other; two: "Merge".
   const canMerge = picked.length === 1 || picked.length === 2;
   const mergeWhy = canMerge ? mergeBlock(picked) : null;
-  // The rows the merge dialog opens on. Paged (#847), a selected row that was
-  // never loaded (picked from the server's list of every row) is read whole,
-  // with the names the register would give it.
+  // The rows the merge dialog opens on (#847): a selected row that was never
+  // loaded (picked from the server's list of every row) is read whole, with
+  // the names the register would give it.
   const openMerge = async () => {
-    if (!paged) {
-      setMerging(rows.filter((r) => selected.has(r.id)));
-      return;
-    }
     const whole = (r: Picked | undefined): r is RegisterRow => r != null && "runningBalance" in r;
     try {
       // The names, waited for when the lists have not arrived yet.
@@ -547,7 +504,7 @@ export function TransactionsPage() {
       setMerging(
         await Promise.all(
           [...selected].map(async (id): Promise<MergeRow> => {
-            const r = loadedById?.get(id) ?? picks.get(id);
+            const r = loadedById.get(id) ?? picks.get(id);
             return whole(r) ? r : named(await getTransaction(walletId, id));
           }),
         ),
@@ -882,15 +839,10 @@ export function TransactionsPage() {
         {account && reconcile && (
           <ReconcilePanel
             account={account}
-            rows={rows}
             selected={selected}
-            // Paged (#846), the rows are a few pages: the server's reconciled
-            // total plus the ticked rows not reconciled yet.
-            cleared={
-              paged
-                ? pagedCleared(picked, summary?.reconciled ?? account.initialBalance)
-                : undefined
-            }
+            // The rows are a few pages (#846): the server's reconciled total
+            // plus the ticked rows not reconciled yet.
+            cleared={pagedCleared(picked, summary?.reconciled ?? account.initialBalance)}
             fmt={fmt}
             onFinish={() => {
               const ids = [...selected];
@@ -923,10 +875,8 @@ export function TransactionsPage() {
           is how a transaction gets into it. */}
       {account && (
         <RegisterTable
-          rows={filteredRows}
+          rows={rows}
           paged={pagedLedger}
-          ledgerRows={rows}
-          hiddenReconciled={reconciledHidden}
           accounts={accounts}
           fmt={fmt}
           selected={selected}
@@ -1006,7 +956,6 @@ export function TransactionsPage() {
           key={merging.map((r) => r.id).join()}
           walletId={walletId}
           rows={merging}
-          ledger={paged ? undefined : rows}
           fmt={fmt}
           accountName={account.name}
           onClose={() => setMerging([])}
@@ -1221,7 +1170,6 @@ function BulkBar({
 // finish to mark them reconciled.
 function ReconcilePanel({
   account,
-  rows,
   selected,
   cleared,
   fmt,
@@ -1229,10 +1177,9 @@ function ReconcilePanel({
   onCancel,
 }: {
   account: Account;
-  rows: RegisterRow[];
   selected: Set<number>;
-  /** The cleared balance when `rows` are not the whole account (#846). */
-  cleared?: number;
+  /** Initial + every amount reconciled or ticked this session (#846). */
+  cleared: number;
   fmt: MoneyFormat;
   onFinish: () => void;
   onCancel: () => void;
@@ -1245,14 +1192,7 @@ function ReconcilePanel({
     account.currencyFracDigits,
     account.currencyDecimalChar,
   );
-  // Cleared balance = initial + amounts already reconciled or ticked this session.
-  const clearedBalance =
-    cleared ??
-    rows.reduce(
-      (s, r) => (r.status === 2 || selected.has(r.id) ? s + r.amount : s),
-      account.initialBalance,
-    );
-  const diff = statementMinor === null ? null : statementMinor - clearedBalance;
+  const diff = statementMinor === null ? null : statementMinor - cleared;
 
   return (
     <Card withBorder padding="sm">
@@ -1270,7 +1210,7 @@ function ReconcilePanel({
               {t("reconcile.clearedBalance")}
             </Text>
             <Text data-cb-sensitive fw={600}>
-              {formatMinor(clearedBalance, fmt)}
+              {formatMinor(cleared, fmt)}
             </Text>
           </div>
           <div>

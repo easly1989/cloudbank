@@ -11,7 +11,29 @@ import {
   selectionRows,
   shiftRange,
   sortParams,
+  startAccount,
 } from "./registerPaging";
+
+// The page and the prefetch at startup both open on this account (#849).
+describe("startAccount", () => {
+  const accounts = [
+    { id: 1, closed: false },
+    { id: 2, closed: false },
+    { id: 3, closed: true },
+  ];
+
+  it("keeps the account asked for while it is there, else takes the first", () => {
+    expect(startAccount(accounts, "2", false, null)).toBe("2");
+    expect(startAccount(accounts, "9", false, null)).toBe("1");
+    expect(startAccount(accounts, null, false, 2)).toBe("1");
+    expect(startAccount([], "9", false, null)).toBe("9");
+  });
+
+  it("opens a new entry from outside on the default account, unless it is closed", () => {
+    expect(startAccount(accounts, null, true, 2)).toBe("2");
+    expect(startAccount(accounts, null, true, 3)).toBe("1");
+  });
+});
 
 const row = (id: number) => ({ id }) as RegisterRow;
 const page = (offset: number, ids: number[]) =>
@@ -94,8 +116,8 @@ describe("pagesFor", () => {
     onScreen: [...r.onScreen],
   });
 
-  it("asks for the first page only until the total is known", () => {
-    expect(n(pagesFor(0, 20, null))).toEqual({ pages: [0], onScreen: [0] });
+  it("asks for the first page and its margin until the total is known", () => {
+    expect(n(pagesFor(0, 20, null))).toEqual({ pages: [0, 1], onScreen: [0] });
     expect(n(pagesFor(0, 20, 0))).toEqual({ pages: [0], onScreen: [0] });
   });
 
@@ -248,7 +270,7 @@ describe("selectionRows", () => {
 });
 
 describe("pagedCleared", () => {
-  it("comes to the unpaged cleared balance", () => {
+  it("comes to the cleared balance over the whole account", () => {
     const initial = 1000;
     const ledger = [
       { id: 1, amount: -200, status: 2 }, // reconciled, not picked
@@ -258,12 +280,12 @@ describe("pagedCleared", () => {
       { id: 5, amount: 400, status: 0 }, // neither
     ];
     const selected = new Set([2, 3, 4]);
-    const unpaged = ledger.reduce(
+    const whole = ledger.reduce(
       (s, r) => (r.status === 2 || selected.has(r.id) ? s + r.amount : s),
       initial,
     );
     const reconciled = ledger.reduce((s, r) => (r.status === 2 ? s + r.amount : s), initial);
     const picked = ledger.filter((r) => selected.has(r.id));
-    expect(pagedCleared(picked, reconciled)).toBe(unpaged);
+    expect(pagedCleared(picked, reconciled)).toBe(whole);
   });
 });

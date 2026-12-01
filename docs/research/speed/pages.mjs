@@ -27,13 +27,16 @@ mkdirSync(OUT, { recursive: true });
 const RUNS = Number(process.env.RUNS ?? 3);
 const H = { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" };
 
+// PAGES=register (comma-separated) times only those pages, and their idle tab.
+const WANT = process.env.PAGES?.split(",");
+const wanted = ([name]) => !WANT || WANT.includes(name);
 const PAGES = [
   ["dashboard", "/"],
   ["register", "/transactions"],
   ["reports", "/reports"],
   ["budget", "/budget"],
   ["scheduled", "/schedules"],
-];
+].filter(wanted);
 
 // Two profiles: this machine as it is, and a Lighthouse-like slow phone
 // (4x CPU slowdown, 150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up).
@@ -103,18 +106,30 @@ async function measure(page, url) {
     api.push({ url: req.url().replace(BASE, ""), body: s?.responseBodySize ?? 0 });
   };
   page.on("requestfinished", onDone);
+  // API calls still on their way: a long download (the whole-account register
+  // on the slow phone) adds no resource entry until it ends (#849).
+  let pending = 0;
+  const onStart = (req) => req.url().includes("/api/") && pending++;
+  const onEnd = (req) => req.url().includes("/api/") && pending--;
+  page.on("request", onStart);
+  page.on("requestfinished", onEnd);
+  page.on("requestfailed", onEnd);
   await page.goto(BASE + url, { waitUntil: "load", timeout: 180_000 });
-  // Quiet means no new resource entry for 2 s (networkidle alone fires too
-  // early on a throttled CPU, while a chunk is still being parsed).
+  // Quiet means no new resource entry for 2 s and no API call in flight
+  // (networkidle alone fires too early on a throttled CPU, while a chunk is
+  // still being parsed).
   let seen = -1;
   for (let n = 0; n < 120; n++) {
     await page.waitForLoadState("networkidle", { timeout: 180_000 }).catch(() => {});
     await page.waitForTimeout(2000);
     const now = await page.evaluate(() => performance.getEntriesByType("resource").length);
-    if (now === seen) break;
+    if (now === seen && pending <= 0) break;
     seen = now;
   }
   page.off("requestfinished", onDone);
+  page.off("request", onStart);
+  page.off("requestfinished", onEnd);
+  page.off("requestfailed", onEnd);
   const m = await page.evaluate(() => {
     const nav = performance.getEntriesByType("navigation")[0];
     const res = performance.getEntriesByType("resource");
@@ -213,7 +228,7 @@ if (!ONLY) {
 
 // An open tab left alone: what it asks for in 2 minutes after its first load
 // (the 30 s polling of queryClient.ts).
-for (const [name, url] of [["dashboard", "/"], ["register", "/transactions"]]) {
+for (const [name, url] of [["dashboard", "/"], ["register", "/transactions"]].filter(wanted)) {
   const ctx = await newContext(browser, walletId, state);
   const page = await ctx.newPage();
   await measure(page, url);

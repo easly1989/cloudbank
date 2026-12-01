@@ -1,36 +1,43 @@
-// The register in pages (#845). The register used to fetch the whole account
-// and filter, search and sort it in the browser: 19 MB for 57k rows. Paged, it
-// asks for the pages on screen plus a margin, with the filters and the sort
-// sent to the server (#844), and the ledger is as long as the server's total.
-// A row whose page has not arrived yet is a placeholder.
+// The register in pages (#845, on for everyone since #849). The register used
+// to fetch the whole account and filter, search and sort it in the browser:
+// 19 MB for 57k rows. Paged, it asks for the pages on screen plus a margin,
+// with the filters and the sort sent to the server (#844), and the ledger is as
+// long as the server's total. A row whose page has not arrived yet is a
+// placeholder.
 import { useDebouncedValue } from "@mantine/hooks";
-import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQueries,
+  type QueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   getRegisterPosition,
   getRegisterSelection,
   getRegisterWindow,
+  getTransactionReview,
+  listAccounts,
+  listCurrencies,
+  listGoals,
+  type Account,
   type ReconciledMark,
   type RegisterRow,
   type RegisterSelection,
   type RegisterWindow,
 } from "../api/client";
+import { currentWalletOf, meQuery, storedWalletId, walletsQuery } from "../bootQueries";
 import { toCivilDate } from "../civilDate";
-import { dateBounds, isSortable, type Filters, type RegisterSort } from "./registerFilterModel";
-
-/**
- * Whether the register asks for pages. Off until the last slice of #829 (#849)
- * turns it on, so main never ships a register that lost a feature on the way;
- * `localStorage["cb.pagedRegister"] = "1"` turns it on in one browser to try it.
- */
-export function pagedRegister(): boolean {
-  try {
-    return localStorage.getItem("cb.pagedRegister") === "1";
-  } catch {
-    return false;
-  }
-}
+import { useToday } from "../useToday";
+import {
+  dateBounds,
+  isSortable,
+  parseFilters,
+  savedFilters,
+  type Filters,
+  type RegisterSort,
+} from "./registerFilterModel";
 
 /** Rows per page. */
 export const PAGE_SIZE = 200;
@@ -78,7 +85,8 @@ export function sortParams(sort: RegisterSort | null): URLSearchParams {
  * The pages to ask for while rows `start` to `end` are on screen: those the
  * rows touch, and one page's worth of rows either side, so scrolling on finds
  * its rows already there. Only the pages on screen poll. Before the total is
- * known, only the first page.
+ * known, the first page and its margin, asked for together rather than one
+ * after the other (#849); a margin past the end answers with no rows.
  */
 export function pagesFor(
   start: number,
@@ -86,7 +94,7 @@ export function pagesFor(
   total: number | null,
   size = PAGE_SIZE,
 ): { pages: number[]; onScreen: Set<number> } {
-  const last = total ? Math.ceil(total / size) - 1 : 0;
+  const last = total === null ? 1 : Math.max(Math.ceil(total / size) - 1, 0);
   const clamp = (i: number) => Math.min(Math.max(i, 0), last);
   const span = (from: number, to: number) =>
     Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -214,8 +222,8 @@ export function selectionRows(s: RegisterSelection, accountId: number): Map<numb
 /**
  * The reconcile's cleared balance when the rows are a few pages (#846): the
  * server's `reconciled` (initial + every reconciled amount) plus the picked
- * rows not reconciled yet. Unpaged, it is initial + every row reconciled or
- * picked, which comes to the same.
+ * rows not reconciled yet. Over the whole account, that is initial + every row
+ * reconciled or picked.
  */
 export const pagedCleared = (picked: Pick<Picked, "amount" | "status">[], reconciled: number) =>
   picked.reduce((s, r) => (r.status === 2 ? s : s + r.amount), reconciled);
@@ -256,6 +264,95 @@ export function shiftRange(
   const [lo, hi] = from < to ? [from, to] : [to, from];
   if (index && index[hi] - index[lo] !== hi - lo) return undefined;
   return { ids: ids.slice(lo, hi + 1), anchor: ids[from] };
+}
+
+/**
+ * One page of the register, keyed ["register", walletId, accountId, filters,
+ * sort, "page", n]: the page asks for it, and so does the startup on the
+ * register (prefetchRegister), so the two always mean the same request.
+ */
+export const registerPageQuery = (
+  walletId: number,
+  accountId: string | null,
+  filtersKey: string,
+  sortKey: string,
+  n: number,
+) =>
+  queryOptions({
+    queryKey: ["register", walletId, accountId, filtersKey, sortKey, "page", n],
+    // A minute, not five: scrolling a long ledger or typing a search leaves
+    // many pages behind, and each is quick to ask for again.
+    gcTime: 60_000,
+    queryFn: () =>
+      getRegisterWindow(
+        walletId,
+        Number(accountId),
+        n * PAGE_SIZE,
+        PAGE_SIZE,
+        `${filtersKey}&${sortKey}`,
+      ),
+  });
+
+// What the register's header reads besides the pages, shared with the startup.
+export const accountsQuery = (walletId: number) =>
+  queryOptions({ queryKey: ["accounts", walletId], queryFn: () => listAccounts(walletId) });
+export const reviewQuery = (walletId: number) =>
+  queryOptions({ queryKey: ["review", walletId], queryFn: () => getTransactionReview(walletId) });
+export const goalsQuery = (walletId: number) =>
+  queryOptions({ queryKey: ["goals", walletId], queryFn: () => listGoals(walletId) });
+export const currenciesQuery = (walletId: number) =>
+  queryOptions({ queryKey: ["currencies", walletId], queryFn: () => listCurrencies(walletId) });
+
+/**
+ * Whether the register opens to enter a new transaction from outside: a
+ * home-screen shortcut or shared text (#702).
+ */
+export const arrivesToAdd = (q: URLSearchParams) =>
+  q.get("new") === "1" || ["title", "text", "url"].some((k) => !!q.get(k)?.trim());
+
+/**
+ * The account the register shows: the one asked for (?account=) while it is in
+ * the list. Otherwise the first account, because the ?account= link named
+ * something that is gone or nothing was chosen yet; or the default account, for
+ * a new entry from outside, as the overview's Add transaction does.
+ */
+export function startAccount(
+  accounts: Pick<Account, "id" | "closed">[],
+  asked: string | null,
+  toAdd: boolean,
+  preferred: number | null | undefined,
+): string | null {
+  if (accounts.length === 0 || accounts.some((a) => String(a.id) === asked)) return asked;
+  const useDefault = toAdd && accounts.some((a) => a.id === preferred && !a.closed);
+  return String(useDefault ? preferred : accounts[0].id);
+}
+
+/**
+ * Opened on the register, the app asks for its first page, the margin and what
+ * to review as soon as the wallet and the account are known, instead of once
+ * the page has drawn (#849). The keys are the page's own, with the account, the
+ * filters and the sort resolved as the page resolves them, so it finds them
+ * answered and asks for nothing twice.
+ */
+export async function prefetchRegister(qc: QueryClient): Promise<void> {
+  const user = await qc.query(meQuery);
+  if (!user) return;
+  const wallet = currentWalletOf(await qc.query(walletsQuery), storedWalletId());
+  if (!wallet) return;
+  void qc.prefetchQuery(reviewQuery(wallet.id));
+  const search = new URLSearchParams(location.search);
+  const accountId = startAccount(
+    await qc.query(accountsQuery(wallet.id)),
+    search.get("account"),
+    arrivesToAdd(search),
+    user.preferences?.defaultAccountId,
+  );
+  if (!accountId) return;
+  const filters = parseFilters(savedFilters(search, wallet.id) ?? search);
+  const filtersKey = filterParams(filters).toString();
+  const sortKey = sortParams(user.preferences?.registerSort ?? null).toString();
+  for (const n of [0, 1])
+    void qc.prefetchQuery(registerPageQuery(wallet.id, accountId, filtersKey, sortKey, n));
 }
 
 // Module-level, so useQueries only combines again when an answer changes. The
@@ -308,7 +405,9 @@ export function useRegisterPages({
   const [typed] = useDebouncedValue(filters.text, 250);
   const text = filters.text.trim() ? typed : "";
   // The key is the request itself, today and resolved dates included, so the
-  // two cannot drift and a preset moves on at midnight.
+  // two cannot drift and a preset moves on at midnight: useToday renders again
+  // when the day turns.
+  useToday();
   const filtersKey = filterParams({ ...filters, text }).toString();
   const sortKey = sortParams(sort).toString();
   const query = `${filtersKey}&${sortKey}`;
@@ -331,15 +430,16 @@ export function useRegisterPages({
   // its way, the ledger keeps its length and the figures stay up.
   const [last, setLast] = useState<{ accountId: string | null; page: RegisterWindow } | null>(null);
   const kept = last?.accountId === accountId ? last.page : undefined;
+  // A new filter or sort asks for its first page alone until its length is
+  // known (counted as empty here): a search of ten rows has no margin. Only
+  // the account's first load asks for the margin with it.
   const { pages, onScreen } = fresh
     ? pagesFor(settled.start, settled.end, kept?.total ?? null)
-    : pagesFor(0, 0, null);
+    : pagesFor(0, 0, kept ? 0 : null);
   const loaded = useQueries({
     queries: enabled
       ? pages.map((n) => ({
-          queryKey: ["register", walletId, accountId, filtersKey, sortKey, "page", n],
-          queryFn: () =>
-            getRegisterWindow(walletId, Number(accountId), n * PAGE_SIZE, PAGE_SIZE, query),
+          ...registerPageQuery(walletId, accountId, filtersKey, sortKey, n),
           // Only the pages on screen poll (queryClient.ts polls every live
           // query with an observer, and the margin has one too).
           // Spread rather than `undefined`, which would also turn the default off.
@@ -362,7 +462,7 @@ export function useRegisterPages({
     return live.current === key ? s : null;
   }, [walletId, accountId, query, key]);
   // Where one row is, with the same request (#847). A row the filters hide, or
-  // one not there any more, is not landed on, as unpaged: nothing to say.
+  // one not there any more, is not landed on: nothing to say.
   const positionOf = useCallback(
     async (id: number) => {
       try {

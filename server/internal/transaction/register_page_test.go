@@ -17,9 +17,9 @@ import (
 )
 
 // browserRegister is what the register page did in the browser before #844,
-// on the whole account: newest first, filtered (registerFilterModel.ts
-// applyFilters), then a stable sort by the column (sortRegisterRows). The paged
-// query must give the same rows in the same order.
+// on the whole account: newest first, filtered, then a stable sort by the
+// column (the former client rule, removed in #849). The paged query must give
+// the same rows in the same order.
 func browserRegister(all []RegisterRow, q RegisterQuery, today string, childOf map[int64]int64) []int64 {
 	rows := slices.Clone(all)
 	slices.Reverse(rows)
@@ -89,8 +89,8 @@ func browserRegister(all []RegisterRow, q RegisterQuery, today string, childOf m
 }
 
 // browserMarks is the lines the browser draws for hidden reconciled rows
-// (#480), on the whole account, before #848: RegisterTable's gate (newest
-// first only), hiddenReconciled and reconciledMarks in registerFilterModel.ts.
+// (#480), on the whole account, before #848: drawn only newest first, as the
+// former client rule did (removed in #849).
 // visible is browserRegister's answer for q.
 func browserMarks(all []RegisterRow, q RegisterQuery, today string, childOf map[int64]int64, visible []int64) []ReconciledMark {
 	out := []ReconciledMark{}
@@ -241,7 +241,7 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 			if page.Total != int64(len(want)) {
 				t.Fatalf("query %d %+v: total %d, want %d", i, rq, page.Total, len(want))
 			}
-			// The notice: rows newer than the newest kept one (hiddenNewerCount).
+			// The notice: rows newer than the newest kept one (the former client rule).
 			var hidden int64
 			if len(want) > 0 {
 				newest := ""

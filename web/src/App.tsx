@@ -15,18 +15,17 @@ import { OnboardingTourProvider } from "./onboarding/TourProvider";
 import { LoginPage } from "./pages/LoginPage";
 import { MOVED_SECTIONS } from "./pages/settings/legacy";
 import { SetupPage } from "./pages/SetupPage";
+import { loadDashboardPage, loadTransactionsPage } from "./startPage";
 import { WalletProvider, useWallet } from "./wallet/WalletProvider";
 
 // Each page is a named export, so map it to the default shape React.lazy wants.
 // Inlining (rather than a generic helper) keeps each component's prop types.
-const DashboardPage = lazy(() =>
-  import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
-);
+const DashboardPage = lazy(() => loadDashboardPage().then((m) => ({ default: m.DashboardPage })));
 const AccountsPage = lazy(() =>
   import("./pages/AccountsPage").then((m) => ({ default: m.AccountsPage })),
 );
 const TransactionsPage = lazy(() =>
-  import("./pages/TransactionsPage").then((m) => ({ default: m.TransactionsPage })),
+  loadTransactionsPage().then((m) => ({ default: m.TransactionsPage })),
 );
 const CategoriesPage = lazy(() =>
   import("./pages/CategoriesPage").then((m) => ({ default: m.CategoriesPage })),

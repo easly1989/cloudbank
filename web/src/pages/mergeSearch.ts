@@ -35,7 +35,8 @@ export function parseTypedDate(text: string, sample: string): string | null {
 /**
  * The register-window queries a typed search asks for (#855): the text search,
  * plus the rows at the amount it reads as (either sign) and those of the day
- * it reads as. Unpaged, the picker filtered on its label, which holds both.
+ * it reads as. Before the paged register, the picker filtered on its label,
+ * which holds both.
  */
 export function searchQueries(
   text: string,

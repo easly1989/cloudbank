@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { ApiError, getMe, getSetupStatus, listWallets, type User } from "./api/client";
+import { ApiError, getMe, getSetupStatus, listWallets, type User, type Wallet } from "./api/client";
 
 // What the app frame reads before it draws anything: whether setup is done,
 // who is signed in, and their wallets. App, AuthProvider and WalletProvider
@@ -35,6 +35,22 @@ export const walletsQuery = queryOptions({
   queryFn: listWallets,
   staleTime: 5_000,
 });
+
+const WALLET_KEY = "cb.currentWalletId";
+
+/** The wallet chosen last on this browser, if any (WalletProvider keeps it). */
+export function storedWalletId(): number | null {
+  const stored = localStorage.getItem(WALLET_KEY);
+  return stored ? Number(stored) : null;
+}
+
+export function storeWalletId(id: number): void {
+  localStorage.setItem(WALLET_KEY, String(id));
+}
+
+/** The current wallet: the one chosen, or the first when it is gone or none was. */
+export const currentWalletOf = (wallets: Wallet[], id: number | null): Wallet | null =>
+  wallets.find((w) => w.id === id) ?? wallets[0] ?? null;
 
 /** Starts the frame's queries; wallets only once someone is signed in. */
 export function startBootQueries(qc: QueryClient): void {

@@ -92,7 +92,15 @@ export const makeQueryClient = () => {
         // No session is not a hiccup: asking again only delays the sign-in.
         retry: (failures, err) => failures < 1 && !(err instanceof ApiError && err.status === 401),
         throwOnError: failsThePage,
-        refetchOnWindowFocus: true,
+        // An answer a few seconds old is not asked for again when the next
+        // component mounts with it: the sidebar and the page share one call, and
+        // what the app fetched at startup is used, not fetched twice (#849).
+        // Polling and invalidation after a save do not look at it.
+        staleTime: 5_000,
+        // Coming back to the tab still refetches live data at once, however
+        // fresh it is: a change made elsewhere shows when the reader looks.
+        refetchOnWindowFocus: (query) =>
+          LIVE_ROOTS.has(String(query.queryKey[0])) ? "always" : true,
         refetchOnReconnect: true,
         refetchInterval: (query) =>
           LIVE_ROOTS.has(String(query.queryKey[0])) ? LIVE_REFETCH_MS : false,
