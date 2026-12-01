@@ -525,15 +525,37 @@ func (s *Service) syncOnce(ctx context.Context, walletID, connID int64) (SyncRes
 	// with new account ids, a closed account) fails, instead of a quiet "ok"
 	// that imports nothing (#865).
 	failed := make(map[string]bool, len(failures))
+	fed := map[int64]bool{} // CloudBank accounts a returned bank account feeds
 	for _, f := range failures {
 		failed[f.ExternalID] = true
 	}
-	for ext := range linkByExt {
-		if _, present := byAccount[ext]; !present && !failed[ext] {
-			failures = append(failures, accountFetchError{
-				ExternalID: ext, Name: s.accountName(ctx, linkByExt[ext]), Err: errAccountGone,
-			})
+	for ext, accountID := range linkByExt {
+		if _, present := byAccount[ext]; present {
+			fed[accountID] = true
 		}
+	}
+	for ext, accountID := range linkByExt {
+		if _, present := byAccount[ext]; present || failed[ext] {
+			continue
+		}
+		// Enable Banking answers with every account of its session, so a link
+		// missing from it points at an old session's id. Once its account is
+		// linked again under the new id, the old link has no use left, and the
+		// Bank sync page cannot show it to remove it (#868). Other providers can
+		// leave an account out for a run, so theirs keep failing.
+		if c.Provider == providerEnableBanking && fed[accountID] {
+			if err := s.q.DeleteBankLink(ctx, db.DeleteBankLinkParams{
+				ConnectionID: connID, ExternalID: ext,
+			}); err != nil {
+				return SyncResult{}, nil, err
+			}
+			slog.Info("bank sync: dropped a link the account was linked again in place of",
+				"connection", connID, "account", accountID)
+			continue
+		}
+		failures = append(failures, accountFetchError{
+			ExternalID: ext, Name: s.accountName(ctx, accountID), Err: errAccountGone,
+		})
 	}
 	for _, f := range failures {
 		slog.Warn("bank sync: account fetch failed",
