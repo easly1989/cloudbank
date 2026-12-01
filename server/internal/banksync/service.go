@@ -525,15 +525,32 @@ func (s *Service) syncOnce(ctx context.Context, walletID, connID int64) (SyncRes
 	// with new account ids, a closed account) fails, instead of a quiet "ok"
 	// that imports nothing (#865).
 	failed := make(map[string]bool, len(failures))
+	fed := map[int64]bool{} // CloudBank accounts a returned bank account feeds
 	for _, f := range failures {
 		failed[f.ExternalID] = true
 	}
-	for ext := range linkByExt {
-		if _, present := byAccount[ext]; !present && !failed[ext] {
-			failures = append(failures, accountFetchError{
-				ExternalID: ext, Name: s.accountName(ctx, linkByExt[ext]), Err: errAccountGone,
-			})
+	for ext, accountID := range linkByExt {
+		if _, present := byAccount[ext]; present {
+			fed[accountID] = true
 		}
+	}
+	for ext, accountID := range linkByExt {
+		if _, present := byAccount[ext]; present || failed[ext] {
+			continue
+		}
+		// Linked again under its new id: the old link has no use left, and the
+		// Bank sync page cannot show it to remove it.
+		if fed[accountID] {
+			if err := s.q.DeleteBankLink(ctx, db.DeleteBankLinkParams{
+				ConnectionID: connID, ExternalID: ext,
+			}); err != nil {
+				return SyncResult{}, nil, err
+			}
+			continue
+		}
+		failures = append(failures, accountFetchError{
+			ExternalID: ext, Name: s.accountName(ctx, accountID), Err: errAccountGone,
+		})
 	}
 	for _, f := range failures {
 		slog.Warn("bank sync: account fetch failed",

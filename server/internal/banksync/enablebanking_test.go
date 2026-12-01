@@ -545,6 +545,36 @@ func TestEnableBankingReauthNewUIDs(t *testing.T) {
 }
 
 // Two accounts whose uids swap at the re-authorisation keep their own links.
+// Links broken by an older re-authorisation cannot follow their accounts. Once
+// the account is linked again under its new uid, the old link is dropped and
+// the sync is clean.
+func TestEnableBankingStaleLinkDroppedOnceRelinked(t *testing.T) {
+	svc, q, wid, acc, pemStr := newEBFixture(t)
+	ctx := context.Background()
+	if err := svc.SetEBankingConfig(ctx, wid, "app-1", pemStr, "sandbox"); err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	_, state, _ := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "Intesa", "https://cb.example/bank-sync/callback")
+	conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "code")
+	if err != nil {
+		t.Fatalf("CompleteAuth: %v", err)
+	}
+	// A link to a uid the session no longer holds, as left by an older release.
+	_ = svc.Link(ctx, wid, conn.ID, "lost-uid", acc)
+	if res, _ := svc.Sync(ctx, wid, conn.ID); res.Failed != 1 {
+		t.Fatalf("stale link alone: %+v, want 1 failed", res)
+	}
+	_ = svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc)
+	res, err := svc.Sync(ctx, wid, conn.ID)
+	if err != nil || res.Accounts != 1 || res.Failed != 0 {
+		t.Fatalf("after relinking: %+v err=%v, want 1 account, 0 failed", res, err)
+	}
+	links, _ := q.ListBankLinks(ctx, conn.ID)
+	if len(links) != 1 || links[0].ExternalID != "acc-uid-1" {
+		t.Fatalf("links = %+v, want only acc-uid-1", links)
+	}
+}
+
 func TestEnableBankingReauthSwappedUIDs(t *testing.T) {
 	svc, q, wid, acc, pemStr := newEBFixture(t)
 	ctx := context.Background()
