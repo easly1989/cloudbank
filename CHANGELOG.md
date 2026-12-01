@@ -6,6 +6,14 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.15.1] — 2026-12-01
+
+### Fixed
+
+- After an Enable Banking account is linked again under its new id, the next
+  sync removes the old link, which the Bank sync page could not show. Before,
+  every sync stayed "partial", naming the account as gone (#868).
+
 ## [3.15.0] — 2026-12-01
 
 Bank sync keeps working after the bank is reconnected, and runs once a day as
@@ -1391,7 +1399,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.15.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.15.1...HEAD
+[3.15.1]: https://github.com/easly1989/cloudbank/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/easly1989/cloudbank/compare/v3.14.1...v3.15.0
 [3.14.1]: https://github.com/easly1989/cloudbank/compare/v3.14.0...v3.14.1
 [3.14.0]: https://github.com/easly1989/cloudbank/compare/v3.13.0...v3.14.0
