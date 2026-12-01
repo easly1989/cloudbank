@@ -538,14 +538,19 @@ func (s *Service) syncOnce(ctx context.Context, walletID, connID int64) (SyncRes
 		if _, present := byAccount[ext]; present || failed[ext] {
 			continue
 		}
-		// Linked again under its new id: the old link has no use left, and the
-		// Bank sync page cannot show it to remove it.
-		if fed[accountID] {
+		// Enable Banking answers with every account of its session, so a link
+		// missing from it points at an old session's id. Once its account is
+		// linked again under the new id, the old link has no use left, and the
+		// Bank sync page cannot show it to remove it (#868). Other providers can
+		// leave an account out for a run, so theirs keep failing.
+		if c.Provider == providerEnableBanking && fed[accountID] {
 			if err := s.q.DeleteBankLink(ctx, db.DeleteBankLinkParams{
 				ConnectionID: connID, ExternalID: ext,
 			}); err != nil {
 				return SyncResult{}, nil, err
 			}
+			slog.Info("bank sync: dropped a link the account was linked again in place of",
+				"connection", connID, "account", accountID)
 			continue
 		}
 		failures = append(failures, accountFetchError{
