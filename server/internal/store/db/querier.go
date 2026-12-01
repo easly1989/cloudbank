@@ -311,8 +311,8 @@ type Querier interface {
 	ListAttachmentsForTransaction(ctx context.Context, transactionID int64) ([]Attachment, error)
 	ListAttachmentsForWallet(ctx context.Context, walletID int64) ([]Attachment, error)
 	// Every connection with auto-sync on, plus its schedule (hour + weekday bitmask)
-	// and last successful sync. The caller decides which are due for the current time
-	// in Go, so the day/hour arithmetic stays testable and out of SQL.
+	// and its last successful sync and last attempt. The caller decides which are due
+	// for the current time in Go, so the day/hour arithmetic stays testable and out of SQL.
 	ListAutoSyncConnections(ctx context.Context) ([]ListAutoSyncConnectionsRow, error)
 	ListBankConnectionsForWallet(ctx context.Context, walletID int64) ([]BankConnection, error)
 	ListBankLinks(ctx context.Context, connectionID int64) ([]ListBankLinksRow, error)

@@ -29,9 +29,9 @@ UPDATE bank_connections SET sync_hour = ?, sync_days = ? WHERE id = ? AND wallet
 
 -- name: ListAutoSyncConnections :many
 -- Every connection with auto-sync on, plus its schedule (hour + weekday bitmask)
--- and last successful sync. The caller decides which are due for the current time
--- in Go, so the day/hour arithmetic stays testable and out of SQL.
-SELECT id, wallet_id, sync_hour, sync_days, last_synced_at FROM bank_connections
+-- and its last successful sync and last attempt. The caller decides which are due
+-- for the current time in Go, so the day/hour arithmetic stays testable and out of SQL.
+SELECT id, wallet_id, sync_hour, sync_days, last_synced_at, last_sync_at FROM bank_connections
 WHERE auto_sync = 1
 ORDER BY last_synced_at IS NOT NULL, last_synced_at, id;
 

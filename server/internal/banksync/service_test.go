@@ -168,11 +168,12 @@ func TestSyncDueRespectsScheduleAndAutoSync(t *testing.T) {
 	if err := svc.SetSchedule(ctx, wid, conn.ID, 0, allDays); err != nil {
 		t.Fatalf("SetSchedule: %v", err)
 	}
-	// setLastSyncedDaysAgo moves last_synced_at back by whole days, so it lands
-	// deterministically before (overdue) today's 00:00 slot.
+	// setLastSyncedDaysAgo moves the last sync and the last attempt back by whole
+	// days, so they land deterministically before (overdue) today's 00:00 slot.
 	setLastSyncedDaysAgo := func(days int) {
 		if _, err := st.Write().ExecContext(ctx,
-			`UPDATE bank_connections SET last_synced_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-' || ? || ' days') WHERE id = ?`,
+			`UPDATE bank_connections SET last_synced_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-' || ? || ' days'),
+			 last_sync_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-' || ?1 || ' days') WHERE id = ?2`,
 			days, conn.ID); err != nil {
 			t.Fatalf("setLastSynced: %v", err)
 		}
@@ -190,6 +191,17 @@ func TestSyncDueRespectsScheduleAndAutoSync(t *testing.T) {
 	setLastSyncedDaysAgo(1)
 	if r, _ := svc.SyncDue(ctx); r.Connections != 1 || r.Imported != 0 {
 		t.Fatalf("overdue SyncDue = %+v, want connections 1 / imported 0", r)
+	}
+
+	// Tried today but read nothing (the last sync is still yesterday's): the
+	// attempt counts, so it is not asked for again at the next tick (#865).
+	if _, err := st.Write().ExecContext(ctx,
+		`UPDATE bank_connections SET last_synced_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 days') WHERE id = ?`,
+		conn.ID); err != nil {
+		t.Fatalf("set last_synced_at: %v", err)
+	}
+	if r, _ := svc.SyncDue(ctx); r.Connections != 0 {
+		t.Fatalf("SyncDue after today's attempt synced %d, want 0", r.Connections)
 	}
 
 	// Auto-sync off → excluded even when overdue.

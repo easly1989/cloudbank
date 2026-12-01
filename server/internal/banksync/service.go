@@ -100,6 +100,9 @@ type SyncResult struct {
 
 // accountFetchError is a non-fatal, per-account failure during a sync: one
 // account's transactions could not be fetched, but the others still can.
+// errAccountGone: a linked account is not among the connection's accounts.
+var errAccountGone = errors.New("banksync: the bank connection no longer has this account; link it again on the Bank sync page")
+
 type accountFetchError struct {
 	ExternalID string
 	Name       string
@@ -517,6 +520,20 @@ func (s *Service) syncOnce(ctx context.Context, walletID, connID int64) (SyncRes
 		}
 		details = append(details, d)
 	}
+	// A linked account the provider no longer returns (a session re-authorised
+	// with new account ids, a closed account) fails, instead of a quiet "ok"
+	// that imports nothing (#865).
+	failed := make(map[string]bool, len(failures))
+	for _, f := range failures {
+		failed[f.ExternalID] = true
+	}
+	for ext := range linkByExt {
+		if _, present := byAccount[ext]; !present && !failed[ext] {
+			failures = append(failures, accountFetchError{
+				ExternalID: ext, Name: s.accountName(ctx, linkByExt[ext]), Err: errAccountGone,
+			})
+		}
+	}
 	for _, f := range failures {
 		slog.Warn("bank sync: account fetch failed",
 			"connection", connID, "account", f.ExternalID, "error", f.Err)
@@ -655,8 +672,10 @@ func daysFromMask(mask int) []int {
 
 // scheduleDue reports whether a connection with the given schedule should sync at
 // now: now's weekday is enabled, now is at or past the scheduled hour, and it has
-// not already synced during today's scheduled slot.
-func scheduleDue(now time.Time, syncHour, syncDays int, lastSynced sql.NullString) bool {
+// not already tried during today's scheduled slot. lastTried is the last attempt,
+// whatever its outcome: a failed or empty run waits for the next slot instead of
+// asking the bank again at every tick (#865).
+func scheduleDue(now time.Time, syncHour, syncDays int, lastTried sql.NullString) bool {
 	if syncDays&(1<<uint(now.Weekday())) == 0 {
 		return false
 	}
@@ -664,8 +683,8 @@ func scheduleDue(now time.Time, syncHour, syncDays int, lastSynced sql.NullStrin
 		return false
 	}
 	slot := time.Date(now.Year(), now.Month(), now.Day(), syncHour, 0, 0, 0, time.UTC)
-	if lastSynced.Valid {
-		if last, err := time.Parse(time.RFC3339, lastSynced.String); err == nil && !last.Before(slot) {
+	if lastTried.Valid {
+		if last, err := time.Parse(time.RFC3339, lastTried.String); err == nil && !last.Before(slot) {
 			return false
 		}
 	}
@@ -687,7 +706,11 @@ func (s *Service) SyncDue(ctx context.Context) (BatchSyncResult, error) {
 	var res BatchSyncResult
 	synced := 0
 	for _, row := range rows {
-		if !scheduleDue(now, int(row.SyncHour), int(row.SyncDays), row.LastSyncedAt) {
+		lastTried := row.LastSyncAt
+		if !lastTried.Valid {
+			lastTried = row.LastSyncedAt
+		}
+		if !scheduleDue(now, int(row.SyncHour), int(row.SyncDays), lastTried) {
 			continue
 		}
 		if synced > 0 && s.syncStagger > 0 {
