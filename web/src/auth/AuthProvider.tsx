@@ -13,6 +13,7 @@ import {
 } from "../api/client";
 import { followOtherTabs } from "../api/preferences";
 import { meQuery } from "../bootQueries";
+import { signedOut } from "../queryClient";
 
 interface AuthContextValue {
   user: User | null;
@@ -101,6 +102,6 @@ export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => apiLogout(),
-    onSuccess: () => qc.setQueryData(["me"], null),
+    onSuccess: () => signedOut(qc),
   });
 }
