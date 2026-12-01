@@ -94,8 +94,10 @@ describe("the English fallback", () => {
       expect(i18n.hasResourceBundle("en", "translation")).toBe(false);
       await fresh.loadFallbackLanguage();
       expect(i18n.hasResourceBundle("en", "translation")).toBe(true);
-      i18n.addResource("en", "translation", "onlyInEnglish", "English text");
-      expect(i18n.t("onlyInEnglish")).toBe("English text");
+      // Not a real key, so check:i18n must not read it as a t() call.
+      const missing = "onlyInEnglish";
+      i18n.addResource("en", "translation", missing, "English text");
+      expect(i18n.t(missing)).toBe("English text");
     } finally {
       localStorage.removeItem("i18nextLng");
     }
