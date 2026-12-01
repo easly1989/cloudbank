@@ -280,6 +280,9 @@ export const registerPageQuery = (
 ) =>
   queryOptions({
     queryKey: ["register", walletId, accountId, filtersKey, sortKey, "page", n],
+    // A minute, not five: scrolling a long ledger or typing a search leaves
+    // many pages behind, and each is quick to ask for again.
+    gcTime: 60_000,
     queryFn: () =>
       getRegisterWindow(
         walletId,

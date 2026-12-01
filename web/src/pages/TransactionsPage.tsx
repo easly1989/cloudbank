@@ -167,7 +167,26 @@ export function TransactionsPage() {
   // and are mirrored to localStorage (per wallet) so leaving the page and coming
   // back restores them instead of resetting to empty.
   const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
+  // On (re)mount, if the URL carries no filters (e.g. arrived via the sidebar,
+  // not a deep link like ?unc=1), the last-used filters for this wallet come
+  // back. They apply from the first render, before the effect below writes
+  // them into the address, so the page never asks for the unfiltered rows
+  // (prefetchRegister asked for the filtered ones already).
+  const [restoring, setRestoring] = useState(true);
+  const seed = useMemo(
+    () => ({
+      from: searchParams,
+      saved: restoring && walletId > 0 ? savedFilters(searchParams, walletId) : null,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [restoring, walletId],
+  );
+  // Done once there is nothing to restore, or the address has changed (the
+  // effect wrote the filters in, or the reader moved on).
+  if (restoring && walletId > 0 && (!seed.saved || searchParams !== seed.from)) {
+    setRestoring(false);
+  }
+  const filters = useMemo(() => parseFilters(seed.saved ?? searchParams), [seed, searchParams]);
   const filtersKey = savedFiltersKey(walletId);
   const setFilters = (f: typeof filters) => {
     const params = filtersToParams(f);
@@ -178,16 +197,11 @@ export function TransactionsPage() {
       /* storage unavailable — URL still carries the filters this session */
     }
   };
-  // On (re)mount, if the URL carries no filters (e.g. arrived via the sidebar,
-  // not a deep link like ?unc=1), restore the last-used filters for this wallet.
-  const restored = useRef(false);
   useEffect(() => {
-    if (walletId <= 0 || restored.current) return;
-    restored.current = true;
-    const saved = savedFilters(searchParams, walletId);
+    const saved = seed.saved;
     if (saved) setSearchParams((current) => withFilters(current, saved), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [walletId]);
+  }, [seed]);
 
   // The block above the ledger; the ledger fills the viewport down from its
   // bottom, so collapsing a section here hands its space to the ledger.
