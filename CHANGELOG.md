@@ -6,6 +6,62 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.15.0] — 2026-12-01
+
+Bank sync keeps working after the bank is reconnected, and runs once a day as
+scheduled. The app opens faster on a slow phone, and spending and refunds add
+up the same way on every page.
+
+### Upgrading
+
+- One migration (0076, an index for the register) runs at the first start. On
+  a large wallet that start can take a moment. Take a backup of the data
+  volume before upgrading.
+- If you reconnected an Enable Banking bank on 3.14.x, its accounts may have
+  stopped importing: the next sync now names them. Link them again once on the
+  Bank sync page.
+
+### Fixed
+
+- **Bank sync after a reconnect.** A reconnected Enable Banking bank can give
+  its accounts new ids. The links now follow them, so the accounts go on
+  importing; before, every sync read nothing and reported "ok" (#865).
+- A linked account the bank no longer returns fails the sync and is named in
+  its outcome, instead of a quiet sync that imports nothing (#865).
+- A daily bank sync that fails, or reads nothing, waits for the next day's slot
+  instead of asking the bank again every hour. A manual sync after the slot's
+  hour counts as that day's run (#865).
+- The register shows when the bank last synced, not the last attempt (#865).
+- A session that ended goes back to sign-in, and is not retried. A page whose
+  data failed to load (a server or network error) shows an error, not zeros,
+  and each dashboard widget has its own *Try again* (#804).
+- Spent figures read as how much was spent, on every page; Cash flow's In and
+  Out and the dashboard strip no longer carry a + or − (#805).
+- Goals: the amount column has its own name in every language ("Traguardo" in
+  Italian), and budget lines on a phone show the full category path and "over
+  by X of Y" (#806).
+- The bell counts overdue bills, and bill reminders no longer lag by up to a
+  day. Refunds lower Spent on the dashboard (#807).
+- Reports' Spending counts by category kind, as the dashboard does: refunds
+  lower it, split lines count one by one, and a category refunded in full has
+  no row. Cash flow stays by sign (#807).
+- Signing out clears what the pages had loaded, so the next person to sign in
+  on the same browser never sees it.
+
+### Changed
+
+- **Faster first load.** The app's first download drops from 435 KB to 285 KB
+  (gzipped): charts, drag and drop and the register's table load with the
+  pages that use them. The reader's language starts downloading with the app,
+  and the first data is asked for meanwhile. In our slow-phone test the first
+  screen shows in 2.8–3.0 s, from 3.4–3.6 s (#835).
+- The register API can answer pages of 200 rows, filtered and sorted in SQL:
+  window parameters on `transactions/register`, and new `register/selection`
+  and `register/position` calls (#844 to #848, #855). The app still loads the
+  whole account; the paged register is behind the `cb.pagedRegister` browser
+  switch, off by default, until it is switched on for everyone (#849).
+- Dependency updates.
+
 ## [3.14.1] — 2026-11-28
 
 ### Fixed
@@ -1335,7 +1391,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.14.1...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.15.0...HEAD
+[3.15.0]: https://github.com/easly1989/cloudbank/compare/v3.14.1...v3.15.0
 [3.14.1]: https://github.com/easly1989/cloudbank/compare/v3.14.0...v3.14.1
 [3.14.0]: https://github.com/easly1989/cloudbank/compare/v3.13.0...v3.14.0
 [3.13.0]: https://github.com/easly1989/cloudbank/compare/v3.12.0...v3.13.0
