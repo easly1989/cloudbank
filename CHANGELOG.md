@@ -19,13 +19,15 @@ The register loads in pages, so a long account opens in seconds.
 - **The register asks the server for 200 rows at a time** instead of the
   whole account, and loads the next ones as you scroll; grey placeholder rows
   show while a page loads. Filters, sorting, search, select-all, reconcile,
-  jump to a row and merging rows work as before. On a 57,000-row account the
-  register is ready in 4.7 s on a slow phone, down from 17.4 s, and in about
-  0.5 s on a desktop, down from 2.1 s (#849).
+  jump to a row and merging rows work as before. On an account of about
+  57,000 rows the register is ready in 4.7 s on a slow phone, down from
+  17.4 s, and in about 0.5 s on a desktop, down from 2.1 s. The
+  `cb.pagedRegister` browser switch is gone (#849).
 - After an import, the register, the account balances, the dashboard and the
   review list are up to date at once (#849).
 - Data a page loaded less than 5 seconds ago is not asked for again when
-  another page opens. Coming back to the tab still refreshes it (#849).
+  another page opens. Coming back to the tab still refreshes live data, such
+  as the register and the balances, at once (#849).
 
 ## [3.15.1] — 2026-12-01
 
