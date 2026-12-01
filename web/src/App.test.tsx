@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import { ConfirmProvider } from "./components/confirm";
-import "./i18n";
+import { i18nReady } from "./i18n";
 
 type Routes = Record<string, { status?: number; body: unknown }>;
 
@@ -63,6 +63,8 @@ function renderApp(route = "/") {
 // waiting for data. Resolving it once up front leaves the assertions timing what
 // they are meant to time. The hook, not the test, absorbs the one-off cost.
 beforeAll(async () => {
+  // English loads on demand like every language (#835).
+  await i18nReady;
   await import("./pages/DashboardPage");
 }, 120_000);
 

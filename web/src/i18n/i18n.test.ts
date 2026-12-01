@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import i18n, { i18nReady, supportedLanguages, withMany } from "./index";
 
@@ -31,7 +31,7 @@ describe("i18n locales", () => {
 // The register's "hidden newer rows" notice is the first string in the app to
 // use i18next plurals, so pin that it actually resolves: a missing _one form
 // silently renders the key itself, which the key-parity test above would not
-// catch. Every language but English is loaded on demand here, as in the app.
+// catch. Every language is loaded on demand here, as in the app.
 describe("plurals", () => {
   it("picks the singular and the plural form in every language", async () => {
     await i18nReady;
@@ -76,5 +76,22 @@ describe("<html lang>", () => {
     expect(document.documentElement.lang).toBe("it");
     await i18n.changeLanguage("en");
     expect(document.documentElement.lang).toBe("en");
+  });
+});
+
+// English is a file of its own too (#835), but it stays the fallback: it loads
+// with the reader's language, before the first render.
+describe("the English fallback", () => {
+  it("is loaded for a reader of another language", async () => {
+    vi.resetModules();
+    localStorage.setItem("i18nextLng", "it");
+    try {
+      const fresh = await import("./index");
+      await fresh.i18nReady;
+      expect(fresh.default.language).toBe("it");
+      expect(fresh.default.hasResourceBundle("en", "translation")).toBe(true);
+    } finally {
+      localStorage.removeItem("i18nextLng");
+    }
   });
 });

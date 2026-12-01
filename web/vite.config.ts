@@ -35,8 +35,9 @@ export default defineConfig({
         // A language is fetched the first time it is used, not with the shell:
         // precaching would download all of them on install (#608). Once used,
         // it is kept, so the app still speaks it offline. The names carry the
-        // content hash, so a kept file is never stale.
-        globIgnores: ["**/locale-*.js"],
+        // content hash, so a kept file is never stale. English is the
+        // fallback, so it is precached like the shell (#835).
+        globIgnores: ["**/locale-!(en-*).js"],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/locale-[^/]+\.js$/,
@@ -61,31 +62,71 @@ export default defineConfig({
   build: {
     outDir: "../server/internal/webui/dist",
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Split large third-party libraries into their own long-cacheable
-        // vendor chunks so the initial download is small and navigations reuse
-        // cached vendor code. Pages themselves are code-split via React.lazy.
-        // (Function form: the object form's type was tightened in newer Vite.)
-        manualChunks(id) {
-          // One chunk per translation, named so the service worker can tell
-          // them apart; English stays in the bundle (src/i18n/index.ts).
-          const locale = /[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/.exec(id);
-          if (locale) return locale[1] === "en" ? undefined : `locale-${locale[1]}`;
-          if (!id.includes("node_modules")) return undefined;
-          if (
-            /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(
-              id,
-            )
-          )
-            return "react";
-          if (id.includes("@mantine")) return "mantine";
-          if (id.includes("echarts") || id.includes("zrender")) return "echarts";
-          if (id.includes("@tanstack")) return "tanstack";
-          if (id.includes("@tabler")) return "icons";
-          if (id.includes("@dnd-kit")) return "dndkit";
-          if (id.includes("i18next")) return "i18n";
-          return undefined;
+        // vendor chunks, so navigations reuse cached vendor code. Pages
+        // themselves are code-split via React.lazy.
+        codeSplitting: {
+          groups: [
+            // One chunk per translation, English too, named so the service
+            // worker can tell them apart (src/i18n/index.ts).
+            {
+              name: (id) => {
+                const locale = /[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/.exec(id);
+                return locale ? `locale-${locale[1]}` : null;
+              },
+              priority: 3,
+            },
+            // A vendor chunk holds only what the first page needs ($initial:
+            // imported by the entry, not by a lazy page). What only a lazy page
+            // uses (the register's table, the layout editor's drag and drop,
+            // ECharts) goes with the pages that use it (#835).
+            {
+              name: "react",
+              test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+              tags: ["$initial"],
+              priority: 2,
+            },
+            {
+              name: "mantine",
+              test: /[\\/]node_modules[\\/]@mantine[\\/]/,
+              tags: ["$initial"],
+              priority: 1,
+            },
+            {
+              name: "tanstack",
+              test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+              tags: ["$initial"],
+              priority: 1,
+            },
+            {
+              name: "icons",
+              test: /[\\/]node_modules[\\/]@tabler[\\/]/,
+              tags: ["$initial"],
+              priority: 1,
+            },
+            {
+              name: "i18n",
+              test: /[\\/]node_modules[\\/][\w-]*i18next/,
+              tags: ["$initial"],
+              priority: 1,
+            },
+            { name: "echarts", test: /[\\/]node_modules[\\/](echarts|zrender)[\\/]/ },
+            { name: "dndkit", test: /[\\/]node_modules[\\/]@dnd-kit[\\/]/ },
+            // The rest of a library, for the pages, in one file each: left to
+            // itself the bundler makes dozens of tiny shared files, and on a
+            // slow phone each costs a round trip.
+            {
+              name: "table",
+              test: /[\\/]node_modules[\\/]@tanstack[\\/](react-table|table-core|react-virtual|virtual-core)[\\/]/,
+            },
+            {
+              name: "mantine-pages",
+              test: /[\\/]node_modules[\\/](@mantine|react-number-format)[\\/]/,
+            },
+            { name: "icons-pages", test: /[\\/]node_modules[\\/]@tabler[\\/]/ },
+          ],
         },
       },
     },
