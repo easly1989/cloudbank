@@ -71,7 +71,9 @@ export function RegisterBankRow({
 
   if (!connection && toReview === 0) return null;
 
-  const last = connection?.lastSyncAt ?? connection?.lastSyncedAt;
+  // The last sync that read the bank: an attempt that failed or read nothing
+  // does not count (#865).
+  const last = connection?.lastSyncedAt;
   return (
     <Group
       gap="xs"

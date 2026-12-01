@@ -252,7 +252,21 @@ func (s *Service) EBankingCompleteAuth(ctx context.Context, walletID int64, stat
 	// A re-authorization refreshes the existing connection's session in place,
 	// keeping its account links; a fresh authorization inserts a new connection.
 	if pend.ConnectionID > 0 {
-		row, err := s.q.RefreshEBankingConnectionSession(ctx, db.RefreshEBankingConnectionSessionParams{
+		// The new session may name the same accounts with new uids (#865): read
+		// the old list before it is replaced, so the links can follow.
+		var before []ebStoredAccount
+		if old, err := s.rq.GetBankConnection(ctx, pend.ConnectionID); err == nil {
+			before = parseStoredAccounts(old.AccountsJson)
+		}
+		// The new session and the moved links land together: a half-done move
+		// could not be redone, since the old list would be gone.
+		tx, err := s.wdb.BeginTx(ctx, nil)
+		if err != nil {
+			return Connection{}, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		qtx := s.q.WithTx(tx)
+		row, err := qtx.RefreshEBankingConnectionSession(ctx, db.RefreshEBankingConnectionSessionParams{
 			AccessUrl: secrets.Seal(sess.SessionID), ValidUntil: sess.Access.ValidUntil,
 			AccountsJson: string(accountsJSON), ID: pend.ConnectionID, WalletID: walletID,
 		})
@@ -260,6 +274,12 @@ func (s *Service) EBankingCompleteAuth(ctx context.Context, walletID int64, stat
 			return Connection{}, ErrNotFound
 		}
 		if err != nil {
+			return Connection{}, err
+		}
+		if err := relink(ctx, qtx, row.ID, renamedAccounts(before, accs)); err != nil {
+			return Connection{}, err
+		}
+		if err := tx.Commit(); err != nil {
 			return Connection{}, err
 		}
 		_ = s.q.DeleteEBankingAuth(ctx, state)
@@ -276,6 +296,84 @@ func (s *Service) EBankingCompleteAuth(ctx context.Context, walletID int64, stat
 	}
 	_ = s.q.DeleteEBankingAuth(ctx, state)
 	return toConnection(row), nil
+}
+
+// renamedAccounts maps each old uid to the new uid of the same account, matched
+// by its IBAN (or masked card number) and kind. An account the new session
+// does not hold, or whose identifier is missing or shared, is left out.
+func renamedAccounts(before, after []ebStoredAccount) map[string]string {
+	key := func(a ebStoredAccount) string {
+		id := strings.ToUpper(strings.ReplaceAll(a.IBAN, " ", ""))
+		if id == "" {
+			return ""
+		}
+		return fmt.Sprintf("%s|%t", id, a.Card)
+	}
+	newByKey := map[string]string{}
+	shared := map[string]bool{}
+	for _, a := range after {
+		k := key(a)
+		if k == "" {
+			continue
+		}
+		if _, seen := newByKey[k]; seen {
+			shared[k] = true
+		}
+		newByKey[k] = a.UID
+	}
+	oldCount := map[string]int{}
+	for _, a := range before {
+		oldCount[key(a)]++
+	}
+	out := map[string]string{}
+	for _, a := range before {
+		k := key(a)
+		if uid, ok := newByKey[k]; ok && !shared[k] && oldCount[k] == 1 && uid != a.UID {
+			out[a.UID] = uid
+		}
+	}
+	return out
+}
+
+// relink moves a connection's account links from old uids to new ones. The
+// moves are worked out on the links as they are, so uids that swap or chain
+// still land right. A new uid held by a link that stays keeps it, and the old
+// link is left in place: the next sync names its account as gone.
+func relink(ctx context.Context, q *db.Queries, connID int64, renamed map[string]string) error {
+	if len(renamed) == 0 {
+		return nil
+	}
+	links, err := q.ListBankLinks(ctx, connID)
+	if err != nil {
+		return err
+	}
+	staying := map[string]bool{}
+	for _, l := range links {
+		if _, moves := renamed[l.ExternalID]; !moves {
+			staying[l.ExternalID] = true
+		}
+	}
+	var moving []db.ListBankLinksRow
+	for _, l := range links {
+		if uid, moves := renamed[l.ExternalID]; moves && !staying[uid] {
+			moving = append(moving, l)
+		}
+	}
+	for _, l := range moving {
+		if err := q.DeleteBankLink(ctx, db.DeleteBankLinkParams{
+			ConnectionID: connID, ExternalID: l.ExternalID,
+		}); err != nil {
+			return err
+		}
+	}
+	for _, l := range moving {
+		if err := q.UpsertBankLink(ctx, db.UpsertBankLinkParams{
+			ConnectionID: connID, ExternalID: renamed[l.ExternalID], AccountID: l.AccountID,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ebRemoteAccounts lists an Enable Banking connection's accounts (session accounts

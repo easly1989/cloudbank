@@ -179,7 +179,7 @@ func (q *Queries) InsertBankSyncRun(ctx context.Context, arg InsertBankSyncRunPa
 }
 
 const listAutoSyncConnections = `-- name: ListAutoSyncConnections :many
-SELECT id, wallet_id, sync_hour, sync_days, last_synced_at FROM bank_connections
+SELECT id, wallet_id, sync_hour, sync_days, last_synced_at, last_sync_at FROM bank_connections
 WHERE auto_sync = 1
 ORDER BY last_synced_at IS NOT NULL, last_synced_at, id
 `
@@ -190,11 +190,12 @@ type ListAutoSyncConnectionsRow struct {
 	SyncHour     int64
 	SyncDays     int64
 	LastSyncedAt sql.NullString
+	LastSyncAt   sql.NullString
 }
 
 // Every connection with auto-sync on, plus its schedule (hour + weekday bitmask)
-// and last successful sync. The caller decides which are due for the current time
-// in Go, so the day/hour arithmetic stays testable and out of SQL.
+// and its last successful sync and last attempt. The caller decides which are due
+// for the current time in Go, so the day/hour arithmetic stays testable and out of SQL.
 func (q *Queries) ListAutoSyncConnections(ctx context.Context) ([]ListAutoSyncConnectionsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAutoSyncConnections)
 	if err != nil {
@@ -210,6 +211,7 @@ func (q *Queries) ListAutoSyncConnections(ctx context.Context) ([]ListAutoSyncCo
 			&i.SyncHour,
 			&i.SyncDays,
 			&i.LastSyncedAt,
+			&i.LastSyncAt,
 		); err != nil {
 			return nil, err
 		}

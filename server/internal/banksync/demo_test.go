@@ -82,3 +82,18 @@ func TestDemoFetchRowsIsStableAndRecent(t *testing.T) {
 		t.Fatal("the pretend bank returned nothing")
 	}
 }
+
+// A day with no line for an account still lists it, or the sync would take the
+// account for gone from the bank (#865).
+func TestDemoFetchRowsListsEveryAccount(t *testing.T) {
+	today := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for d := 0; d < 30; d++ {
+		day := today.AddDate(0, 0, -d)
+		out := demoFetchRows(day, day, 1)
+		for _, ext := range []string{"demo-checking", "demo-card"} {
+			if _, ok := out[ext]; !ok {
+				t.Fatalf("%s missing on %s", ext, day.Format("2006-01-02"))
+			}
+		}
+	}
+}

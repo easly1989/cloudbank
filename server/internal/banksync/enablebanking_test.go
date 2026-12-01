@@ -97,6 +97,9 @@ type ebMockDoer struct {
 	// for that account (e.g. a card the bank does not expose), to exercise
 	// per-account sync resilience.
 	failTxnAccount string
+	// sessionJSON, when set, replaces the POST /sessions answer (a later
+	// authorisation that names the same accounts with new uids).
+	sessionJSON string
 }
 
 func (m *ebMockDoer) Do(r *http.Request) (*http.Response, error) {
@@ -113,6 +116,9 @@ func (m *ebMockDoer) Do(r *http.Request) (*http.Response, error) {
 	case r.Method == http.MethodPost && strings.HasSuffix(p, "/auth"):
 		return jsonResp(200, `{"url":"https://bank.example/authorize?x=1","authorization_id":"auth-1"}`), nil
 	case r.Method == http.MethodPost && strings.HasSuffix(p, "/sessions"):
+		if m.sessionJSON != "" {
+			return jsonResp(200, m.sessionJSON), nil
+		}
 		return jsonResp(200, ebSessionJSON), nil
 	case r.Method == http.MethodGet && strings.Contains(p, "/sessions/"):
 		return jsonResp(200, ebSessionGetJSON), nil
@@ -474,6 +480,130 @@ func TestEnableBankingReauthKeepsLinks(t *testing.T) {
 	other, _ := q.CreateWallet(ctx, db.CreateWalletParams{Title: "Other"})
 	if _, _, err := svc.EBankingStartReauth(ctx, other.ID, conn.ID, "https://cb.example/bank-sync/callback"); err != ErrNotFound {
 		t.Fatalf("cross-wallet reauth err = %v, want ErrNotFound", err)
+	}
+}
+
+// A re-authorisation can name the same accounts with new uids (#865). The links
+// follow them by IBAN, and the sync goes on importing; an account the new
+// session does not hold makes the sync fail, naming it, instead of a silent "ok".
+func TestEnableBankingReauthNewUIDs(t *testing.T) {
+	svc, q, wid, acc, pemStr := newEBFixture(t)
+	ctx := context.Background()
+	if err := svc.SetEBankingConfig(ctx, wid, "app-1", pemStr, "sandbox"); err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	_, state, err := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "Intesa", "https://cb.example/bank-sync/callback")
+	if err != nil {
+		t.Fatalf("StartAuth: %v", err)
+	}
+	conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "code")
+	if err != nil {
+		t.Fatalf("CompleteAuth: %v", err)
+	}
+	if err := svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc); err != nil {
+		t.Fatalf("Link: %v", err)
+	}
+	reauth := func(session string) {
+		t.Helper()
+		svc.hc.(*ebMockDoer).sessionJSON = session
+		_, st, err := svc.EBankingStartReauth(ctx, wid, conn.ID, "https://cb.example/bank-sync/callback")
+		if err != nil {
+			t.Fatalf("StartReauth: %v", err)
+		}
+		if _, err := svc.EBankingCompleteAuth(ctx, wid, st, "code-again"); err != nil {
+			t.Fatalf("CompleteAuth (reauth): %v", err)
+		}
+	}
+
+	// Same IBANs, new uids, listed the other way round.
+	reauth(`{"session_id":"sess-2","access":{"valid_until":"2025-09-30T00:00:00.000000+00:00"},"accounts":[
+	  {"uid":"new-uid-2","name":"Risparmio","currency":"EUR","account_id":{"iban":"IT99Y0000000000000000000000"}},
+	  {"uid":"new-uid-1","name":"Conto Corrente","currency":"EUR","account_id":{"iban":"IT60 X054 2811 1010 0000 0123 456"}}
+	]}`)
+	links, _ := q.ListBankLinks(ctx, conn.ID)
+	if len(links) != 1 || links[0].ExternalID != "new-uid-1" || links[0].AccountID != acc {
+		t.Fatalf("links after reauth = %+v, want new-uid-1 -> %d", links, acc)
+	}
+	res, err := svc.Sync(ctx, wid, conn.ID)
+	if err != nil || res.Accounts != 1 || res.Imported != 2 {
+		t.Fatalf("sync after reauth = %+v err=%v, want 1 account, 2 imported", res, err)
+	}
+
+	// The account is gone from the next session: the link stays, the sync fails.
+	reauth(`{"session_id":"sess-3","access":{"valid_until":"2025-09-30T00:00:00.000000+00:00"},"accounts":[
+	  {"uid":"other-uid","name":"Risparmio","currency":"EUR","account_id":{"iban":"IT99Y0000000000000000000000"}}
+	]}`)
+	res, err = svc.Sync(ctx, wid, conn.ID)
+	if err != nil || res.Accounts != 0 || res.Failed != 1 {
+		t.Fatalf("sync with the account gone = %+v err=%v, want 0 accounts, 1 failed", res, err)
+	}
+	row, _ := q.GetBankConnection(ctx, conn.ID)
+	if row.LastSyncStatus != "error" || !strings.Contains(row.LastSyncMessage, "Checking") ||
+		!strings.Contains(row.LastSyncMessage, "link it again") {
+		t.Fatalf("outcome = %q %q, want an error naming Checking", row.LastSyncStatus, row.LastSyncMessage)
+	}
+}
+
+// Two accounts whose uids swap at the re-authorisation keep their own links.
+func TestEnableBankingReauthSwappedUIDs(t *testing.T) {
+	svc, q, wid, acc, pemStr := newEBFixture(t)
+	ctx := context.Background()
+	if err := svc.SetEBankingConfig(ctx, wid, "app-1", pemStr, "sandbox"); err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	first, _ := q.GetAccount(ctx, acc)
+	acc2, err := q.InsertAccount(ctx, db.InsertAccountParams{
+		WalletID: wid, Name: "Savings", Type: "savings", CurrencyID: first.CurrencyID, Position: 2,
+	})
+	if err != nil {
+		t.Fatalf("InsertAccount: %v", err)
+	}
+	_, state, _ := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "Intesa", "https://cb.example/bank-sync/callback")
+	conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "code")
+	if err != nil {
+		t.Fatalf("CompleteAuth: %v", err)
+	}
+	_ = svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc)
+	_ = svc.Link(ctx, wid, conn.ID, "acc-uid-2", acc2.ID)
+
+	svc.hc.(*ebMockDoer).sessionJSON = `{"session_id":"sess-2","access":{"valid_until":"2025-09-30T00:00:00.000000+00:00"},"accounts":[
+	  {"uid":"acc-uid-2","name":"Conto Corrente","currency":"EUR","account_id":{"iban":"IT60X0542811101000000123456"}},
+	  {"uid":"acc-uid-1","name":"Risparmio","currency":"EUR","account_id":{"iban":"IT99Y0000000000000000000000"}}
+	]}`
+	_, st, _ := svc.EBankingStartReauth(ctx, wid, conn.ID, "https://cb.example/bank-sync/callback")
+	if _, err := svc.EBankingCompleteAuth(ctx, wid, st, "code-again"); err != nil {
+		t.Fatalf("CompleteAuth (reauth): %v", err)
+	}
+	links, _ := q.ListBankLinks(ctx, conn.ID)
+	got := map[string]int64{}
+	for _, l := range links {
+		got[l.ExternalID] = l.AccountID
+	}
+	if len(got) != 2 || got["acc-uid-2"] != acc || got["acc-uid-1"] != acc2.ID {
+		t.Fatalf("links after the swap = %v, want acc-uid-2 -> %d, acc-uid-1 -> %d", got, acc, acc2.ID)
+	}
+}
+
+func TestRenamedAccounts(t *testing.T) {
+	before := []ebStoredAccount{
+		{UID: "a", IBAN: "IT60X0542811101000000123456"},
+		{UID: "card", IBAN: "IT60X0542811101000000123456", Card: true},
+		{UID: "same", IBAN: "IT11"},
+		{UID: "noiban"},
+		{UID: "dup1", IBAN: "IT22"},
+		{UID: "dup2", IBAN: "IT22"},
+	}
+	after := []ebStoredAccount{
+		{UID: "a2", IBAN: "it60 x054 2811 1010 0000 0123 456"},
+		{UID: "card2", IBAN: "IT60X0542811101000000123456", Card: true},
+		{UID: "same", IBAN: "IT11"},
+		{UID: "x", IBAN: "IT22"},
+		{UID: "noiban2"},
+	}
+	got := renamedAccounts(before, after)
+	want := map[string]string{"a": "a2", "card": "card2"}
+	if len(got) != len(want) || got["a"] != "a2" || got["card"] != "card2" {
+		t.Fatalf("renamedAccounts = %v, want %v", got, want)
 	}
 }
 
