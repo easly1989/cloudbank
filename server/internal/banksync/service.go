@@ -140,6 +140,7 @@ const syncRunHistoryLimit = 30
 // Service manages bank connections and imports their transactions through the
 // shared import pipeline (so duplicate flagging and import rules are reused).
 type Service struct {
+	wdb *sql.DB // the write pool, for the few changes that need a transaction
 	q   *db.Queries
 	rq  *db.Queries
 	imp *importio.Service
@@ -157,7 +158,7 @@ type Service struct {
 
 // NewService builds a Service. imp is the import pipeline used to commit rows.
 func NewService(read, write *sql.DB, imp *importio.Service) *Service {
-	return &Service{q: db.New(write), rq: db.New(read), imp: imp, syncStagger: 2 * time.Second}
+	return &Service{wdb: write, q: db.New(write), rq: db.New(read), imp: imp, syncStagger: 2 * time.Second}
 }
 
 func toConnection(c db.BankConnection) Connection {

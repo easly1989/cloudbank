@@ -258,7 +258,15 @@ func (s *Service) EBankingCompleteAuth(ctx context.Context, walletID int64, stat
 		if old, err := s.rq.GetBankConnection(ctx, pend.ConnectionID); err == nil {
 			before = parseStoredAccounts(old.AccountsJson)
 		}
-		row, err := s.q.RefreshEBankingConnectionSession(ctx, db.RefreshEBankingConnectionSessionParams{
+		// The new session and the moved links land together: a half-done move
+		// could not be redone, since the old list would be gone.
+		tx, err := s.wdb.BeginTx(ctx, nil)
+		if err != nil {
+			return Connection{}, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		qtx := s.q.WithTx(tx)
+		row, err := qtx.RefreshEBankingConnectionSession(ctx, db.RefreshEBankingConnectionSessionParams{
 			AccessUrl: secrets.Seal(sess.SessionID), ValidUntil: sess.Access.ValidUntil,
 			AccountsJson: string(accountsJSON), ID: pend.ConnectionID, WalletID: walletID,
 		})
@@ -268,7 +276,10 @@ func (s *Service) EBankingCompleteAuth(ctx context.Context, walletID int64, stat
 		if err != nil {
 			return Connection{}, err
 		}
-		if err := s.relink(ctx, row.ID, renamedAccounts(before, accs)); err != nil {
+		if err := relink(ctx, qtx, row.ID, renamedAccounts(before, accs)); err != nil {
+			return Connection{}, err
+		}
+		if err := tx.Commit(); err != nil {
 			return Connection{}, err
 		}
 		_ = s.q.DeleteEBankingAuth(ctx, state)
@@ -324,34 +335,40 @@ func renamedAccounts(before, after []ebStoredAccount) map[string]string {
 	return out
 }
 
-// relink moves a connection's account links from old uids to new ones. A new
-// uid that is linked already keeps its own link; the old one goes.
-func (s *Service) relink(ctx context.Context, connID int64, renamed map[string]string) error {
+// relink moves a connection's account links from old uids to new ones. The
+// moves are worked out on the links as they are, so uids that swap or chain
+// still land right. A new uid held by a link that stays keeps it, and the old
+// link is left in place: the next sync names its account as gone.
+func relink(ctx context.Context, q *db.Queries, connID int64, renamed map[string]string) error {
 	if len(renamed) == 0 {
 		return nil
 	}
-	links, err := s.rq.ListBankLinks(ctx, connID)
+	links, err := q.ListBankLinks(ctx, connID)
 	if err != nil {
 		return err
 	}
-	linked := make(map[string]bool, len(links))
+	staying := map[string]bool{}
 	for _, l := range links {
-		linked[l.ExternalID] = true
+		if _, moves := renamed[l.ExternalID]; !moves {
+			staying[l.ExternalID] = true
+		}
 	}
+	var moving []db.ListBankLinksRow
 	for _, l := range links {
-		uid, ok := renamed[l.ExternalID]
-		if !ok {
-			continue
+		if uid, moves := renamed[l.ExternalID]; moves && !staying[uid] {
+			moving = append(moving, l)
 		}
-		if !linked[uid] {
-			if err := s.q.UpsertBankLink(ctx, db.UpsertBankLinkParams{
-				ConnectionID: connID, ExternalID: uid, AccountID: l.AccountID,
-			}); err != nil {
-				return err
-			}
-		}
-		if err := s.q.DeleteBankLink(ctx, db.DeleteBankLinkParams{
+	}
+	for _, l := range moving {
+		if err := q.DeleteBankLink(ctx, db.DeleteBankLinkParams{
 			ConnectionID: connID, ExternalID: l.ExternalID,
+		}); err != nil {
+			return err
+		}
+	}
+	for _, l := range moving {
+		if err := q.UpsertBankLink(ctx, db.UpsertBankLinkParams{
+			ConnectionID: connID, ExternalID: renamed[l.ExternalID], AccountID: l.AccountID,
 		}); err != nil {
 			return err
 		}

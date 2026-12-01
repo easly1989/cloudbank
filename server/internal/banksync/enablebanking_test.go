@@ -544,6 +544,46 @@ func TestEnableBankingReauthNewUIDs(t *testing.T) {
 	}
 }
 
+// Two accounts whose uids swap at the re-authorisation keep their own links.
+func TestEnableBankingReauthSwappedUIDs(t *testing.T) {
+	svc, q, wid, acc, pemStr := newEBFixture(t)
+	ctx := context.Background()
+	if err := svc.SetEBankingConfig(ctx, wid, "app-1", pemStr, "sandbox"); err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	first, _ := q.GetAccount(ctx, acc)
+	acc2, err := q.InsertAccount(ctx, db.InsertAccountParams{
+		WalletID: wid, Name: "Savings", Type: "savings", CurrencyID: first.CurrencyID, Position: 2,
+	})
+	if err != nil {
+		t.Fatalf("InsertAccount: %v", err)
+	}
+	_, state, _ := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "Intesa", "https://cb.example/bank-sync/callback")
+	conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "code")
+	if err != nil {
+		t.Fatalf("CompleteAuth: %v", err)
+	}
+	_ = svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc)
+	_ = svc.Link(ctx, wid, conn.ID, "acc-uid-2", acc2.ID)
+
+	svc.hc.(*ebMockDoer).sessionJSON = `{"session_id":"sess-2","access":{"valid_until":"2025-09-30T00:00:00.000000+00:00"},"accounts":[
+	  {"uid":"acc-uid-2","name":"Conto Corrente","currency":"EUR","account_id":{"iban":"IT60X0542811101000000123456"}},
+	  {"uid":"acc-uid-1","name":"Risparmio","currency":"EUR","account_id":{"iban":"IT99Y0000000000000000000000"}}
+	]}`
+	_, st, _ := svc.EBankingStartReauth(ctx, wid, conn.ID, "https://cb.example/bank-sync/callback")
+	if _, err := svc.EBankingCompleteAuth(ctx, wid, st, "code-again"); err != nil {
+		t.Fatalf("CompleteAuth (reauth): %v", err)
+	}
+	links, _ := q.ListBankLinks(ctx, conn.ID)
+	got := map[string]int64{}
+	for _, l := range links {
+		got[l.ExternalID] = l.AccountID
+	}
+	if len(got) != 2 || got["acc-uid-2"] != acc || got["acc-uid-1"] != acc2.ID {
+		t.Fatalf("links after the swap = %v, want acc-uid-2 -> %d, acc-uid-1 -> %d", got, acc, acc2.ID)
+	}
+}
+
 func TestRenamedAccounts(t *testing.T) {
 	before := []ebStoredAccount{
 		{UID: "a", IBAN: "IT60X0542811101000000123456"},

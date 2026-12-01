@@ -130,7 +130,9 @@ func demoFetchRows(start, today time.Time, factor int64) map[string][]importio.R
 	if start.Before(floor) {
 		start = floor
 	}
-	out := map[string][]importio.Row{}
+	// Both accounts are always in the answer, even on days with no line: an
+	// account missing from it reads as gone from the bank (#865).
+	out := map[string][]importio.Row{"demo-checking": {}, "demo-card": {}}
 	day := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC)
 	for line := 1; !day.After(today); day = day.AddDate(0, 0, 1) {
 		date := day.Format("2006-01-02")
