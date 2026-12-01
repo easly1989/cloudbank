@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { AFTER_LOGIN } from "./afterLogin";
 import { ApiError } from "./api/core";
-import { failsThePage, LIVE_REFETCH_MS, makeQueryClient, sessionLost } from "./queryClient";
+import {
+  failsThePage,
+  LIVE_REFETCH_MS,
+  makeQueryClient,
+  sessionLost,
+  signedOut,
+} from "./queryClient";
 
 describe("failsThePage", () => {
   const query = (data: unknown) => ({ state: { data } }) as Parameters<typeof failsThePage>[1];
@@ -71,6 +77,16 @@ describe("sessionLost", () => {
   it("does nothing when nobody is signed in", () => {
     const qc = makeQueryClient();
     sessionLost(qc, new ApiError(401, "authentication required", "unauthorized"));
+    expect(sessionStorage.getItem(AFTER_LOGIN)).toBeNull();
+  });
+
+  it("is what signing out does too, so the next person sees nothing of it", () => {
+    const qc = signedIn();
+    qc.setQueryData(["wallets"], [{ id: 7 }]);
+    signedOut(qc);
+    expect(qc.getQueryData(["me"])).toBeNull();
+    expect(qc.getQueryData(["wallets"])).toBeUndefined();
+    expect(qc.getQueryData(["setup-status"])).toEqual({ needsSetup: false });
     expect(sessionStorage.getItem(AFTER_LOGIN)).toBeNull();
   });
 

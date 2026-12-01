@@ -79,17 +79,25 @@ describe("<html lang>", () => {
   });
 });
 
-// English is a file of its own too (#835), but it stays the fallback: it loads
-// with the reader's language, before the first render.
+// English is a file of its own too (#835), and stays the fallback. A reader of
+// another language gets it once the app frame is drawn, not before the first
+// render; then a key their file lacks reads in English.
 describe("the English fallback", () => {
-  it("is loaded for a reader of another language", async () => {
+  it("joins a reader of another language after the first render", async () => {
     vi.resetModules();
     localStorage.setItem("i18nextLng", "it");
     try {
       const fresh = await import("./index");
       await fresh.i18nReady;
-      expect(fresh.default.language).toBe("it");
-      expect(fresh.default.hasResourceBundle("en", "translation")).toBe(true);
+      const i18n = fresh.default;
+      expect(i18n.language).toBe("it");
+      expect(i18n.hasResourceBundle("en", "translation")).toBe(false);
+      await fresh.loadFallbackLanguage();
+      expect(i18n.hasResourceBundle("en", "translation")).toBe(true);
+      // Not a real key, so check:i18n must not read it as a t() call.
+      const missing = "onlyInEnglish";
+      i18n.addResource("en", "translation", missing, "English text");
+      expect(i18n.t(missing)).toBe("English text");
     } finally {
       localStorage.removeItem("i18nextLng");
     }

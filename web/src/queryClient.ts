@@ -55,6 +55,15 @@ export function sessionLost(qc: QueryClient, err: unknown) {
       JSON.stringify({ path: location.pathname + location.search, at: Date.now() }),
     );
   }
+  signedOut(qc);
+}
+
+/**
+ * Drops what the signed-in reader's queries hold, so whoever signs in next on
+ * this browser never sees it, not even while their own loads (#835: the wallet
+ * list stays fresh for a few seconds).
+ */
+export function signedOut(qc: QueryClient) {
   qc.removeQueries({ predicate: (q) => !SIGNED_OUT_ROOTS.has(String(q.queryKey[0])) });
   qc.setQueryData(["me"], null);
 }

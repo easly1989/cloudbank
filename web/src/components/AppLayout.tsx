@@ -20,6 +20,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { savePreferences } from "../api/client";
 import { DemoChrome } from "../demo/DemoChrome";
 import { useAuth } from "../auth/AuthProvider";
+import { loadFallbackLanguage } from "../i18n";
 import { togglePrivacy } from "../privacy";
 import { useWallet } from "../wallet/WalletProvider";
 import { AppFooter } from "./AppFooter";
@@ -73,6 +74,11 @@ export function AppLayout() {
     setCollapsed(next);
     persistCollapsed.mutate(next);
   };
+
+  // The frame is drawn: English, the fallback, can download now (i18n) (#835).
+  useEffect(() => {
+    void loadFallbackLanguage();
+  }, []);
 
   // Apply the user's server-persisted language and theme on load (and whenever
   // they change them in Preferences). The header toggles still work locally.

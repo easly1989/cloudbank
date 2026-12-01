@@ -1,7 +1,64 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+
+import { earlyLocales } from "./src/i18n/earlyLocales.ts";
+
+// The reader's translation and English, its fallback, start downloading with
+// the shell instead of after the main script has run (#835): a small script of
+// its own guesses the language and adds a modulepreload for each file, and the
+// i18n backend's import() later finds them loaded. A script file, since the CSP
+// allows no inline script, and async, so it holds nothing up. The dev server
+// loads languages as before.
+function earlyLocalesScript(): Plugin {
+  let base = "/";
+  return {
+    name: "cloudbank:early-locales",
+    apply: "build",
+    configResolved(config) {
+      base = config.base;
+    },
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        const files: Record<string, string> = {};
+        for (const chunk of Object.values(bundle)) {
+          const locale = chunk.type === "chunk" && /^locale-(.+)$/.exec(chunk.name);
+          if (locale) files[locale[1]] = base + chunk.fileName;
+        }
+        const html = bundle["index.html"];
+        if (html?.type !== "asset" || !files.en) {
+          this.error("early locales: index.html or the English chunk is missing");
+        }
+        const ref = this.emitFile({
+          type: "asset",
+          name: "early-locales.js",
+          source: `(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("i18nextLng"); } catch (e) {}
+  (${earlyLocales.toString()})(${JSON.stringify(files)}, saved, navigator.languages || [navigator.language]).forEach(function (href) {
+    var link = document.createElement("link");
+    link.rel = "modulepreload";
+    link.href = href;
+    document.head.appendChild(link);
+  });
+})();
+`,
+        });
+        const tag = `<script async src="${base}${this.getFileName(ref)}"></script>`;
+        const source = String(html.source);
+        if (!source.includes('<script type="module"'))
+          this.error("early locales: no module script");
+        html.source = source.replace(
+          '<script type="module"',
+          `${tag}
+    <script type="module"`,
+        );
+      },
+    },
+  };
+}
 
 // The production build is emitted into the Go server's embed directory so the
 // single binary can serve the SPA. In dev, /api and /healthz are proxied to the
@@ -14,6 +71,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    earlyLocalesScript(),
     // Installable PWA: a web manifest plus a Workbox service worker that
     // precaches the built app shell so it loads offline. A new build waits
     // (`prompt`) until the person chooses Update in the notice main.tsx

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { listWallets, type Wallet } from "../api/client";
+import { type Wallet } from "../api/client";
+import { walletsQuery } from "../bootQueries";
 
 interface WalletContextValue {
   wallets: Wallet[];
@@ -14,7 +15,7 @@ const WalletContext = createContext<WalletContextValue | undefined>(undefined);
 const STORAGE_KEY = "cb.currentWalletId";
 
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const query = useQuery({ queryKey: ["wallets"], queryFn: listWallets });
+  const query = useQuery(walletsQuery);
   const wallets = query.data ?? [];
 
   const [currentId, setCurrentId] = useState<number | null>(() => {
