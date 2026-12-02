@@ -16,12 +16,13 @@ import type { EChartsOption } from "echarts";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type CurrencyInfo, type DashboardGroupBy, getDashboard } from "../../../api/client";
+import type { CurrencyInfo, DashboardGroupBy } from "../../../api/client";
 import { categoryColor, useChartColors } from "../../../chartPalette";
 import { formatMinor } from "../../../money";
 import type { DatePreset } from "../../../pages/registerFilterModel";
 import { Chart } from "../../Chart";
 import { Donut } from "../../Donut";
+import { dashboardSpendingQuery } from "../dashboardQueries";
 import {
   type ChartType,
   effectivePeriod,
@@ -49,11 +50,7 @@ export function SpendingCard({
 }) {
   const { t } = useTranslation();
   const { from, to } = resolveBounds(effectivePeriod(config.period, pagePeriod));
-  const q = useQuery({
-    queryKey: ["dashboard", walletId, from, to, config.groupBy, 12],
-    queryFn: () => getDashboard(walletId, from, to, config.groupBy, 12),
-    enabled: walletId > 0,
-  });
+  const q = useQuery(dashboardSpendingQuery(walletId, from, to, config.groupBy));
   const slices = q.data?.topCategories ?? [];
   return (
     <Card withBorder>

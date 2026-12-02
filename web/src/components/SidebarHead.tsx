@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
-import { getDashboard } from "../api/client";
+import { dashboardBalancesQuery } from "./dashboard/dashboardQueries";
 import { formatMinor } from "../money";
 import { useWallet } from "../wallet/WalletProvider";
 import { GlobalSearch } from "./GlobalSearch";
@@ -41,11 +41,9 @@ export function SidebarHead({
   // The same query the overview runs, so on the overview this costs nothing and
   // elsewhere it is one cached request per wallet.
   const summary = useQuery({
+    ...dashboardBalancesQuery(walletId),
     // Part of the shell: its failure must not take the page down (queryClient.ts).
     throwOnError: false,
-    queryKey: ["dashboard", walletId, "0001-01-01", "9999-12-31", "category", 12],
-    queryFn: () => getDashboard(walletId, "0001-01-01", "9999-12-31", "category", 12),
-    enabled: walletId > 0,
   });
   const base = summary.data?.baseCurrency;
   const balance = summary.data?.totals.today;

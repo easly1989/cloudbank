@@ -569,6 +569,10 @@ func TestReviewAndDuplicates(t *testing.T) {
 	if !matched {
 		t.Fatalf("unexpected pair: %+v", p)
 	}
+	// The counts say what the lists hold (#832).
+	if n, err := s.ReviewCounts(ctx, wid); err != nil || n != (ReviewCounts{NeedsCategory: len(rev.NeedsCategory), Duplicates: 1}) {
+		t.Fatalf("counts = %+v (%v), want %d to categorise and 1 duplicate", n, err, len(rev.NeedsCategory))
+	}
 
 	// Dismiss → the pair no longer surfaces.
 	if err := s.DismissDuplicate(ctx, wid, d2.ID, d1.ID); err != nil {
@@ -577,6 +581,9 @@ func TestReviewAndDuplicates(t *testing.T) {
 	rev2, _ := s.Review(ctx, wid)
 	if len(rev2.Duplicates) != 0 {
 		t.Fatalf("after dismiss, duplicates = %d, want 0", len(rev2.Duplicates))
+	}
+	if n, _ := s.ReviewCounts(ctx, wid); n.Duplicates != 0 {
+		t.Fatalf("after dismiss, counted duplicates = %d, want 0", n.Duplicates)
 	}
 
 	// Merge a fresh pair: keep the manual row, carry the bank ref, drop the bank row.

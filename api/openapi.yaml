@@ -2928,6 +2928,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReviewResult" }
+  /api/v1/wallets/{walletId}/transactions/review/counts:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getTransactionReviewCounts
+      summary: How many rows the review's needsCategory and duplicates lists hold, without the rows
+      responses:
+        "200":
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  needsCategory: { type: integer }
+                  duplicates: { type: integer }
+                required: [needsCategory, duplicates]
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/transactions/duplicates/dismiss:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -4128,6 +4146,7 @@ paths:
         - { name: to, in: query, required: false, schema: { type: string } }
         - { name: groupBy, in: query, required: false, schema: { type: string, enum: [category, payee], default: category }, description: "how the spending breakdown is bucketed" }
         - { name: ieMonths, in: query, required: false, schema: { type: integer, default: 12 }, description: "income/expense trailing window in months (0 = all dates)" }
+        - { name: include, in: query, required: false, schema: { type: string }, description: "comma-separated parts to compute: balances (accounts and totals), spending (topCategories), flow (incomeExpense). The others come back empty, and upcoming is filled only without include. Without it, every part." }
       responses:
         "200": { description: The dashboard., content: { application/json: { schema: { $ref: "#/components/schemas/Dashboard" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }

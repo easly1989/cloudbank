@@ -23,6 +23,8 @@ type Querier interface {
 	// Per-account transaction sums using the same definitions as the register
 	// header: future = all, today = dated on/before today, bank = reconciled(2)
 	// dated on/before today. The application adds each account's initial balance.
+	// It goes through the wallet's accounts so each account's rows are read from
+	// idx_transactions_account_date alone, without the table (#832).
 	AccountBalanceDeltas(ctx context.Context, arg AccountBalanceDeltasParams) ([]AccountBalanceDeltasRow, error)
 	AddAIWalletOff(ctx context.Context, arg AddAIWalletOffParams) error
 	AddAssignmentTag(ctx context.Context, arg AddAssignmentTagParams) error
@@ -38,10 +40,17 @@ type Querier interface {
 	CategoryActivity(ctx context.Context, arg CategoryActivityParams) ([]CategoryActivityRow, error)
 	// Category amounts in a date range (plain transactions + split lines), excluding
 	// accounts flagged no_budget, with each row's currency so the app can convert
-	// and its date, so the report can tell what is still to come.
+	// and its date, so the report can tell what is still to come. The report asks
+	// for a month or a year: plain rows are read account by account in that range
+	// (idx_transactions_register), not through all the wallet's rows; split lines
+	// from the splits first (#832).
 	CategoryActualsForBudget(ctx context.Context, arg CategoryActualsForBudgetParams) ([]CategoryActualsForBudgetRow, error)
 	// Category amounts in a date range, from both plain transactions and split
-	// lines, with each row's account currency so the app can convert to base.
+	// lines, summed by category and account currency so the app can convert to
+	// base. Summed here, not in Go: a wallet's whole history is 100k rows. Rows are
+	// read as in MonthlyIncomeExpense (#832). A sum in another currency is
+	// rounded to base once, not row by row, so it can differ by a cent from the
+	// old per-row sum, and is the closer of the two.
 	CategoryExpenseTotals(ctx context.Context, arg CategoryExpenseTotalsParams) ([]CategoryExpenseTotalsRow, error)
 	ClearAIWalletsOff(ctx context.Context, userID int64) error
 	ClearUserTOTP(ctx context.Context, id int64) error
@@ -57,6 +66,8 @@ type Querier interface {
 	CountAccountsInWallet(ctx context.Context, arg CountAccountsInWalletParams) (int64, error)
 	CountCategoriesInWallet(ctx context.Context, arg CountCategoriesInWalletParams) (int64, error)
 	CountCurrencyAccounts(ctx context.Context, currencyID int64) (int64, error)
+	// How many rows ListImportedUncategorized lists (#832).
+	CountImportedUncategorized(ctx context.Context, walletID int64) (int64, error)
 	CountKnownDevices(ctx context.Context, userID int64) (int64, error)
 	CountNotificationCodeAttempt(ctx context.Context, arg CountNotificationCodeAttemptParams) (int64, error)
 	CountOIDCIdentitiesForIssuer(ctx context.Context, issuer string) (int64, error)
@@ -468,6 +479,11 @@ type Querier interface {
 	// is money in, so a refund lowers the spending, as the Categories page and the
 	// budget count it. A line with no category counts by its sign. A split counts
 	// once per line, under the line's own category.
+	// Split lines are read from the splits first (CROSS JOIN keeps that order): a
+	// wallet has few, and finding them from its transactions reads all of those.
+	// Plain rows go through the wallet index: on a range of years, reading them
+	// account by account visits the table out of order and is three times slower. The month is the date's first seven characters, as strftime would
+	// give for a civil date, at a fraction of the cost (#832).
 	MonthlyIncomeExpense(ctx context.Context, arg MonthlyIncomeExpenseParams) ([]MonthlyIncomeExpenseRow, error)
 	MoveAssignmentsToPayee(ctx context.Context, arg MoveAssignmentsToPayeeParams) error
 	MoveAttachmentsByIDs(ctx context.Context, arg MoveAttachmentsByIDsParams) error
@@ -494,9 +510,10 @@ type Querier interface {
 	// How often each payee's plain transactions in the period went to each
 	// category. A split has no one category, so it is left out.
 	PayeeCategoryCounts(ctx context.Context, arg PayeeCategoryCountsParams) ([]PayeeCategoryCountsRow, error)
-	// Payee amounts in a date range. Payee is a per-transaction attribute, so split
-	// transactions contribute via their parent's total amount; each row carries the
-	// account currency so the app can convert to base.
+	// What went out to each payee in a date range, by account currency so the app
+	// can convert to base. Payee is a per-transaction attribute, so split
+	// transactions contribute via their parent's total amount. Money in is left
+	// out row by row, as "where money goes" means (#832: summed here, not in Go).
 	PayeeExpenseTotals(ctx context.Context, arg PayeeExpenseTotalsParams) ([]PayeeExpenseTotalsRow, error)
 	// How often each payee's transactions in the period used each payment mode,
 	// "none" (0) left out.

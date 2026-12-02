@@ -417,6 +417,15 @@ export interface ReviewResult {
 export const getTransactionReview = (walletId: number) =>
   api.get<ReviewResult>(`/api/v1/wallets/${walletId}/transactions/review`);
 
+/** How many rows the review's two main lists hold, without the rows (#832). */
+export interface ReviewCounts {
+  needsCategory: number;
+  duplicates: number;
+}
+
+export const getTransactionReviewCounts = (walletId: number) =>
+  api.get<ReviewCounts>(`/api/v1/wallets/${walletId}/transactions/review/counts`);
+
 export const dismissDuplicatePair = (walletId: number, aId: number, bId: number) =>
   api.post<void>(`/api/v1/wallets/${walletId}/transactions/duplicates/dismiss`, { aId, bId });
 

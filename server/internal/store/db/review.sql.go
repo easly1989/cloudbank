@@ -11,6 +11,20 @@ import (
 	"strings"
 )
 
+const countImportedUncategorized = `-- name: CountImportedUncategorized :one
+SELECT COUNT(*)
+FROM transactions
+WHERE wallet_id = ? AND import_ref <> '' AND category_id IS NULL AND is_split = 0
+`
+
+// How many rows ListImportedUncategorized lists (#832).
+func (q *Queries) CountImportedUncategorized(ctx context.Context, walletID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countImportedUncategorized, walletID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteMergedImportRef = `-- name: DeleteMergedImportRef :exec
 DELETE FROM merged_import_refs WHERE account_id = ? AND import_ref = ?
 `

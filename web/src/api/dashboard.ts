@@ -43,12 +43,16 @@ export interface Dashboard {
 
 export type DashboardGroupBy = "category" | "payee";
 
+/** A part of the dashboard a call can ask for alone (#832). */
+export type DashboardPart = "balances" | "spending" | "flow";
+
 export const getDashboard = (
   walletId: number,
   from?: string,
   to?: string,
   groupBy?: DashboardGroupBy,
   ieMonths?: number,
+  include?: DashboardPart[],
 ) => {
   const params = new URLSearchParams();
   if (from && to) {
@@ -57,6 +61,7 @@ export const getDashboard = (
   }
   if (groupBy) params.set("groupBy", groupBy);
   if (ieMonths != null) params.set("ieMonths", String(ieMonths));
+  if (include?.length) params.set("include", include.join(","));
   const q = params.toString();
   return api.get<Dashboard>(`/api/v1/wallets/${walletId}/dashboard${q ? `?${q}` : ""}`);
 };

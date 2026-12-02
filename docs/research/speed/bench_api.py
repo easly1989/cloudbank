@@ -95,6 +95,12 @@ CASES = [
     ("dashboard (all time, 12m)", f"{W}/dashboard?from=0001-01-01&to=9999-12-31&groupBy=category&ieMonths=12"),
     ("dashboard (all time, 0m)", f"{W}/dashboard?from=0001-01-01&to=9999-12-31&groupBy=category&ieMonths=0"),
     ("dashboard (default)", f"{W}/dashboard?groupBy=category&ieMonths=0"),
+    # The parts a dashboard load asks for since #832.
+    ("dashboard balances", f"{W}/dashboard?include=balances"),
+    ("dashboard spending, all time", f"{W}/dashboard?from=0001-01-01&to=9999-12-31&groupBy=category&include=spending"),
+    ("dashboard flow, 0m", f"{W}/dashboard?ieMonths=0&include=flow"),
+    ("dashboard flow, 12m", f"{W}/dashboard?ieMonths=12&include=flow"),
+    ("review counts", f"{W}/transactions/review/counts"),
     ("accounts", f"{W}/accounts"),
     ("review", f"{W}/transactions/review"),
     ("bills", f"{W}/bills"),
@@ -151,7 +157,11 @@ def pct(xs, p):
 def main():
     results = {"memory idle": mem()}
     print(f"{'endpoint':28} {'p50':>8} {'p95':>8} {'max':>8} {'raw KB':>9} {'gzip KB':>8} etag")
+    # ONLY=dashboard (substrings, comma-separated) times only the matching cases.
+    only = [o for o in os.environ.get("ONLY", "").split(",") if o]
     for name, path in CASES:
+        if only and not any(o in name for o in only):
+            continue
         _, raw, hd, st = call("GET", path)  # warm
         if st != 200:
             print(f"{name:28} HTTP {st}")
@@ -174,11 +184,15 @@ def main():
     results["memory after timings"] = mem()
 
     # Load 1: N people open the dashboard at once, each replaying the calls the
-    # SPA makes on a dashboard load (in parallel, as the browser does).
+    # SPA makes on a dashboard load (in parallel, as the browser does). OLD_DASH=1
+    # replays the calls it made before #832.
+    if os.environ.get("OLD_DASH"):
+        dash = ("dashboard (all time, 12m)", "dashboard (all time, 0m)", "dashboard (default)", "review")
+    else:
+        dash = ("dashboard balances", "dashboard spending, all time", "dashboard flow, 0m", "review counts")
     DASH = [p for n, p in CASES if n in (
-        "setup status", "auth me", "wallets", "notifications", "version", "dashboard (all time, 12m)",
-        "dashboard (all time, 0m)", "dashboard (default)", "accounts", "review", "bills", "goals",
-        "schedules", "templates", "payees", "categories", "tags", "vehicles")]
+        "setup status", "auth me", "wallets", "notifications", "version", "accounts", "bills", "goals",
+        "schedules", "templates", "payees", "categories", "tags", "vehicles") + dash]
     DASH += [f"{W}/budgets/report?from={month[0]}&to={month[1]}"]
 
 

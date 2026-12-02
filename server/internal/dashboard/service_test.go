@@ -66,7 +66,7 @@ func TestDashboardMatchesRegisterHeader(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	data, err := ds.Build(ctx, wid, "2000-01-01", "2099-12-31", GroupByCategory, 12)
+	data, err := ds.Build(ctx, wid, "2000-01-01", "2099-12-31", GroupByCategory, 12, AllParts)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -77,6 +77,39 @@ func TestDashboardMatchesRegisterHeader(t *testing.T) {
 	if a.Bank != regSummary.Bank || a.Today != regSummary.Today || a.Future != regSummary.Future {
 		t.Fatalf("dashboard (%d/%d/%d) != register (%d/%d/%d)",
 			a.Bank, a.Today, a.Future, regSummary.Bank, regSummary.Today, regSummary.Future)
+	}
+}
+
+// A part asked for alone comes back alone (#832): the others are empty, and
+// the base currency is always there.
+func TestDashboardPartsAlone(t *testing.T) {
+	ds, ts, q, wid := newFixture(t)
+	ctx := context.Background()
+	acc := account(t, q, wid, eur(t, q, wid), 100000, 0, "Main")
+	if _, err := ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: time.Now().UTC().Format("2006-01-02"), Amount: -3000}); err != nil {
+		t.Fatal(err)
+	}
+
+	bal, err := ds.Build(ctx, wid, "2000-01-01", "2099-12-31", GroupByCategory, 12, Parts{Balances: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bal.Accounts) != 1 || bal.Totals.Today != 97000 || len(bal.IncomeExpense) != 0 || len(bal.TopCategories) != 0 || bal.BaseCurrency == nil {
+		t.Fatalf("balances alone = %+v", bal)
+	}
+	flow, err := ds.Build(ctx, wid, "2000-01-01", "2099-12-31", GroupByCategory, 12, Parts{Flow: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(flow.Accounts) != 0 || flow.Totals != (Totals{}) || len(flow.IncomeExpense) != 12 || flow.BaseCurrency == nil {
+		t.Fatalf("flow alone = %+v", flow)
+	}
+	var spent int64
+	for _, p := range flow.IncomeExpense {
+		spent += p.Expense
+	}
+	if spent != 3000 {
+		t.Fatalf("flow alone spent %d, want 3000", spent)
 	}
 }
 
@@ -95,7 +128,7 @@ func TestDashboardExcludesNoSummaryAndConvertsBase(t *testing.T) {
 	account(t, q, wid, usd.ID, 5000, 0, "USD-B")   // 50.00 USD → 55.00 EUR
 	account(t, q, wid, base, 99999, 1, "Excluded") // excluded (no_summary)
 
-	data, err := ds.Build(ctx, wid, "2026-01-01", "2026-01-31", GroupByCategory, 12)
+	data, err := ds.Build(ctx, wid, "2026-01-01", "2026-01-31", GroupByCategory, 12, AllParts)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -124,7 +157,7 @@ func TestDashboardTopCategories(t *testing.T) {
 	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-03-15", Amount: 9000, CategoryID: iptr(salary.ID)}) // income: excluded
 	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-09-01", Amount: -8000, CategoryID: iptr(car.ID)})   // out of range
 
-	data, err := ds.Build(ctx, wid, "2026-03-01", "2026-03-31", GroupByCategory, 12)
+	data, err := ds.Build(ctx, wid, "2026-03-01", "2026-03-31", GroupByCategory, 12, AllParts)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -167,7 +200,7 @@ func TestDashboardRefundLowersSpending(t *testing.T) {
 		t.Fatalf("split: %v", err)
 	}
 
-	data, err := ds.Build(ctx, wid, first, now.Format("2006-01-02"), GroupByCategory, 1)
+	data, err := ds.Build(ctx, wid, first, now.Format("2006-01-02"), GroupByCategory, 1, AllParts)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -195,7 +228,7 @@ func TestDashboardExcludesNoReportCategory(t *testing.T) {
 
 	from := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 	to := time.Date(now.Year(), now.Month(), 28, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
-	data, err := ds.Build(ctx, wid, from, to, GroupByCategory, 12)
+	data, err := ds.Build(ctx, wid, from, to, GroupByCategory, 12, AllParts)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -229,7 +262,7 @@ func TestDashboardTopPayees(t *testing.T) {
 	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-03-15", Amount: 9000, PayeeID: pid(shop.ID)})  // income: excluded
 	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-09-01", Amount: -8000, PayeeID: pid(fuel.ID)}) // out of range
 
-	data, err := ds.Build(ctx, wid, "2026-03-01", "2026-03-31", GroupByPayee, 12)
+	data, err := ds.Build(ctx, wid, "2026-03-01", "2026-03-31", GroupByPayee, 12, AllParts)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -269,7 +302,7 @@ func TestDashboardIncomeExpense(t *testing.T) {
 	// Older than the 12-month window: excluded.
 	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: d(13), Amount: -9999})
 
-	data, err := ds.Build(ctx, wid, "2026-01-01", "2026-01-31", GroupByCategory, 12)
+	data, err := ds.Build(ctx, wid, "2026-01-01", "2026-01-31", GroupByCategory, 12, AllParts)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -308,7 +341,7 @@ func TestDashboardIncomeExpenseWindow(t *testing.T) {
 	_, _ = ts.Create(ctx, wid, transaction.Input{AccountID: acc, Date: d(13), Amount: -2000})
 
 	// A 6-month window excludes the 13-months-ago expense.
-	d6, err := ds.Build(ctx, wid, "2026-01-01", "2026-01-31", GroupByCategory, 6)
+	d6, err := ds.Build(ctx, wid, "2026-01-01", "2026-01-31", GroupByCategory, 6, AllParts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +357,7 @@ func TestDashboardIncomeExpenseWindow(t *testing.T) {
 	}
 
 	// All dates spans 13 months ago → today (14 inclusive months) and includes both.
-	dAll, err := ds.Build(ctx, wid, "2026-01-01", "2026-01-31", GroupByCategory, 0)
+	dAll, err := ds.Build(ctx, wid, "2026-01-01", "2026-01-31", GroupByCategory, 0, AllParts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +378,7 @@ func TestDashboardIncomeExpenseWindow(t *testing.T) {
 func TestDashboardIncomeExpenseWindowClamped(t *testing.T) {
 	ds, _, q, wid := newFixture(t)
 	_ = account(t, q, wid, eur(t, q, wid), 0, 0, "Main")
-	data, err := ds.Build(context.Background(), wid, "2026-01-01", "2026-01-31", GroupByCategory, 2_000_000_000)
+	data, err := ds.Build(context.Background(), wid, "2026-01-01", "2026-01-31", GroupByCategory, 2_000_000_000, AllParts)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,6 @@ import { useSearchParams } from "react-router-dom";
 import {
   closeGoal,
   deleteGoal,
-  getDashboard,
   listAccounts,
   listCurrencies,
   listGoalContributions,
@@ -17,6 +16,7 @@ import {
 } from "../api/client";
 import { actOnAIProposal, aiProposalsKey, type AIProposal, type AIProposalRow } from "../api/ai";
 import { useConfirm } from "../components/confirmContext";
+import { dashboardBalancesQuery } from "../components/dashboard/dashboardQueries";
 import { GoalProposal } from "../components/GoalProposal";
 import { PageHeader } from "../components/PageHeader";
 import { useProposal } from "../components/proposalData";
@@ -74,11 +74,7 @@ export function GoalsPage() {
   });
   const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data]);
   // The same query the sidebar runs for the wallet's balance.
-  const summary = useQuery({
-    queryKey: ["dashboard", walletId, "0001-01-01", "9999-12-31", "category", 12],
-    queryFn: () => getDashboard(walletId, "0001-01-01", "9999-12-31", "category", 12),
-    enabled: walletId > 0,
-  });
+  const summary = useQuery(dashboardBalancesQuery(walletId));
 
   // The pace needs each goal's movements; closed goals need none.
   const live = goals.filter((g) => g.closedOn == null);

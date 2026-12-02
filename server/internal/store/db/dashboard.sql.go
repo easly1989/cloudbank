@@ -12,14 +12,15 @@ import (
 
 const accountBalanceDeltas = `-- name: AccountBalanceDeltas :many
 SELECT
-    account_id,
-    CAST(SUM(amount) AS INTEGER) AS future_delta,
-    CAST(SUM(CASE WHEN date <= ?1 THEN amount ELSE 0 END) AS INTEGER) AS today_delta,
-    CAST(SUM(CASE WHEN status = 2 AND date <= ?1 THEN amount ELSE 0 END) AS INTEGER) AS bank_delta,
-    CAST(COALESCE(MAX(CASE WHEN status = 2 THEN date END), '') AS TEXT) AS last_reconciled
-FROM transactions
-WHERE wallet_id = ?2
-GROUP BY account_id
+    t.account_id,
+    CAST(SUM(t.amount) AS INTEGER) AS future_delta,
+    CAST(SUM(CASE WHEN t.date <= ?1 THEN t.amount ELSE 0 END) AS INTEGER) AS today_delta,
+    CAST(SUM(CASE WHEN t.status = 2 AND t.date <= ?1 THEN t.amount ELSE 0 END) AS INTEGER) AS bank_delta,
+    CAST(COALESCE(MAX(CASE WHEN t.status = 2 THEN t.date END), '') AS TEXT) AS last_reconciled
+FROM accounts a
+JOIN transactions t ON t.account_id = a.id
+WHERE a.wallet_id = ?2
+GROUP BY t.account_id
 `
 
 type AccountBalanceDeltasParams struct {
@@ -38,6 +39,8 @@ type AccountBalanceDeltasRow struct {
 // Per-account transaction sums using the same definitions as the register
 // header: future = all, today = dated on/before today, bank = reconciled(2)
 // dated on/before today. The application adds each account's initial balance.
+// It goes through the wallet's accounts so each account's rows are read from
+// idx_transactions_account_date alone, without the table (#832).
 func (q *Queries) AccountBalanceDeltas(ctx context.Context, arg AccountBalanceDeltasParams) ([]AccountBalanceDeltasRow, error) {
 	rows, err := q.db.QueryContext(ctx, accountBalanceDeltas, arg.Today, arg.WalletID)
 	if err != nil {
@@ -68,6 +71,8 @@ func (q *Queries) AccountBalanceDeltas(ctx context.Context, arg AccountBalanceDe
 }
 
 const categoryExpenseTotals = `-- name: CategoryExpenseTotals :many
+SELECT x.category_id AS category_id, CAST(SUM(x.amount) AS INTEGER) AS amount, x.currency_id AS currency_id
+FROM (
 SELECT t.category_id AS category_id, t.amount AS amount, a.currency_id AS currency_id
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
@@ -80,13 +85,15 @@ WHERE t.wallet_id = ?1
 UNION ALL
 SELECT s.category_id AS category_id, s.amount AS amount, a.currency_id AS currency_id
 FROM splits s
-JOIN transactions t ON t.id = s.transaction_id
+CROSS JOIN transactions t ON t.id = s.transaction_id
 JOIN accounts a ON a.id = t.account_id
 WHERE t.wallet_id = ?1
   AND s.category_id IS NOT NULL
   AND s.category_id NOT IN (SELECT cc.id FROM categories cc LEFT JOIN categories pp ON pp.id = cc.parent_id WHERE cc.wallet_id = ?1 AND (cc.no_report = 1 OR pp.no_report = 1))
   AND t.date >= ?2
   AND t.date <= ?3
+) x
+GROUP BY x.category_id, x.currency_id
 `
 
 type CategoryExpenseTotalsParams struct {
@@ -102,7 +109,11 @@ type CategoryExpenseTotalsRow struct {
 }
 
 // Category amounts in a date range, from both plain transactions and split
-// lines, with each row's account currency so the app can convert to base.
+// lines, summed by category and account currency so the app can convert to
+// base. Summed here, not in Go: a wallet's whole history is 100k rows. Rows are
+// read as in MonthlyIncomeExpense (#832). A sum in another currency is
+// rounded to base once, not row by row, so it can differ by a cent from the
+// old per-row sum, and is the closer of the two.
 func (q *Queries) CategoryExpenseTotals(ctx context.Context, arg CategoryExpenseTotalsParams) ([]CategoryExpenseTotalsRow, error) {
 	rows, err := q.db.QueryContext(ctx, categoryExpenseTotals, arg.WalletID, arg.FromDate, arg.ToDate)
 	if err != nil {
@@ -127,7 +138,7 @@ func (q *Queries) CategoryExpenseTotals(ctx context.Context, arg CategoryExpense
 }
 
 const monthlyIncomeExpense = `-- name: MonthlyIncomeExpense :many
-SELECT CAST(strftime('%Y-%m', x.date) AS TEXT) AS month, x.currency_id AS currency_id,
+SELECT CAST(substr(x.date, 1, 7) AS TEXT) AS month, x.currency_id AS currency_id,
        CAST(SUM(CASE WHEN x.is_income = 1 OR (x.is_income IS NULL AND x.amount > 0) THEN x.amount ELSE 0 END) AS INTEGER) AS income,
        CAST(SUM(CASE WHEN x.is_income = 0 OR (x.is_income IS NULL AND x.amount < 0) THEN x.amount ELSE 0 END) AS INTEGER) AS expense
 FROM (
@@ -144,7 +155,7 @@ FROM (
   UNION ALL
   SELECT t.date AS date, a.currency_id AS currency_id, s.amount AS amount, c.is_income AS is_income
   FROM splits s
-  JOIN transactions t ON t.id = s.transaction_id
+  CROSS JOIN transactions t ON t.id = s.transaction_id
   JOIN accounts a ON a.id = t.account_id
   LEFT JOIN categories c ON c.id = s.category_id
   WHERE t.wallet_id = ?1
@@ -176,6 +187,11 @@ type MonthlyIncomeExpenseRow struct {
 // is money in, so a refund lowers the spending, as the Categories page and the
 // budget count it. A line with no category counts by its sign. A split counts
 // once per line, under the line's own category.
+// Split lines are read from the splits first (CROSS JOIN keeps that order): a
+// wallet has few, and finding them from its transactions reads all of those.
+// Plain rows go through the wallet index: on a range of years, reading them
+// account by account visits the table out of order and is three times slower. The month is the date's first seven characters, as strftime would
+// give for a civil date, at a fraction of the cost (#832).
 func (q *Queries) MonthlyIncomeExpense(ctx context.Context, arg MonthlyIncomeExpenseParams) ([]MonthlyIncomeExpenseRow, error) {
 	rows, err := q.db.QueryContext(ctx, monthlyIncomeExpense, arg.WalletID, arg.FromDate, arg.ToDate)
 	if err != nil {
@@ -205,13 +221,15 @@ func (q *Queries) MonthlyIncomeExpense(ctx context.Context, arg MonthlyIncomeExp
 }
 
 const payeeExpenseTotals = `-- name: PayeeExpenseTotals :many
-SELECT t.payee_id AS payee_id, t.amount AS amount, a.currency_id AS currency_id
+SELECT t.payee_id AS payee_id, CAST(SUM(t.amount) AS INTEGER) AS amount, a.currency_id AS currency_id
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 WHERE t.wallet_id = ?1
   AND t.payee_id IS NOT NULL
+  AND t.amount < 0
   AND t.date >= ?2
   AND t.date <= ?3
+GROUP BY t.payee_id, a.currency_id
 `
 
 type PayeeExpenseTotalsParams struct {
@@ -226,9 +244,10 @@ type PayeeExpenseTotalsRow struct {
 	CurrencyID int64
 }
 
-// Payee amounts in a date range. Payee is a per-transaction attribute, so split
-// transactions contribute via their parent's total amount; each row carries the
-// account currency so the app can convert to base.
+// What went out to each payee in a date range, by account currency so the app
+// can convert to base. Payee is a per-transaction attribute, so split
+// transactions contribute via their parent's total amount. Money in is left
+// out row by row, as "where money goes" means (#832: summed here, not in Go).
 func (q *Queries) PayeeExpenseTotals(ctx context.Context, arg PayeeExpenseTotalsParams) ([]PayeeExpenseTotalsRow, error) {
 	rows, err := q.db.QueryContext(ctx, payeeExpenseTotals, arg.WalletID, arg.FromDate, arg.ToDate)
 	if err != nil {

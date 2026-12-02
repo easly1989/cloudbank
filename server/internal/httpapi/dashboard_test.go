@@ -56,6 +56,31 @@ func TestDashboardEndpoint(t *testing.T) {
 	if d.Upcoming == nil {
 		t.Fatalf("upcoming should be an empty array, not null")
 	}
+
+	// One part alone (#832): the spending, and no accounts.
+	part := c.do(http.MethodGet, base+"/dashboard?from=2026-03-01&to=2026-03-31&include=spending", nil, false)
+	defer part.Body.Close()
+	d.Accounts, d.TopCategories = nil, nil
+	if err := json.NewDecoder(part.Body).Decode(&d); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(d.Accounts) != 0 || len(d.TopCategories) != 1 || d.TopCategories[0].Amount != 2500 {
+		t.Fatalf("spending alone = %+v", d)
+	}
+	if r := c.do(http.MethodGet, base+"/dashboard?include=balances,nope", nil, false); r.StatusCode != http.StatusBadRequest {
+		t.Fatalf("an unknown part = %d, want 400", r.StatusCode)
+	}
+
+	// The review's counts, without the rows.
+	counts := c.do(http.MethodGet, base+"/transactions/review/counts", nil, false)
+	defer counts.Body.Close()
+	var n struct{ NeedsCategory, Duplicates int }
+	if err := json.NewDecoder(counts.Body).Decode(&n); err != nil || counts.StatusCode != http.StatusOK {
+		t.Fatalf("review counts = %d (%v)", counts.StatusCode, err)
+	}
+	if n.NeedsCategory != 0 || n.Duplicates != 0 {
+		t.Fatalf("review counts = %+v, want none", n)
+	}
 }
 
 func TestDashboardCrossUserIsolation(t *testing.T) {
@@ -67,5 +92,8 @@ func TestDashboardCrossUserIsolation(t *testing.T) {
 
 	if r := bob.do(http.MethodGet, "/api/v1/wallets/"+strconv.FormatInt(wid, 10)+"/dashboard", nil, false); r.StatusCode != http.StatusNotFound {
 		t.Fatalf("bob dashboard = %d, want 404", r.StatusCode)
+	}
+	if r := bob.do(http.MethodGet, "/api/v1/wallets/"+strconv.FormatInt(wid, 10)+"/transactions/review/counts", nil, false); r.StatusCode != http.StatusNotFound {
+		t.Fatalf("bob review counts = %d, want 404", r.StatusCode)
 	}
 }

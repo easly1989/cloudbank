@@ -162,43 +162,33 @@ func (s *Service) Waiting(ctx context.Context, walletID int64, today time.Time) 
 	return ids, nil
 }
 
+// ReviewCounts is how many rows each part of the review holds, for a page that
+// shows the numbers and not the rows (#832).
+type ReviewCounts struct {
+	NeedsCategory int `json:"needsCategory"`
+	Duplicates    int `json:"duplicates"`
+}
+
+// ReviewCounts counts what Review lists under needsCategory and duplicates,
+// without reading the rows themselves.
+func (s *Service) ReviewCounts(ctx context.Context, walletID int64) (ReviewCounts, error) {
+	n, err := s.rq.CountImportedUncategorized(ctx, walletID)
+	if err != nil {
+		return ReviewCounts{}, err
+	}
+	found, err := s.duplicateIDs(ctx, walletID)
+	if err != nil {
+		return ReviewCounts{}, err
+	}
+	return ReviewCounts{NeedsCategory: int(n), Duplicates: len(found)}, nil
+}
+
 // duplicatePairs returns the current suspected-duplicate pairs (same account +
 // amount within the finder window), excluding any the user has dismissed.
 func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]DuplicatePair, error) {
-	rows, err := s.rq.ListDuplicateCandidates(ctx, walletID)
+	found, err := s.duplicateIDs(ctx, walletID)
 	if err != nil {
 		return nil, err
-	}
-	dismissed, err := s.rq.ListDuplicateDismissals(ctx, walletID)
-	if err != nil {
-		return nil, err
-	}
-	skip := make(map[[2]int64]bool, len(dismissed))
-	for _, d := range dismissed {
-		a, b := pairKey(d.TxnAID, d.TxnBID)
-		skip[[2]int64{a, b}] = true
-	}
-
-	// rows are ordered by (account, amount, date). Each row pairs with the rows
-	// after it in its account+amount group that fall inside the date window,
-	// unless the pair was dismissed. Dates only grow along a group, so the first
-	// row past the window ends the search.
-	var found [][2]int64
-	for i := 0; i < len(rows); i++ {
-		for j := i + 1; j < len(rows); j++ {
-			a, b := rows[i], rows[j]
-			if a.AccountID != b.AccountID || a.Amount != b.Amount {
-				break // ordered: the group for row i has ended
-			}
-			if daysApart(a.Date, b.Date) > duplicateFinderWindowDays {
-				break
-			}
-			ka, kb := pairKey(a.ID, b.ID)
-			if skip[[2]int64{ka, kb}] {
-				continue
-			}
-			found = append(found, [2]int64{a.ID, b.ID})
-		}
 	}
 	pairs := []DuplicatePair{}
 	if len(found) == 0 {
@@ -243,6 +233,47 @@ func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]Duplica
 		pairs = append(pairs, DuplicatePair{A: ta, B: tb})
 	}
 	return pairs, nil
+}
+
+// duplicateIDs returns the ids of the current suspected-duplicate pairs, the
+// dismissed ones left out.
+func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64, error) {
+	rows, err := s.rq.ListDuplicateCandidates(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	dismissed, err := s.rq.ListDuplicateDismissals(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	skip := make(map[[2]int64]bool, len(dismissed))
+	for _, d := range dismissed {
+		a, b := pairKey(d.TxnAID, d.TxnBID)
+		skip[[2]int64{a, b}] = true
+	}
+
+	// rows are ordered by (account, amount, date). Each row pairs with the rows
+	// after it in its account+amount group that fall inside the date window,
+	// unless the pair was dismissed. Dates only grow along a group, so the first
+	// row past the window ends the search.
+	var found [][2]int64
+	for i := 0; i < len(rows); i++ {
+		for j := i + 1; j < len(rows); j++ {
+			a, b := rows[i], rows[j]
+			if a.AccountID != b.AccountID || a.Amount != b.Amount {
+				break // ordered: the group for row i has ended
+			}
+			if daysApart(a.Date, b.Date) > duplicateFinderWindowDays {
+				break
+			}
+			ka, kb := pairKey(a.ID, b.ID)
+			if skip[[2]int64{ka, kb}] {
+				continue
+			}
+			found = append(found, [2]int64{a.ID, b.ID})
+		}
+	}
+	return found, nil
 }
 
 // DismissAllDuplicates marks every currently-surfaced duplicate pair as "not a

@@ -25,9 +25,13 @@ import { Link } from "react-router-dom";
 import { ShortLabel } from "../components/ShortLabel";
 import { useConfirm } from "../components/confirmContext";
 
-import { type DashboardAccount, type User, getDashboard, savePreferences } from "../api/client";
+import { type DashboardAccount, type User, savePreferences } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
-import { dateBounds, emptyFilters, type DatePreset } from "./registerFilterModel";
+import type { DatePreset } from "./registerFilterModel";
+import {
+  dashboardBalancesQuery,
+  dashboardFlowQuery,
+} from "../components/dashboard/dashboardQueries";
 import { GridDashboard, type GridDashboardHandle } from "../components/dashboard/GridDashboard";
 import { BudgetProposalBox } from "../components/BudgetProposal";
 import { SavingsProposalBox } from "../components/SavingsProposal";
@@ -144,38 +148,20 @@ export function DashboardPage() {
     if (ok) commitLayout(defaultLayout());
   };
 
-  // Base dashboard query for the wallet-wide widgets (totals, accounts, base
-  // currency), independent of any widget's period. The spending / income-expense
-  // widgets fetch their own slices from their per-instance config.
-  const query = useQuery({
-    queryKey: ["dashboard", walletId, "0001-01-01", "9999-12-31", "category", 12],
-    queryFn: () => getDashboard(walletId, "0001-01-01", "9999-12-31", "category", 12),
-    enabled: walletId > 0,
-  });
+  // The balances for the wallet-wide widgets (totals, accounts, base currency),
+  // independent of any widget's period. The spending / income-expense widgets
+  // fetch their own parts from their per-instance config.
+  const query = useQuery(dashboardBalancesQuery(walletId));
   const data = query.data;
 
-  // A second slice, scoped to the period the reader picked, for the figures at
-  // the head of the page. Balances are current whatever the period, so they come
-  // from the query above; earned and spent are the period's own answer and have
-  // to be asked for separately. The months requested cover the period exactly
-  // (0 meaning every month there is), so summing whole months is not an
-  // approximation: every preset here starts and ends on a month boundary.
-  const periodBounds = useMemo(
-    () => dateBounds({ ...emptyFilters, preset: pagePeriod }),
-    [pagePeriod],
-  );
-  const periodQuery = useQuery({
-    queryKey: ["dashboard", walletId, periodBounds.from ?? "", periodBounds.to ?? "", "period"],
-    queryFn: () =>
-      getDashboard(
-        walletId,
-        periodBounds.from,
-        periodBounds.to,
-        "category",
-        periodToMonths(pagePeriod),
-      ),
-    enabled: walletId > 0,
-  });
+  // The income/expense series over the period the reader picked, for the
+  // figures at the head of the page. Balances are current whatever the period,
+  // so they come from the query above; earned and spent are the period's own
+  // answer. The months requested cover the period exactly (0 meaning every
+  // month there is), so summing whole months is not an approximation: every
+  // preset here starts and ends on a month boundary. The income/expense chart
+  // following the page period asks for the same series, so it is one call.
+  const periodQuery = useQuery(dashboardFlowQuery(walletId, periodToMonths(pagePeriod)));
 
   // Accounts shown on the home screen exclude closed and excluded-from-summary
   // accounts; group the rest by account type.
