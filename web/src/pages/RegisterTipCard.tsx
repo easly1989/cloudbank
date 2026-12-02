@@ -65,11 +65,14 @@ export function TipCard({
     const grows = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     grows?.observe(box);
     // Read out with what it belongs to.
-    const el = tip.el;
-    el.setAttribute("aria-describedby", id);
+    // The ledger too: it is what has focus while the arrows move the cursor.
+    const described = [tip.el, tip.el.closest<HTMLElement>('[role="region"]')].filter(
+      (x): x is HTMLElement => x != null,
+    );
+    described.forEach((x) => x.setAttribute("aria-describedby", id));
     return () => {
       grows?.disconnect();
-      el.removeAttribute("aria-describedby");
+      described.forEach((x) => x.removeAttribute("aria-describedby"));
     };
   }, [tip, id, mounted]);
 

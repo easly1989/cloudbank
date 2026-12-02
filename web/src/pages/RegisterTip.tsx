@@ -134,6 +134,9 @@ export function useRegisterTip({
   const onKey = (e: KeyboardEvent) => {
     hide();
     byKey.current = ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key);
+    // A key that did not move the cursor (at either end) must not leave the
+    // next move by other means (a save, a refresh) opening a tip.
+    if (byKey.current) window.setTimeout(() => (byKey.current = false), 200);
   };
 
   useEffect(() => {
@@ -159,10 +162,18 @@ export function useRegisterTip({
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
   // Turned off, or privacy mode came on, while one was showing.
-  // Turned off, or privacy mode came on, while one was showing.
   useEffect(() => {
     if (!on) hide();
   }, [on]);
+
+  // Escape takes it away from anywhere, not only from the focused ledger
+  // (WCAG 1.4.13): the pointer cannot reach it to close it.
+  useEffect(() => {
+    if (!tip) return;
+    const onEscape = (e: globalThis.KeyboardEvent) => e.key === "Escape" && hide();
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [tip]);
 
   return {
     handlers: {
