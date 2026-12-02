@@ -247,7 +247,9 @@ function useSendTimeZone() {
     if (zoneSent) return;
     zoneSent = true;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    void getNotificationSettings()
+    // The settings the boot call brought, when it did (#836).
+    void qc
+      .ensureQueryData({ queryKey: NOTIFICATION_SETTINGS_KEY, queryFn: getNotificationSettings })
       .then((s) =>
         zone && s.timezone !== zone ? setNotificationSettings({ timezone: zone }) : null,
       )

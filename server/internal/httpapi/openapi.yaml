@@ -61,6 +61,47 @@ paths:
                     type: string
                     example: pong
                 required: [message]
+  /api/v1/bootstrap:
+    get:
+      operationId: getBootstrap
+      summary: The app frame's first calls in one
+      description: >-
+        Each part is what its own call answers with this request's credentials:
+        GET /setup/status, /version, /auth/me, /wallets, /ai/settings and
+        /notifications/settings. The user's parts (me and after) are null when
+        nobody is signed in, and a part whose call answers anything but 200 is
+        null (the demo has no AI settings), but a failure of /auth/me other than
+        401 fails the whole call. A stale session cookie is cleared, as
+        /auth/me clears it.
+      security: []
+      responses:
+        "200":
+          description: The frame's data.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  setupStatus:
+                    type: object
+                    nullable: true
+                    properties:
+                      needsSetup: { type: boolean }
+                    required: [needsSetup]
+                  version:
+                    type: object
+                    nullable: true
+                    properties:
+                      version: { type: string }
+                    required: [version]
+                  me: { allOf: [{ $ref: "#/components/schemas/User" }], nullable: true }
+                  wallets: { type: array, nullable: true, items: { $ref: "#/components/schemas/Wallet" } }
+                  aiSettings: { allOf: [{ $ref: "#/components/schemas/AISettings" }], nullable: true }
+                  notificationSettings: { allOf: [{ $ref: "#/components/schemas/NotificationSettings" }], nullable: true }
+                required: [setupStatus, version, me, wallets, aiSettings, notificationSettings]
+        "502":
+          description: /auth/me failed with something other than 401; ask each endpoint instead.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
   /api/v1/setup/status:
     get:
       operationId: getSetupStatus
