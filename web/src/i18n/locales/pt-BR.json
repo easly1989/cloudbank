@@ -1622,7 +1622,16 @@
     "setAside": "Guardado para metas",
     "setAsideFree": "{{amount}} livres",
     "setAsideShort": "{{amount}} a mais do que a conta tem",
-    "fromMail": "Do e-mail: o banco ainda não a confirmou"
+    "fromMail": "Do e-mail: o banco ainda não a confirmou",
+    "tip": {
+      "split_one": "Dividido em {{count}} linha",
+      "split_other": "Dividido em {{count}} linhas",
+      "files_one": "{{count}} arquivo",
+      "files_other": "{{count}} arquivos",
+      "source": "Origem",
+      "loading": "Carregando as linhas…",
+      "edit": "Clique duplo ou Enter para editar"
+    }
   },
   "figureStrip": {
     "show": "Mostrar o número {{n}} de {{count}}"
@@ -3022,7 +3031,8 @@
     "breadcrumb": "Trilha de navegação",
     "sectionsMenu": "Seções: {{current}}",
     "searchCount_one": "{{count}} configuração encontrada",
-    "searchCount_other": "{{count}} configurações encontradas"
+    "searchCount_other": "{{count}} configurações encontradas",
+    "registerGroup": "Registro"
   },
   "apiTokens": {
     "hint": "Acesse a API a partir de scripts e integrações sem navegador, usando um cabeçalho Authorization: Bearer <token>. Um token de leitura só pode ler; um token de leitura e escrita também pode fazer alterações. Os tokens agem como você — mantenha-os em segredo.",
@@ -3075,7 +3085,19 @@
     "resetTours": "Mostrar todos os tours de novo",
     "toursReset": "Cada página vai oferecer o tour de novo.",
     "showFooter": "Mostrar o rodapé",
-    "showFooterHint": "Desligado, a versão, a licença e os links ficam em Configurações › Início."
+    "showFooterHint": "Desligado, a versão, a licença e os links ficam em Configurações › Início.",
+    "registerTip": "Dicas ao passar o mouse",
+    "registerTipHint": "O que o registro mostra quando você para sobre uma linha",
+    "tipNone": "Nenhuma",
+    "tipText": "Texto completo",
+    "tipRow": "Ficha da linha",
+    "registerTipWait": "Espera antes de mostrar",
+    "registerTipWaitHint": "Mais longa, menos dicas enquanto o mouse cruza as linhas",
+    "waitShort": "Curta (0,25 s)",
+    "waitNormal": "Normal (0,5 s)",
+    "waitLong": "Longa (0,9 s)",
+    "registerTipKeys": "Também com o teclado",
+    "registerTipKeysHint": "Mostrar na linha onde o cursor para (↑ ↓)"
   },
   "tour": {
     "skip": "Pular",

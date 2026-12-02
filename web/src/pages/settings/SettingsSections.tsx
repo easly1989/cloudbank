@@ -18,7 +18,7 @@ import { BankSyncSettings } from "../BankSyncPage";
 import { MailSettings } from "../MailSettings";
 import { UsersPage } from "../admin/UsersPage";
 import { AiSettings } from "./AiSettings";
-import { AccountPreferenceRows, AppearanceRows } from "./PreferenceRows";
+import { AccountPreferenceRows, AppearanceRows, RegisterTipRows } from "./PreferenceRows";
 import { RelatedSettings, SettingRow, SettingsGroup, SettingState } from "./SettingRow";
 import { useBankConnections, useMailStatus } from "./statusHooks";
 
@@ -96,6 +96,9 @@ export function PersonalizationSection() {
     <>
       <SettingsGroup title={t("settings.appearance")}>
         <AppearanceRows />
+      </SettingsGroup>
+      <SettingsGroup title={t("settings.registerGroup")}>
+        <RegisterTipRows />
       </SettingsGroup>
       <SettingsGroup title={t("settings.layoutGroup")}>
         <SettingRow id="navigation">

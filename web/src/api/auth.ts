@@ -39,6 +39,12 @@ export interface Preferences {
    * alone; see pickBalances.
    */
   registerBalances?: string[];
+  /** What the register shows on hover (#878). Absent = the text a cell cuts off. */
+  registerTip?: "none" | "text" | "row";
+  /** How long the pointer rests before the tip shows, in ms. Absent = 500. */
+  registerTipDelay?: number;
+  /** Show the tip on the row the keyboard cursor stops on. Absent = on. */
+  registerTipKeys?: boolean;
   /** Accent (Mantine primary) colour name, e.g. "cloudbank", "teal". */
   themeAccent?: string;
   /**

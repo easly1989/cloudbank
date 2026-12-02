@@ -99,6 +99,7 @@ import {
   ROW_TYPE,
 } from "./registerTheme";
 import { RegisterSidePanel } from "./RegisterSidePanel";
+import { tipPrefs, useRegisterTip } from "./RegisterTip";
 import { shiftRange, type PagedLedger, type ShiftRange } from "./registerPaging";
 import type { PanelId, RegisterPanels } from "./registerPanels";
 import { isSortable, type RegisterSort } from "./registerFilterModel";
@@ -390,6 +391,17 @@ export function RegisterTable({
     (id?: number | null) => accounts.find((a) => a.id === id)?.name,
     [accounts],
   );
+  const tip = useRegisterTip({
+    ledgerRef: parentRef,
+    rows: display,
+    cursorId,
+    prefs: tipPrefs(user?.preferences),
+    fmt,
+    who: (r) =>
+      r.transferId != null
+        ? (accountName(r.transferAccountId) ?? t("transfers.transfer"))
+        : r.payeeName,
+  });
   // The loaded rows are not the ledger (#846): every row is picked when every
   // loaded one is and, unless all are loaded, the header box picked this very
   // ledger and the selection still holds as many rows as it has.
@@ -452,6 +464,7 @@ export function RegisterTable({
               ) : undefined
             }
             sub={leadSub("payee", row.original, t, noteShown)}
+            tip={t("transactions.payee")}
           />
         ),
       }),
@@ -471,6 +484,7 @@ export function RegisterTable({
                     : (row.original.categoryName ?? t("filters.uncategorised"))
               }
               uncategorised={uncategorised}
+              tip={t("transactions.category")}
             />
           );
         },
@@ -479,7 +493,11 @@ export function RegisterTable({
         id: "note",
         header: () => t("transactions.memo"),
         cell: ({ getValue, row }) => (
-          <LeadCell lead={getValue()} sub={leadSub("note", row.original, t)} />
+          <LeadCell
+            lead={getValue()}
+            sub={leadSub("note", row.original, t)}
+            tip={t("transactions.memo")}
+          />
         ),
       }),
       col.accessor("status", {
@@ -1250,7 +1268,11 @@ export function RegisterTable({
               tabIndex={0}
               role="region"
               className="cb-ledger"
-              onKeyDown={onKeyDown}
+              onKeyDown={(e) => {
+                tip.onKey(e);
+                onKeyDown(e);
+              }}
+              {...tip.handlers}
               style={{ height: bodyHeight ?? "min(560px, 65vh)", overflow: "auto" }}
               aria-label={t("register.ledger")}
             >
@@ -1292,6 +1314,7 @@ export function RegisterTable({
                       {above && markLine(above, vi.start)}
                       {after && markLine(after, rowTop + baseRowHeight(vi.index))}
                       <div
+                        data-row-id={r.id}
                         className={
                           [r.id === arrivedId && "cb-row-arrived", landed && "cb-row-landed"]
                             .filter(Boolean)
@@ -1456,6 +1479,7 @@ export function RegisterTable({
             </div>
           </Box>
 
+          {tip.node}
           {/* Right-click context menu, anchored at the cursor. */}
           <Menu
             opened={menu != null}
@@ -1692,12 +1716,23 @@ function ColumnHeader({
  * as a second line. Turn Payee off and Memo leads, at full size, which is the
  * rule the tile states and the reason this is a component rather than a `Text`.
  */
-export function LeadCell({ lead, sub, icon }: { lead?: string; sub?: Sub; icon?: ReactNode }) {
+export function LeadCell({
+  lead,
+  sub,
+  icon,
+  tip,
+}: {
+  lead?: string;
+  sub?: Sub;
+  icon?: ReactNode;
+  /** The column's name, for the hover tip (#878) when the text is cut. */
+  tip?: string;
+}) {
   return (
     <Stack gap={2} style={{ minWidth: 0 }}>
       <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
         {(lead || !sub) && icon}
-        <Text fz={ROW_TYPE.lead.fz} fw={ROW_TYPE.lead.fw} truncate>
+        <Text fz={ROW_TYPE.lead.fz} fw={ROW_TYPE.lead.fw} truncate data-tip={tip}>
           {lead}
         </Text>
       </Group>
@@ -1705,7 +1740,12 @@ export function LeadCell({ lead, sub, icon }: { lead?: string; sub?: Sub; icon?:
         // With nothing to lead, the mark goes before the line under it.
         <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
           {!lead && icon}
-          <Text fz={ROW_TYPE.subLine.fz} c={sub.attention ? attentionColor : "dimmed"} truncate>
+          <Text
+            fz={ROW_TYPE.subLine.fz}
+            c={sub.attention ? attentionColor : "dimmed"}
+            truncate
+            data-tip={sub.tip}
+          >
             {sub.text}
           </Text>
         </Group>
@@ -1717,6 +1757,8 @@ export function LeadCell({ lead, sub, icon }: { lead?: string; sub?: Sub; icon?:
 interface Sub {
   text: string;
   attention?: boolean;
+  /** The hover tip's name for it, when it is text that can be cut. */
+  tip?: string;
 }
 
 /**
@@ -1787,7 +1829,8 @@ function leadSub(
   t: (k: string) => string,
   noteShown = false,
 ): Sub | undefined {
-  if (column === "payee" && row.memo && !noteShown) return { text: row.memo };
+  if (column === "payee" && row.memo && !noteShown)
+    return { text: row.memo, tip: t("transactions.memo") };
   if (row.transferId == null && !row.isSplit && !row.categoryName)
     return { text: t("register.needsCategory"), attention: true };
   return undefined;
@@ -1799,7 +1842,16 @@ function leadSub(
  * An uncategorised row gets a hollow dot and the attention colour: it is the
  * one state in this column worth noticing, and a blank cell does not say it.
  */
-export function CategoryCell({ name, uncategorised }: { name: string; uncategorised: boolean }) {
+export function CategoryCell({
+  name,
+  uncategorised,
+  tip,
+}: {
+  name: string;
+  uncategorised: boolean;
+  /** The column's name, for the hover tip (#878) when the name is cut. */
+  tip?: string;
+}) {
   return (
     <Group gap={7} wrap="nowrap" style={{ minWidth: 0 }}>
       <Box
@@ -1812,7 +1864,12 @@ export function CategoryCell({ name, uncategorised }: { name: string; uncategori
           border: uncategorised ? `1px dashed ${attentionColor}` : undefined,
         }}
       />
-      <Text fz={ROW_TYPE.category.fz} c={uncategorised ? attentionColor : "dimmed"} truncate>
+      <Text
+        fz={ROW_TYPE.category.fz}
+        c={uncategorised ? attentionColor : "dimmed"}
+        truncate
+        data-tip={tip}
+      >
         {name}
       </Text>
     </Group>
