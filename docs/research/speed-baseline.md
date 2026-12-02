@@ -524,6 +524,98 @@ the server.
   run's resource timings, counts focus events and can set the reader's
   language; the timings are the script's own.
 
+## 2026-12-02: one cheap dashboard load (#832)
+
+Fix 4. A dashboard load asked for `dashboard` three times, and each answer
+computed everything: every account's balances, the spending breakdown and the
+income/expense series. It also loaded the whole review list (112 KB) only to
+count it. Now:
+- `dashboard` takes `include=balances,spending,flow`. Without it the answer is
+  whole, as before; Home Assistant's `summary` asks for the balances alone.
+- The page asks for one part per call, and callers that want the same part
+  share it: the sidebar, the dashboard and goals share the balances, and the
+  figures at the head of the dashboard share the income/expense series with
+  its chart.
+- `transactions/review/counts` gives the two numbers "needs attention" shows.
+- The queries do less:
+  - the balance sums go through the wallet's accounts, so they read
+    `idx_transactions_account_date` alone;
+  - the category and payee breakdowns are summed in SQL, not in Go (100k rows
+    were sent to Go to make about 60);
+  - split lines are read from `splits` first: a wallet has few, and finding
+    them through its transactions read every one;
+  - the month of the income/expense series is `substr(date, 1, 7)`, not
+    `strftime`;
+  - the budget report reads each account's rows in the month it asks about,
+    through `idx_transactions_register`, instead of all the wallet's rows. It
+    runs that query twice since the "once a month" figure came in, which is
+    likely what made it slower than in September (67 → 106–118 ms).
+
+Reading account by account was also tried for the dashboard's all-time
+breakdown and series. It made them three times slower (112 → 654 ms, 173 →
+592 ms): over ten years it visits the table out of order. So only the budget
+report, which asks for a month or a year, reads that way. A covering index
+for the series would halve it again (64 against about 110 ms in the sqlite3
+shell), but it needs a migration and the target is met without it.
+
+Two things were tried and left out:
+- Loading the entry sheet's lists (payees, categories, tags, vehicles,
+  templates) only when it opens would remove 5 calls from a dashboard load.
+  It broke the sheet: "Create …" was not offered and editing a split row
+  failed. These calls take 1–19 ms each.
+- Counting duplicates in SQL took 1.3 s, and keeping only the rows with a
+  neighbour within 14 days (a window function) 0.26 s, against 0.08 s for
+  reading the candidates as now (sqlite3 shell).
+
+**Measured:** 2026-12-02, under the conditions above.
+- **Before:** `main` at `a07b84d` (3.16.0).
+- **After:** the #832 branch on `a07b84d`.
+- **Runs:** both on the same 100k data, one server at a time, each fresh:
+  before, after, before again. Each run listed the calls of one load, timed
+  the dashboard page (`PAGES=dashboard`) and ran `bench_api.py`. The before
+  runs replay the calls a load made then (`OLD_DASH=1`).
+- **Machine:** no other session was working on it.
+
+| | Before (two runs) | After | Target |
+|---|---:|---:|---:|
+| One person's dashboard load (19 calls, 6 at a time) | 543 / 738 ms | **224 ms** | ≤ 250: met |
+| 10 people at once | 4.0 / 4.1 s | **0.97 s** | |
+| 25 people at once | 10.9 / 11.2 s | **2.3 s** | |
+| Peak working set, 25 people | 1,231 / 1,278 MB | 1,042 MB | |
+| Dashboard ready, desktop, cold / warm | 1,038 / 738, 980 / 662 ms | **612 / 289 ms** | ≤ 800 / 500: met |
+| Dashboard ready, slow phone, cold / warm | 5,290 / 1,741, 5,189 / 2,071 ms | 5,020 / 1,554 ms | ≤ 5,000 / 2,000 |
+| API data per load | 23–24 KB | 7 KB | |
+| API calls per load | 22 | 22 | ≤ 12: **not met** |
+
+Each call, p50 / p95 ms:
+
+| Call | Before | After |
+|---|---:|---:|
+| `dashboard`, sidebar and page (12 months) | 388 / 429, 301 / 337 | balances alone: 68 / 83 |
+| `dashboard`, page period "All" (default range) | 392 / 417, 441 / 529 | flow alone, every month: 173 / 195 |
+| `dashboard`, income/expense chart (all, 0 months) | 480 / 525, 585 / 689 | the same flow call |
+| `dashboard`, spending widget (all time) | in the two above | spending alone: 112 / 135 |
+| `transactions/review` (for its counts) | 248 / 279, 241 / 313 | `review/counts`: 175 / 220 |
+| `accounts` | 83 / 105, 78 / 95 | 70 / 92 |
+| `budgets/report` (month) | 118 / 136, 105 / 129 | **25 / 33** |
+
+- **Server time: met.** One load takes 224 ms, under 250. The full
+  `dashboard` answer is cheaper too (224 against 301–388 ms for 12 months).
+- **Calls: not met.** A load makes 22, as before. None is repeated, before or
+  after: the repeated `auth/me` and notification settings seen first came from
+  the measuring script, whose preference PATCH dropped the saved dashboard
+  layout so the page wrote it back. `calls.mjs` now keeps the preferences.
+  Of the 22, 8 are the frame's (#836) and 14 the wallet's; the 5 entry-sheet
+  lists are the ones left to remove.
+- **Slow phone, cold: 5.0 s**, at the 5 s line. Assets decide it there (first
+  paint 2.8 s), not the server.
+
+**Script changes for this run.**
+- `calls.mjs` lists the calls of one cold load, with method and time, and
+  marks the repeated ones.
+- `bench_api.py` times the dashboard parts and `review/counts`, replays the
+  new load (`OLD_DASH=1` for the old one) and takes `ONLY=` to time some calls.
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own
@@ -551,6 +643,7 @@ python bench_api.py http://127.0.0.1:8098 demo <pid of :8098>
 node pages.mjs http://127.0.0.1:8097 100k ../sqlite-load/out/creds.json
 node pages.mjs http://127.0.0.1:8098 demo
 ONLY=idle node pages.mjs http://127.0.0.1:8097 100k-idle ../sqlite-load/out/creds.json
+MSYS_NO_PATHCONV=1 node calls.mjs http://127.0.0.1:8097 / ../sqlite-load/out/creds.json
 # stop the :8097 server first: this starts its own, once per endpoint
 bash mem_probes.sh
 ```

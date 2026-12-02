@@ -12,9 +12,10 @@ import (
 
 const categoryActualsForBudget = `-- name: CategoryActualsForBudget :many
 SELECT t.category_id AS category_id, t.amount AS amount, a.currency_id AS currency_id, t.date AS date
-FROM transactions t
-JOIN accounts a ON a.id = t.account_id
-WHERE t.wallet_id = ?1
+FROM accounts a
+CROSS JOIN transactions t ON t.account_id = a.id
+WHERE a.wallet_id = ?1
+  AND t.wallet_id = ?1
   AND t.is_split = 0
   AND t.category_id IS NOT NULL
   AND a.no_budget = 0
@@ -23,7 +24,7 @@ WHERE t.wallet_id = ?1
 UNION ALL
 SELECT s.category_id AS category_id, s.amount AS amount, a.currency_id AS currency_id, t.date AS date
 FROM splits s
-JOIN transactions t ON t.id = s.transaction_id
+CROSS JOIN transactions t ON t.id = s.transaction_id
 JOIN accounts a ON a.id = t.account_id
 WHERE t.wallet_id = ?1
   AND s.category_id IS NOT NULL
@@ -47,7 +48,10 @@ type CategoryActualsForBudgetRow struct {
 
 // Category amounts in a date range (plain transactions + split lines), excluding
 // accounts flagged no_budget, with each row's currency so the app can convert
-// and its date, so the report can tell what is still to come.
+// and its date, so the report can tell what is still to come. The report asks
+// for a month or a year: plain rows are read account by account in that range
+// (idx_transactions_register), not through all the wallet's rows; split lines
+// from the splits first (#832).
 func (q *Queries) CategoryActualsForBudget(ctx context.Context, arg CategoryActualsForBudgetParams) ([]CategoryActualsForBudgetRow, error) {
 	rows, err := q.db.QueryContext(ctx, categoryActualsForBudget, arg.WalletID, arg.FromDate, arg.ToDate)
 	if err != nil {

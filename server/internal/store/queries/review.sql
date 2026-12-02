@@ -7,6 +7,12 @@ FROM transactions
 WHERE wallet_id = ? AND import_ref <> '' AND category_id IS NULL AND is_split = 0
 ORDER BY date DESC, id DESC;
 
+-- name: CountImportedUncategorized :one
+-- How many rows ListImportedUncategorized lists (#832).
+SELECT COUNT(*)
+FROM transactions
+WHERE wallet_id = ? AND import_ref <> '' AND category_id IS NULL AND is_split = 0;
+
 -- name: ListPayeeCategoryCounts :many
 -- How many of the wallet's transactions since a day each payee has in each
 -- category, split ones left out: the history Review's proposals (#706) read.

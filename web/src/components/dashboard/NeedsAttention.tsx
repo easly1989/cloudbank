@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { getBills, getBudgetReport, getTransactionReview, listGoals } from "../../api/client";
+import { getBills, getBudgetReport, getTransactionReviewCounts, listGoals } from "../../api/client";
 import { countReachedOpen } from "../../pages/goals/goalList";
 import { useUnusual } from "../unusualData";
 import { buildAttentionItems, countOverBudget, monthRange } from "./attention";
@@ -30,9 +30,10 @@ export function NeedsAttention({ walletId }: { walletId: number }) {
   const { t } = useTranslation();
   const { from, to } = useMemo(() => monthRange(), []);
 
+  // The numbers only: the lists can be long (#832).
   const review = useQuery({
-    queryKey: ["review", walletId],
-    queryFn: () => getTransactionReview(walletId),
+    queryKey: ["review", walletId, "counts"],
+    queryFn: () => getTransactionReviewCounts(walletId),
     enabled: walletId > 0,
   });
   const bills = useQuery({
@@ -54,8 +55,8 @@ export function NeedsAttention({ walletId }: { walletId: number }) {
   const unusual = useUnusual(walletId);
 
   const items = buildAttentionItems({
-    needsCategory: review.data?.needsCategory.length ?? 0,
-    duplicates: review.data?.duplicates.length ?? 0,
+    needsCategory: review.data?.needsCategory ?? 0,
+    duplicates: review.data?.duplicates ?? 0,
     overdueBills: bills.data?.overdue ?? 0,
     overBudget: countOverBudget(budget.data?.rows),
     goalsReached: countReachedOpen(goals.data),

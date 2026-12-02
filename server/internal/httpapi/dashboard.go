@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -47,12 +48,31 @@ func (h *dashboardHandlers) get(w http.ResponseWriter, r *http.Request) {
 			ieMonths = n
 		}
 	}
-	data, err := h.svc.Build(r.Context(), wl.ID, from, to, groupBy, ieMonths)
+	// include names the parts wanted (#832); without it the answer is whole,
+	// the upcoming list included.
+	parts, whole := dashboard.AllParts, true
+	if v := r.URL.Query().Get("include"); v != "" {
+		parts, whole = dashboard.Parts{}, false
+		for _, p := range strings.Split(v, ",") {
+			switch p {
+			case "balances":
+				parts.Balances = true
+			case "spending":
+				parts.Spending = true
+			case "flow":
+				parts.Flow = true
+			default:
+				writeError(w, http.StatusBadRequest, "invalid_include", "include takes balances, spending and flow")
+				return
+			}
+		}
+	}
+	data, err := h.svc.Build(r.Context(), wl.ID, from, to, groupBy, ieMonths, parts)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not build dashboard")
 		return
 	}
-	if h.schedules != nil {
+	if whole && h.schedules != nil {
 		within := now.AddDate(0, 0, 30).Format("2006-01-02")
 		upcoming, err := h.schedules.Upcoming(r.Context(), wl.ID, within)
 		if err != nil {

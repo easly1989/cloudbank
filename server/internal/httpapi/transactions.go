@@ -30,6 +30,7 @@ func (h *transactionHandlers) walletRoutes(r chi.Router) {
 	r.Post("/transactions/bulk-tags", h.bulkTags)
 	r.Post("/transactions/bulk-categorize", h.bulkCategorize)
 	r.Get("/transactions/review", h.review)
+	r.Get("/transactions/review/counts", h.reviewCounts)
 	r.Post("/transactions/duplicates/dismiss", h.dismissDuplicate)
 	r.Post("/transactions/duplicates/dismiss-all", h.dismissAllDuplicates)
 	r.Post("/transactions/merge", h.mergeTransactions)
@@ -389,6 +390,17 @@ func (h *transactionHandlers) review(w http.ResponseWriter, r *http.Request) {
 	res, err := h.svc.Review(r.Context(), wl.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not build the review")
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// reviewCounts says how many rows the review holds, without them (#832).
+func (h *transactionHandlers) reviewCounts(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
+	res, err := h.svc.ReviewCounts(r.Context(), wl.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not count the review")
 		return
 	}
 	writeJSON(w, http.StatusOK, res)

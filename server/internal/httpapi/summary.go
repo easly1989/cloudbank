@@ -140,7 +140,7 @@ func (h *summaryHandlers) get(w http.ResponseWriter, r *http.Request) {
 	// Balances say the most about a household, so they leave only when the
 	// sensor's URL asks for them.
 	if r.URL.Query().Get("balances") == "true" {
-		d, err := h.dashboard.Build(r.Context(), wl.ID, from, to, dashboard.GroupByCategory, 1)
+		d, err := h.dashboard.Build(r.Context(), wl.ID, from, to, dashboard.GroupByCategory, 1, dashboard.Parts{Balances: true})
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "internal", "could not load balances")
 			return

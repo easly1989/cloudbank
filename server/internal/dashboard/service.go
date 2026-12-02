@@ -92,9 +92,10 @@ type Service struct {
 	q  *db.Queries
 }
 
-// NewService builds a Service backed by the write connection pool.
-func NewService(write *sql.DB) *Service {
-	return &Service{db: write, q: db.New(write)}
+// NewService builds a Service backed by the given pool (the read pool in the
+// app: the dashboard only reads).
+func NewService(pool *sql.DB) *Service {
+	return &Service{db: pool, q: db.New(pool)}
 }
 
 // Grouping selects how the spending breakdown is bucketed.
@@ -103,25 +104,27 @@ const (
 	GroupByPayee    = "payee"
 )
 
-// Build assembles the dashboard for a wallet over [from, to] (used by the
-// spending breakdown; the balances are point-in-time, not range-bound).
-// groupBy buckets the breakdown by category (default) or payee. ieMonths is the
-// trailing window of the income/expense series (0 = all dates).
-func (s *Service) Build(ctx context.Context, walletID int64, from, to, groupBy string, ieMonths int) (Data, error) {
-	today := time.Now().UTC().Format(dateLayout)
+// Parts selects what Build computes (#832): a page asks only for what it
+// shows, so the balances are not computed again for every chart.
+type Parts struct {
+	// Balances: the accounts with their balances, and the totals.
+	Balances bool
+	// Spending: the breakdown by category or payee over [from, to].
+	Spending bool
+	// Flow: the income/expense series.
+	Flow bool
+}
 
-	accounts, err := s.q.ListAccountsForWallet(ctx, walletID)
-	if err != nil {
-		return Data{}, err
-	}
-	deltas, err := s.q.AccountBalanceDeltas(ctx, db.AccountBalanceDeltasParams{Today: today, WalletID: walletID})
-	if err != nil {
-		return Data{}, err
-	}
-	deltaByAccount := make(map[int64]db.AccountBalanceDeltasRow, len(deltas))
-	for _, d := range deltas {
-		deltaByAccount[d.AccountID] = d
-	}
+// AllParts is the full dashboard, as an answer without `include` gives it.
+var AllParts = Parts{Balances: true, Spending: true, Flow: true}
+
+// Build assembles the parts of the dashboard asked for, for a wallet over
+// [from, to] (used by the spending breakdown; the balances are point-in-time,
+// not range-bound). groupBy buckets the breakdown by category (default) or
+// payee. ieMonths is the trailing window of the income/expense series (0 = all
+// dates). The base currency is always there: every part is shown in it.
+func (s *Service) Build(ctx context.Context, walletID int64, from, to, groupBy string, ieMonths int, parts Parts) (Data, error) {
+	today := time.Now().UTC().Format(dateLayout)
 
 	currencies, err := s.q.ListCurrenciesForWallet(ctx, walletID)
 	if err != nil {
@@ -136,18 +139,69 @@ func (s *Service) Build(ctx context.Context, walletID int64, from, to, groupBy s
 		}
 	}
 
+	out := Data{
+		From: from, To: to, Accounts: []AccountSummary{}, Upcoming: []any{},
+		TopCategories: []CategorySlice{}, IncomeExpense: []MonthPoint{},
+	}
+	if parts.Balances {
+		if out.Accounts, out.Totals, err = s.balances(ctx, walletID, today, curByID, base); err != nil {
+			return Data{}, err
+		}
+	}
+	if base == nil {
+		return out, nil
+	}
+	out.BaseCurrency = &CurrencyInfo{
+		Code: base.IsoCode, Symbol: base.Symbol, SymbolPrefix: base.SymbolPrefix != 0,
+		DecimalChar: base.DecimalChar, GroupChar: base.GroupChar, FracDigits: int(base.FracDigits),
+	}
+	if parts.Spending {
+		if groupBy == GroupByPayee {
+			out.TopCategories, err = s.topPayees(ctx, walletID, from, to, curByID, *base)
+		} else {
+			out.TopCategories, err = s.topCategories(ctx, walletID, from, to, curByID, *base)
+		}
+		if err != nil {
+			return Data{}, err
+		}
+	}
+	if parts.Flow {
+		if out.IncomeExpense, err = s.incomeExpense(ctx, walletID, today, ieMonths, curByID, *base); err != nil {
+			return Data{}, err
+		}
+	}
+	return out, nil
+}
+
+// balances returns every account with its bank, today and future balances in
+// its own currency, and the totals of the open, summarised ones in the base
+// currency (zero without a base currency).
+func (s *Service) balances(ctx context.Context, walletID int64, today string, curByID map[int64]db.Currency, base *db.Currency) ([]AccountSummary, Totals, error) {
+	accounts, err := s.q.ListAccountsForWallet(ctx, walletID)
+	if err != nil {
+		return nil, Totals{}, err
+	}
+	deltas, err := s.q.AccountBalanceDeltas(ctx, db.AccountBalanceDeltasParams{Today: today, WalletID: walletID})
+	if err != nil {
+		return nil, Totals{}, err
+	}
+	deltaByAccount := make(map[int64]db.AccountBalanceDeltasRow, len(deltas))
+	for _, d := range deltas {
+		deltaByAccount[d.AccountID] = d
+	}
+
 	// Latest recorded valuation per asset account (overrides its transaction
 	// balance for net worth). Only asset/investment accounts can hold valuations.
 	valRows, err := s.q.LatestValuationsForWallet(ctx, walletID)
 	if err != nil {
-		return Data{}, err
+		return nil, Totals{}, err
 	}
 	valuations := make(map[int64]int64, len(valRows))
 	for _, v := range valRows {
 		valuations[v.AccountID] = v.Value
 	}
 
-	out := Data{From: from, To: to, Upcoming: []any{}, TopCategories: []CategorySlice{}, IncomeExpense: []MonthPoint{}}
+	out := make([]AccountSummary, 0, len(accounts))
 	var totals Totals
 	for _, a := range accounts {
 		d := deltaByAccount[a.ID]
@@ -168,37 +222,14 @@ func (s *Service) Build(ctx context.Context, walletID int64, from, to, groupBy s
 			val := v
 			sum.Bank, sum.Today, sum.Future, sum.Value = val, val, val, &val
 		}
-		out.Accounts = append(out.Accounts, sum)
+		out = append(out, sum)
 		if base != nil && !sum.Closed && !sum.NoSummary {
 			totals.Bank += convertToBase(sum.Bank, curByID[a.CurrencyID], *base)
 			totals.Today += convertToBase(sum.Today, curByID[a.CurrencyID], *base)
 			totals.Future += convertToBase(sum.Future, curByID[a.CurrencyID], *base)
 		}
 	}
-	out.Totals = totals
-	if base != nil {
-		out.BaseCurrency = &CurrencyInfo{
-			Code: base.IsoCode, Symbol: base.Symbol, SymbolPrefix: base.SymbolPrefix != 0,
-			DecimalChar: base.DecimalChar, GroupChar: base.GroupChar, FracDigits: int(base.FracDigits),
-		}
-		var slices []CategorySlice
-		if groupBy == GroupByPayee {
-			slices, err = s.topPayees(ctx, walletID, from, to, curByID, *base)
-		} else {
-			slices, err = s.topCategories(ctx, walletID, from, to, curByID, *base)
-		}
-		if err != nil {
-			return Data{}, err
-		}
-		out.TopCategories = slices
-
-		ie, err := s.incomeExpense(ctx, walletID, today, ieMonths, curByID, *base)
-		if err != nil {
-			return Data{}, err
-		}
-		out.IncomeExpense = ie
-	}
-	return out, nil
+	return out, totals, nil
 }
 
 // incomeExpense buckets income and expense by month (by category kind, see

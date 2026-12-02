@@ -187,7 +187,7 @@ describe("App routing", () => {
       // The overview also asks what needs attention. Without these the four
       // queries fail and the page settles into an error state that happens to
       // look close enough to pass a loose assertion.
-      "/api/v1/wallets/1/transactions/review": { body: { needsCategory: [], duplicates: [] } },
+      "/api/v1/wallets/1/transactions/review/counts": { body: { needsCategory: 0, duplicates: 0 } },
       "/api/v1/wallets/1/bills": {
         body: { from: "", to: "", baseCurrency: eur, bills: [], totalDue: 0, overdue: 0, due: 0 },
       },

@@ -2845,6 +2845,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/transactions/review/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        /** How many rows the review's needsCategory and duplicates lists hold, without the rows */
+        get: operations["getTransactionReviewCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/transactions/duplicates/dismiss": {
         parameters: {
             query?: never;
@@ -12524,6 +12543,32 @@ export interface operations {
             };
         };
     };
+    getTransactionReviewCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        needsCategory: number;
+                        duplicates: number;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     dismissDuplicatePair: {
         parameters: {
             query?: never;
@@ -14873,6 +14918,8 @@ export interface operations {
                 groupBy?: "category" | "payee";
                 /** @description income/expense trailing window in months (0 = all dates) */
                 ieMonths?: number;
+                /** @description comma-separated parts to compute: balances (accounts and totals), spending (topCategories), flow (incomeExpense). The others come back empty, and upcoming is filled only without include. Without it, every part. */
+                include?: string;
             };
             header?: never;
             path: {

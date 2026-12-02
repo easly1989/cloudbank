@@ -16,7 +16,8 @@ import type { EChartsOption } from "echarts";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type CurrencyInfo, type MonthPoint, getDashboard } from "../../../api/client";
+import type { CurrencyInfo, MonthPoint } from "../../../api/client";
+import { dashboardFlowQuery } from "../dashboardQueries";
 import { formatAxisMinor, formatMinor } from "../../../money";
 import type { DatePreset } from "../../../pages/registerFilterModel";
 import { Chart } from "../../Chart";
@@ -43,13 +44,9 @@ export function IncomeExpenseCard({
   // A null window means "follow the page"; the chart counts months, so the
   // page's period is translated into one.
   const months = config.months ?? periodToMonths(pagePeriod);
-  // The income/expense series depends only on the trailing-month window, so the
-  // range is left wide (it drives topCategories, unused here).
-  const q = useQuery({
-    queryKey: ["dashboard", walletId, "0001-01-01", "9999-12-31", "category", months],
-    queryFn: () => getDashboard(walletId, "0001-01-01", "9999-12-31", "category", months),
-    enabled: walletId > 0,
-  });
+  // The series depends only on the trailing-month window. Following the page,
+  // it is the one the figures at the head of the page asked for.
+  const q = useQuery(dashboardFlowQuery(walletId, months));
   const points = q.data?.incomeExpense ?? [];
   return (
     <Card withBorder>
