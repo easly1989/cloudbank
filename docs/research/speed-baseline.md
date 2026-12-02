@@ -616,6 +616,42 @@ Each call, p50 / p95 ms:
 - `bench_api.py` times the dashboard parts and `review/counts`, replays the
   new load (`OLD_DASH=1` for the old one) and takes `ONLY=` to time some calls.
 
+## 2026-12-02: the app frame in one call (#836)
+
+Before the first wallet query could start, the app asked six endpoints in
+turn or in pairs: `setup/status`, `version`, `auth/me`, `wallets`,
+`ai/settings` and `notifications/settings`. `GET /api/v1/bootstrap` answers
+all six at once. It builds its answer from internal sub-requests through the
+same router, so each part keeps its handler, auth and errors; signed out, the
+user parts are null. If the call fails, the client asks each endpoint as
+before.
+
+**Measured:** 2026-12-02, under the conditions above.
+- **Before:** `main` at `61b917d` (#832 merged).
+- **After:** the #836 branch on `61b917d`.
+- **Runs:** the same 100k data, one server at a time, each fresh: before,
+  after, before again. Each run listed the calls of one load and timed the
+  dashboard and register pages (`PAGES=dashboard,register`).
+
+| | Before (two runs) | After |
+|---|---:|---:|
+| API calls per load | 22 / 22 | **17** |
+| Dashboard ready, desktop, cold / warm | 666 / 353, 706 / 420 ms | 716 / 416 ms |
+| Register ready, desktop, cold / warm | 1,004 / 836, 519 / 464 ms | 512 / 452 ms |
+| Dashboard ready, slow phone, cold / warm | 5,125 / 1,797, 5,036 / 1,673 ms | 4,986 / 1,500 ms |
+| Register ready, slow phone, cold / warm | 4,805 / 1,612, 4,832 / 1,501 ms | 4,735 / 1,315 ms |
+
+- **Calls: 22 → 17**, still above the target of 12. The five entry-sheet
+  lists (#876) are the ones left.
+- **Desktop: no change.** On the same machine each frame call takes 1–2 ms,
+  so saving five of them is lost in the noise. The first before run's
+  register (1,004 / 836 ms) was the server warming up; the second matches the
+  after run.
+- **Slow phone: 100–300 ms faster**, most on warm loads (dashboard 1,673–1,797
+  → 1,500 ms, register 1,501–1,612 → 1,315 ms), where the frame's round trips
+  are a larger share of the load. Cold loads stay near 5 s: assets decide
+  them.
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own
