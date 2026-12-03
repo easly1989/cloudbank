@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -17,7 +18,7 @@ var cgroupMemoryFiles = []string{
 
 // setMemoryLimit gives the Go runtime the container's memory limit (#833), so
 // it collects garbage before it grows past it instead of being killed for it.
-// Go does not read the limit by itself. It aims at 90% of it, leaving the rest
+// Go does not read the limit by itself. It aims at 80% of it, leaving the rest
 // to SQLite's page caches, which live outside the Go heap. GOMEMLIMIT, when
 // set, wins. It returns the limit it set, or 0.
 func setMemoryLimit() int64 {
@@ -30,7 +31,10 @@ func setMemoryLimit() int64 {
 			continue
 		}
 		if limit, ok := cgroupLimit(string(b)); ok {
-			soft := limit / 10 * 9
+			soft := limit / 10 * 8
+			if soft <= 0 {
+				return 0
+			}
 			debug.SetMemoryLimit(soft)
 			return soft
 		}
@@ -53,10 +57,10 @@ func cgroupLimit(s string) (int64, bool) {
 	return n, true
 }
 
-// returnMemory hands what the Go runtime freed back to the system every few
-// minutes (#833). After a burst of page loads the server kept 200-400 MB it no
-// longer used for minutes; on a small NAS that memory is wanted elsewhere. A
-// forced collection every two minutes costs milliseconds.
+// returnMemory hands what the Go runtime freed back to the system (#833).
+// After a burst of page loads the server kept 200-400 MB it no longer used for
+// minutes; on a small NAS that memory is wanted elsewhere. Every two minutes it
+// looks, and forces a collection only when at least 64 MB wait to go back.
 func returnMemory(ctx context.Context) {
 	t := time.NewTicker(2 * time.Minute)
 	defer t.Stop()
@@ -65,7 +69,11 @@ func returnMemory(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			debug.FreeOSMemory()
+			var m runtime.MemStats
+			runtime.ReadMemStats(&m)
+			if m.HeapIdle-m.HeapReleased >= 64<<20 {
+				debug.FreeOSMemory()
+			}
 		}
 	}
 }

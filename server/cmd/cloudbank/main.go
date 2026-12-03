@@ -109,6 +109,8 @@ func run() error {
 	logger.Info("starting cloudbank", "version", version, "addr", cfg.Addr, "data_dir", cfg.DataDir, "demo", demoBuild)
 	if limit := setMemoryLimit(); limit > 0 {
 		logger.Info("memory limit from the container", "go_limit_mb", limit>>20)
+	} else {
+		logger.Info("no container memory limit read; Go uses its defaults or GOMEMLIMIT")
 	}
 
 	// Configure at-rest encryption for reversible secrets. Empty CB_SECRET_KEY
