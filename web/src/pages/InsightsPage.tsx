@@ -221,7 +221,9 @@ export function InsightsPage() {
     </Stack>
   );
 
-  if (settings.isPending) return header;
+  // Loading, not pending: on the demo the settings are never asked for (#837),
+  // and a query that never runs stays pending for ever.
+  if (settings.isLoading) return header;
   if (!on) {
     const walletOff = aiReportsOn(settings.data);
     return (
