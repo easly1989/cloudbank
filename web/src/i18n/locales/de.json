@@ -3812,7 +3812,6 @@
   },
   "merge": {
     "action": "Zusammenführen",
-    "with": "Zusammenführen mit…",
     "title": "2 Zeilen zusammenführen",
     "lead": "Eine Zeile bleibt, auf {{account}}",
     "origin": {
@@ -3832,16 +3831,11 @@
       "accounts": "Zeilen verschiedener Konten lassen sich nicht zusammenführen",
       "kind": "Umbuchungen und Splitbuchungen lassen sich nicht zusammenführen"
     },
-    "pickLikely": "Gleicher Betrag, innerhalb von 3 Tagen",
-    "pickNone": "Keine andere Zeile dieses Kontos hat innerhalb von 3 Tagen den gleichen Betrag",
-    "pickOther": "Eine andere Zeile dieses Kontos",
-    "next": "Vergleichen",
     "undoMerge": "Zusammenführen rückgängig",
     "undoStale": "Ein späteres Zusammenführen hat dieses ersetzt, und nur das letzte lässt sich rückgängig machen.",
     "gone": "Eine der Zeilen gibt es nicht mehr. Das Konto zeigt sie jetzt, wie sie ist.",
     "loadFailed": "Die beiden Zeilen konnten nicht geladen werden.",
-    "retry": "Erneut versuchen",
-    "pickOtherPlaceholder": "Nach Datum, Empfänger oder Betrag suchen"
+    "retry": "Erneut versuchen"
   },
   "passkeys": {
     "title": "Passkeys",

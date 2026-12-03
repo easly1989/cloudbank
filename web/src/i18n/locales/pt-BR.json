@@ -3812,7 +3812,6 @@
   },
   "merge": {
     "action": "Mesclar",
-    "with": "Mesclar com…",
     "title": "Mesclar 2 linhas",
     "lead": "Fica uma linha, em {{account}}",
     "origin": {
@@ -3832,16 +3831,11 @@
       "accounts": "Linhas de contas diferentes não podem ser mescladas",
       "kind": "Transferências e linhas divididas não podem ser mescladas"
     },
-    "pickLikely": "Mesmo valor, em até 3 dias",
-    "pickNone": "Nenhuma outra linha desta conta tem o mesmo valor em até 3 dias",
-    "pickOther": "Outra linha desta conta",
-    "next": "Comparar",
     "undoMerge": "Desfazer mesclagem",
     "undoStale": "Uma mesclagem posterior tomou o lugar desta, e só a última pode ser desfeita.",
     "gone": "Uma das linhas não existe mais. O registro agora a mostra como está.",
     "loadFailed": "Não foi possível carregar as duas linhas.",
-    "retry": "Tentar de novo",
-    "pickOtherPlaceholder": "Buscar por data, favorecido ou valor"
+    "retry": "Tentar de novo"
   },
   "passkeys": {
     "title": "Chaves de acesso",

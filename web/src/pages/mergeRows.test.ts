@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../api/client";
-import {
-  bankFirst,
-  defaultPicks,
-  likelyWindow,
-  mergeBlock,
-  mergedRow,
-  takeFromOther,
-} from "./mergeRows";
+import { bankFirst, defaultPicks, mergeBlock, mergedRow, takeFromOther } from "./mergeRows";
 
 const row = (over: Partial<Transaction>): Transaction => ({
   id: 1,
@@ -90,19 +83,5 @@ describe("merging two rows", () => {
     expect(mergeBlock([bank, { ...hand, transferId: 1 }])).toBe("transfer");
     expect(mergeBlock([bank, { ...hand, isSplit: true }])).toBe("split");
     expect(mergeBlock([bank, { ...hand, accountId: 2 }])).toBe("accounts");
-  });
-});
-
-describe("likelyWindow", () => {
-  it("spans the duplicate finder's dates, oldest to newest, at the amount", () => {
-    const p = new URLSearchParams(
-      likelyWindow([{ date: "2026-11-28" }, { date: "2026-11-24" }, { date: "2026-11-26" }], -1299),
-    );
-    expect(Object.fromEntries(p)).toEqual({
-      from: "2026-11-24",
-      to: "2026-11-28",
-      amountMin: "-1299",
-      amountMax: "-1299",
-    });
   });
 });

@@ -3812,7 +3812,6 @@
   },
   "merge": {
     "action": "Unisci",
-    "with": "Unisci con…",
     "title": "Unisci 2 righe",
     "lead": "Resta una riga sul conto {{account}}",
     "origin": {
@@ -3832,16 +3831,11 @@
       "accounts": "Righe di conti diversi non si possono unire",
       "kind": "Non si uniscono giroconti e righe divise"
     },
-    "pickLikely": "Stesso importo, entro 3 giorni",
-    "pickNone": "Nessun'altra riga di questo conto ha lo stesso importo entro 3 giorni",
-    "pickOther": "Un'altra riga di questo conto",
-    "next": "Confronta",
     "undoMerge": "Annulla unione",
     "undoStale": "Un'unione successiva ha preso il posto di questa, e si può annullare solo l'ultima.",
     "gone": "Una delle righe non c'è più. Il registro ora la mostra com'è.",
     "loadFailed": "Non è stato possibile caricare le due righe.",
-    "retry": "Riprova",
-    "pickOtherPlaceholder": "Cerca per data, beneficiario o importo"
+    "retry": "Riprova"
   },
   "passkeys": {
     "title": "Passkey",

@@ -106,20 +106,3 @@ export function mergeBlock(
   if (new Set(rows.map((r) => r.accountId)).size > 1) return "accounts";
   return null;
 }
-
-/**
- * The register window that holds the duplicate finder's rows (#847), as
- * getRegisterWindow's query: from the oldest of their dates to the newest, at
- * their amount. Every row in it is one of them, as the finder keeps every row
- * of the account at that amount within its days, so the paged register reads
- * them whole without the rule being written twice.
- */
-export function likelyWindow(found: Pick<Transaction, "date">[], amount: number): string {
-  const dates = found.map((d) => d.date).sort();
-  return new URLSearchParams({
-    from: dates[0],
-    to: dates[dates.length - 1],
-    amountMin: String(amount),
-    amountMax: String(amount),
-  }).toString();
-}
