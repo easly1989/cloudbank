@@ -113,6 +113,7 @@ export function TransactionForm({
   onTemplateSaved,
   startDirection,
   shared,
+  listsOnOpen = false,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -129,6 +130,8 @@ export function TransactionForm({
   startDirection?: "expense" | "income";
   /** Text shared from another app, such as a bank's notification (#702). */
   shared?: string;
+  /** Load the lists when the sheet first opens, not with the page (#876). */
+  listsOnOpen?: boolean;
 }) {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -141,18 +144,32 @@ export function TransactionForm({
   const entryDefaults = user?.preferences?.entryDefaults;
   const startDate = () => (entryDefaults?.date === "last" ? lastEntryDate() : null) ?? todayCivil();
   const startStatus = entryDefaults?.status ?? 0;
+  // The sheet stays mounted while closed. On the overview, which only opens it
+  // for a new entry, its lists load when it first opens, not with the page
+  // (#876); the register and Review load them with the page as before, so an
+  // edit opened there shows its payee, category, tags and vehicle at once.
+  const [wasOpened, setWasOpened] = useState(opened);
+  if (opened && !wasOpened) setWasOpened(true);
+  const listsWanted = !listsOnOpen || wasOpened;
   const payeesQuery = useQuery({
     queryKey: ["payees", walletId],
     queryFn: () => listPayees(walletId),
+    enabled: listsWanted,
   });
   const categoriesQuery = useQuery({
     queryKey: ["categories", walletId],
     queryFn: () => listCategories(walletId),
+    enabled: listsWanted,
   });
-  const tagsQuery = useQuery({ queryKey: ["tags", walletId], queryFn: () => listTags(walletId) });
+  const tagsQuery = useQuery({
+    queryKey: ["tags", walletId],
+    queryFn: () => listTags(walletId),
+    enabled: listsWanted,
+  });
   const vehiclesQuery = useQuery({
     queryKey: ["vehicles", walletId],
     queryFn: () => listVehicles(walletId),
+    enabled: listsWanted,
   });
 
   const accountsQuery = useQuery({
@@ -740,6 +757,7 @@ export function TransactionForm({
           names={categoryNames}
           createLabel={(name) => t("transactions.createCategory", { name })}
           onCreate={addCategory}
+          loading={categoriesQuery.isPending}
           value={isSplit ? null : categoryId}
           onChange={setCategoryId}
           placeholder={isSplit ? t("transactions.split") : undefined}
@@ -773,6 +791,7 @@ export function TransactionForm({
         names={payeeNames}
         createLabel={(name) => t("transactions.addPayee", { name })}
         onCreate={addPayee}
+        loading={payeesQuery.isPending}
         value={payeeId}
         onChange={setPayeeId}
         clearable
@@ -1017,6 +1036,7 @@ export function TransactionForm({
                           names={categoryNames}
                           createLabel={(name) => t("transactions.createCategory", { name })}
                           onCreate={addCategory}
+                          loading={categoriesQuery.isPending}
                           value={s.categoryId}
                           onChange={(v) =>
                             setSplits((arr) =>

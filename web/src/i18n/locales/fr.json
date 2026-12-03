@@ -53,6 +53,7 @@
   "transactions": {
     "createCategory": "Créer « {{name}} »",
     "addPayee": "Ajouter « {{name}} »",
+    "listLoading": "Chargement de la liste…",
     "alreadyExists": "« {{name}} » existe déjà : c’est celui-ci qui est sélectionné.",
     "title": "Opérations",
     "add": "Ajouter une opération",

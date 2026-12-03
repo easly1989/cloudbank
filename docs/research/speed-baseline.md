@@ -874,6 +874,32 @@ second.
 | selection, sorted by payee | 2,626 ms | **163 / 171 ms** | ≤ 500 ms: **met** |
 | selection, default order | 158 ms | 156 / 162 ms | |
 
+## 2026-12-03: the entry sheet's lists when it opens (#876)
+
+The overview keeps the entry sheet mounted, closed, for its Add transaction,
+and the sheet loaded payees, categories, tags and vehicles, and the quick entry
+the templates, on every load. They now load when the sheet first opens. The
+register and Review read the same lists for their own filters, so an edit
+opened there finds them loaded and shows its payee, category, tags and splits
+at once. A payee or category field opened before its list arrives says the
+list is loading, and offers to create nothing until it can tell whether the
+name exists.
+
+#832 tried the same and four entry-sheet specs failed; on today's code they
+pass. The one spec that failed was a race of its own: the quicker overview
+reached Ctrl+K before the search dialog had focused its box, and the typing
+went nowhere.
+
+**Measured:** 2026-12-03, `calls.mjs` on the 100k wallet's overview, cold.
+
+| | Before (`main`, `626823b`) | After |
+|---|---:|---:|
+| API calls per overview load | 18 | **12** |
+
+**12 calls: the target of 12 is met.** The calls left are the overview's own
+parts, the review counts, the bills, the budget, the goals, the schedules, the
+notifications and the update check.
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own

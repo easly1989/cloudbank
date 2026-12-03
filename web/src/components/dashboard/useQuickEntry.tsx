@@ -21,10 +21,13 @@ export function useQuickEntry(walletId: number) {
     queryFn: () => listAccounts(walletId),
     enabled: walletId > 0,
   });
+  // The templates only fill the sheet: asked for when it first opens (#876).
+  const [wasOpened, setWasOpened] = useState(opened);
+  if (opened && !wasOpened) setWasOpened(true);
   const templatesQuery = useQuery({
     queryKey: ["templates", walletId],
     queryFn: () => listTemplates(walletId),
-    enabled: walletId > 0,
+    enabled: walletId > 0 && wasOpened,
   });
   const accounts = useMemo(
     () => (accountsQuery.data ?? []).filter((a) => !a.closed),
@@ -61,6 +64,7 @@ export function useQuickEntry(walletId: number) {
       onSaved={onSaved}
       templates={templatesQuery.data ?? []}
       onTemplateSaved={() => void qc.invalidateQueries({ queryKey: ["templates", walletId] })}
+      listsOnOpen
     />
   );
 
