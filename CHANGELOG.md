@@ -6,6 +6,47 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.17.0] — 2026-12-03
+
+The dashboard's work on the server drops to a third, the app starts from one
+call, and the register shows what it cuts off when you rest the pointer on it.
+
+### Upgrading
+
+- No migration and no configuration change.
+
+### Added
+
+- **Hover tips in the register.** Resting the pointer on a payee, memo or
+  category the register cuts off shows it whole, under the row. Settings ›
+  Personalization › Register can show the whole transaction instead (memo,
+  category or a split's lines, payment, tags, info, attachments), turn the tips
+  off, set how long to wait before they show, and show them on the row the
+  keyboard cursor stops on. Nothing changes on a touch screen or in privacy
+  mode (#878, #880).
+
+### Changed
+
+- **The dashboard asks for each of its parts once.** `GET dashboard` takes
+  `include=balances,spending,flow`; without it the answer is whole, as before.
+  The sidebar, the dashboard and goals share the balances, the review counts
+  come from `transactions/review/counts`, and the sums are done in SQL. On a
+  100,000-row wallet one dashboard load takes 224 ms on the server, down from
+  543–738 ms, and ten people loading it at once 0.97 s, down from 4 s; opened
+  cold on a desktop the page is ready in 0.6 s, down from 1 s. A sum in another
+  currency is rounded to the base currency once, not row by row, so a figure
+  can differ by a cent from 3.16. Home Assistant's `summary` asks for the
+  balances alone, and an unknown `include` part answers 400 (#832).
+- **The app starts from one call.** `GET /api/v1/bootstrap` answers setup
+  status, version, the signed-in user, their wallets, AI and notification
+  settings together, so a page load makes 17 calls instead of 22. On a slow
+  phone a page opened again is 100–300 ms faster (#836). The API's answers
+  say `Cache-Control: no-store`, so the browser's Back button never brings a
+  page back with settings from before a change, and a shared computer's cache
+  keeps no one's finances (#882).
+- Moving the cursor in the register no longer rebuilds every visible cell
+  (#878).
+
 ## [3.16.0] — 2026-12-01
 
 The register loads in pages, so a long account opens in seconds.
@@ -1422,7 +1463,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.16.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.17.0...HEAD
+[3.17.0]: https://github.com/easly1989/cloudbank/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/easly1989/cloudbank/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/easly1989/cloudbank/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/easly1989/cloudbank/compare/v3.14.1...v3.15.0
