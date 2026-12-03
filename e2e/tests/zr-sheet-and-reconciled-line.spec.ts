@@ -160,15 +160,22 @@ test("reconciled lines show only when the status filter hides them", async ({
   await expect(run).toBeVisible();
   await expect(all).toBeVisible();
   await expect(page.getByText("2026-02-20 – 2026-02-25")).toBeVisible();
-  const [newer, older, mid, end] = await Promise.all([
-    page.getByText("2026-03-01").first().boundingBox(),
-    page.getByText("2026-02-10").first().boundingBox(),
-    run.boundingBox(),
-    all.boundingBox(),
-  ]);
-  expect(mid!.y).toBeGreaterThan(newer!.y);
-  expect(mid!.y).toBeLessThan(older!.y);
-  expect(end!.y).toBeGreaterThan(older!.y);
+  // Read again until every one is on screen: a row the register renders anew
+  // has no box for a moment.
+  await expect
+    .poll(async () => {
+      const [newer, older, mid, end] = await Promise.all([
+        page.getByText("2026-03-01").first().boundingBox(),
+        page.getByText("2026-02-10").first().boundingBox(),
+        run.boundingBox(),
+        all.boundingBox(),
+      ]);
+      if (!newer || !older || !mid || !end) return "not on screen yet";
+      return mid.y > newer.y && mid.y < older.y && end.y > older.y
+        ? "in order"
+        : "out of order";
+    })
+    .toBe("in order");
 });
 
 test("the last line only says 'everything' when it is true", async ({
@@ -189,9 +196,14 @@ test("the last line only says 'everything' when it is true", async ({
   await expect(page.getByText("everything reconciled up to here")).toHaveCount(
     0,
   );
-  const [last, marker] = await Promise.all([
-    page.getByText("2026-03-01").first().boundingBox(),
-    line.boundingBox(),
-  ]);
-  expect(marker!.y).toBeGreaterThan(last!.y);
+  await expect
+    .poll(async () => {
+      const [last, marker] = await Promise.all([
+        page.getByText("2026-03-01").first().boundingBox(),
+        line.boundingBox(),
+      ]);
+      if (!last || !marker) return "not on screen yet";
+      return marker.y > last.y ? "below" : "above";
+    })
+    .toBe("below");
 });
