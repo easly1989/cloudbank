@@ -373,6 +373,11 @@ func (s *Service) buildStatsQuery(ctx context.Context, walletID int64, f Filter,
 				spArgs = append(spArgs, id)
 			}
 		}
+		// Plain rows: "t.is_split = 0 AND t.category_id IS NOT NULL" lets them
+		// come from idx_transactions_wallet_categorised, only the period's rows
+		// and from the index alone (#834). Split lines are read from the splits
+		// first (CROSS JOIN keeps that order): a wallet has few, and finding
+		// them from its transactions reads all of those.
 		q := fmt.Sprintf(`
 SELECT CAST(grp AS TEXT) AS key, label, currency_id, CAST(SUM(amount) AS INTEGER) AS total FROM (
   SELECT %[1]s AS grp, %[2]s AS label, a.currency_id AS currency_id, t.amount AS amount
@@ -385,7 +390,7 @@ SELECT CAST(grp AS TEXT) AS key, label, currency_id, CAST(SUM(amount) AS INTEGER
   UNION ALL
   SELECT %[1]s AS grp, %[2]s AS label, a.currency_id AS currency_id, s.amount AS amount
   FROM splits s
-  JOIN transactions t ON t.id = s.transaction_id
+  CROSS JOIN transactions t ON t.id = s.transaction_id
   JOIN accounts a ON a.id = t.account_id
   LEFT JOIN payees p ON p.id = t.payee_id
   JOIN categories c ON c.id = s.category_id
@@ -411,7 +416,8 @@ GROUP BY grp, currency_id`, keyExpr, labelExpr, where, nonSplitCat, splitCat,
 		}
 		// Plain transactions, then split lines one by one under their parent's
 		// payee, tags and date, so a split's lines are judged by their own
-		// categories as in the category groupings.
+		// categories as in the category groupings; the splits are read first,
+		// as there (#834).
 		plainCat, splitCat := "", ""
 		plainArgs := append([]any{}, args...)
 		splitArgs := append([]any{}, args...)
@@ -434,7 +440,7 @@ SELECT CAST(grp AS TEXT) AS key, label, currency_id, CAST(SUM(amount) AS INTEGER
   UNION ALL
   SELECT %[1]s AS grp, %[2]s AS label, a.currency_id AS currency_id, s.amount AS amount
   FROM splits s
-  JOIN transactions t ON t.id = s.transaction_id
+  CROSS JOIN transactions t ON t.id = s.transaction_id
   JOIN accounts a ON a.id = t.account_id
   LEFT JOIN payees p ON p.id = t.payee_id%[5]s
   WHERE %[3]s%[7]s AND (s.category_id IS NULL OR s.category_id NOT IN (%[9]s))%[8]s

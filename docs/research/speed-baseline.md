@@ -792,6 +792,53 @@ again. Now:
   categories' and tags' totals) that a transaction moves and no save marked:
   a write now marks the whole wallet.
 
+## 2026-12-03: cheaper report statistics (#834)
+
+Fix 6. Reports opens on two statistics calls, this month and the last, by
+category, spending only, transfers left out. Each read every one of the
+wallet's 103k rows through the wallet index and kept the month's: the query
+plan showed `SEARCH t USING INDEX idx_transactions_wallet (wallet_id=?)` in
+both halves of the query, the plain rows and the split lines. Now:
+- a partial index, `idx_transactions_wallet_categorised`, holds a wallet's
+  categorised plain rows by date, with what the report reads of them
+  (category, amount, account, payee). The plain rows of a period come from it
+  alone;
+- the split lines are read from the splits first (a wallet has few) and then
+  their transactions, as the dashboard's flow already does.
+
+The index is partial on purpose: only a query that asks for
+`is_split = 0 AND category_id IS NOT NULL` uses it. A first version, a full
+`(wallet_id, date, ...)` index, made the month 4 ms but was taken by every
+query on a wallet and a date: the dashboard's flow (167 → 470 ms), Review
+(233 → 634 ms), search (188 → 618 ms) and the integrity check (133 →
+792 ms), which read columns it lacks and visited the table in date order.
+
+**Measured:** 2026-12-03, on the 100k wallet, one fresh server per run, the
+same data copied for the after build (the migration changes it).
+- **Before:** `main` at `8f5f024`. **After:** the #834 branch.
+- **Reports' pair:** curl, both months at once as the page asks, 25 times.
+  The 100k data ends in September 2026, so the pair the page asks today
+  (December and November) is empty; September and August are the pair with
+  rows (about 850 each).
+- **The rest:** `bench_api.py` on every call, then the calls in doubt
+  alternated three times, before and after, eight runs each.
+
+| | Before | After |
+|---|---:|---:|
+| Reports' pair (September + August), p95 | 158 / 157 ms | **30 ms** (8 ms with the full index) |
+| Reports' pair today (empty months), p95 | 150 / 237 ms | **18 ms** |
+| Statistics, one year | 139–171 ms | 43 ms |
+| Statistics by category, ten years, median | 213–265 ms | 123–138 ms |
+| Statistics by payee, ten years, median | 201–241 ms | 160–162 ms |
+| Dashboard, median | 171–182 ms | 122–151 ms |
+
+- **Reports' calls on load: p95 158 → 30 ms**, under the 150 ms target:
+  **met**.
+- **No other call moved.** Trend, balance, search, export and Review match the
+  before runs in two of the three alternated rounds; in the third every call
+  of the after server took twice as long, those the index cannot serve
+  included, so the machine was busy then.
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own
