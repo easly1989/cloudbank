@@ -311,7 +311,8 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     const held = new Promise<void>((r) => (release = r));
     let holding!: () => void;
     const reached = new Promise<void>((r) => (holding = r));
-    await page.route(register(0), async (route) => {
+    const first = register(0);
+    await page.route(first, async (route) => {
       holding();
       await held;
       await route.continue();
@@ -330,7 +331,7 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     await merge.getByRole("button", { name: "Merge", exact: true }).click();
     await expect(page.getByText(/^Rows merged: /)).toBeVisible();
     release();
-    await page.unroute(register(0));
+    await page.unroute(first);
 
     const left = await page.evaluate(
       async ([wallet, account]) => {
@@ -359,6 +360,7 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     await row("Paged row 450")
       .getByRole("checkbox", { name: "Select row" })
       .check();
+    await expect(bar(1)).toBeVisible();
     await expect(bar(1).getByRole("button", { name: /Merge/ })).toHaveCount(0);
     await row("Paged row 450").click({ button: "right" });
     await expect(page.getByRole("menuitem", { name: /Merge/ })).toHaveCount(0);

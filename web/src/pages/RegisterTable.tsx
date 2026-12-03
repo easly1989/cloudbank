@@ -1522,7 +1522,9 @@ export function RegisterTable({
                               {t("bulk.edit")}
                             </Menu.Item>
                           )}
-                          {onBulkMerge && selected.size === 2 && (
+                          {/* Only on one of the two: the items under it act on the row
+                            clicked, and Merge would act on others. */}
+                          {onBulkMerge && selected.size === 2 && selected.has(r.id) && (
                             <Menu.Item
                               leftSection={<IconArrowMerge size={15} />}
                               onClick={run(onBulkMerge)}

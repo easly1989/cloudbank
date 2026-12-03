@@ -480,13 +480,15 @@ export function TransactionsPage() {
     },
     onError,
   });
-  // Two rows picked, and only two (#886).
-  const canMerge = picked.length === 2;
+  // Two rows selected, and only two, both known (#886): a third whose row has
+  // not arrived yet must not leave an arbitrary pair to merge.
+  const canMerge = selected.size === 2 && picked.length === 2;
   const mergeWhy = canMerge ? mergeBlock(picked) : null;
   // The rows the merge dialog opens on (#847): a selected row that was never
   // loaded (picked from the server's list of every row) is read whole, with
   // the names the register would give it.
   const openMerge = async () => {
+    if (selected.size !== 2) return;
     const whole = (r: Picked | undefined): r is RegisterRow => r != null && "runningBalance" in r;
     try {
       // The names, waited for when the lists have not arrived yet.
