@@ -141,18 +141,30 @@ export function TransactionForm({
   const entryDefaults = user?.preferences?.entryDefaults;
   const startDate = () => (entryDefaults?.date === "last" ? lastEntryDate() : null) ?? todayCivil();
   const startStatus = entryDefaults?.status ?? 0;
+  // The sheet stays mounted while closed: its lists load when it first opens,
+  // not with the page behind it (#876). The register and Review read them for
+  // their own filters, so an edit opened there finds them already loaded.
+  const [wasOpened, setWasOpened] = useState(opened);
+  if (opened && !wasOpened) setWasOpened(true);
   const payeesQuery = useQuery({
     queryKey: ["payees", walletId],
     queryFn: () => listPayees(walletId),
+    enabled: wasOpened,
   });
   const categoriesQuery = useQuery({
     queryKey: ["categories", walletId],
     queryFn: () => listCategories(walletId),
+    enabled: wasOpened,
   });
-  const tagsQuery = useQuery({ queryKey: ["tags", walletId], queryFn: () => listTags(walletId) });
+  const tagsQuery = useQuery({
+    queryKey: ["tags", walletId],
+    queryFn: () => listTags(walletId),
+    enabled: wasOpened,
+  });
   const vehiclesQuery = useQuery({
     queryKey: ["vehicles", walletId],
     queryFn: () => listVehicles(walletId),
+    enabled: wasOpened,
   });
 
   const accountsQuery = useQuery({
@@ -740,6 +752,7 @@ export function TransactionForm({
           names={categoryNames}
           createLabel={(name) => t("transactions.createCategory", { name })}
           onCreate={addCategory}
+          loading={categoriesQuery.isPending}
           value={isSplit ? null : categoryId}
           onChange={setCategoryId}
           placeholder={isSplit ? t("transactions.split") : undefined}
@@ -773,6 +786,7 @@ export function TransactionForm({
         names={payeeNames}
         createLabel={(name) => t("transactions.addPayee", { name })}
         onCreate={addPayee}
+        loading={payeesQuery.isPending}
         value={payeeId}
         onChange={setPayeeId}
         clearable
@@ -1017,6 +1031,7 @@ export function TransactionForm({
                           names={categoryNames}
                           createLabel={(name) => t("transactions.createCategory", { name })}
                           onCreate={addCategory}
+                          loading={categoriesQuery.isPending}
                           value={s.categoryId}
                           onChange={(v) =>
                             setSplits((arr) =>

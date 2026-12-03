@@ -53,6 +53,7 @@
   "transactions": {
     "createCategory": "Criar “{{name}}”",
     "addPayee": "Adicionar “{{name}}”",
+    "listLoading": "Carregando a lista…",
     "alreadyExists": "“{{name}}” já existe, então foi selecionado.",
     "title": "Lançamentos",
     "add": "Adicionar lançamento",

@@ -53,6 +53,7 @@
   "transactions": {
     "createCategory": "Crear «{{name}}»",
     "addPayee": "Añadir «{{name}}»",
+    "listLoading": "Cargando la lista…",
     "alreadyExists": "«{{name}}» ya existe, así que se ha seleccionado ese.",
     "title": "Movimientos",
     "add": "Añadir movimiento",

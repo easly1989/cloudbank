@@ -5,13 +5,20 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CreatableSelect } from "./CreatableSelect";
 
-function Harness({ onCreate }: { onCreate: (name: string) => Promise<string | null> }) {
-  const [data, setData] = useState([{ value: "1", label: "Bar Centrale" }]);
+function Harness({
+  onCreate,
+  loading = false,
+}: {
+  onCreate: (name: string) => Promise<string | null>;
+  loading?: boolean;
+}) {
+  const [data, setData] = useState(loading ? [] : [{ value: "1", label: "Bar Centrale" }]);
   const [value, setValue] = useState<string | null>(null);
   return (
     <MantineProvider>
       <CreatableSelect
         label="Payee"
+        loading={loading}
         data={data}
         names={data.map((o) => o.label)}
         createLabel={(name) => `Add “${name}”`}
@@ -53,6 +60,13 @@ describe("CreatableSelect", () => {
     render(<Harness onCreate={vi.fn()} />);
     type("bar centrale");
     expect(await screen.findByText("Bar Centrale")).toBeInTheDocument();
+    expect(screen.queryByText(/^Add /)).not.toBeInTheDocument();
+  });
+
+  it("says the list is loading, and offers to create nothing yet (#876)", async () => {
+    render(<Harness onCreate={vi.fn()} loading />);
+    type("Bar Centrale");
+    expect(await screen.findByText("transactions.listLoading")).toBeInTheDocument();
     expect(screen.queryByText(/^Add /)).not.toBeInTheDocument();
   });
 });

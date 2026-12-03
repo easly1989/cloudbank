@@ -203,6 +203,9 @@ test("privacy mode hides every figure, memo and payee, and survives a reload", a
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     await page.keyboard.press("Control+K");
+    // Typed only once the box has the focus: a quicker overview (#876) reached
+    // Ctrl+K before the dialog had put it there, and the keys went nowhere.
+    await expect(page.getByRole("dialog").getByRole("textbox")).toBeFocused();
     await page.keyboard.type("cake");
     await expect(page.locator(".cb-search-hit").first()).toBeVisible();
     await expect.poll(() => legible(page, secrets)).toEqual([]);

@@ -53,6 +53,7 @@
   "transactions": {
     "createCategory": "„{{name}}“ anlegen",
     "addPayee": "„{{name}}“ hinzufügen",
+    "listLoading": "Liste wird geladen…",
     "alreadyExists": "„{{name}}“ gibt es schon, daher ist dieser Eintrag ausgewählt.",
     "title": "Buchungen",
     "add": "Buchung hinzufügen",
