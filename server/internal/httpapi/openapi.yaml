@@ -8,6 +8,18 @@ info:
     the TypeScript client types are both generated from it. Resources are added
     milestone by milestone; this initial version covers the health and ping
     endpoints established by the server skeleton.
+
+
+    Conditional GETs (#830): a GET under `/api/v1/wallets/{walletId}` answers
+    with an `ETag`, and with `304 Not Modified` and no body when its
+    `If-None-Match` names it, until anything in the wallet, or a person or
+    setting its pages show, changes, or the UTC day turns. The wallet's
+    membership is checked first: a non-member gets 404 whatever it sends. The
+    answers that move without a write (`/mail`, a mailbox's `/folders`, a bank
+    connection's `/accounts`, `/bank/enablebanking/aspsps`,
+    `/insights/proposals`, `/insights/unusual`, `/backup`,
+    `/schedules/calendar.ics`) carry no `ETag`. Every `/api/v1` answer says
+    `Cache-Control: no-store`: the client keeps the answers it validates.
   license:
     name: AGPL-3.0-or-later
     url: https://www.gnu.org/licenses/agpl-3.0.html
