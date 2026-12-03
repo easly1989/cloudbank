@@ -58,3 +58,16 @@ func TestSwaggerUICSPOverride(t *testing.T) {
 		t.Fatalf("swagger page not rendered")
 	}
 }
+
+// The API's answers are never kept by the browser (#882); the app's own files
+// may be.
+func TestAPIAnswersAreNotCached(t *testing.T) {
+	h := New(Options{})
+	for path, want := range map[string]string{"/api/v1/ping": "no-store", "/healthz": ""} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if got := rec.Header().Get("Cache-Control"); got != want {
+			t.Errorf("%s: Cache-Control = %q, want %q", path, got, want)
+		}
+	}
+}

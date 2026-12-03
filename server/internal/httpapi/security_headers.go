@@ -38,3 +38,15 @@ func securityHeaders(secure bool) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+// noStore keeps every API answer out of the browser's cache (#882). A Back or
+// Forward navigation is served from that cache, so the app came back with the
+// user and settings it had before a change; and the answers are someone's
+// finances. A handler that wants other caching sets its own header after this.
+// Conditional GETs (#830) would make "no-cache" the better choice.
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
