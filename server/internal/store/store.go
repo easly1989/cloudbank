@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
+	"time"
 
 	_ "modernc.org/sqlite" // pure-Go driver, registered as "sqlite"
 )
@@ -18,9 +20,10 @@ import (
 // serializes them and avoids SQLITE_BUSY), while reads use a separate pool that
 // can open many connections. Both point at the same WAL-mode database file.
 type Store struct {
-	read  *sql.DB
-	write *sql.DB
-	path  string
+	read   *sql.DB
+	write  *sql.DB
+	health *sql.DB
+	path   string
 }
 
 // Open opens (creating if needed) the database under dataDir, applies all
@@ -43,8 +46,26 @@ func Open(dataDir string) (*Store, error) {
 		_ = write.Close()
 		return nil, fmt.Errorf("open read pool: %w", err)
 	}
+	// As many readers as the server can run at once, and at least four (#833):
+	// 25 page loads used to open 25 connections, each with its own SQLite page
+	// cache, and took the server to about 1 GB. Past that number a request
+	// waits for a free connection. No request holds more than one read
+	// connection at a time, so waiting cannot deadlock. Two stay open when
+	// idle, as by default, and the others close after a while.
+	read.SetMaxOpenConns(max(4, runtime.GOMAXPROCS(0)))
+	read.SetConnMaxIdleTime(2 * time.Minute)
 
-	s := &Store{read: read, write: write, path: dbPath}
+	// The health check's own connection: behind a busy read pool it would
+	// wait, and a container probe would call the server unhealthy for it.
+	health, err := openPool(dbPath)
+	if err != nil {
+		_ = write.Close()
+		_ = read.Close()
+		return nil, fmt.Errorf("open health pool: %w", err)
+	}
+	health.SetMaxOpenConns(1)
+
+	s := &Store{read: read, write: write, health: health, path: dbPath}
 	// Migrations run on the single write connection.
 	if err := migrate(s.write); err != nil {
 		_ = s.Close()
@@ -82,7 +103,7 @@ func (s *Store) Read() *sql.DB { return s.read }
 func (s *Store) Write() *sql.DB { return s.write }
 
 // Ping verifies the database is reachable; it satisfies the health check.
-func (s *Store) Ping() error { return s.read.Ping() }
+func (s *Store) Ping() error { return s.health.Ping() }
 
 // Backup writes a consistent, fully-vacuumed copy of the database to destPath
 // using SQLite's `VACUUM INTO`. It runs on the write connection so it is
@@ -105,6 +126,9 @@ func (s *Store) Close() error {
 		firstErr = err
 	}
 	if err := s.write.Close(); err != nil && firstErr == nil {
+		firstErr = err
+	}
+	if err := s.health.Close(); err != nil && firstErr == nil {
 		firstErr = err
 	}
 	return firstErr

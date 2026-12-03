@@ -652,6 +652,57 @@ before.
   are a larger share of the load. Cold loads stay near 5 s: assets decide
   them.
 
+## 2026-12-03: a bounded server (#833)
+
+Fix 5. 25 page loads at once opened 25 read connections, each with its own
+SQLite page cache, and the server grew to 1 GB; minutes later it still held
+200-400 MB it no longer used. Now:
+- the read pool holds as many connections as the server runs threads
+  (`GOMAXPROCS`), and at least four; two stay open when idle, as by default,
+  and the others close after two minutes. No request holds two read
+  connections at once (checked for every read path), so waiting for one
+  cannot deadlock. The health check has a connection of its own, so a busy
+  pool never makes a container probe fail;
+- the server reads the container's memory limit (cgroup v2 or v1) and gives
+  Go 80% of it as its memory limit, unless `GOMEMLIMIT` is set; the rest is
+  for SQLite's page caches, outside the Go heap. With no limit found it says
+  so at start;
+- every two minutes, when at least 64 MB that Go freed wait to go back, it
+  returns them to the system.
+
+**Measured:** 2026-12-03, on the 100k wallet, `bench_api.py`, one fresh server
+per run, as a 4-core NAS with a 512 MB limit would run it: `GOMAXPROCS=4` on
+both builds, and Go's limit at the share each build gives it (`460MiB` before,
+`409MiB` after). There is no Docker on this machine, so the figures are Windows
+working sets of the process, not `docker stats`.
+- **Before:** `main` at `af18059`. **After:** the #833 branch on it.
+- The machine was not idle (other sessions worked on it), so the times move a
+  lot between runs; the memory figures repeat.
+
+| | Before (two runs) | After | Target |
+|---|---:|---:|---:|
+| Dashboard, 25 people at once, peak | 677 / 771 MB | **453 MB** | ≤ 512 MB: **met** |
+| Whole register, 8 readers at once, peak | 578 / 591 MB | 474 MB | |
+| Idle after the load, at once | 439 / 440 MB | 315 MB | |
+| Idle after the load, 1 minute later | 384 MB | **100 MB** | ≤ 150 MB: **met** |
+| Idle after the load, 3 minutes later | 202 MB | 89 MB | |
+| Dashboard, 25 people at once, p95 | 13.7 / 6.3 s | 9.5 s | |
+
+- **25 people and the whole register: under 512 MB.** The whole-register test
+  pulls an account's whole register, which the app has not asked for since
+  the register is paged (#849): it is the September test, kept for
+  comparison.
+- **Idle: met a minute after the load.** Before the review's changes (more
+  idle connections kept, no 64 MB threshold, 90% for Go) the same build held
+  233 MB two minutes after without the memory return, and 148 MB with it.
+- With the host's 24 threads and no limit, the cap barely bites (24
+  connections for 25 people): the dashboard peak went from 934-965 MB to
+  588 MB, and the whole register stayed at about 960 MB.
+
+`docker-compose.yml` suggests `mem_limit: 512m` in a comment rather than
+setting it: the figure comes from these runs, not from Docker, and a larger
+wallet, a big import or a backup needs more.
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own
