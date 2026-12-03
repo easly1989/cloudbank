@@ -3097,7 +3097,7 @@
     "waitNormal": "Normal (0,5 s)",
     "waitLong": "Lang (0,9 s)",
     "registerTipKeys": "Auch mit der Tastatur",
-    "registerTipKeysHint": "Auf der Zeile zeigen, auf der der Cursor stehen bleibt (↑ ↓)"
+    "registerTipKeysHint": "Auf der Zeile zeigen, auf der der Cursor stehen bleibt"
   },
   "tour": {
     "skip": "Überspringen",

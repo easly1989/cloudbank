@@ -3097,7 +3097,7 @@
     "waitNormal": "Normal (0,5 s)",
     "waitLong": "Longa (0,9 s)",
     "registerTipKeys": "Também com o teclado",
-    "registerTipKeysHint": "Mostrar na linha onde o cursor para (↑ ↓)"
+    "registerTipKeysHint": "Mostrar na linha onde o cursor para"
   },
   "tour": {
     "skip": "Pular",

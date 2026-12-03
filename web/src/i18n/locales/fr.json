@@ -3097,7 +3097,7 @@
     "waitNormal": "Normal (0,5 s)",
     "waitLong": "Long (0,9 s)",
     "registerTipKeys": "Aussi au clavier",
-    "registerTipKeysHint": "L’afficher sur la ligne où le curseur s’arrête (↑ ↓)"
+    "registerTipKeysHint": "L’afficher sur la ligne où le curseur s’arrête"
   },
   "tour": {
     "skip": "Passer",

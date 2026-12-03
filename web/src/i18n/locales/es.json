@@ -3097,7 +3097,7 @@
     "waitNormal": "Normal (0,5 s)",
     "waitLong": "Larga (0,9 s)",
     "registerTipKeys": "También con el teclado",
-    "registerTipKeysHint": "Mostrarla en la fila donde se detiene el cursor (↑ ↓)"
+    "registerTipKeysHint": "Mostrarla en la fila donde se detiene el cursor"
   },
   "tour": {
     "skip": "Omitir",
