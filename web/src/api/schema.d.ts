@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The app frame's first calls in one
+         * @description Each part is what its own call answers with this request's credentials: GET /setup/status, /version, /auth/me, /wallets, /ai/settings and /notifications/settings. The user's parts (me and after) are null when nobody is signed in, and a part whose call answers anything but 200 is null (the demo has no AI settings), but a failure of /auth/me other than 401 fails the whole call. A stale session cookie is cleared, as /auth/me clears it.
+         */
+        get: operations["getBootstrap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setup/status": {
         parameters: {
             query?: never;
@@ -7148,6 +7168,46 @@ export interface operations {
                         /** @example pong */
                         message: string;
                     };
+                };
+            };
+        };
+    };
+    getBootstrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frame's data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        setupStatus: {
+                            needsSetup: boolean;
+                        } | null;
+                        version: {
+                            version: string;
+                        } | null;
+                        me: components["schemas"]["User"] | null;
+                        wallets: components["schemas"]["Wallet"][] | null;
+                        aiSettings: components["schemas"]["AISettings"] | null;
+                        notificationSettings: components["schemas"]["NotificationSettings"] | null;
+                    };
+                };
+            };
+            /** @description /auth/me failed with something other than 401; ask each endpoint instead. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

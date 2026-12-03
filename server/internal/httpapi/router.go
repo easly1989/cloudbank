@@ -196,6 +196,8 @@ func New(opts Options) http.Handler {
 	if version == "" {
 		version = "dev"
 	}
+	// The finished router, for /bootstrap to send the frame's calls through.
+	var root http.Handler
 
 	// JSON API. Concrete resources are mounted by later milestones.
 	r.Route("/api/v1", func(r chi.Router) {
@@ -211,6 +213,7 @@ func New(opts Options) http.Handler {
 		r.Get("/version", func(w http.ResponseWriter, _ *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]string{"version": version})
 		})
+		r.Get("/bootstrap", bootstrap(func() http.Handler { return root }))
 		if opts.Auth != nil {
 			ah := &authHandlers{svc: opts.Auth, secure: opts.SecureCookies, demo: dh != nil, ssoOnly: opts.SSOOnly}
 			if dh != nil {
@@ -301,6 +304,7 @@ func New(opts Options) http.Handler {
 	// Everything else is the single-page app.
 	r.Handle("/*", webui.Handler())
 
+	root = r
 	return r
 }
 
