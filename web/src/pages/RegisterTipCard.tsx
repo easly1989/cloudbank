@@ -33,30 +33,25 @@ export function TipCard({
   const id = useId();
 
   // Placed once it has a size, and again when it changes (a split's lines
-  // arriving): a text above its cell, a row card under the row, each turned
-  // over when there is no room, and kept inside the window.
+  // arriving): under the row, so it never covers the row being read (#880),
+  // above it when there is no room, and kept inside the window. A text lines
+  // up with its cell, a row card with the row's first text.
   useLayoutEffect(() => {
     const box = ref.current;
     if (!mounted || !box) return;
     const place = () => {
       // Its cell was replaced: it stays where it is until it is given the new one.
       if (!tip.el.isConnected) return;
-      const a = tip.el.getBoundingClientRect();
+      const row = (tip.el.closest<HTMLElement>("[data-row-id]") ?? tip.el).getBoundingClientRect();
       const { offsetWidth: w, offsetHeight: h } = box;
-      let top: number;
-      let left: number;
-      if (tip.kind === "text") {
-        left = a.left - 12;
-        top = a.top - h - 8;
-        if (top < 8) top = a.bottom + 8;
-        // The arrow points at the cell, from whichever side it went.
-        box.dataset.side = top > a.top ? "below" : "above";
-      } else {
-        const lead = tip.el.querySelector<HTMLElement>("[data-tip]") ?? tip.el;
-        left = lead.getBoundingClientRect().left;
-        top = a.bottom + 4;
-        if (top + h > window.innerHeight - 8) top = Math.max(8, a.top - h - 4);
-      }
+      const gap = tip.kind === "text" ? 8 : 4;
+      let top = row.bottom + gap;
+      if (top + h > window.innerHeight - 8) top = Math.max(8, row.top - h - gap);
+      // The arrow points at the cell, from whichever side it went.
+      box.dataset.side = top > row.top ? "below" : "above";
+      const lead =
+        tip.kind === "text" ? tip.el : (tip.el.querySelector<HTMLElement>("[data-tip]") ?? tip.el);
+      const left = lead.getBoundingClientRect().left - (tip.kind === "text" ? 12 : 0);
       box.style.left = `${Math.max(8, Math.min(left, window.innerWidth - w - 8))}px`;
       box.style.top = `${top}px`;
       box.dataset.placed = "";
@@ -182,8 +177,12 @@ function RowCard({ row, fmt, who }: { row: RegisterRow; fmt: MoneyFormat; who?: 
             <dd>{t("register.tip.files", { count: attachments })}</dd>
           </>
         )}
-        <dt>{t("transactions.status")}</dt>
-        <dd>{t(`status.${row.status}`)}</dd>
+        {row.status > 0 && (
+          <>
+            <dt>{t("transactions.status")}</dt>
+            <dd>{t(`status.${row.status}`)}</dd>
+          </>
+        )}
         {row.fromMail && (
           <>
             <dt>{t("register.tip.source")}</dt>

@@ -4,6 +4,7 @@ import {
   Chip,
   ColorSwatch,
   Group,
+  Kbd,
   SegmentedControl,
   Select,
   Switch,
@@ -265,6 +266,12 @@ export function RegisterTipRows() {
       />
       <SettingRow
         id="register-tip-keys"
+        // The keys as keys, like the register's N (#880).
+        description={
+          <>
+            {t("preferences.registerTipKeysHint")} <Kbd size="xs">↑</Kbd> <Kbd size="xs">↓</Kbd>
+          </>
+        }
         control={
           <Switch
             aria-label={t("preferences.registerTipKeys")}

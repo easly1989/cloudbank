@@ -3097,7 +3097,7 @@
     "waitNormal": "Normal (0.5 s)",
     "waitLong": "Long (0.9 s)",
     "registerTipKeys": "With the keyboard too",
-    "registerTipKeysHint": "Show it on the row the cursor stops on (↑ ↓)"
+    "registerTipKeysHint": "Show it on the row the cursor stops on"
   },
   "tour": {
     "skip": "Skip",

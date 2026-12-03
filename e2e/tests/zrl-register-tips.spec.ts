@@ -100,6 +100,12 @@ test("the full text of a cut memo shows on hover, and only for a cut one", async
     await expect(tooltip(page)).toBeVisible();
     await expect(tooltip(page)).toContainText("Memo");
     await expect(tooltip(page)).toContainText("the cake and the candles");
+    // Under the row it explains, which it does not cover (#880).
+    const row = page.locator("[data-row-id]", { hasText: "Corner Grocery" });
+    const rowBox = (await row.boundingBox())!;
+    expect((await tooltip(page).boundingBox())!.y).toBeGreaterThanOrEqual(
+      rowBox.y + rowBox.height,
+    );
     // And it stays while the pointer does: a render under a still pointer
     // once restarted the wait for ever.
     await page.waitForTimeout(800);
@@ -137,6 +143,8 @@ test("the row card shows the whole transaction", async ({ page }) => {
   await expect(card).toContainText("Credit card");
   await expect(card).toContainText("family");
   await expect(card).toContainText("REF-4421");
+  // No status line for a transaction with none (#880).
+  await expect(card).not.toContainText("Status");
   // Inside the window.
   const box = (await card.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -146,6 +154,7 @@ test("the row card shows the whole transaction", async ({ page }) => {
 
 test("Settings turns it off", async ({ page }) => {
   await openRegister(page, "text");
+  const register = page.url();
   await page.goto("/settings/personalization");
   await page
     .getByRole("combobox", { name: "Hover tips in the register" })
@@ -156,7 +165,7 @@ test("Settings turns it off", async ({ page }) => {
   );
   await page.getByRole("option", { name: "None" }).click();
   expect((await saved).ok()).toBe(true);
-  await page.goBack();
+  await page.goto(register);
   await page.getByText(LONG).first().hover();
   await page.waitForTimeout(600);
   await expect(tooltip(page)).toHaveCount(0);

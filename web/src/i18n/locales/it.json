@@ -3097,7 +3097,7 @@
     "waitNormal": "Normale (0,5 s)",
     "waitLong": "Lunga (0,9 s)",
     "registerTipKeys": "Anche con la tastiera",
-    "registerTipKeysHint": "Mostralo sulla riga dove si ferma il cursore (↑ ↓)"
+    "registerTipKeysHint": "Mostralo sulla riga dove si ferma il cursore"
   },
   "tour": {
     "skip": "Salta",
