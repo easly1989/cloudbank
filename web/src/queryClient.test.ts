@@ -137,13 +137,26 @@ describe("makeQueryClient", () => {
     );
     const qc = makeQueryClient();
     expect(qc.getDefaultOptions().queries?.staleTime).toBe(LIVE_REFETCH_MS);
-    qc.setQueryData(["register", 1], []);
-    qc.setQueryData(["payees", 1], []);
+    const stale = () =>
+      [["register", 1], ["payee-activity", 1, "2026-01"], ["me"]].map(
+        (k) => qc.getQueryState(k)?.isInvalidated,
+      );
+    const fresh = () => {
+      for (const k of [["register", 1], ["payee-activity", 1, "2026-01"], ["me"]])
+        qc.setQueryData(k, []);
+    };
+    fresh();
+    // Not a wallet write: the user's settings, and a wallet POST that only reads.
     await api.patch("/api/v1/auth/me", { preferences: {} });
-    expect(qc.getQueryState(["register", 1])?.isInvalidated).toBe(false);
-    await api.post("/api/v1/wallets/1/payees", { name: "x" });
-    expect(qc.getQueryState(["register", 1])?.isInvalidated).toBe(true);
-    expect(qc.getQueryState(["payees", 1])?.isInvalidated).toBe(false);
+    await api.post("/api/v1/wallets/1/assignments/test", {});
+    await api.post("/api/v1/wallets/1/import/csv/preview", {});
+    expect(stale()).toEqual([false, false, false]);
+    // A wallet write, the wallet's own settings included: its data goes stale.
+    await api.post("/api/v1/wallets/1/transactions", {});
+    expect(stale()).toEqual([true, true, false]);
+    fresh();
+    await api.patch("/api/v1/wallets/1", { schedulePostMonths: 2 });
+    expect(stale()).toEqual([true, true, false]);
     vi.unstubAllGlobals();
   });
 });

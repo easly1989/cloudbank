@@ -757,10 +757,13 @@ again. Now:
 - an answer stays fresh for 30 seconds, the polling interval of the live
   data, so no live answer on screen is older than it was before;
 - every write to a wallet that succeeds (`POST`, `PUT`, `PATCH`, `DELETE`
-  under `/api/v1/wallets/{id}/`) marks the live roots stale, so a page opened
-  after a save never reuses an answer from before it. The ones on screen ask
-  again at once, and an unchanged one answers 304. A user's own settings,
-  saved at every load, are not a wallet write;
+  on `/api/v1/wallets/{id}` and below) marks every query of the wallet stale,
+  so a page opened after a save never reuses an answer from before it: a
+  transaction moves the payees' totals, a category deleted moves the payees'
+  defaults. The ones on screen ask again at once, and an unchanged one
+  answers 304. A user's own settings, saved at every load, are not a wallet
+  write, nor are the POSTs that only compute an answer (a rule test, an
+  import preview, an AI proposal);
 - the separate revision poll the fix first proposed is not built: with #830
   an open tab already stays under the idle target.
 
@@ -785,7 +788,9 @@ again. Now:
   (#830) already make that cheap (4 KB and 1 KB in two minutes).
 - A first version marked the live data stale after any save, and the
   settings save every load makes turned 18 calls into 26. Only wallet writes
-  count now.
+  count now. A review then found pages outside the live data (the payees',
+  categories' and tags' totals) that a transaction moves and no save marked:
+  a write now marks the whole wallet.
 
 ## Running it again
 

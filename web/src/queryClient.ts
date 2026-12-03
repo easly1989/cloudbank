@@ -114,13 +114,14 @@ export const makeQueryClient = () => {
   // The demo build has no AI: its settings answer 404, and every page that
   // reads them asked, and asked again (#837). None asks there.
   qc.setQueryDefaults(AI_SETTINGS_KEY, { enabled: !__DEMO__ });
-  // Any write to a wallet can move what the live roots show (a payee renamed
-  // shows in the register, a category in the reports), and a page opened next
-  // reuses an answer up to 30 s old: mark them all stale. Those on screen ask
-  // again, and an unchanged one answers 304 (#830). A user's own settings
-  // (saved at every load) are not a wallet write and move none of them.
+  // Any write to a wallet can move much of what it shows (a transaction moves
+  // the payees' and categories' totals, a category deleted moves the payees'
+  // defaults), and a page opened next reuses an answer up to 30 s old: mark
+  // every wallet query ([root, walletId, ...]) stale. Those on screen ask again,
+  // and an unchanged one answers 304 (#830); the rest wait until they are
+  // shown. A user's own settings (saved at every load) are not a wallet write.
   onWalletWrite(
-    () => void qc.invalidateQueries({ predicate: (q) => LIVE_ROOTS.has(String(q.queryKey[0])) }),
+    () => void qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[1] === "number" }),
   );
   return qc;
 };
