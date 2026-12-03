@@ -104,3 +104,21 @@ test("the pretend bank syncs", async ({ page }) => {
   await page.getByRole("button", { name: "Sync now" }).first().click();
   await expect(page.getByText(/^Imported [1-9]\d*, reconciled/)).toBeVisible();
 });
+
+// The demo has no AI: no page asks for its settings, which answer 404 there,
+// and none asks again a second later (#837).
+test("no page asks for the AI settings", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname === "/api/v1/ai/settings")
+      asked.push(r.url());
+  });
+  await startDemo(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await noTourOffers(page);
+  for (const path of ["/", "/transactions", "/payees", "/review", "/reports"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(asked).toEqual([]);
+});

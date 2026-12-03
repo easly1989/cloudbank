@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, type Query } from "@tanstack/react-query";
 
 import { AFTER_LOGIN } from "./afterLogin";
+import { AI_SETTINGS_KEY } from "./api/ai";
 import { ApiError } from "./api/core";
 
 // Data the server changes without this tab's help: a transaction posted from
@@ -107,5 +108,8 @@ export const makeQueryClient = () => {
       },
     },
   });
+  // The demo build has no AI: its settings answer 404, and every page that
+  // reads them asked, and asked again (#837). None asks there.
+  qc.setQueryDefaults(AI_SETTINGS_KEY, { enabled: !__DEMO__ });
   return qc;
 };
