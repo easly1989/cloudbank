@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -17,15 +19,20 @@ var started = time.Now().UnixNano()
 // the user, since some answers are theirs; the UTC day, which the handlers
 // take as today; the app version, since an upgrade can change an answer's
 // shape; and this run of the server.
+// It is hashed: the shared revision moves when other users act, and a
+// member must not be able to read that off the tag.
 func walletETag(walletRev, sharedRev, userID int64, version string, now time.Time) string {
-	return fmt.Sprintf(`"w%d.s%d.u%d.%s.%s.%x"`, walletRev, sharedRev, userID,
-		now.UTC().Format("2006-01-02"), strings.ReplaceAll(version, `"`, ""), started)
+	sum := sha256.Sum256(fmt.Appendf(nil, "w%d.s%d.u%d.%s.%s.%x", walletRev, sharedRev, userID,
+		now.UTC().Format("2006-01-02"), version, started))
+	return `"` + hex.EncodeToString(sum[:16]) + `"`
 }
 
-// etagMatches reports whether an If-None-Match header names the tag.
+// etagMatches reports whether an If-None-Match header names the tag. The
+// comparison is weak, as RFC 9110 asks for If-None-Match: a proxy may have
+// marked the tag W/.
 func etagMatches(header, tag string) bool {
 	for _, t := range strings.Split(header, ",") {
-		if t = strings.TrimSpace(t); t == tag || t == "*" {
+		if t = strings.TrimPrefix(strings.TrimSpace(t), "W/"); t == tag || t == "*" {
 			return true
 		}
 	}

@@ -44,4 +44,14 @@ describe("conditional GETs", () => {
     await api.get("/api/v1/wallets/7/tags");
     expect(sent).toEqual([null, null, null, null]);
   });
+
+  it("keeps nothing that was asked for before a sign-out", async () => {
+    const sent = stubServer('"y"', { ok: true });
+    const path = "/api/v1/wallets/7/tags";
+    const pending = api.get(path);
+    forgetAnswers();
+    await pending;
+    await api.get(path);
+    expect(sent).toEqual([null, null]);
+  });
 });

@@ -713,9 +713,9 @@ with no body:
   holds wallet data (36 tables, and 14 child tables through their parent),
   and a shared revision on the 8 tables every wallet reads. A test fails when
   a new table is in neither list nor marked as never shown;
-- the ETag joins the two revisions, the user, the UTC day, the app version
-  and the server's start time, so a new day, an upgrade or a restart answers
-  in full;
+- the ETag is a hash of the two revisions, the user, the UTC day, the app
+  version and the server's start time, so a new day, an upgrade or a restart
+  answers in full, and the tag shows nobody how often others write;
 - the check runs after the membership check: a non-member still gets 404,
   and never an ETag;
 - the answers that move without a write (mail state, a bank's or mail

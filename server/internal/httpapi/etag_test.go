@@ -3,8 +3,10 @@ package httpapi
 import (
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"testing"
+	"time"
 )
 
 // getWith sends a GET with an If-None-Match, as the web client does (#830).
@@ -87,6 +89,27 @@ func TestWalletConditionalGet(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The tag shows nothing (the shared revision moves when other users act), and
+// a tag a proxy marked weak still matches (#830 review).
+func TestETagIsOpaqueAndComparedWeakly(t *testing.T) {
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	tag := walletETag(4, 9, 2, "3.14.0", now)
+	if !regexp.MustCompile(`^"[0-9a-f]{32}"$`).MatchString(tag) {
+		t.Fatalf("tag %s, want 32 hex digits in quotes", tag)
+	}
+	if walletETag(4, 10, 2, "3.14.0", now) == tag {
+		t.Error("the shared revision moved, the tag did not")
+	}
+	for _, h := range []string{tag, "W/" + tag, `"x", W/` + tag, "*"} {
+		if !etagMatches(h, tag) {
+			t.Errorf("If-None-Match %s does not match", h)
+		}
+	}
+	if etagMatches(`"x"`, tag) {
+		t.Error("another tag matches")
+	}
 }
 
 // Answers that move without a write are never 304 (#830).
