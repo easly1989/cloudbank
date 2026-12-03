@@ -201,6 +201,7 @@ func New(opts Options) http.Handler {
 
 	// JSON API. Concrete resources are mounted by later milestones.
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(noStore)
 		r.Use(csrf)
 		var dh *demoHandlers
 		if opts.Demo != nil {
