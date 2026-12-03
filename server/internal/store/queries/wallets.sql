@@ -31,3 +31,9 @@ VALUES (?, ?, ?);
 
 -- name: GetWalletMembership :one
 SELECT role FROM wallet_members WHERE wallet_id = ? AND user_id = ? LIMIT 1;
+
+-- name: GetRevisions :one
+-- The wallet's revision and the shared one (#830): a wallet GET's ETag.
+SELECT w.revision AS wallet_revision, d.revision AS shared_revision
+FROM wallets w, data_revision d
+WHERE w.id = ? AND d.id = 1;

@@ -161,6 +161,17 @@ func (s *Service) Get(ctx context.Context, walletID int64) (Wallet, error) {
 	return toWallet(w), nil
 }
 
+// Revisions returns the wallet's revision and the shared one (#830). Each
+// moves on every write to what a wallet GET shows, so together they stand for
+// the wallet's data.
+func (s *Service) Revisions(ctx context.Context, walletID int64) (wallet, shared int64, err error) {
+	r, err := s.q.GetRevisions(ctx, walletID)
+	if err != nil {
+		return 0, 0, err
+	}
+	return r.WalletRevision, r.SharedRevision, nil
+}
+
 // Update changes a wallet's title, owner name, scheduling horizon and bills
 // category. Other keys already in the settings JSON are preserved. A nil (or
 // non-positive) billsCategoryID clears the bills-category filter.

@@ -48,8 +48,8 @@ export function dropReauthParam(win: Window = window) {
   win.history.replaceState(win.history.state, "", url.toString());
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+function send(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(path, {
     credentials: "same-origin",
     ...init,
     headers: {
@@ -59,7 +59,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
+}
 
+async function read<T>(res: Response): Promise<T> {
   if (!res.ok) {
     // statusText is empty over HTTP/2, and a proxy/CDN error (e.g. a 502 while a
     // slow upstream request is in flight) has an HTML body, not our JSON — so fall
@@ -82,8 +84,43 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+const request = async <T>(path: string, init?: RequestInit): Promise<T> =>
+  read<T>(await send(path, init));
+
+// A wallet's GETs answer 304 while nothing in it changed (#830). Their last
+// answers and ETags are kept here, in memory only: the browser keeps none
+// (no-store, #882), and signing out empties it. The oldest go past MAX_KEPT.
+const VALIDATED = /^\/api\/v1\/wallets\/\d+\//;
+const MAX_KEPT = 200;
+const kept = new Map<string, { etag: string; body: unknown }>();
+
+/** Forgets every kept answer: at sign-out, for whoever signs in next. */
+export function forgetAnswers() {
+  kept.clear();
+}
+
+async function getValidated<T>(path: string): Promise<T> {
+  if (!VALIDATED.test(path)) return request<T>(path);
+  const known = kept.get(path);
+  const res = await send(path, known ? { headers: { "If-None-Match": known.etag } } : undefined);
+  if (res.status === 304 && known) {
+    // Used last: kept the longest.
+    kept.delete(path);
+    kept.set(path, known);
+    return known.body as T;
+  }
+  const body = await read<T>(res);
+  const etag = res.headers.get("ETag");
+  kept.delete(path);
+  if (etag && res.status === 200) {
+    kept.set(path, { etag, body });
+    if (kept.size > MAX_KEPT) kept.delete(kept.keys().next().value!);
+  }
+  return body;
+}
+
 export const api = {
-  get: <T>(path: string) => request<T>(path),
+  get: <T>(path: string) => getValidated<T>(path),
   post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
     request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, headers }),
   put: <T>(path: string, body?: unknown) =>
