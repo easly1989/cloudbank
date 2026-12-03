@@ -2,7 +2,7 @@ import { MutationCache, QueryCache, QueryClient, type Query } from "@tanstack/re
 
 import { AFTER_LOGIN } from "./afterLogin";
 import { AI_SETTINGS_KEY } from "./api/ai";
-import { ApiError, forgetAnswers } from "./api/core";
+import { ApiError, forgetAnswers, onWalletWrite } from "./api/core";
 
 // Data the server changes without this tab's help: a transaction posted from
 // another device, by a bank sync, a bank mail or a schedule, moves all of these.
@@ -94,11 +94,13 @@ export const makeQueryClient = () => {
         // No session is not a hiccup: asking again only delays the sign-in.
         retry: (failures, err) => failures < 1 && !(err instanceof ApiError && err.status === 401),
         throwOnError: failsThePage,
-        // An answer a few seconds old is not asked for again when the next
-        // component mounts with it: the sidebar and the page share one call, and
-        // what the app fetched at startup is used, not fetched twice (#849).
-        // Polling and invalidation after a save do not look at it.
-        staleTime: 5_000,
+        // An answer under 30 s old is not asked for again when the next
+        // component mounts with it: moving between pages reuses what the last
+        // one fetched, the sidebar and the page share one call, and what the app
+        // fetched at startup is used, not fetched twice (#849, #831). Live data
+        // is polled every 30 s anyway, so it is never older than that; polling
+        // and invalidation after a save do not look at it.
+        staleTime: LIVE_REFETCH_MS,
         // Coming back to the tab still refetches live data at once, however
         // fresh it is: a change made elsewhere shows when the reader looks.
         refetchOnWindowFocus: (query) =>
@@ -112,5 +114,13 @@ export const makeQueryClient = () => {
   // The demo build has no AI: its settings answer 404, and every page that
   // reads them asked, and asked again (#837). None asks there.
   qc.setQueryDefaults(AI_SETTINGS_KEY, { enabled: !__DEMO__ });
+  // Any write to a wallet can move what the live roots show (a payee renamed
+  // shows in the register, a category in the reports), and a page opened next
+  // reuses an answer up to 30 s old: mark them all stale. Those on screen ask
+  // again, and an unchanged one answers 304 (#830). A user's own settings
+  // (saved at every load) are not a wallet write and move none of them.
+  onWalletWrite(
+    () => void qc.invalidateQueries({ predicate: (q) => LIVE_ROOTS.has(String(q.queryKey[0])) }),
+  );
   return qc;
 };

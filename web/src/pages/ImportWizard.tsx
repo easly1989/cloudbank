@@ -264,7 +264,7 @@ export function ImportWizard() {
           decimalChar,
           invertAmount,
         }).catch(notifyError);
-      // What the imported rows change: queries are fresh for a few seconds
+      // What the imported rows change: queries are fresh for 30 s
       // (queryClient.ts), so a page opened right after must not reuse them.
       for (const root of ["register", "accounts", "dashboard", "review"])
         void qc.invalidateQueries({ queryKey: [root, walletId] });

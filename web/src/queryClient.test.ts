@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AFTER_LOGIN } from "./afterLogin";
-import { ApiError } from "./api/core";
+import { api, ApiError } from "./api/core";
 import {
   failsThePage,
   LIVE_REFETCH_MS,
@@ -128,5 +128,22 @@ describe("makeQueryClient", () => {
     for (const root of ["categories", "payees", "me", "version"]) {
       expect(intervalFor(root, 1)).toBe(false);
     }
+  });
+
+  it("reuses an answer for 30 s, and a wallet write makes the live data stale (#831)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 })),
+    );
+    const qc = makeQueryClient();
+    expect(qc.getDefaultOptions().queries?.staleTime).toBe(LIVE_REFETCH_MS);
+    qc.setQueryData(["register", 1], []);
+    qc.setQueryData(["payees", 1], []);
+    await api.patch("/api/v1/auth/me", { preferences: {} });
+    expect(qc.getQueryState(["register", 1])?.isInvalidated).toBe(false);
+    await api.post("/api/v1/wallets/1/payees", { name: "x" });
+    expect(qc.getQueryState(["register", 1])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(["payees", 1])?.isInvalidated).toBe(false);
+    vi.unstubAllGlobals();
   });
 });
