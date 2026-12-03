@@ -113,6 +113,7 @@ export function TransactionForm({
   onTemplateSaved,
   startDirection,
   shared,
+  listsOnOpen = false,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -129,6 +130,8 @@ export function TransactionForm({
   startDirection?: "expense" | "income";
   /** Text shared from another app, such as a bank's notification (#702). */
   shared?: string;
+  /** Load the lists when the sheet first opens, not with the page (#876). */
+  listsOnOpen?: boolean;
 }) {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -141,30 +144,32 @@ export function TransactionForm({
   const entryDefaults = user?.preferences?.entryDefaults;
   const startDate = () => (entryDefaults?.date === "last" ? lastEntryDate() : null) ?? todayCivil();
   const startStatus = entryDefaults?.status ?? 0;
-  // The sheet stays mounted while closed: its lists load when it first opens,
-  // not with the page behind it (#876). The register and Review read them for
-  // their own filters, so an edit opened there finds them already loaded.
+  // The sheet stays mounted while closed. On the overview, which only opens it
+  // for a new entry, its lists load when it first opens, not with the page
+  // (#876); the register and Review load them with the page as before, so an
+  // edit opened there shows its payee, category, tags and vehicle at once.
   const [wasOpened, setWasOpened] = useState(opened);
   if (opened && !wasOpened) setWasOpened(true);
+  const listsWanted = !listsOnOpen || wasOpened;
   const payeesQuery = useQuery({
     queryKey: ["payees", walletId],
     queryFn: () => listPayees(walletId),
-    enabled: wasOpened,
+    enabled: listsWanted,
   });
   const categoriesQuery = useQuery({
     queryKey: ["categories", walletId],
     queryFn: () => listCategories(walletId),
-    enabled: wasOpened,
+    enabled: listsWanted,
   });
   const tagsQuery = useQuery({
     queryKey: ["tags", walletId],
     queryFn: () => listTags(walletId),
-    enabled: wasOpened,
+    enabled: listsWanted,
   });
   const vehiclesQuery = useQuery({
     queryKey: ["vehicles", walletId],
     queryFn: () => listVehicles(walletId),
-    enabled: wasOpened,
+    enabled: listsWanted,
   });
 
   const accountsQuery = useQuery({

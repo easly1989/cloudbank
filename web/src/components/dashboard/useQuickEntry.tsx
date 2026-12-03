@@ -64,6 +64,7 @@ export function useQuickEntry(walletId: number) {
       onSaved={onSaved}
       templates={templatesQuery.data ?? []}
       onTemplateSaved={() => void qc.invalidateQueries({ queryKey: ["templates", walletId] })}
+      listsOnOpen
     />
   );
 
