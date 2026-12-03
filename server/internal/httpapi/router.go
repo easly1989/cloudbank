@@ -278,7 +278,8 @@ func New(opts Options) http.Handler {
 				}
 				if opts.Wallets != nil {
 					(&walletHandlers{
-						svc: opts.Wallets, currencies: opts.Currencies, accounts: opts.Accounts,
+						version: version,
+						svc:     opts.Wallets, currencies: opts.Currencies, accounts: opts.Accounts,
 						assetVals:  opts.AssetValuations,
 						categories: opts.Categories, payees: opts.Payees, transactions: opts.Transactions,
 						tags: opts.Tags, vehicles: opts.Vehicles, goals: opts.Goals, notifications: opts.Notifications,

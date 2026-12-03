@@ -29,7 +29,7 @@ func (q *Queries) AddWalletMember(ctx context.Context, arg AddWalletMemberParams
 const createWallet = `-- name: CreateWallet :one
 INSERT INTO wallets (title, owner_name)
 VALUES (?, ?)
-RETURNING id, title, owner_name, base_currency_id, settings_json, created_at
+RETURNING id, title, owner_name, base_currency_id, settings_json, created_at, revision
 `
 
 type CreateWalletParams struct {
@@ -47,6 +47,7 @@ func (q *Queries) CreateWallet(ctx context.Context, arg CreateWalletParams) (Wal
 		&i.BaseCurrencyID,
 		&i.SettingsJson,
 		&i.CreatedAt,
+		&i.Revision,
 	)
 	return i, err
 }
@@ -60,8 +61,27 @@ func (q *Queries) DeleteWallet(ctx context.Context, id int64) error {
 	return err
 }
 
+const getRevisions = `-- name: GetRevisions :one
+SELECT w.revision AS wallet_revision, d.revision AS shared_revision
+FROM wallets w, data_revision d
+WHERE w.id = ? AND d.id = 1
+`
+
+type GetRevisionsRow struct {
+	WalletRevision int64
+	SharedRevision int64
+}
+
+// The wallet's revision and the shared one (#830): a wallet GET's ETag.
+func (q *Queries) GetRevisions(ctx context.Context, id int64) (GetRevisionsRow, error) {
+	row := q.db.QueryRowContext(ctx, getRevisions, id)
+	var i GetRevisionsRow
+	err := row.Scan(&i.WalletRevision, &i.SharedRevision)
+	return i, err
+}
+
 const getWallet = `-- name: GetWallet :one
-SELECT id, title, owner_name, base_currency_id, settings_json, created_at FROM wallets WHERE id = ? LIMIT 1
+SELECT id, title, owner_name, base_currency_id, settings_json, created_at, revision FROM wallets WHERE id = ? LIMIT 1
 `
 
 func (q *Queries) GetWallet(ctx context.Context, id int64) (Wallet, error) {
@@ -74,6 +94,7 @@ func (q *Queries) GetWallet(ctx context.Context, id int64) (Wallet, error) {
 		&i.BaseCurrencyID,
 		&i.SettingsJson,
 		&i.CreatedAt,
+		&i.Revision,
 	)
 	return i, err
 }
@@ -154,7 +175,7 @@ func (q *Queries) ListWalletSettings(ctx context.Context) ([]ListWalletSettingsR
 }
 
 const listWalletsForUser = `-- name: ListWalletsForUser :many
-SELECT w.id, w.title, w.owner_name, w.base_currency_id, w.settings_json, w.created_at, m.role AS member_role
+SELECT w.id, w.title, w.owner_name, w.base_currency_id, w.settings_json, w.created_at, w.revision, m.role AS member_role
 FROM wallets w
 JOIN wallet_members m ON m.wallet_id = w.id
 WHERE m.user_id = ?
@@ -168,6 +189,7 @@ type ListWalletsForUserRow struct {
 	BaseCurrencyID sql.NullInt64
 	SettingsJson   string
 	CreatedAt      string
+	Revision       int64
 	MemberRole     string
 }
 
@@ -187,6 +209,7 @@ func (q *Queries) ListWalletsForUser(ctx context.Context, userID int64) ([]ListW
 			&i.BaseCurrencyID,
 			&i.SettingsJson,
 			&i.CreatedAt,
+			&i.Revision,
 			&i.MemberRole,
 		); err != nil {
 			return nil, err

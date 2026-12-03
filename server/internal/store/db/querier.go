@@ -209,6 +209,8 @@ type Querier interface {
 	GetPluggyConfig(ctx context.Context, walletID int64) (BankPluggyConfig, error)
 	GetReviewSnoozeUntil(ctx context.Context, transactionID int64) (string, error)
 	GetReviewWaitingSince(ctx context.Context, transactionID int64) (string, error)
+	// The wallet's revision and the shared one (#830): a wallet GET's ETag.
+	GetRevisions(ctx context.Context, id int64) (GetRevisionsRow, error)
 	GetSchedule(ctx context.Context, id int64) (Schedule, error)
 	// One schedule in the list's shape: its template's name, amount and payee,
 	// and how many of the transactions it registered have no payee (#723).

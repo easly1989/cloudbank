@@ -43,6 +43,8 @@ const walletCtxKey ctxKey = iota + 1
 // walletHandlers serves the wallet CRUD endpoints. They are mounted inside the
 // authenticated API group, so the current user is always in context.
 type walletHandlers struct {
+	// The app version, part of a wallet GET's ETag (#830).
+	version       string
 	svc           *wallet.Service
 	currencies    *currency.Service
 	accounts      *account.Service
@@ -334,6 +336,10 @@ func (h *walletHandlers) walletContext(next http.Handler) http.Handler {
 			return
 		}
 		wl.Role = role
+		// Membership first: a non-member gets 404 whatever it sends.
+		if h.conditionalGet(w, r, id, user.ID) {
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), walletCtxKey, wl)))
 	})
 }

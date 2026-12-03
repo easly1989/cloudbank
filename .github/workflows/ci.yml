@@ -59,7 +59,9 @@ jobs:
           "$bin" run ./...
           "$bin" run --build-tags demo ./cmd/...
       - name: Test
-        run: go test ./... -race -count=1
+        # httpapi takes 5-6 minutes under -race on a usual runner; a slow one
+        # took it past Go's default 10 (#889).
+        run: go test ./... -race -count=1 -timeout 20m
       - name: Build
         run: CGO_ENABLED=0 go build ./...
       - name: Build the demo

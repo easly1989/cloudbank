@@ -2,7 +2,7 @@ import { MutationCache, QueryCache, QueryClient, type Query } from "@tanstack/re
 
 import { AFTER_LOGIN } from "./afterLogin";
 import { AI_SETTINGS_KEY } from "./api/ai";
-import { ApiError } from "./api/core";
+import { ApiError, forgetAnswers } from "./api/core";
 
 // Data the server changes without this tab's help: a transaction posted from
 // another device, by a bank sync, a bank mail or a schedule, moves all of these.
@@ -65,6 +65,7 @@ export function sessionLost(qc: QueryClient, err: unknown) {
  * list stays fresh for a few seconds).
  */
 export function signedOut(qc: QueryClient) {
+  forgetAnswers();
   qc.removeQueries({ predicate: (q) => !SIGNED_OUT_ROOTS.has(String(q.queryKey[0])) });
   qc.setQueryData(["me"], null);
 }

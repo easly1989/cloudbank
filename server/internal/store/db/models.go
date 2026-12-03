@@ -322,6 +322,11 @@ type Currency struct {
 	RateUpdatedAt sql.NullString
 }
 
+type DataRevision struct {
+	ID       int64
+	Revision int64
+}
+
 type DuplicateDismissal struct {
 	ID        int64
 	WalletID  int64
@@ -773,6 +778,7 @@ type Wallet struct {
 	BaseCurrencyID sql.NullInt64
 	SettingsJson   string
 	CreatedAt      string
+	Revision       int64
 }
 
 type WalletMember struct {
