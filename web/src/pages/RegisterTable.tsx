@@ -172,8 +172,8 @@ export interface RegisterTableProps {
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
   onSaveTemplate: (row: RegisterRow) => void;
-  /** Merge the row with another one of its account (#786). */
-  onMergeWith?: (row: RegisterRow) => void;
+  /** Merge the two selected rows (#786); only when they can be (#886). */
+  onBulkMerge?: () => void;
   // Bulk actions on the current multi-selection (also on the selection bar);
   // shown in the right-click menu when more than one row is selected.
   onBulkEdit?: () => void;
@@ -225,7 +225,7 @@ export function RegisterTable({
   onDelete,
   onToggleStatus,
   onSaveTemplate,
-  onMergeWith,
+  onBulkMerge,
   onBulkEdit,
   onBulkDelete,
   fillRef,
@@ -1511,7 +1511,7 @@ export function RegisterTable({
                   };
                   return (
                     <>
-                      {selected.size > 1 && (onBulkEdit || onBulkDelete) && (
+                      {selected.size > 1 && (onBulkEdit || onBulkDelete || onBulkMerge) && (
                         <>
                           <Menu.Label>{t("bulk.title", { count: selected.size })}</Menu.Label>
                           {onBulkEdit && (
@@ -1520,6 +1520,16 @@ export function RegisterTable({
                               onClick={run(onBulkEdit)}
                             >
                               {t("bulk.edit")}
+                            </Menu.Item>
+                          )}
+                          {/* Only on one of the two: the items under it act on the row
+                            clicked, and Merge would act on others. */}
+                          {onBulkMerge && selected.size === 2 && selected.has(r.id) && (
+                            <Menu.Item
+                              leftSection={<IconArrowMerge size={15} />}
+                              onClick={run(onBulkMerge)}
+                            >
+                              {t("merge.action")}
                             </Menu.Item>
                           )}
                           {onBulkDelete && (
@@ -1547,14 +1557,6 @@ export function RegisterTable({
                       >
                         {t("transactions.duplicate")}
                       </Menu.Item>
-                      {onMergeWith && r.transferId == null && !r.isSplit && (
-                        <Menu.Item
-                          leftSection={<IconArrowMerge size={15} />}
-                          onClick={run(() => onMergeWith(r))}
-                        >
-                          {t("merge.with")}
-                        </Menu.Item>
-                      )}
                       <Menu.Item
                         leftSection={<IconCircleCheck size={15} />}
                         onClick={run(() => onToggleStatus(r, r.status === 1 ? 0 : 1))}

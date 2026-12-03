@@ -3812,7 +3812,6 @@
   },
   "merge": {
     "action": "Fusionner",
-    "with": "Fusionner avec…",
     "title": "Fusionner 2 lignes",
     "lead": "Une ligne reste, sur {{account}}",
     "origin": {
@@ -3832,16 +3831,11 @@
       "accounts": "Des lignes de comptes différents ne peuvent pas être fusionnées",
       "kind": "Les virements et les opérations ventilées ne se fusionnent pas"
     },
-    "pickLikely": "Même montant, à 3 jours près",
-    "pickNone": "Aucune autre ligne de ce compte n'a le même montant à 3 jours près",
-    "pickOther": "Une autre ligne de ce compte",
-    "next": "Comparer",
     "undoMerge": "Annuler la fusion",
     "undoStale": "Une fusion plus récente a pris la place de celle-ci, et seule la dernière peut être annulée.",
     "gone": "L'une des lignes n'existe plus. Le registre la montre maintenant telle qu'elle est.",
     "loadFailed": "Impossible de charger les deux lignes.",
-    "retry": "Réessayer",
-    "pickOtherPlaceholder": "Rechercher par date, bénéficiaire ou montant"
+    "retry": "Réessayer"
   },
   "passkeys": {
     "title": "Clés d’accès",

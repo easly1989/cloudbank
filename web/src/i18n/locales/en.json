@@ -3812,7 +3812,6 @@
   },
   "merge": {
     "action": "Merge",
-    "with": "Merge with…",
     "title": "Merge 2 rows",
     "lead": "One row stays, on {{account}}",
     "origin": {
@@ -3832,16 +3831,11 @@
       "accounts": "Rows on different accounts cannot be merged",
       "kind": "Transfers and split rows cannot be merged"
     },
-    "pickLikely": "Same amount, within 3 days",
-    "pickNone": "No other row of this account has the same amount within 3 days",
-    "pickOther": "Another row of this account",
-    "next": "Compare",
     "undoMerge": "Undo merge",
     "undoStale": "A later merge replaced this one, and only the last merge can be undone.",
     "gone": "One of the rows is no longer there. The register now shows it as it is.",
     "loadFailed": "The two rows could not be loaded.",
-    "retry": "Try again",
-    "pickOtherPlaceholder": "Search by date, payee or amount"
+    "retry": "Try again"
   },
   "passkeys": {
     "title": "Passkeys",

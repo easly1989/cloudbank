@@ -7,36 +7,26 @@ import {
   Loader,
   Modal,
   Radio,
-  Select,
   Stack,
   Text,
 } from "@mantine/core";
-import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconLock } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Fragment, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ApiError,
-  findDuplicateTransactions,
-  getRegisterWindow,
-  getTransaction,
-  mergeRows,
-} from "../api/client";
+import { ApiError, getTransaction, mergeRows } from "../api/client";
 import { amountColor } from "../amountTone";
 import { useDateFormat } from "../dates";
 import { formatMinor, type MoneyFormat } from "../money";
 import { notifyError } from "../notifyError";
-import { useAmountParser } from "../useAmountParser";
 import { CategoryCell, LeadCell, ROW_HEIGHT, ROW_HEIGHT_WITH_SUB } from "./RegisterTable";
 import { BAND_INSET, ROW_COLUMNS, ROW_GAP, ROW_TYPE, STATUS_COLORS } from "./registerTheme";
 import {
   MERGE_FIELDS,
   bankFirst,
   defaultPicks,
-  likelyWindow,
-  mergeBlock,
   mergedRow,
   sameField,
   takeFromOther,
@@ -45,7 +35,6 @@ import {
   type Picks,
   type Side,
 } from "./mergeRows";
-import { DATE_SAMPLE, mergeWindows, searchQueries } from "./mergeSearch";
 
 // Why the server refused a merge, by its code: the rows changed meanwhile.
 const MERGE_REFUSED: Record<string, string> = {
@@ -82,8 +71,8 @@ const FIELD_LABEL: Record<MergeField, string> = {
 };
 
 /**
- * Merges two register rows into one, field by field (#786). Given two rows it
- * opens on the choices; given one ("Merge with…") it first asks for the other.
+ * Merges two register rows into one, field by field (#786). It opens from two
+ * selected rows only (#886).
  */
 export function MergeRowsModal({
   walletId,
@@ -94,8 +83,7 @@ export function MergeRowsModal({
   onMerged,
 }: {
   walletId: number;
-  /** One or two register rows. */
-  rows: MergeRow[];
+  rows: [MergeRow, MergeRow];
   fmt: MoneyFormat;
   accountName: string;
   onClose: () => void;
@@ -104,36 +92,17 @@ export function MergeRowsModal({
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
-  const [partner, setPartner] = useState<MergeRow | null>(null);
-  const pair = rows.length === 2 ? rows : partner ? [rows[0], partner] : null;
   return (
-    <Modal
-      opened
-      onClose={onClose}
-      size={760}
-      fullScreen={phone}
-      title={pair ? t("merge.title") : t("merge.with")}
-    >
-      {pair ? (
-        <MergeChoices
-          walletId={walletId}
-          rows={pair as [MergeRow, MergeRow]}
-          fmt={fmt}
-          accountName={accountName}
-          phone={phone}
-          onClose={onClose}
-          onMerged={onMerged}
-        />
-      ) : (
-        <PickOther
-          walletId={walletId}
-          row={rows[0]}
-          fmt={fmt}
-          phone={phone}
-          onClose={onClose}
-          onPick={setPartner}
-        />
-      )}
+    <Modal opened onClose={onClose} size={760} fullScreen={phone} title={t("merge.title")}>
+      <MergeChoices
+        walletId={walletId}
+        rows={rows}
+        fmt={fmt}
+        accountName={accountName}
+        phone={phone}
+        onClose={onClose}
+        onMerged={onMerged}
+      />
     </Modal>
   );
 }
@@ -162,174 +131,6 @@ function Foot({ phone, children }: { phone: boolean; children: ReactNode }) {
     >
       {children}
     </Group>
-  );
-}
-
-// Rows the "another row" list shows, newest first, as many as it showed of the
-// whole register.
-const OTHER_ROWS = 100;
-// The server's longest search (#844), in characters.
-const MAX_SEARCH = 200;
-// Every row of a few days at one amount fits one window (MaxRegisterLimit).
-const LIKELY_ROWS = 500;
-
-/** "Merge with…": the rows likely to be the same movement, or any other. */
-function PickOther({
-  walletId,
-  row,
-  fmt,
-  phone,
-  onClose,
-  onPick,
-}: {
-  walletId: number;
-  row: MergeRow;
-  fmt: MoneyFormat;
-  phone: boolean;
-  onClose: () => void;
-  onPick: (r: MergeRow) => void;
-}) {
-  const { t } = useTranslation();
-  const fmtDate = useDateFormat();
-  const parseAmount = useAmountParser();
-  const [picked, setPicked] = useState<MergeRow | null>(null);
-  const chosen = picked ? String(picked.id) : null;
-  // The register is not in memory (#847): the server finds the rows.
-  const canMerge = (r: MergeRow) => r.id !== row.id && mergeBlock([row, r]) === null;
-  // The duplicate finder's: same account and amount, within three days.
-  const likely = useQuery({
-    queryKey: ["duplicates", walletId, row.accountId, row.date, row.amount],
-    queryFn: () => findDuplicateTransactions(walletId, row.accountId, row.date, row.amount),
-  });
-  // The duplicate finder's rows as the register has them.
-  const found = likely.data ?? [];
-  const likelyRows = useQuery({
-    queryKey: ["merge-likely", walletId, row.accountId, row.amount, found.map((d) => d.id).join()],
-    enabled: found.length > 0,
-    throwOnError: false,
-    // Rows merged or deleted a moment ago are not offered from a cache.
-    staleTime: 0,
-    gcTime: 0,
-    queryFn: () =>
-      getRegisterWindow(walletId, row.accountId, 0, LIKELY_ROWS, likelyWindow(found, row.amount)),
-  });
-  const likelyById = useMemo(
-    () => new Map((likelyRows.data?.rows ?? []).filter(canMerge).map((r) => [r.id, r])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [likelyRows.data, row],
-  );
-  const candidates = found.flatMap((d) => likelyById.get(d.id) ?? []);
-  // The other rows are the register's newest, or those its search finds (the
-  // register's own: note, info, payee and category). The search the list
-  // shows after a pick is the picked row's label, not something typed.
-  const [search, setSearch] = useState("");
-  const describe = (r: MergeRow) =>
-    `${fmtDate(r.date)} · ${r.payeeName || r.memo || "—"} · ${formatMinor(r.amount, fmt)}`;
-  const typed = picked && search === describe(picked) ? "" : search.trim();
-  const [asked] = useDebouncedValue([...typed].slice(0, MAX_SEARCH).join(""), 250);
-  const others = useQuery({
-    queryKey: ["merge-others", walletId, row.accountId, asked],
-    throwOnError: false,
-    staleTime: 0,
-    gcTime: 0,
-    placeholderData: keepPreviousData,
-    queryFn: async () => {
-      // The text, plus the amount and day it reads as (#855): the label's.
-      const answers = await Promise.allSettled(
-        searchQueries(
-          asked,
-          (s) => parseAmount(s, fmt.fracDigits, fmt.decimalChar),
-          fmtDate(DATE_SAMPLE),
-        ).map((q) => getRegisterWindow(walletId, row.accountId, 0, OTHER_ROWS, q)),
-      );
-      // The text search's rows stay when an amount or day question fails.
-      if (answers[0].status === "rejected") throw answers[0].reason;
-      return mergeWindows(
-        answers.flatMap((a) => (a.status === "fulfilled" ? [a.value.rows] : [])),
-        OTHER_ROWS,
-      );
-    },
-  });
-  const otherRows = useMemo(
-    () => (others.data ?? []).filter(canMerge),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [others.data, row],
-  );
-  const otherById = useMemo(() => new Map(otherRows.map((r) => [r.id, r])), [otherRows]);
-  const options = useMemo(
-    () =>
-      // The row picked stays an option when a new search leaves it out.
-      (picked && !otherById.has(picked.id) ? [picked, ...otherRows] : otherRows).map((r) => ({
-        value: String(r.id),
-        label: describe(r),
-      })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [picked, otherRows, otherById],
-  );
-
-  return (
-    <Stack gap={12}>
-      <Text fz={14} c="dimmed">
-        {describe(row)}
-      </Text>
-      <Text fz={13} fw={500}>
-        {t("merge.pickLikely")}
-      </Text>
-      {likely.isLoading || likelyRows.isLoading ? (
-        <Loader size="sm" />
-      ) : candidates.length === 0 ? (
-        <Text fz={14} c="dimmed">
-          {t("merge.pickNone")}
-        </Text>
-      ) : (
-        <Stack gap={8} role="radiogroup" aria-label={t("merge.pickLikely")}>
-          {candidates.map((r, i) => {
-            const checked = chosen === String(r.id);
-            const anyChecked = candidates.some((c) => chosen === String(c.id));
-            return (
-              <Radio.Card
-                key={r.id}
-                name="merge-partner"
-                checked={checked}
-                tabIndex={rovingTab(checked, anyChecked, i === 0)}
-                onClick={() => setPicked(r)}
-                p="8px 12px"
-                radius={INNER_RADIUS}
-                bg={checked ? "var(--mantine-primary-color-light)" : undefined}
-              >
-                <Group gap={8} wrap="nowrap" align="center">
-                  <Radio.Indicator size="xs" style={ringStyle(checked)} />
-                  <Text fz={14}>{describe(r)}</Text>
-                </Group>
-              </Radio.Card>
-            );
-          })}
-        </Stack>
-      )}
-      <Select
-        label={t("merge.pickOther")}
-        placeholder={t("merge.pickOtherPlaceholder")}
-        data={options}
-        value={chosen}
-        onChange={(v) => setPicked(v ? (otherById.get(Number(v)) ?? picked) : null)}
-        searchable
-        clearable
-        limit={OTHER_ROWS}
-        comboboxProps={{ withinPortal: true }}
-        // The server has searched already.
-        searchValue={search}
-        onSearchChange={setSearch}
-        filter={({ options: o }) => o}
-      />
-      <Foot phone={phone}>
-        <Button variant="default" onClick={onClose}>
-          {t("common.cancel")}
-        </Button>
-        <Button disabled={!picked} onClick={() => picked && onPick(picked)}>
-          {t("merge.next")}
-        </Button>
-      </Foot>
-    </Stack>
   );
 }
 

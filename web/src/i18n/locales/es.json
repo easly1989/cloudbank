@@ -3812,7 +3812,6 @@
   },
   "merge": {
     "action": "Fusionar",
-    "with": "Fusionar con…",
     "title": "Fusionar 2 filas",
     "lead": "Queda una fila, en {{account}}",
     "origin": {
@@ -3832,16 +3831,11 @@
       "accounts": "No se pueden fusionar filas de cuentas distintas",
       "kind": "No se fusionan transferencias ni filas divididas"
     },
-    "pickLikely": "Mismo importe, en 3 días",
-    "pickNone": "Ninguna otra fila de esta cuenta tiene el mismo importe en 3 días",
-    "pickOther": "Otra fila de esta cuenta",
-    "next": "Comparar",
     "undoMerge": "Deshacer fusión",
     "undoStale": "Una fusión posterior ha ocupado el lugar de esta, y solo se puede deshacer la última.",
     "gone": "Una de las filas ya no está. El registro ahora la muestra tal como es.",
     "loadFailed": "No se pudieron cargar las dos filas.",
-    "retry": "Reintentar",
-    "pickOtherPlaceholder": "Buscar por fecha, beneficiario o importe"
+    "retry": "Reintentar"
   },
   "passkeys": {
     "title": "Llaves de acceso",

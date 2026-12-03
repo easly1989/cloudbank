@@ -399,9 +399,8 @@ export function TransactionsPage() {
     setSelected(new Set());
     setPicks(new Map());
   };
-  // The rows being merged (#786): the two selected, or the one whose menu
-  // said "Merge with…".
-  const [merging, setMerging] = useState<MergeRow[]>([]);
+  // The two rows being merged (#786), from two selected rows only (#886).
+  const [merging, setMerging] = useState<[MergeRow, MergeRow] | null>(null);
 
   // What the current filter is keeping off the top of the ledger, counted by
   // the server over the whole account: a filtered register whose newest line
@@ -481,13 +480,15 @@ export function TransactionsPage() {
     },
     onError,
   });
-  // One row picked: "Merge with…" asks for the other; two: "Merge".
-  const canMerge = picked.length === 1 || picked.length === 2;
+  // Two rows selected, and only two, both known (#886): a third whose row has
+  // not arrived yet must not leave an arbitrary pair to merge.
+  const canMerge = selected.size === 2 && picked.length === 2;
   const mergeWhy = canMerge ? mergeBlock(picked) : null;
   // The rows the merge dialog opens on (#847): a selected row that was never
   // loaded (picked from the server's list of every row) is read whole, with
   // the names the register would give it.
   const openMerge = async () => {
+    if (selected.size !== 2) return;
     const whole = (r: Picked | undefined): r is RegisterRow => r != null && "runningBalance" in r;
     try {
       // The names, waited for when the lists have not arrived yet.
@@ -501,14 +502,13 @@ export function TransactionsPage() {
         payeeName: payees?.find((p) => p.id === t.payeeId)?.name,
         categoryName: categories?.find((c) => c.id === t.categoryId)?.name,
       });
-      setMerging(
-        await Promise.all(
-          [...selected].map(async (id): Promise<MergeRow> => {
-            const r = loadedById.get(id) ?? picks.get(id);
-            return whole(r) ? r : named(await getTransaction(walletId, id));
-          }),
-        ),
+      const [a, b] = await Promise.all(
+        [...selected].map(async (id): Promise<MergeRow> => {
+          const r = loadedById.get(id) ?? picks.get(id);
+          return whole(r) ? r : named(await getTransaction(walletId, id));
+        }),
       );
+      setMerging([a, b]);
     } catch (err) {
       notifyError(err);
     }
@@ -534,7 +534,7 @@ export function TransactionsPage() {
   // Undo puts back the last merge only, so an older toast's Undo goes.
   const mergeToast = useRef("");
   const merged = (token: string, keptId: number, kept: string) => {
-    setMerging([]);
+    setMerging(null);
     clearSelection();
     refreshMerged();
     // The row that stays is marked, and the ledger brings it into view.
@@ -887,7 +887,7 @@ export function TransactionsPage() {
           onDelete={deleteRow}
           onToggleStatus={(row, status) => toggleStatus.mutate({ id: row.id, status })}
           onSaveTemplate={templateFromRow}
-          onMergeWith={(row) => setMerging([row])}
+          onBulkMerge={canMerge && !mergeWhy ? () => void openMerge() : undefined}
           onBulkEdit={() => setBulkEditOpen(true)}
           onBulkDelete={deleteSelected}
           panels={panels}
@@ -910,7 +910,7 @@ export function TransactionsPage() {
                 onDelete={deleteSelected}
                 onClear={clearSelection}
                 onMerge={canMerge ? () => void openMerge() : undefined}
-                mergeLabel={t(picked.length === 1 ? "merge.with" : "merge.action")}
+                mergeLabel={t("merge.action")}
                 mergeWhy={
                   mergeWhy
                     ? t(mergeWhy === "accounts" ? "merge.why.accounts" : "merge.why.kind")
@@ -951,14 +951,14 @@ export function TransactionsPage() {
         />
       )}
 
-      {account && merging.length > 0 && (
+      {account && merging && (
         <MergeRowsModal
           key={merging.map((r) => r.id).join()}
           walletId={walletId}
           rows={merging}
           fmt={fmt}
           accountName={account.name}
-          onClose={() => setMerging([])}
+          onClose={() => setMerging(null)}
           onMerged={merged}
         />
       )}

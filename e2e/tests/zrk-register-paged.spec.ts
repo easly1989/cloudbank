@@ -304,40 +304,34 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  await test.step("a row never loaded is merged", async () => {
-    // Row 004's page is held, so the row is only ever known from the
-    // server's list of every row: picked, it opens the merge dialog all the
-    // same, which finds its likely matches (rows 001 to 007, none loaded).
-    const search = (url: URL) =>
-      register(0)(url) && url.searchParams.get("q") === "Paged row 004";
+  await test.step("two rows never loaded are merged", async () => {
+    // Filtered to rows 004 and 005, whose page is held: the rows are known
+    // only from the server's list of every row, and merge all the same.
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     let holding!: () => void;
     const reached = new Promise<void>((r) => (holding = r));
-    await page.route(search, async (route) => {
+    const first = register(0);
+    await page.route(first, async (route) => {
       holding();
       await held;
       await route.continue();
     });
-    await page
-      .getByRole("textbox", { name: "Search the register" })
-      .fill("Paged row 004");
+    await page.goto(
+      `/transactions?account=${ids.account}&dp=custom&df=2024-01-05&dt=2024-01-06`,
+    );
     await reached;
     const asked = page.waitForRequest((r) => everyRow(new URL(r.url())));
     await page.getByRole("checkbox", { name: "Select all" }).click();
     await asked;
     await expect(ledger).not.toContainText("Paged row 004");
-    await bar(1).getByRole("button", { name: "Merge with…" }).click();
-
-    const pick = page.getByRole("dialog", { name: "Merge with…" });
-    await expect(pick.getByRole("radio")).toHaveCount(6);
-    await pick.getByRole("radio").filter({ hasText: "Paged row 005" }).click();
-    await pick.getByRole("button", { name: "Compare" }).click();
+    // One row selected offers no merge; two do (#886).
+    await bar(2).getByRole("button", { name: "Merge", exact: true }).click();
     const merge = page.getByRole("dialog", { name: "Merge 2 rows" });
     await merge.getByRole("button", { name: "Merge", exact: true }).click();
     await expect(page.getByText(/^Rows merged: /)).toBeVisible();
     release();
-    await page.unroute(search);
+    await page.unroute(first);
 
     const left = await page.evaluate(
       async ([wallet, account]) => {
@@ -354,70 +348,34 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     ).toHaveLength(1);
   });
 
-  await test.step("Merge with… finds an old row by its note, and lands on the row kept", async () => {
-    // Without the search the last step left behind.
+  await test.step("one row offers no merge; two selected merge from the menu", async () => {
+    // Without the dates the last step filtered by.
     await page.evaluate(
       (w) => localStorage.removeItem(`cb.reg.filters.${w}`),
       ids.wallet,
     );
     await page.goto(`/transactions?account=${ids.account}`);
-    await ledger.getByText("Paged row 450").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Merge with…" }).click();
-    const pick = page.getByRole("dialog", { name: "Merge with…" });
-    // Row 020 is far past the newest rows the list starts with.
-    const asked = page.waitForRequest(
-      (r) =>
-        register(0)(new URL(r.url())) &&
-        new URL(r.url()).searchParams.get("q") === "Paged row 020",
-    );
-    await pick.getByLabel("Another row of this account").fill("Paged row 020");
-    await asked;
-    await page.getByRole("option", { name: /Paged row 020/ }).click();
-    await pick.getByRole("button", { name: "Compare" }).click();
+    const row = (memo: string) =>
+      ledger.locator("[data-row-id]", { hasText: memo });
+    await row("Paged row 450")
+      .getByRole("checkbox", { name: "Select row" })
+      .check();
+    await expect(bar(1)).toBeVisible();
+    await expect(bar(1).getByRole("button", { name: /Merge/ })).toHaveCount(0);
+    await row("Paged row 450").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: /Merge/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await row("Paged row 449")
+      .getByRole("checkbox", { name: "Select row" })
+      .check();
+    await row("Paged row 449").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Merge", exact: true }).click();
     const merge = page.getByRole("dialog", { name: "Merge 2 rows" });
-    const landed = page.waitForRequest((r) => position(new URL(r.url())));
     await merge.getByRole("button", { name: "Merge", exact: true }).click();
     await expect(page.getByText(/^Rows merged: /).first()).toBeVisible();
-    // The row kept is row 020's, the older, now with row 450's note; its
-    // page, near the end, was not loaded.
-    await landed;
-    await expect(ledger.locator(".cb-row-landed")).toContainText(
-      "Paged row 450",
-    );
-  });
-
-  await test.step("Merge with… finds a row by its amount or its day", async () => {
-    // Two rows older than the rest, each alone at its amount or its day: the
-    // newest 100 rows do not hold them, and no note says what to type.
-    await page.evaluate(
-      async ([h, wallet, account]) => {
-        const add = (date: string, amount: number, memo: string) =>
-          fetch(`/api/v1/wallets/${wallet}/transactions`, {
-            method: "POST",
-            headers: h,
-            body: JSON.stringify({ accountId: account, date, amount, memo }),
-          });
-        await add("2023-05-17", -12345, "Paged odd amount");
-        await add("2023-06-21", -100, "Paged odd day");
-      },
-      [H, ids.wallet, ids.account] as const,
-    );
-    await page.goto(`/transactions?account=${ids.account}`);
-    await ledger.getByText("Paged row 449").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Merge with…" }).click();
-    const pick = page.getByRole("dialog", { name: "Merge with…" });
-    const other = pick.getByLabel("Another row of this account");
-    // The amount, typed unsigned, finds the row at -123.45.
-    await other.fill("123.45");
     await expect(
-      page.getByRole("option", { name: /Paged odd amount/ }),
-    ).toBeVisible();
-    await expect(page.getByRole("option")).toHaveCount(1);
-    // The day, in the user's date format (ISO by default).
-    await other.fill("2023-06-21");
-    await expect(
-      page.getByRole("option", { name: /Paged odd day/ }),
-    ).toBeVisible();
-    await expect(page.getByRole("option")).toHaveCount(1);
+      ledger.locator("[data-row-id]", { hasText: /Paged row 4(49|50)/ }),
+    ).toHaveCount(1);
   });
 });
