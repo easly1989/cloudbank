@@ -114,11 +114,20 @@ test("no page asks for the AI settings", async ({ page }) => {
       asked.push(r.url());
   });
   await startDemo(page);
-  await page.getByRole("button", { name: "Got it" }).click();
+  await page
+    .getByRole("dialog", { name: "Welcome to the CloudBank demo" })
+    .getByRole("button", { name: "Got it" })
+    .click();
   await noTourOffers(page);
   for (const path of ["/", "/transactions", "/payees", "/review", "/reports"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }
+  // Insights, reached by its address, says the AI is off instead of waiting
+  // for settings it never asks for.
+  await page.goto("/insights");
+  await expect(page.getByText("The AI does not write reports")).toBeVisible();
+  // A retry would come a second after a failed request.
+  await page.waitForTimeout(1500);
   expect(asked).toEqual([]);
 });
