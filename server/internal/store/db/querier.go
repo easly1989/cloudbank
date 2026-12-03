@@ -41,9 +41,9 @@ type Querier interface {
 	// Category amounts in a date range (plain transactions + split lines), excluding
 	// accounts flagged no_budget, with each row's currency so the app can convert
 	// and its date, so the report can tell what is still to come. The report asks
-	// for a month or a year: plain rows are read account by account in that range
-	// (idx_transactions_register), not through all the wallet's rows; split lines
-	// from the splits first (#832).
+	// for a month or a year: plain rows come from the wallet's categorised rows in
+	// that range (idx_transactions_wallet_categorised, #834), each read once, then
+	// their account; split lines from the splits first (#832).
 	CategoryActualsForBudget(ctx context.Context, arg CategoryActualsForBudgetParams) ([]CategoryActualsForBudgetRow, error)
 	// Category amounts in a date range, from both plain transactions and split
 	// lines, summed by category and account currency so the app can convert to

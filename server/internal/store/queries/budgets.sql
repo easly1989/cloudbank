@@ -11,12 +11,12 @@ INSERT INTO budgets (wallet_id, category_id, year, month, amount) VALUES (?, ?, 
 -- Category amounts in a date range (plain transactions + split lines), excluding
 -- accounts flagged no_budget, with each row's currency so the app can convert
 -- and its date, so the report can tell what is still to come. The report asks
--- for a month or a year: plain rows are read account by account in that range
--- (idx_transactions_register), not through all the wallet's rows; split lines
--- from the splits first (#832).
+-- for a month or a year: plain rows come from the wallet's categorised rows in
+-- that range (idx_transactions_wallet_categorised, #834), each read once, then
+-- their account; split lines from the splits first (#832).
 SELECT t.category_id AS category_id, t.amount AS amount, a.currency_id AS currency_id, t.date AS date
-FROM accounts a
-CROSS JOIN transactions t ON t.account_id = a.id
+FROM transactions t
+CROSS JOIN accounts a ON a.id = t.account_id
 WHERE a.wallet_id = sqlc.arg(wallet_id)
   AND t.wallet_id = sqlc.arg(wallet_id)
   AND t.is_split = 0

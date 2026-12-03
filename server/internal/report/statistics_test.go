@@ -94,6 +94,37 @@ func TestStatisticsReconcilesWithRegisterTotal(t *testing.T) {
 	}
 }
 
+// Split lines are read from the splits first, across every wallet (#834): a
+// wallet's statistics must still hold only its own.
+func TestStatisticsSplitsStayInTheirWallet(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	other, _ := f.q.CreateWallet(ctx, db.CreateWalletParams{Title: "Other"})
+	cur, _ := f.q.InsertCurrency(ctx, db.InsertCurrencyParams{
+		WalletID: other.ID, IsoCode: "EUR", Name: "Euro", Symbol: "€",
+		DecimalChar: ",", GroupChar: ".", FracDigits: 2, IsBase: 1, Rate: 1,
+	})
+	acc, _ := f.q.InsertAccount(ctx, db.InsertAccountParams{WalletID: other.ID, Name: "B", Type: "checking", CurrencyID: cur.ID, Position: 1})
+	cat, _ := f.q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: other.ID, Name: "Food"})
+	if _, err := f.ts.Create(ctx, other.ID, transaction.Input{AccountID: acc.ID, Date: "2026-02-05", Amount: -9000, Tags: []string{"trip"},
+		Splits: []transaction.Split{{CategoryID: iptr(cat.ID), Amount: -4000}, {CategoryID: iptr(cat.ID), Amount: -5000}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.ts.Create(ctx, f.wid, transaction.Input{AccountID: f.acc, Date: "2026-02-10", Amount: -5000, Tags: []string{"trip"}, PayeeID: iptr(f.shop),
+		Splits: []transaction.Split{{CategoryID: iptr(f.food), Amount: -2000}, {CategoryID: iptr(f.groc), Amount: -3000}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, by := range []string{GroupCategory, GroupSubcategory, GroupPayee, GroupTag, GroupMonth, GroupYear} {
+		res, err := f.s.Statistics(ctx, f.wid, Filter{}, by)
+		if err != nil {
+			t.Fatalf("%s: %v", by, err)
+		}
+		if res.Total != -5000 || sumOf(res.Groups) != -5000 {
+			t.Errorf("%s: total %d, groups %d; want -5000, this wallet's split only", by, res.Total, sumOf(res.Groups))
+		}
+	}
+}
+
 func TestStatisticsByMonthAndFilter(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
