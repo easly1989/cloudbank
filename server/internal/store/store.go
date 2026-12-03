@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
+	"time"
 
 	_ "modernc.org/sqlite" // pure-Go driver, registered as "sqlite"
 )
@@ -43,6 +45,17 @@ func Open(dataDir string) (*Store, error) {
 		_ = write.Close()
 		return nil, fmt.Errorf("open read pool: %w", err)
 	}
+	// As many readers as the server can run at once (#833): 25 page loads used
+	// to open 25 connections, each with its own SQLite page cache, and took the
+	// server to 1.4-2.6 GB. Past that number a request waits for a free
+	// connection, which costs nothing it would not have spent sharing the CPUs.
+	// No request holds more than one read connection at a time, so waiting
+	// cannot deadlock. An idle connection closes after a while, and its cache
+	// goes with it.
+	readers := max(2, runtime.GOMAXPROCS(0))
+	read.SetMaxOpenConns(readers)
+	read.SetMaxIdleConns(readers)
+	read.SetConnMaxIdleTime(2 * time.Minute)
 
 	s := &Store{read: read, write: write, path: dbPath}
 	// Migrations run on the single write connection.

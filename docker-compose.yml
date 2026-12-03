@@ -31,6 +31,10 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    # 512 MB holds 25 people loading pages at once on a wallet of 100,000
+    # transactions (measured, docs/research/speed-baseline.md). CloudBank reads
+    # the limit and collects garbage before it reaches it.
+    mem_limit: 512m
 
 volumes:
   cloudbank-data:
