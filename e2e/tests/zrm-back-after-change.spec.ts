@@ -12,6 +12,20 @@ const H = {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
+// The admin is shared with the specs that follow: their dates go back to ISO.
+test.afterEach(async ({ page }) => {
+  await page.evaluate(async (h) => {
+    const me = await (await fetch("/api/v1/auth/me", { headers: h })).json();
+    await fetch("/api/v1/auth/me", {
+      method: "PATCH",
+      headers: h,
+      body: JSON.stringify({
+        preferences: { ...me.preferences, dateFormat: "iso" },
+      }),
+    });
+  }, H);
+});
+
 test("a setting changed in Settings holds after going Back", async ({
   page,
 }) => {
