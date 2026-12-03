@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AFTER_LOGIN } from "./afterLogin";
-import { ApiError } from "./api/core";
+import { api, ApiError } from "./api/core";
 import {
   failsThePage,
   LIVE_REFETCH_MS,
@@ -128,5 +128,35 @@ describe("makeQueryClient", () => {
     for (const root of ["categories", "payees", "me", "version"]) {
       expect(intervalFor(root, 1)).toBe(false);
     }
+  });
+
+  it("reuses an answer for 30 s, and a wallet write makes the live data stale (#831)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 })),
+    );
+    const qc = makeQueryClient();
+    expect(qc.getDefaultOptions().queries?.staleTime).toBe(LIVE_REFETCH_MS);
+    const stale = () =>
+      [["register", 1], ["payee-activity", 1, "2026-01"], ["me"]].map(
+        (k) => qc.getQueryState(k)?.isInvalidated,
+      );
+    const fresh = () => {
+      for (const k of [["register", 1], ["payee-activity", 1, "2026-01"], ["me"]])
+        qc.setQueryData(k, []);
+    };
+    fresh();
+    // Not a wallet write: the user's settings, and a wallet POST that only reads.
+    await api.patch("/api/v1/auth/me", { preferences: {} });
+    await api.post("/api/v1/wallets/1/assignments/test", {});
+    await api.post("/api/v1/wallets/1/import/csv/preview", {});
+    expect(stale()).toEqual([false, false, false]);
+    // A wallet write, the wallet's own settings included: its data goes stale.
+    await api.post("/api/v1/wallets/1/transactions", {});
+    expect(stale()).toEqual([true, true, false]);
+    fresh();
+    await api.patch("/api/v1/wallets/1", { schedulePostMonths: 2 });
+    expect(stale()).toEqual([true, true, false]);
+    vi.unstubAllGlobals();
   });
 });

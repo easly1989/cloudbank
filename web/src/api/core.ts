@@ -125,16 +125,39 @@ async function getValidated<T>(path: string): Promise<T> {
   return body;
 }
 
+// Told after every write to a wallet that succeeded (#831): queryClient.ts
+// marks the wallet's data stale. The wallet itself counts (its settings filter
+// bills and schedules); the POSTs that only compute an answer (a rule or
+// pattern test, an import preview, an AI proposal or question) do not.
+const WALLET_WRITE = /^\/api\/v1\/wallets\/\d+(\/|$)/;
+const ONLY_READS =
+  /\/(test|preview|ai\/(suggest-category|parse-entry|propose-categories|payee-cleanup|csv-mapping)|insights\/ask)$/;
+const walletWriteListeners = new Set<() => void>();
+
+/** Calls fn after each successful write to a wallet; returns the unsubscribe. */
+export function onWalletWrite(fn: () => void): () => void {
+  walletWriteListeners.add(fn);
+  return () => walletWriteListeners.delete(fn);
+}
+
+async function write<T>(path: string, init: RequestInit): Promise<T> {
+  const body = await request<T>(path, init);
+  const route = path.split("?")[0];
+  if (WALLET_WRITE.test(route) && !ONLY_READS.test(route))
+    for (const fn of walletWriteListeners) fn();
+  return body;
+}
+
 export const api = {
   get: <T>(path: string) => getValidated<T>(path),
   post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
-    request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, headers }),
+    write<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, headers }),
   put: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
+    write<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }),
-  del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
-  postForm: <T>(path: string, form: FormData) => request<T>(path, { method: "POST", body: form }),
+    write<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }),
+  del: <T>(path: string) => write<T>(path, { method: "DELETE" }),
+  postForm: <T>(path: string, form: FormData) => write<T>(path, { method: "POST", body: form }),
 };
 
 export interface Health {

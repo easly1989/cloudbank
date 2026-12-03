@@ -749,6 +749,49 @@ with no body:
   is the query: the dashboard's 200 ms of aggregation is skipped while
   nothing changes.
 
+## 2026-12-03: pages reuse what the last one fetched (#831)
+
+Fix 3. A query's answer counted as fresh for 5 seconds, so a reader who
+spent longer than that on a page and moved to the next asked for everything
+again. Now:
+- an answer stays fresh for 30 seconds, the polling interval of the live
+  data, so no live answer on screen is older than it was before;
+- every write to a wallet that succeeds (`POST`, `PUT`, `PATCH`, `DELETE`
+  on `/api/v1/wallets/{id}` and below) marks every query of the wallet stale,
+  so a page opened after a save never reuses an answer from before it: a
+  transaction moves the payees' totals, a category deleted moves the payees'
+  defaults. The ones on screen ask again at once, and an unchanged one
+  answers 304. A user's own settings, saved at every load, are not a wallet
+  write, nor are the POSTs that only compute an answer (a rule test, an
+  import preview, an AI proposal);
+- the separate revision poll the fix first proposed is not built: with #830
+  an open tab already stays under the idle target.
+
+**Measured:** 2026-12-03, on the 100k wallet, one fresh server per run.
+- **Before:** `main` at `d6e5a9c` (#830 merged). **After:** the #831 branch.
+- **Navigation:** `pages.mjs` with `ONLY=nav`: dashboard, register,
+  dashboard, register, in one tab, counting the API calls of each step.
+  Once clicking at once, once reading each page for 10 s first
+  (`NAV_GAP=10000`).
+
+| API calls | Before, at once | Before, 10 s each | After, 10 s each |
+|---|---:|---:|---:|
+| Load the dashboard | 18 | 18 | 18 |
+| Click to the register | 5 | 14 | **5** |
+| Click back to the dashboard | 0 | 16 | **0** |
+| Click to the register again | 0 | 14 | **0** |
+| Open tab, 2 min (dashboard / register) | 34 / 22 | | 34 / 22 |
+
+- **A reader moving between pages: 44 → 5 calls** over three clicks. Clicking
+  at once was already cheap; after 10 s it was a full reload each time.
+- **The open tab is unchanged**: it polls every 30 s as before, and 304s
+  (#830) already make that cheap (4 KB and 1 KB in two minutes).
+- A first version marked the live data stale after any save, and the
+  settings save every load makes turned 18 calls into 26. Only wallet writes
+  count now. A review then found pages outside the live data (the payees',
+  categories' and tags' totals) that a transaction moves and no save marked:
+  a write now marks the whole wallet.
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own

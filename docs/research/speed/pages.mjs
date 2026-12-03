@@ -180,7 +180,7 @@ await login.close();
 const results = {};
 const fmt = (n) => String(Math.round(n)).padStart(7);
 console.log(`${"page".padEnd(10)} ${"profile".padEnd(10)} ${"kind".padEnd(5)}   ready   quiet     fcp     lcp longtsk  api  apiKB assetKB heapMB`);
-// ONLY=idle skips the timings and the navigation and runs only the idle tab.
+// ONLY=idle runs only the idle tab, ONLY=nav only the in-app navigation.
 const ONLY = process.env.ONLY;
 for (const [profile, p] of ONLY ? [] : Object.entries(PROFILES)) {
   for (const [name, url] of PAGES) {
@@ -206,12 +206,16 @@ for (const [profile, p] of ONLY ? [] : Object.entries(PROFILES)) {
 
 // In-app navigation: dashboard → register → dashboard, one context, counting
 // the API calls each step makes (what TanStack Query refetches).
-if (!ONLY) {
+if (!ONLY || ONLY === "nav") {
   const ctx = await newContext(browser, walletId, state);
   const page = await ctx.newPage();
   const calls = [];
   page.on("request", (r) => r.url().includes("/api/") && calls.push(r.url()));
+  // NAV_GAP=10000 reads each page for 10 s before the next click, as a person
+  // would: what the client reuses depends on how old its answers are (#831).
+  const gap = Number(process.env.NAV_GAP ?? 0);
   const step = async (name, act) => {
+    if (gap && calls.length) await page.waitForTimeout(gap);
     calls.length = 0;
     const t = Date.now();
     await act();
@@ -223,12 +227,16 @@ if (!ONLY) {
   await step("load dashboard", () => page.goto(BASE + "/"));
   await step("click to register", () => page.locator('a[href="/transactions"]').first().click());
   await step("click back to dashboard", () => page.locator('a[href="/"]').first().click());
+  await step("click to register again", () =>
+    page.locator('a[href="/transactions"]').first().click(),
+  );
   await ctx.close();
 }
 
 // An open tab left alone: what it asks for in 2 minutes after its first load
 // (the 30 s polling of queryClient.ts).
-for (const [name, url] of [["dashboard", "/"], ["register", "/transactions"]].filter(wanted)) {
+const idleTabs = ONLY === "nav" ? [] : [["dashboard", "/"], ["register", "/transactions"]];
+for (const [name, url] of idleTabs.filter(wanted)) {
   const ctx = await newContext(browser, walletId, state);
   const page = await ctx.newPage();
   await measure(page, url);
