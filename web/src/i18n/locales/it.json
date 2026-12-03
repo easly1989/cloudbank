@@ -1622,7 +1622,16 @@
     "setAside": "Messo da parte per obiettivi",
     "setAsideFree": "{{amount}} liberi",
     "setAsideShort": "{{amount}} più di quanto contiene il conto",
-    "fromMail": "Dalla mail: la banca non l'ha ancora confermata"
+    "fromMail": "Dalla mail: la banca non l'ha ancora confermata",
+    "tip": {
+      "split_one": "Divisa in {{count}} riga",
+      "split_other": "Divisa in {{count}} righe",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} file",
+      "source": "Origine",
+      "loading": "Carico le righe…",
+      "edit": "Doppio clic o Invio per modificare"
+    }
   },
   "figureStrip": {
     "show": "Mostra il valore {{n}} di {{count}}"
@@ -3022,7 +3031,8 @@
     "breadcrumb": "Percorso",
     "sectionsMenu": "Sezioni: {{current}}",
     "searchCount_one": "{{count}} impostazione trovata",
-    "searchCount_other": "{{count}} impostazioni trovate"
+    "searchCount_other": "{{count}} impostazioni trovate",
+    "registerGroup": "Registro"
   },
   "apiTokens": {
     "hint": "Accedi all'API da script e integrazioni senza browser, usando l'header Authorization: Bearer <token>. Un token di sola lettura può solo leggere; uno in lettura-scrittura può anche modificare. I token agiscono come te — tienili segreti.",
@@ -3075,7 +3085,19 @@
     "resetTours": "Mostra di nuovo tutti i tour",
     "toursReset": "Ogni pagina proporrà di nuovo il suo tour.",
     "showFooter": "Mostra il piè di pagina",
-    "showFooterHint": "Spento, versione, licenza e link restano in Impostazioni › Home."
+    "showFooterHint": "Spento, versione, licenza e link restano in Impostazioni › Home.",
+    "registerTip": "Suggerimenti al passaggio del mouse",
+    "registerTipHint": "Cosa mostra il registro quando ti fermi su una riga",
+    "tipNone": "Nessuno",
+    "tipText": "Testo intero",
+    "tipRow": "Scheda della riga",
+    "registerTipWait": "Attesa prima di mostrarlo",
+    "registerTipWaitHint": "Più lunga, meno suggerimenti mentre il mouse attraversa le righe",
+    "waitShort": "Breve (0,25 s)",
+    "waitNormal": "Normale (0,5 s)",
+    "waitLong": "Lunga (0,9 s)",
+    "registerTipKeys": "Anche con la tastiera",
+    "registerTipKeysHint": "Mostralo sulla riga dove si ferma il cursore (↑ ↓)"
   },
   "tour": {
     "skip": "Salta",

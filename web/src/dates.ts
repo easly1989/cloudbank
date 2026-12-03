@@ -1,6 +1,7 @@
 // Date display helpers. Transaction dates are stored as ISO `YYYY-MM-DD`; the
 // user's preference controls how they are rendered throughout the app.
 
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "./auth/AuthProvider";
@@ -37,10 +38,16 @@ export function asTitle(s: string, lang?: string): string {
   return s.charAt(0).toLocaleUpperCase(lang) + s.slice(1);
 }
 
-/** useDateFormat returns a formatter bound to the current user's preference. */
+/**
+ * useDateFormat returns a formatter bound to the current user's preference.
+ * The same function until the preference or the language changes: the
+ * register builds its columns from it, and a new one each render remounted
+ * every cell on every render (#878).
+ */
 export function useDateFormat(): (iso: string) => string {
   const { user } = useAuth();
   const { i18n } = useTranslation();
   const fmt = user?.preferences?.dateFormat;
-  return (iso: string) => formatDate(iso, fmt, i18n.language);
+  const lang = i18n.language;
+  return useCallback((iso: string) => formatDate(iso, fmt, lang), [fmt, lang]);
 }

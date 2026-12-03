@@ -303,3 +303,17 @@ Added since:
   setups, the people table) are hosted as they were, under a row or on a page
   of their own. `e2e/design-size-audit.mjs` and `settings.json` still describe
   the old settings board.
+- **Hover tips in the register** (#878), to an approved mockup; the register
+  board draws none. Resting the pointer on a text the register cuts off (payee,
+  the line under it, memo, category) shows it whole in a card above the cell,
+  with the column's name and an arrow, at most 380px wide. Settings ›
+  Personalization gets a Register group that can switch it to a 340px card of
+  the whole row under it (memo, date, category or a split's lines, payment,
+  tags, info, attachments, status, from a mail) or turn it off, set the wait
+  (0.25, 0.5 or 0.9 s) and show it on the row the keyboard cursor stops on. The
+  card is the ledger's surface and border with Mantine's `md` shadow and an 8px
+  radius. Type: the column's name 11px/600 dimmed over the text at 13.5px; on the
+  card the payee 14.5px/600 and the amount 16px mono, the memo 13.5px, the fields
+  12.5px in a 92px label column, tags 11.5px. It fades in over 120ms, or appears at
+  once under reduced motion. Escape closes it from anywhere. No tip on a touch screen or in
+  privacy mode.

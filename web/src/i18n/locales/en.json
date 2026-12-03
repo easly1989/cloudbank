@@ -1622,7 +1622,16 @@
     "setAside": "Set aside for goals",
     "setAsideFree": "{{amount}} free",
     "setAsideShort": "{{amount}} more than the account holds",
-    "fromMail": "From a mail: the bank has not confirmed it yet"
+    "fromMail": "From a mail: the bank has not confirmed it yet",
+    "tip": {
+      "split_one": "Split into {{count}} line",
+      "split_other": "Split into {{count}} lines",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "source": "Source",
+      "loading": "Loading the lines…",
+      "edit": "Double-click or Enter to edit"
+    }
   },
   "figureStrip": {
     "show": "Show figure {{n}} of {{count}}"
@@ -3022,7 +3031,8 @@
     "breadcrumb": "Breadcrumb",
     "sectionsMenu": "Sections: {{current}}",
     "searchCount_one": "{{count}} setting found",
-    "searchCount_other": "{{count}} settings found"
+    "searchCount_other": "{{count}} settings found",
+    "registerGroup": "Register"
   },
   "apiTokens": {
     "hint": "Access the API from scripts and integrations without a browser, using an Authorization: Bearer <token> header. A read token can only read; a read-write token can also make changes. Tokens act as you — keep them secret.",
@@ -3075,7 +3085,19 @@
     "resetTours": "Show all tours again",
     "toursReset": "Each page will offer its tour again.",
     "showFooter": "Show the footer",
-    "showFooterHint": "Off, the version, the licence and the links stay in Settings › Home."
+    "showFooterHint": "Off, the version, the licence and the links stay in Settings › Home.",
+    "registerTip": "Hover tips in the register",
+    "registerTipHint": "What the register shows when you rest on a row",
+    "tipNone": "None",
+    "tipText": "Full text",
+    "tipRow": "Row card",
+    "registerTipWait": "Wait before it shows",
+    "registerTipWaitHint": "Longer means fewer tips while the mouse crosses the rows",
+    "waitShort": "Short (0.25 s)",
+    "waitNormal": "Normal (0.5 s)",
+    "waitLong": "Long (0.9 s)",
+    "registerTipKeys": "With the keyboard too",
+    "registerTipKeysHint": "Show it on the row the cursor stops on (↑ ↓)"
   },
   "tour": {
     "skip": "Skip",

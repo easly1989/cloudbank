@@ -1622,7 +1622,16 @@
     "setAside": "Für Sparziele zurückgelegt",
     "setAsideFree": "{{amount}} frei",
     "setAsideShort": "{{amount}} mehr, als auf dem Konto ist",
-    "fromMail": "Aus der E-Mail: Die Bank hat sie noch nicht bestätigt"
+    "fromMail": "Aus der E-Mail: Die Bank hat sie noch nicht bestätigt",
+    "tip": {
+      "split_one": "Aufgeteilt in {{count}} Zeile",
+      "split_other": "Aufgeteilt in {{count}} Zeilen",
+      "files_one": "{{count}} Datei",
+      "files_other": "{{count}} Dateien",
+      "source": "Herkunft",
+      "loading": "Zeilen werden geladen…",
+      "edit": "Doppelklick oder Eingabe zum Bearbeiten"
+    }
   },
   "figureStrip": {
     "show": "Kennzahl {{n}} von {{count}} anzeigen"
@@ -3022,7 +3031,8 @@
     "breadcrumb": "Navigationspfad",
     "sectionsMenu": "Bereiche: {{current}}",
     "searchCount_one": "{{count}} Einstellung gefunden",
-    "searchCount_other": "{{count}} Einstellungen gefunden"
+    "searchCount_other": "{{count}} Einstellungen gefunden",
+    "registerGroup": "Buchungen"
   },
   "apiTokens": {
     "hint": "Greif aus Skripten und Integrationen ohne Browser auf die API zu, mit einem Header Authorization: Bearer <token>. Ein Lese-Token kann nur lesen; ein Lese- und Schreib-Token kann auch Änderungen vornehmen. Tokens handeln in deinem Namen – halte sie geheim.",
@@ -3075,7 +3085,19 @@
     "resetTours": "Rundgänge zurücksetzen",
     "toursReset": "Jede Seite bietet ihren Rundgang wieder an.",
     "showFooter": "Fußzeile anzeigen",
-    "showFooterHint": "Ausgeschaltet stehen Version, Lizenz und Links unter Einstellungen › Start."
+    "showFooterHint": "Ausgeschaltet stehen Version, Lizenz und Links unter Einstellungen › Start.",
+    "registerTip": "Hinweise beim Überfahren",
+    "registerTipHint": "Was die Buchungsliste zeigt, wenn der Mauszeiger auf einer Zeile ruht",
+    "tipNone": "Keine",
+    "tipText": "Ganzer Text",
+    "tipRow": "Zeilenkarte",
+    "registerTipWait": "Wartezeit bis zur Anzeige",
+    "registerTipWaitHint": "Länger heißt weniger Hinweise, während die Maus über die Zeilen fährt",
+    "waitShort": "Kurz (0,25 s)",
+    "waitNormal": "Normal (0,5 s)",
+    "waitLong": "Lang (0,9 s)",
+    "registerTipKeys": "Auch mit der Tastatur",
+    "registerTipKeysHint": "Auf der Zeile zeigen, auf der der Cursor stehen bleibt (↑ ↓)"
   },
   "tour": {
     "skip": "Überspringen",

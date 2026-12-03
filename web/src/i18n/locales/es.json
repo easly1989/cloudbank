@@ -1622,7 +1622,16 @@
     "setAside": "Reservado para metas",
     "setAsideFree": "{{amount}} disponibles",
     "setAsideShort": "{{amount}} más de lo que tiene la cuenta",
-    "fromMail": "Del correo: el banco aún no la ha confirmado"
+    "fromMail": "Del correo: el banco aún no la ha confirmado",
+    "tip": {
+      "split_one": "Dividido en {{count}} línea",
+      "split_other": "Dividido en {{count}} líneas",
+      "files_one": "{{count}} archivo",
+      "files_other": "{{count}} archivos",
+      "source": "Origen",
+      "loading": "Cargando las líneas…",
+      "edit": "Doble clic o Intro para editar"
+    }
   },
   "figureStrip": {
     "show": "Mostrar la cifra {{n}} de {{count}}"
@@ -3022,7 +3031,8 @@
     "breadcrumb": "Ruta de navegación",
     "sectionsMenu": "Secciones: {{current}}",
     "searchCount_one": "{{count}} ajuste encontrado",
-    "searchCount_other": "{{count}} ajustes encontrados"
+    "searchCount_other": "{{count}} ajustes encontrados",
+    "registerGroup": "Registro"
   },
   "apiTokens": {
     "hint": "Accede a la API desde scripts e integraciones sin navegador, con una cabecera Authorization: Bearer <token>. Un token de lectura solo puede leer; uno de lectura y escritura también puede hacer cambios. Los tokens actúan en tu nombre: mantenlos en secreto.",
@@ -3075,7 +3085,19 @@
     "resetTours": "Ver de nuevo los recorridos",
     "toursReset": "Cada página volverá a ofrecer su recorrido.",
     "showFooter": "Mostrar el pie de página",
-    "showFooterHint": "Desactivado, la versión, la licencia y los enlaces quedan en Ajustes › Inicio."
+    "showFooterHint": "Desactivado, la versión, la licencia y los enlaces quedan en Ajustes › Inicio.",
+    "registerTip": "Información al pasar el ratón",
+    "registerTipHint": "Lo que muestra el registro cuando te detienes en una fila",
+    "tipNone": "Ninguna",
+    "tipText": "Texto completo",
+    "tipRow": "Ficha de la fila",
+    "registerTipWait": "Espera antes de mostrarla",
+    "registerTipWaitHint": "Más larga, menos avisos mientras el ratón cruza las filas",
+    "waitShort": "Corta (0,25 s)",
+    "waitNormal": "Normal (0,5 s)",
+    "waitLong": "Larga (0,9 s)",
+    "registerTipKeys": "También con el teclado",
+    "registerTipKeysHint": "Mostrarla en la fila donde se detiene el cursor (↑ ↓)"
   },
   "tour": {
     "skip": "Omitir",

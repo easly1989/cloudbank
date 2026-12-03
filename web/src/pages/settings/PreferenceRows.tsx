@@ -30,6 +30,7 @@ import { notifyError } from "../../notifyError";
 import { useTour } from "../../onboarding/tourContext";
 import { ACCENT_COLORS } from "../../theme";
 import { useWallet } from "../../wallet/WalletProvider";
+import { TIP_DELAYS, tipPrefs, type TipKind } from "../RegisterTip";
 import { SettingRow, SettingState } from "./SettingRow";
 
 // Your own preferences (#800), each row saving the moment it changes. A save
@@ -216,6 +217,64 @@ export function DefaultAccountRow() {
         />
       }
     />
+  );
+}
+
+/** Personalisation › Register: what the register shows on hover (#878). */
+export function RegisterTipRows() {
+  const { t } = useTranslation();
+  const { prefs, save } = usePreferences();
+  const tip = tipPrefs(prefs);
+  return (
+    <>
+      <SettingRow
+        id="register-tip"
+        control={
+          <Select
+            w={SELECT_W}
+            aria-label={t("preferences.registerTip")}
+            data={[
+              { value: "none", label: t("preferences.tipNone") },
+              { value: "text", label: t("preferences.tipText") },
+              { value: "row", label: t("preferences.tipRow") },
+            ]}
+            value={tip.kind}
+            onChange={(v) => v && save({ preferences: { registerTip: v as TipKind } })}
+            allowDeselect={false}
+          />
+        }
+      />
+      <SettingRow
+        id="register-tip-wait"
+        control={
+          <Select
+            w={SELECT_W}
+            aria-label={t("preferences.registerTipWait")}
+            disabled={tip.kind === "none"}
+            data={TIP_DELAYS.map((ms, i) => ({
+              value: String(ms),
+              label: t(
+                ["preferences.waitShort", "preferences.waitNormal", "preferences.waitLong"][i],
+              ),
+            }))}
+            value={String(tip.delay)}
+            onChange={(v) => v && save({ preferences: { registerTipDelay: Number(v) } })}
+            allowDeselect={false}
+          />
+        }
+      />
+      <SettingRow
+        id="register-tip-keys"
+        control={
+          <Switch
+            aria-label={t("preferences.registerTipKeys")}
+            disabled={tip.kind === "none"}
+            checked={tip.keys}
+            onChange={(e) => save({ preferences: { registerTipKeys: e.currentTarget.checked } })}
+          />
+        }
+      />
+    </>
   );
 }
 

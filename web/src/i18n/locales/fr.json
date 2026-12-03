@@ -1622,7 +1622,16 @@
     "setAside": "Mis de côté pour les objectifs",
     "setAsideFree": "{{amount}} disponibles",
     "setAsideShort": "{{amount}} de plus que ce que contient le compte",
-    "fromMail": "De l’e-mail : la banque ne l’a pas encore confirmée"
+    "fromMail": "De l’e-mail : la banque ne l’a pas encore confirmée",
+    "tip": {
+      "split_one": "Ventilée en {{count}} ligne",
+      "split_other": "Ventilée en {{count}} lignes",
+      "files_one": "{{count}} fichier",
+      "files_other": "{{count}} fichiers",
+      "source": "Origine",
+      "loading": "Chargement des lignes…",
+      "edit": "Double-clic ou Entrée pour modifier"
+    }
   },
   "figureStrip": {
     "show": "Afficher le chiffre {{n}} sur {{count}}"
@@ -3022,7 +3031,8 @@
     "breadcrumb": "Fil d’Ariane",
     "sectionsMenu": "Sections : {{current}}",
     "searchCount_one": "{{count}} paramètre trouvé",
-    "searchCount_other": "{{count}} paramètres trouvés"
+    "searchCount_other": "{{count}} paramètres trouvés",
+    "registerGroup": "Registre"
   },
   "apiTokens": {
     "hint": "Accédez à l’API depuis des scripts et des intégrations sans navigateur, avec un en-tête Authorization: Bearer <token>. Un jeton en lecture ne peut que lire ; un jeton en lecture-écriture peut aussi modifier. Les jetons agissent en votre nom — gardez-les secrets.",
@@ -3075,7 +3085,19 @@
     "resetTours": "Revoir toutes les visites",
     "toursReset": "Chaque page proposera de nouveau sa visite.",
     "showFooter": "Afficher le pied de page",
-    "showFooterHint": "Désactivé, la version, la licence et les liens restent dans Paramètres › Accueil."
+    "showFooterHint": "Désactivé, la version, la licence et les liens restent dans Paramètres › Accueil.",
+    "registerTip": "Infobulles du registre",
+    "registerTipHint": "Ce que le registre affiche quand le pointeur s’arrête sur une ligne",
+    "tipNone": "Aucune",
+    "tipText": "Texte complet",
+    "tipRow": "Fiche de la ligne",
+    "registerTipWait": "Délai avant l’affichage",
+    "registerTipWaitHint": "Plus long, moins d’infobulles quand la souris traverse les lignes",
+    "waitShort": "Court (0,25 s)",
+    "waitNormal": "Normal (0,5 s)",
+    "waitLong": "Long (0,9 s)",
+    "registerTipKeys": "Aussi au clavier",
+    "registerTipKeysHint": "L’afficher sur la ligne où le curseur s’arrête (↑ ↓)"
   },
   "tour": {
     "skip": "Passer",
