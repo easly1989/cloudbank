@@ -458,19 +458,13 @@ func eachRow(ctx context.Context, rd reader, query string, args []any, fn func(i
 
 // namedWindow is the window of a sort by payee or by category. Sorting the
 // rows in SQLite would compare names in Go about a million times on a large
-// account, so the names are put in order here instead, once each: the rows
-// are counted per name, the names walked in order up to the window, and only
-// the names the window falls on are read, newest first within each. Names
-// that compare equal are one group, and rows with no name come last, as in
-// the browser.
+// account, so the names are put in order here instead, once each, and the
+// rows, read once newest first, go to their name's place: names that compare
+// equal are one group, and rows with no name, or an unknown one, come last
+// both ways, as in the browser. One read serves any window, the whole
+// register included: asking each name for its rows in turn took 2.3 s for a
+// select-all over 400 payees (#873).
 func namedWindow(ctx context.Context, rd *sql.Tx, walletID int64, src string, args []any, q RegisterQuery) ([]int64, error) {
-	col := RegisterSorts[q.Sort].expr
-	counts := map[int64]int64{} // id 0: no name
-	err := eachRow(ctx, rd, "SELECT COALESCE("+col+", 0), COUNT(*) "+src+" GROUP BY "+col, args,
-		func(id, n int64) { counts[id] += n })
-	if err != nil {
-		return nil, err
-	}
 	groups, err := nameGroups(ctx, db.New(rd), walletID, q.Sort)
 	if err != nil {
 		return nil, err
@@ -478,57 +472,28 @@ func namedWindow(ctx context.Context, rd *sql.Tx, walletID int64, src string, ar
 	if q.Desc {
 		slices.Reverse(groups)
 	}
-	// Rows whose name is empty, or unknown, sort last both ways.
-	named := map[int64]bool{}
-	for _, g := range groups {
+	place := map[int64]int{}
+	for i, g := range groups {
 		for _, id := range g {
-			named[id] = true
+			place[id] = i
 		}
 	}
-	var unnamed []int64
-	for id := range counts {
-		if !named[id] {
-			unnamed = append(unnamed, id)
-		}
+	byPlace := make([][]int64, len(groups)+1) // the last: no name
+	col := RegisterSorts[q.Sort].expr
+	err = eachRow(ctx, rd, "SELECT b.id, COALESCE("+col+", 0) "+src+" ORDER BY b.date DESC, b.id DESC", args,
+		func(id, name int64) {
+			i, ok := place[name]
+			if !ok {
+				i = len(groups)
+			}
+			byPlace[i] = append(byPlace[i], id)
+		})
+	if err != nil {
+		return nil, err
 	}
-	groups = append(groups, unnamed)
-
-	var ids []int64
-	skip, want := int64(q.Offset), int64(q.Limit)
-	for _, g := range groups {
-		var n int64
-		for _, id := range g {
-			n += counts[id]
-		}
-		if n == 0 {
-			continue
-		}
-		if skip >= n {
-			skip -= n
-			continue
-		}
-		in := marks(len(g))
-		cond := col + " IN (" + in + ")"
-		if slices.Contains(g, 0) {
-			cond = "(" + cond + " OR " + col + " IS NULL)"
-		}
-		gargs := append([]any{}, args...)
-		for _, id := range g {
-			gargs = append(gargs, id)
-		}
-		gargs = append(gargs, want, skip)
-		err := eachRow(ctx, rd, "SELECT b.id, 0 "+src+" AND "+cond+" ORDER BY b.date DESC, b.id DESC LIMIT ? OFFSET ?",
-			gargs, func(id, _ int64) { ids = append(ids, id) })
-		if err != nil {
-			return nil, err
-		}
-		want -= min(want, n-skip)
-		skip = 0
-		if want == 0 {
-			break
-		}
-	}
-	return ids, nil
+	ids := slices.Concat(byPlace...)
+	from := min(q.Offset, len(ids))
+	return ids[from:min(from+q.Limit, len(ids))], nil
 }
 
 // nameGroups is the wallet's payees or categories in name order, Unicode
@@ -571,43 +536,85 @@ func nameGroups(ctx context.Context, rq *db.Queries, walletID int64, kind string
 }
 
 // runningDeltas is the running sum of the account's amounts at each of the
-// given rows: the sum before the oldest of them, then the account's rows from
-// the oldest to the newest of them in (date, id) order. The sums stay in
-// SQLite, and only the window's own rows come back.
+// given rows, in (date, id) order: what every day before the row's day holds,
+// then that day's rows up to the row. The days come summed from SQLite in one
+// pass over the account/date index, and only the rows of the given rows' days
+// come back one by one. A window sorted by a name or an amount is scattered
+// over the whole account: a running sum over every row between its oldest and
+// newest took 100 ms on 57k rows, the days take a fraction of it (#873).
 func runningDeltas(ctx context.Context, rd reader, accountID int64, rows map[int64]RegisterRow) (map[int64]int64, error) {
 	out := make(map[int64]int64, len(rows))
 	if len(rows) == 0 {
 		return out, nil
 	}
-	first := true
-	var lo, hi RegisterRow
+	days := map[string]int64{} // the sum of every day before it, for each day of a row
+	var newest string
 	for _, r := range rows {
-		if first || r.Date < lo.Date || (r.Date == lo.Date && r.ID < lo.ID) {
-			lo = r
-		}
-		if first || r.Date > hi.Date || (r.Date == hi.Date && r.ID > hi.ID) {
-			hi = r
-		}
-		first = false
+		days[r.Date] = 0
+		newest = max(newest, r.Date)
 	}
-	var before int64
+	order := make([]string, 0, len(days))
+	for d := range days {
+		order = append(order, d)
+	}
+	slices.Sort(order)
+	// Everything before the oldest day in one sum; a window of neighbouring
+	// rows then reads only its own few days.
+	var running int64
 	if err := rd.QueryRowContext(ctx,
-		"SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE account_id = ? AND (date, id) < (?, ?)",
-		accountID, lo.Date, lo.ID,
-	).Scan(&before); err != nil {
+		"SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE account_id = ? AND date < ?", accountID, order[0],
+	).Scan(&running); err != nil {
 		return nil, err
 	}
-	args := []any{accountID, lo.Date, lo.ID, hi.Date, hi.ID}
-	for id := range rows {
-		args = append(args, id)
+	next := 0
+	sums, err := rd.QueryContext(ctx,
+		"SELECT date, SUM(amount) FROM transactions WHERE account_id = ? AND date >= ? AND date <= ? GROUP BY date ORDER BY date",
+		accountID, order[0], newest)
+	if err != nil {
+		return nil, err
 	}
-	err := eachRow(ctx, rd, `
-SELECT id, s FROM (
-  SELECT id, SUM(amount) OVER (ORDER BY date, id ROWS UNBOUNDED PRECEDING) AS s
-  FROM transactions
-  WHERE account_id = ? AND (date, id) >= (?, ?) AND (date, id) <= (?, ?)
-) WHERE id IN (`+marks(len(rows))+`)`, args, func(id, sum int64) { out[id] = before + sum })
-	return out, err
+	defer func() { _ = sums.Close() }()
+	for sums.Next() {
+		var date string
+		var sum int64
+		if err := sums.Scan(&date, &sum); err != nil {
+			return nil, err
+		}
+		for next < len(order) && order[next] <= date {
+			days[order[next]] = running
+			next++
+		}
+		running += sum
+	}
+	if err := sums.Err(); err != nil {
+		return nil, err
+	}
+	args := []any{accountID}
+	for _, d := range order {
+		args = append(args, d)
+	}
+	r, err := rd.QueryContext(ctx,
+		"SELECT id, date, amount FROM transactions WHERE account_id = ? AND date IN ("+marks(len(order))+") ORDER BY date, id", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	var day string
+	for r.Next() {
+		var id, amount int64
+		var date string
+		if err := r.Scan(&id, &date, &amount); err != nil {
+			return nil, err
+		}
+		if date != day {
+			day, running = date, days[date]
+		}
+		running += amount
+		if _, ok := rows[id]; ok {
+			out[id] = running
+		}
+	}
+	return out, r.Err()
 }
 
 // registerSource is the FROM and WHERE of the rows q keeps, straight from the

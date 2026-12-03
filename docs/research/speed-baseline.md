@@ -839,6 +839,41 @@ same data copied for the after build (the migration changes it).
   of the after server took twice as long, those the index cannot serve
   included, so the machine was busy then.
 
+## 2026-12-03: a register sorted by payee (#873)
+
+The two calls #849 left over the targets, on "Checking" (57k rows, 400
+payees). Timing the parts of a page sorted by payee in Go put the time
+elsewhere than the collation:
+- **the running balances, 100 of the page's 151 ms.** A window sorted by a
+  name or an amount is scattered over ten years, and the running sum walked
+  every row between its oldest and newest row to keep 200. It now sums
+  everything before the window's oldest day at once, then each day up to its
+  newest (a few thousand days), and reads only the rows of the window's own
+  days: 14 ms;
+- **the names, 50 ms.** Rows were counted per payee, then each payee the
+  window touched was asked for its rows. A select-all touches all 400, one
+  query each: 2.3 s. The rows are now read once, newest first, and put
+  under their name's place, which is in Go's collation order as before: 21 ms
+  for a page, the same read for a select-all.
+
+The order is unchanged: the register tests compare every sort, page by page
+and balance by balance, with the browser's own model.
+
+**Measured:** 2026-12-03, on the 100k wallet, `bench_api.py`, one fresh
+server per run, before and after alternated twice. The first before run
+went at half speed on every call (the machine was busy); the table uses the
+second.
+- **Before:** `main` at `7edeb9a`. **After:** the #873 branch.
+
+| p95 | Before | After (two runs) | Target |
+|---|---:|---:|---:|
+| page, sorted by payee | 168 ms | **81 / 83 ms** | ≤ 150 ms: **met** |
+| page, sorted by amount | 139 ms | 73 / 76 ms | |
+| page, sorted by balance | 136 ms | 130 / 126 ms | (its own path, unchanged) |
+| page, newest 200 | 64 ms | 36 / 47 ms | |
+| selection, sorted by payee | 2,626 ms | **163 / 171 ms** | ≤ 500 ms: **met** |
+| selection, default order | 158 ms | 156 / 162 ms | |
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own

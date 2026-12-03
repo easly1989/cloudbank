@@ -160,11 +160,14 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 	food, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Food"})
 	groc, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Épicerie", ParentID: nullID(&food.ID)})
 	home, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "home"})
-	cats := []*int64{nil, &food.ID, &groc.ID, &home.ID}
-	childOf := map[int64]int64{groc.ID: food.ID}
+	// A second "Épicerie", and a payee written in decomposed form: names that
+	// compare equal, which a sort by name keeps as one group (#873).
+	groc2, _ := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Épicerie", ParentID: nullID(&home.ID)})
+	cats := []*int64{nil, &food.ID, &groc.ID, &home.ID, &groc2.ID}
+	childOf := map[int64]int64{groc.ID: food.ID, groc2.ID: home.ID}
 	var payees []*int64
 	payees = append(payees, nil)
-	for _, n := range []string{"Zeta", "Éclair", "alpha", "Bar"} {
+	for _, n := range []string{"Zeta", "Éclair", "alpha", "Bar", "Éclair"} {
 		p, _ := q.InsertPayee(ctx, db.InsertPayeeParams{WalletID: wid, Name: n})
 		payees = append(payees, &p.ID)
 	}
@@ -174,7 +177,9 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 
 	for i := 0; i < 120; i++ {
 		in := Input{
-			AccountID: acc, Date: fmt.Sprintf("2026-%02d-%02d", 1+rng.Intn(3), 1+rng.Intn(5)),
+			// Scattered over many days, so a window sorted by a name or an
+			// amount skips days and its balances add whole days (#873).
+			AccountID: acc, Date: fmt.Sprintf("2026-%02d-%02d", 1+rng.Intn(3), 1+rng.Intn(28)),
 			Amount: int64(rng.Intn(20000) - 12000), Status: rng.Intn(3),
 			PayeeID: payees[rng.Intn(len(payees))], CategoryID: cats[rng.Intn(len(cats))],
 			Memo: memos[rng.Intn(len(memos))], Info: memos[rng.Intn(len(memos))], Tags: tags[rng.Intn(len(tags))],
