@@ -232,16 +232,25 @@ for (const [name, url] of [["dashboard", "/"], ["register", "/transactions"]].fi
   const ctx = await newContext(browser, walletId, state);
   const page = await ctx.newPage();
   await measure(page, url);
-  const seen = [];
+  // Counted on the response: Chromium reports a 304 the app never reads a
+  // body from as a failed request, so requestfinished misses it (#830).
+  let calls = 0;
+  let notModified = 0;
+  page.on("response", (r) => {
+    if (!r.url().includes("/api/")) return;
+    calls++;
+    if (r.status() === 304) notModified++;
+  });
+  const bodies = [];
   page.on("requestfinished", async (r) => {
     if (!r.url().includes("/api/")) return;
     const s = await r.sizes().catch(() => null);
-    seen.push(s?.responseBodySize ?? 0);
+    bodies.push(s?.responseBodySize ?? 0);
   });
   await page.waitForTimeout(120_000);
-  const kb = seen.reduce((a, b) => a + b, 0) / 1024;
-  results[`idle|${name}`] = { apiCalls: seen.length, kb };
-  console.log(`idle ${name.padEnd(10)} 2 min: ${seen.length} api calls, ${Math.round(kb)} KB`);
+  const kb = bodies.reduce((a, b) => a + b, 0) / 1024;
+  results[`idle|${name}`] = { apiCalls: calls, notModified, kb };
+  console.log(`idle ${name.padEnd(10)} 2 min: ${calls} api calls, ${notModified} of them 304, ${Math.round(kb)} KB`);
   await ctx.close();
 }
 

@@ -703,6 +703,52 @@ working sets of the process, not `docker stats`.
 setting it: the figure comes from these runs, not from Docker, and a larger
 wallet, a big import or a backup needs more.
 
+## 2026-12-03: unchanged answers as 304 (#830)
+
+Fix 2. An open tab asks its queries again every 30 seconds, and each answer
+came back in full even when nothing had changed. Now every wallet GET carries
+an ETag, and a GET whose `If-None-Match` names it gets `304 Not Modified`
+with no body:
+- SQLite triggers move a wallet's revision on every write to a table that
+  holds wallet data (36 tables, and 14 child tables through their parent),
+  and a shared revision on the 8 tables every wallet reads. A test fails when
+  a new table is in neither list nor marked as never shown;
+- the ETag joins the two revisions, the user, the UTC day, the app version
+  and the server's start time, so a new day, an upgrade or a restart answers
+  in full;
+- the check runs after the membership check: a non-member still gets 404,
+  and never an ETag;
+- the answers that move without a write (mail state, a bank's or mail
+  server's live lists, snoozes that run out, backups) always answer in full;
+- the web client keeps the last answer and ETag of each wallet GET in memory
+  (at most 200), and forgets them at sign-out. Nothing goes to the browser
+  cache, which `no-store` keeps out (#883).
+
+**Measured:** 2026-12-03, on the 100k wallet, one fresh server per run.
+- **Before:** `main` at `af18059`. **After:** the #830 branch.
+- **Open tab:** `pages.mjs` with `ONLY=idle PAGES=dashboard,register`, two
+  minutes after the first load. It now counts calls on their response:
+  Chromium reports a 304 whose body the app never reads as a failed request.
+- **Server time:** curl on the same machine, six requests each.
+
+| | Before | After |
+|---|---:|---:|
+| Dashboard tab, 2 min: calls (304s), data | 33 (0), 14 KB | 34 (24), **4 KB** |
+| Register tab, 2 min: calls (304s), data | 22 (0), 94 KB | 22 (20), **1 KB** |
+| Register page of 200 rows, server | 47–67 ms, 72 KB | **1.5–2.4 ms**, 0 KB |
+| Dashboard, server | 199–233 ms, 2.5 KB | **1.5–1.9 ms**, 0 KB |
+| Accounts, server | 76–96 ms, 3.4 KB | **1.7–2.1 ms**, 0 KB |
+
+- **The tab still asks as often**; how often is #831's question. What
+  changed is the answer: an unchanged query costs one revision lookup.
+- **Data from an open register: 94 → 1 KB** in two minutes, under 1 KB a
+  minute against the target of 50 KB: **met**. (The September 3.2 MB a minute
+  was the whole-account register, paged since #849.) The calls left in full
+  are notifications and the live answers above.
+- On a phone over a slow link the saving is the download; on the server it
+  is the query: the dashboard's 200 ms of aggregation is skipped while
+  nothing changes.
+
 ## Running it again
 
 From `docs/research/`, on Windows with Git Bash. Each script writes to its own
