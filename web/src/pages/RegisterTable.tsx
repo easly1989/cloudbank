@@ -244,6 +244,8 @@ export function RegisterTable({
   const qc = useQueryClient();
   const { user } = useAuth();
   const parentRef = useRef<HTMLDivElement>(null);
+  // The header and new-entry bands, stuck to the top of the ledger.
+  const bandsRef = useRef<HTMLDivElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const [cursorId, setCursorId] = useState<number | null>(null);
@@ -292,7 +294,11 @@ export function RegisterTable({
       // the bottom of the window the moment anything is selected, which is the
       // one thing a bar that summarises the selection must never do.
       const foot = footRef.current?.getBoundingClientRect().height ?? 0;
-      setBodyHeight(Math.max(240, Math.round(window.innerHeight - top - BOTTOM_GAP - foot)));
+      // The bands at the top of the body are not rows: the floor is the rows'.
+      const bands = bandsRef.current?.offsetHeight ?? 0;
+      setBodyHeight(
+        Math.max(240 + bands, Math.round(window.innerHeight - top - BOTTOM_GAP - foot)),
+      );
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -626,23 +632,29 @@ export function RegisterTable({
     ROW_GAP * (tracks.length - 1) +
     BAND_INSET * 2;
 
-  // The width the ledger's own vertical scrollbar takes from its rows: 0 where
-  // scrollbars float over the content (phones, macOS), about 15px on Windows.
-  // The rows get what is left, so the card makes room for it, and the bands
-  // above the rows leave the same room at their end to keep the columns in
-  // line. Without it a row at its narrowest overflowed the ledger by that much,
-  // and the ledger drew a second sideways scrollbar above the card's own.
-  // Rounded up from the unrounded width: at 125% scaling the bar is about
-  // 13.6px, and rounding down left the row that fraction short.
+  // The header and new-entry bands sit inside the ledger, stuck to its top, so
+  // the one scroll box moves rows and bands together both ways and both its
+  // scrollbars stay at the card's edges. Their height is where the rows start:
+  // the virtualiser counts from there, and a row scrolled to is put below them.
+  //
+  // The gutter is the width the ledger's vertical scrollbar takes: 0 where
+  // scrollbars float over the content (phones, macOS), about 11px on Windows.
+  // The ledger's container width (100cqw) counts it, so what keeps to the
+  // visible width (the pinned cells, a reconciled line's text) takes it off.
+  const [bands, setBands] = useState(0);
   const [gutter, setGutter] = useState(0);
   useLayoutEffect(() => {
     const ledger = parentRef.current;
-    if (!ledger) return;
-    const check = () =>
-      setGutter(Math.ceil(ledger.getBoundingClientRect().width - ledger.clientWidth));
+    const el = bandsRef.current;
+    if (!ledger || !el) return;
+    const check = () => {
+      setBands(el.offsetHeight);
+      setGutter(ledger.getBoundingClientRect().width - ledger.clientWidth);
+    };
     check();
     const ro = new ResizeObserver(check);
     ro.observe(ledger);
+    ro.observe(el);
     return () => ro.disconnect();
   }, [isEmpty]);
 
@@ -651,48 +663,47 @@ export function RegisterTable({
     tracks.slice(-1 - pinned.size).reduce((sum, track) => sum + trackFloor(track) + ROW_GAP, 0) +
     BAND_INSET;
 
-  // Whether the pinned cells stay at the card's right edge (app.css, .cb-pin):
-  // only while the row is wider than the card, so a card that fits draws and
+  // Whether the pinned cells stay at the ledger's right edge (app.css, .cb-pin):
+  // only while the row is wider than the ledger, so a ledger that fits draws and
   // antialiases its text exactly as it did, and only while they leave 200px of
-  // the card for the columns that scroll under them.
-  const cardRef = useRef<HTMLDivElement>(null);
+  // it for the columns that scroll under them.
   const [pinning, setPinning] = useState(false);
   useEffect(() => {
-    const card = cardRef.current;
-    if (!card) {
+    const ledger = parentRef.current;
+    if (!ledger) {
       setPinning(false);
       return;
     }
     const check = () =>
-      setPinning(card.clientWidth - pinWidth >= 200 && card.scrollWidth > card.clientWidth);
+      setPinning(ledger.clientWidth - pinWidth >= 200 && ledger.scrollWidth > ledger.clientWidth);
     check();
     const ro = new ResizeObserver(check);
-    ro.observe(card);
+    ro.observe(ledger);
     return () => ro.disconnect();
-  }, [minRowWidth, pinWidth, gutter, isEmpty]);
+  }, [minRowWidth, pinWidth, isEmpty]);
 
-  // Without scroll timelines (Firefox, Safari before 26) the card's scroll moves the
-  // pinned cells from here instead. Chromium never attaches the listener. The
-  // widths are read live, and the row's own box is watched, so a column drag
-  // does not rebuild this on every step.
+  // Without scroll timelines (Firefox, Safari before 26) the ledger's scroll moves
+  // the pinned cells from here instead. Chromium never attaches the listener.
+  // The widths are read live, and the bands' box (as wide as a row) is watched,
+  // so a column drag does not rebuild this on every step.
   useLayoutEffect(() => {
-    const card = cardRef.current;
-    if (!card || !pinning || CSS.supports?.("animation-timeline: scroll()")) return;
+    const ledger = parentRef.current;
+    if (!ledger || !pinning || CSS.supports?.("animation-timeline: scroll()")) return;
     const move = () => {
-      const { x, shaded } = pinShift(card.scrollLeft, card.scrollWidth, card.clientWidth);
-      card.style.setProperty("--cb-pin-x", `${x}px`);
-      card.toggleAttribute("data-pin-shade", shaded);
+      const { x, shaded } = pinShift(ledger.scrollLeft, ledger.scrollWidth, ledger.clientWidth);
+      ledger.style.setProperty("--cb-pin-x", `${x}px`);
+      ledger.toggleAttribute("data-pin-shade", shaded);
     };
     move();
-    card.addEventListener("scroll", move, { passive: true });
+    ledger.addEventListener("scroll", move, { passive: true });
     const ro = new ResizeObserver(move);
-    ro.observe(card);
-    if (card.firstElementChild) ro.observe(card.firstElementChild);
+    ro.observe(ledger);
+    if (bandsRef.current) ro.observe(bandsRef.current);
     return () => {
-      card.removeEventListener("scroll", move);
+      ledger.removeEventListener("scroll", move);
       ro.disconnect();
-      card.style.removeProperty("--cb-pin-x");
-      card.removeAttribute("data-pin-shade");
+      ledger.style.removeProperty("--cb-pin-x");
+      ledger.removeAttribute("data-pin-shade");
     };
   }, [pinning, isEmpty]);
 
@@ -740,6 +751,8 @@ export function RegisterTable({
     // in where nothing holds the view still.
     estimateSize: placeholderHeight,
     overscan: 12,
+    scrollMargin: bands,
+    scrollPaddingStart: bands,
   });
 
   // Another account, filter or sort is another ledger: it starts at its top,
@@ -765,8 +778,8 @@ export function RegisterTable({
   }, [onRange, firstOnScreen, lastOnScreen]);
 
   // One line: the run's date (or dates), and what it stands for. The band spans
-  // the columns, but its text keeps to the visible width (100cqw of the ledger
-  // card): on a phone the columns scroll sideways, and the count would sit
+  // the columns, but its text keeps to the visible width (100cqw of the
+  // ledger): on a phone the columns scroll sideways, and the count would sit
   // past the edge of the screen.
   const markLine = (m: ReconciledMark, top: number) => (
     <Box
@@ -786,7 +799,7 @@ export function RegisterTable({
         wrap="nowrap"
         align="center"
         style={{
-          width: "min(100%, 100cqw)",
+          width: `min(100%, 100cqw - ${gutter}px)`,
           height: "100%",
           padding: `${BAND_PADDING.divider}px ${BAND_INSET}px`,
         }}
@@ -1120,258 +1133,277 @@ export function RegisterTable({
         </Center>
       ) : (
         <Box
-          ref={cardRef}
-          className={pinning ? "cb-pinning" : undefined}
           style={{
-            overflowX: "auto",
+            // Only the ledger inside scrolls, both ways.
+            overflow: "clip",
             flex: 1,
             minWidth: 0,
-            // How far the pinned cells travel, and how wide they are with their
-            // gaps and the row's inset (app.css, .cb-pin).
-            ["--cb-row-min" as string]: `${minRowWidth + gutter}px`,
-            ["--cb-pin-width" as string]: `${pinWidth + gutter}px`,
-            // The width a reconciled line's text keeps to (see markLine).
-            containerType: "inline-size",
             // The ledger is a card, and every band below sits inside it.
             background: "var(--cb-ledger-surface)",
             border: "1px solid var(--cb-ledger-border)",
             borderRadius: "var(--mantine-radius-md)",
           }}
         >
-          <Box style={{ minWidth: minRowWidth + gutter }}>
-            {/* What the filter is hiding is said inside the ledger, because it is
+          {/* What the filter is hiding is said inside the ledger, because it is
               a fact about these rows and not a page-level announcement. */}
-            {notice}
-            <Box
-              // A heading Tab lands on under the pinned cells is on screen as
-              // far as the browser can tell, so it would stay hidden: scroll it
-              // clear of them (scroll-margin, app.css).
-              onFocus={(e) => {
-                if (pinning && e.target.matches(".cb-sort:focus-visible"))
-                  e.target.scrollIntoView({ block: "nearest", inline: "nearest" });
-              }}
-              style={{
-                display: "grid",
-                gridTemplateColumns: gridTemplate,
-                gap: ROW_GAP,
-                padding: `${BAND_PADDING.header}px ${BAND_INSET + gutter}px ${BAND_PADDING.header}px ${BAND_INSET}px`,
-                background: "var(--cb-band-header)",
-                ["--cb-pin-bg" as string]: "var(--cb-band-header)",
-                ["--cb-pin-pad" as string]: `${BAND_PADDING.header}px`,
-                fontWeight: ROW_TYPE.header.fw,
-                fontSize: ROW_TYPE.header.fz,
-                borderBottom: "1px solid var(--cb-ledger-border)",
-              }}
-            >
-              {/* A label round it, like each row's, so the whole cell takes the
-                press and there is something to grow on a touch screen. */}
-              <Box component="label" className="cb-row-select">
-                <Checkbox
-                  size="xs"
-                  aria-label={t("register.selectAll")}
-                  checked={allSelected}
-                  indeterminate={!allSelected && selected.size > 0}
-                  onChange={(e) => {
-                    const on = e.currentTarget.checked;
-                    // Every row of the ledger, from the server unless all are
-                    // loaded.
-                    if (paged.index.length < paged.total) {
-                      const key = paged.key;
-                      void paged.everyRow().then((ids) => {
-                        if (!ids) return;
-                        onToggleAll(ids, on);
-                        setAllFor(on ? key : null);
-                      });
-                    } else
-                      onToggleAll(
-                        display.map((r) => r.id),
-                        on,
-                      );
-                  }}
-                />
-              </Box>
-              {table.getHeaderGroups()[0].headers.map((h) => (
-                <ColumnHeader
-                  key={h.id}
-                  id={h.id}
-                  pinned={pinned.has(h.id)}
-                  sort={sort}
-                  onSort={toggleSort}
-                  onResize={(width) => setDragWidths({ ...(savedWidths ?? {}), [h.id]: width })}
-                  onResizeEnd={(width) => endResize(h.id, width)}
-                >
-                  {flexRender(h.column.columnDef.header, h.getContext())}
-                </ColumnHeader>
-              ))}
-              {/* The actions track has no heading, but pinned it still has to
-                cover the headings that scroll under it. */}
-              <span className="cb-pin" />
-            </Box>
-            {/* The way in is the first line of the ledger, where the next
-              transaction will actually land — not a form above it. "N" is
-              offered because a ledger is somewhere people type, and reaching
-              for the mouse to start every entry is the slow way round. */}
-            {onNew && (
-              <UnstyledButton
-                onClick={onNew}
-                className="cb-new-entry"
-                data-tour="register-new"
-                aria-label={t("register.newEntry")}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: gridTemplate,
-                  gap: ROW_GAP,
-                  padding: `${BAND_PADDING.newEntry}px ${BAND_INSET + gutter}px ${BAND_PADDING.newEntry}px ${BAND_INSET}px`,
-                  background: "var(--cb-band-new)",
-                  ["--cb-pin-bg" as string]: "var(--cb-band-new)",
-                  ["--cb-pin-pad" as string]: `${BAND_PADDING.newEntry}px`,
-                  borderBottom: "1px solid var(--cb-ledger-border)",
-                  textAlign: "left",
-                }}
-              >
-                <span />
-                {/* The date is in the accent, because this line is an invitation
-                  rather than a record: it is the only date on the page that has
-                  not happened yet. */}
-                <Text ff="monospace" c="var(--cb-accent-text)" fz={ROW_TYPE.date.fz} fw={500}>
-                  {fmtDate(todayCivil())}
-                </Text>
-                <Text
-                  fz={ROW_TYPE.newEntry.fz}
-                  c="dimmed"
-                  truncate
-                  // Two columns, or one when only one is left before the
-                  // pinned ones.
-                  style={{
-                    gridColumn: `span ${Math.max(1, Math.min(2, tracks.length - pinned.size - 3))}`,
-                  }}
-                >
-                  {t("register.newEntry")}
-                </Text>
-                {/* The key sits in the actions track and stays pinned with it,
-                  over an empty cell for the pinned columns before it. */}
-                {pinned.size > 0 && (
-                  <span className="cb-pin" style={{ gridColumn: `${-2 - pinned.size} / -2` }} />
-                )}
-                <Group className="cb-pin" justify="flex-end" style={{ gridColumn: "-2 / -1" }}>
-                  <Kbd size="xs">N</Kbd>
-                </Group>
-              </UnstyledButton>
-            )}
-            {/* Focusable, so it has to show focus. It used to set outline: none and
+          {notice}
+          {/* Focusable, so it has to show focus. It used to set outline: none and
               show nothing at all until the first arrow key — WCAG 2.4.7 — so a
               keyboard user tabbing in could not tell they had arrived. The ring
               is drawn inside the edge (app.css), where the scroll box cannot clip
               it. A region, so its name is one a screen reader will read out. */}
+          <div
+            ref={parentRef}
+            tabIndex={0}
+            role="region"
+            className={pinning ? "cb-ledger cb-pinning" : "cb-ledger"}
+            onKeyDown={(e) => {
+              // The bands' own controls keep their keys.
+              if (bandsRef.current?.contains(e.target as Node)) return;
+              tip.onKey(e);
+              onKeyDown(e);
+            }}
+            {...tip.handlers}
+            style={{
+              height: bodyHeight ?? `calc(min(560px, 65vh) + ${bands}px)`,
+              overflow: "auto",
+              // Focus moving to a row scrolls it clear of the bands.
+              scrollPaddingTop: bands,
+              // How far the pinned cells travel, and how wide they are with their
+              // gaps and the row's inset (app.css, .cb-pin).
+              ["--cb-row-min" as string]: `${minRowWidth + gutter}px`,
+              ["--cb-pin-width" as string]: `${pinWidth}px`,
+              // The visible width the pinned cells and a reconciled line's text
+              // keep to (100cqw less the gutter, see markLine).
+              containerType: "inline-size",
+            }}
+            aria-label={t("register.ledger")}
+          >
             <div
-              ref={parentRef}
-              tabIndex={0}
-              role="region"
-              className="cb-ledger"
-              onKeyDown={(e) => {
-                tip.onKey(e);
-                onKeyDown(e);
-              }}
-              {...tip.handlers}
-              style={{ height: bodyHeight ?? "min(560px, 65vh)", overflow: "auto" }}
-              aria-label={t("register.ledger")}
+              ref={bandsRef}
+              className="cb-ledger-bands"
+              style={{ position: "sticky", top: 0, zIndex: 1, minWidth: minRowWidth }}
             >
-              <div
-                style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}
+              <Box
+                // A heading Tab lands on under the pinned cells is on screen as
+                // far as the browser can tell, so it would stay hidden: scroll it
+                // clear of them (scroll-margin, app.css).
+                onFocus={(e) => {
+                  if (pinning && e.target.matches(".cb-sort:focus-visible"))
+                    e.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: gridTemplate,
+                  gap: ROW_GAP,
+                  padding: `${BAND_PADDING.header}px ${BAND_INSET}px`,
+                  background: "var(--cb-band-header)",
+                  ["--cb-pin-bg" as string]: "var(--cb-band-header)",
+                  ["--cb-pin-pad" as string]: `${BAND_PADDING.header}px`,
+                  fontWeight: ROW_TYPE.header.fw,
+                  fontSize: ROW_TYPE.header.fz,
+                  borderBottom: "1px solid var(--cb-ledger-border)",
+                }}
               >
-                {items.map((vi) => {
-                  // Where the row is among the loaded ones.
-                  const d = rowIndex(vi.index);
-                  const row = tableRows[d];
-                  if (!row)
-                    return (
-                      <PlaceholderRow
-                        key={`loading-${vi.index}`}
-                        top={vi.start}
-                        height={vi.size}
-                        columns={visibleCols.length}
-                        gridTemplate={gridTemplate}
-                      />
-                    );
-                  const r = row.original;
-                  const onCursor = r.id === cursorId;
-                  const landed = onCursor && r.id === landOnId;
-                  const above = markAbove.get(vi.index);
-                  const after = markAfter && vi.index === count - 1 ? markAfter : null;
-                  // A line above the row pushes it down; one after it sits below.
-                  const rowTop = vi.start + (above ? DIVIDER_HEIGHT : 0);
-                  const tint = selected.has(r.id)
-                    ? "var(--mantine-color-blue-light)"
-                    : landed
-                      ? "var(--cb-arrival-tint)"
-                      : onCursor
-                        ? "var(--mantine-color-default-hover)"
-                        : undefined;
+                {/* A label round it, like each row's, so the whole cell takes the
+                press and there is something to grow on a touch screen. */}
+                <Box component="label" className="cb-row-select">
+                  <Checkbox
+                    size="xs"
+                    aria-label={t("register.selectAll")}
+                    checked={allSelected}
+                    indeterminate={!allSelected && selected.size > 0}
+                    onChange={(e) => {
+                      const on = e.currentTarget.checked;
+                      // Every row of the ledger, from the server unless all are
+                      // loaded.
+                      if (paged.index.length < paged.total) {
+                        const key = paged.key;
+                        void paged.everyRow().then((ids) => {
+                          if (!ids) return;
+                          onToggleAll(ids, on);
+                          setAllFor(on ? key : null);
+                        });
+                      } else
+                        onToggleAll(
+                          display.map((r) => r.id),
+                          on,
+                        );
+                    }}
+                  />
+                </Box>
+                {table.getHeaderGroups()[0].headers.map((h) => (
+                  <ColumnHeader
+                    key={h.id}
+                    id={h.id}
+                    pinned={pinned.has(h.id)}
+                    sort={sort}
+                    onSort={toggleSort}
+                    onResize={(width) => setDragWidths({ ...(savedWidths ?? {}), [h.id]: width })}
+                    onResizeEnd={(width) => endResize(h.id, width)}
+                  >
+                    {flexRender(h.column.columnDef.header, h.getContext())}
+                  </ColumnHeader>
+                ))}
+                {/* The actions track has no heading, but pinned it still has to
+                cover the headings that scroll under it. */}
+                <span className="cb-pin" />
+              </Box>
+              {/* The way in is the first line of the ledger, where the next
+              transaction will actually land — not a form above it. "N" is
+              offered because a ledger is somewhere people type, and reaching
+              for the mouse to start every entry is the slow way round. */}
+              {onNew && (
+                <UnstyledButton
+                  onClick={onNew}
+                  className="cb-new-entry"
+                  data-tour="register-new"
+                  aria-label={t("register.newEntry")}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: gridTemplate,
+                    gap: ROW_GAP,
+                    padding: `${BAND_PADDING.newEntry}px ${BAND_INSET}px`,
+                    background: "var(--cb-band-new)",
+                    ["--cb-pin-bg" as string]: "var(--cb-band-new)",
+                    ["--cb-pin-pad" as string]: `${BAND_PADDING.newEntry}px`,
+                    borderBottom: "1px solid var(--cb-ledger-border)",
+                    textAlign: "left",
+                  }}
+                >
+                  <span />
+                  {/* The date is in the accent, because this line is an invitation
+                  rather than a record: it is the only date on the page that has
+                  not happened yet. */}
+                  <Text ff="monospace" c="var(--cb-accent-text)" fz={ROW_TYPE.date.fz} fw={500}>
+                    {fmtDate(todayCivil())}
+                  </Text>
+                  <Text
+                    fz={ROW_TYPE.newEntry.fz}
+                    c="dimmed"
+                    truncate
+                    // Two columns, or one when only one is left before the
+                    // pinned ones.
+                    style={{
+                      gridColumn: `span ${Math.max(1, Math.min(2, tracks.length - pinned.size - 3))}`,
+                    }}
+                  >
+                    {t("register.newEntry")}
+                  </Text>
+                  {/* The key sits in the actions track and stays pinned with it,
+                  over an empty cell for the pinned columns before it. */}
+                  {pinned.size > 0 && (
+                    <span className="cb-pin" style={{ gridColumn: `${-2 - pinned.size} / -2` }} />
+                  )}
+                  <Group className="cb-pin" justify="flex-end" style={{ gridColumn: "-2 / -1" }}>
+                    <Kbd size="xs">N</Kbd>
+                  </Group>
+                </UnstyledButton>
+              )}
+            </div>
+            <div
+              style={{
+                height: virtualizer.getTotalSize(),
+                position: "relative",
+                width: "100%",
+                minWidth: minRowWidth,
+              }}
+            >
+              {items.map((vi) => {
+                // Where the row is among the loaded ones.
+                const d = rowIndex(vi.index);
+                const row = tableRows[d];
+                // The virtualiser counts from the top of the bands.
+                const start = vi.start - bands;
+                if (!row)
                   return (
-                    // A row's place among the loaded ones moves when a page
-                    // lands above it: keyed by the transaction, it stays.
-                    <Fragment key={r.id}>
-                      {above && markLine(above, vi.start)}
-                      {after && markLine(after, rowTop + baseRowHeight(vi.index))}
-                      <div
-                        data-row-id={r.id}
-                        className={
-                          [r.id === arrivedId && "cb-row-arrived", landed && "cb-row-landed"]
-                            .filter(Boolean)
-                            .join(" ") || undefined
-                        }
-                        onMouseDown={rowMouseDown}
-                        onClick={(e) => {
-                          const anchor = selectAnchorRef.current;
-                          const sel = rowClick(
-                            e,
-                            tableRows.map((x) => x.original.id),
-                            d,
-                            selectAnchorRef,
-                            cursorId,
-                          );
-                          if (!sel) putCursor(r.id, vi.index);
-                          else if (sel.mode === "toggle") onToggleSelect(r.id);
-                          else
-                            pagedRange(r.id, anchor, cursorId, () => {
-                              selectAnchorRef.current = r.id;
-                              onToggleAll([r.id], true);
-                            });
-                        }}
-                        onDoubleClick={(e) => !isMultiClick(e) && onEdit(r)}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          putCursor(r.id, vi.index);
-                          setMenu({ x: e.clientX, y: e.clientY, row: r });
-                        }}
-                        style={{
-                          position: "absolute",
-                          top: 0,
-                          left: 0,
-                          width: "100%",
-                          userSelect: "none",
-                          transform: `translateY(${rowTop}px)`,
-                          height: baseRowHeight(vi.index),
-                          display: "grid",
-                          gridTemplateColumns: gridTemplate,
-                          gap: ROW_GAP,
-                          alignItems: "center",
-                          // A left accent marks future (scheduled) rows; transparent on
-                          // past/today rows keeps the content aligned. It comes out of
-                          // the inset, so the cells line up with the header's and a
-                          // row at its narrowest still fits the ledger.
-                          padding: `0 ${BAND_INSET}px 0 ${BAND_INSET - ROW_ACCENT}px`,
-                          borderLeft:
-                            r.date > todayStr
-                              ? `${ROW_ACCENT}px solid var(--mantine-color-blue-5)`
-                              : `${ROW_ACCENT}px solid transparent`,
-                          background: tint,
-                          // The pinned cells lay the same tint over the card.
-                          ["--cb-row-tint" as string]: tint,
-                          borderBottom: "1px solid var(--cb-ledger-border)",
-                        }}
-                      >
-                        {/* The checkbox is 16px and sits in a row that moves the cursor
+                    <PlaceholderRow
+                      key={`loading-${vi.index}`}
+                      top={start}
+                      height={vi.size}
+                      columns={visibleCols.length}
+                      gridTemplate={gridTemplate}
+                    />
+                  );
+                const r = row.original;
+                const onCursor = r.id === cursorId;
+                const landed = onCursor && r.id === landOnId;
+                const above = markAbove.get(vi.index);
+                const after = markAfter && vi.index === count - 1 ? markAfter : null;
+                // A line above the row pushes it down; one after it sits below.
+                const rowTop = start + (above ? DIVIDER_HEIGHT : 0);
+                const tint = selected.has(r.id)
+                  ? "var(--mantine-color-blue-light)"
+                  : landed
+                    ? "var(--cb-arrival-tint)"
+                    : onCursor
+                      ? "var(--mantine-color-default-hover)"
+                      : undefined;
+                return (
+                  // A row's place among the loaded ones moves when a page
+                  // lands above it: keyed by the transaction, it stays.
+                  <Fragment key={r.id}>
+                    {above && markLine(above, start)}
+                    {after && markLine(after, rowTop + baseRowHeight(vi.index))}
+                    <div
+                      data-row-id={r.id}
+                      className={
+                        [r.id === arrivedId && "cb-row-arrived", landed && "cb-row-landed"]
+                          .filter(Boolean)
+                          .join(" ") || undefined
+                      }
+                      onMouseDown={rowMouseDown}
+                      onClick={(e) => {
+                        const anchor = selectAnchorRef.current;
+                        const sel = rowClick(
+                          e,
+                          tableRows.map((x) => x.original.id),
+                          d,
+                          selectAnchorRef,
+                          cursorId,
+                        );
+                        if (!sel) putCursor(r.id, vi.index);
+                        else if (sel.mode === "toggle") onToggleSelect(r.id);
+                        else
+                          pagedRange(r.id, anchor, cursorId, () => {
+                            selectAnchorRef.current = r.id;
+                            onToggleAll([r.id], true);
+                          });
+                      }}
+                      onDoubleClick={(e) => !isMultiClick(e) && onEdit(r)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        putCursor(r.id, vi.index);
+                        setMenu({ x: e.clientX, y: e.clientY, row: r });
+                      }}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        userSelect: "none",
+                        transform: `translateY(${rowTop}px)`,
+                        height: baseRowHeight(vi.index),
+                        display: "grid",
+                        gridTemplateColumns: gridTemplate,
+                        gap: ROW_GAP,
+                        alignItems: "center",
+                        // A left accent marks future (scheduled) rows; transparent on
+                        // past/today rows keeps the content aligned. It comes out of
+                        // the inset, so the cells line up with the header's and a
+                        // row at its narrowest still fits the ledger.
+                        padding: `0 ${BAND_INSET}px 0 ${BAND_INSET - ROW_ACCENT}px`,
+                        borderLeft:
+                          r.date > todayStr
+                            ? `${ROW_ACCENT}px solid var(--mantine-color-blue-5)`
+                            : `${ROW_ACCENT}px solid transparent`,
+                        background: tint,
+                        // The pinned cells lay the same tint over the card.
+                        ["--cb-row-tint" as string]: tint,
+                        borderBottom: "1px solid var(--cb-ledger-border)",
+                      }}
+                    >
+                      {/* The checkbox is 16px and sits in a row that moves the cursor
                           when clicked, so a finger that misses it by a hair did
                           something else — under WCAG 2.5.8's 24px floor, with no
                           room around it. The whole select column takes the press
@@ -1380,104 +1412,101 @@ export function RegisterTable({
                           the shift key; so that is cancelled and the same click is
                           handed over instead, shift key and all, and range
                           selection behaves exactly as it does on the box itself. */}
-                        <Box
-                          component="label"
-                          className="cb-row-select"
+                      <Box
+                        component="label"
+                        className="cb-row-select"
+                        onClick={(e) => {
+                          if ((e.target as HTMLElement).tagName === "INPUT") return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.currentTarget.querySelector("input")?.dispatchEvent(
+                            new MouseEvent("click", {
+                              bubbles: true,
+                              cancelable: true,
+                              shiftKey: e.shiftKey,
+                            }),
+                          );
+                        }}
+                      >
+                        <Checkbox
+                          size="xs"
+                          aria-label={t("register.selectRow")}
+                          checked={selected.has(r.id)}
+                          onChange={() => onToggleSelect(r.id)}
                           onClick={(e) => {
-                            if ((e.target as HTMLElement).tagName === "INPUT") return;
-                            e.preventDefault();
                             e.stopPropagation();
-                            e.currentTarget.querySelector("input")?.dispatchEvent(
-                              new MouseEvent("click", {
-                                bubbles: true,
-                                cancelable: true,
-                                shiftKey: e.shiftKey,
-                              }),
-                            );
+                            // Shift+click selects the contiguous range from the anchor
+                            // row to this one (preventDefault stops the plain toggle).
+                            // The anchor may be on a page not loaded.
+                            if (e.shiftKey && selectAnchorRef.current != null) {
+                              e.preventDefault();
+                              pagedRange(r.id, selectAnchorRef.current, null, () => {
+                                selectAnchorRef.current = r.id;
+                                onToggleSelect(r.id);
+                              });
+                              return;
+                            }
+                            selectAnchorRef.current = r.id;
                           }}
+                        />
+                      </Box>
+                      {row.getVisibleCells().map((cell) => (
+                        <Box
+                          key={cell.id}
+                          className={pinned.has(cell.column.id) ? "cb-pin" : undefined}
+                          style={{ minWidth: 0 }}
+                          data-cb-sensitive={SENSITIVE_COLUMNS.has(cell.column.id) || undefined}
                         >
-                          <Checkbox
-                            size="xs"
-                            aria-label={t("register.selectRow")}
-                            checked={selected.has(r.id)}
-                            onChange={() => onToggleSelect(r.id)}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              // Shift+click selects the contiguous range from the anchor
-                              // row to this one (preventDefault stops the plain toggle).
-                              // The anchor may be on a page not loaded.
-                              if (e.shiftKey && selectAnchorRef.current != null) {
-                                e.preventDefault();
-                                pagedRange(r.id, selectAnchorRef.current, null, () => {
-                                  selectAnchorRef.current = r.id;
-                                  onToggleSelect(r.id);
-                                });
-                                return;
-                              }
-                              selectAnchorRef.current = r.id;
-                            }}
-                          />
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </Box>
-                        {row.getVisibleCells().map((cell) => (
-                          <Box
-                            key={cell.id}
-                            className={pinned.has(cell.column.id) ? "cb-pin" : undefined}
-                            style={{ minWidth: 0 }}
-                            data-cb-sensitive={SENSITIVE_COLUMNS.has(cell.column.id) || undefined}
-                          >
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </Box>
-                        ))}
-                        {/* Two actions at 30px, as the register board draws them. There
+                      ))}
+                      {/* Two actions at 30px, as the register board draws them. There
                           were three at 22 — under WCAG 2.5.8's 24px floor, side by
                           side — and three at 30 do not fit the column. Saving a row
                           as a template is the rarest of the three and was already
                           in the row's menu, so that is where it lives now. */}
-                        <Group
-                          className="cb-pin"
-                          gap={ROW_ACTION.gap}
-                          justify="flex-end"
-                          wrap="nowrap"
-                          {...stopRowEdit}
+                      <Group
+                        className="cb-pin"
+                        gap={ROW_ACTION.gap}
+                        justify="flex-end"
+                        wrap="nowrap"
+                        {...stopRowEdit}
+                      >
+                        <ActionIcon
+                          variant="subtle"
+                          size={ROW_ACTION.size}
+                          aria-label={t("transactions.edit")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEdit(r);
+                          }}
                         >
-                          <ActionIcon
-                            variant="subtle"
-                            size={ROW_ACTION.size}
-                            aria-label={t("transactions.edit")}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onEdit(r);
-                            }}
-                          >
-                            <IconPencil size={ROW_ACTION.icon} />
-                          </ActionIcon>
-                          <ActionIcon
-                            variant="subtle"
-                            size={ROW_ACTION.size}
-                            color="red"
-                            aria-label={t("transactions.delete")}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDelete(r);
-                            }}
-                          >
-                            <IconTrash size={ROW_ACTION.icon} />
-                          </ActionIcon>
-                        </Group>
-                      </div>
-                    </Fragment>
-                  );
-                })}
-              </div>
+                          <IconPencil size={ROW_ACTION.icon} />
+                        </ActionIcon>
+                        <ActionIcon
+                          variant="subtle"
+                          size={ROW_ACTION.size}
+                          color="red"
+                          aria-label={t("transactions.delete")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(r);
+                          }}
+                        >
+                          <IconTrash size={ROW_ACTION.icon} />
+                        </ActionIcon>
+                      </Group>
+                    </div>
+                  </Fragment>
+                );
+              })}
             </div>
-            {/* The foot of the card. It stays put while the ledger scrolls, so
-              what you have picked and what it comes to never scroll away. */}
-            {/* As wide as the card, not the rows: on a phone the rows scroll
-              sideways, and the selection's buttons must not go with them. */}
-            <div ref={footRef} style={{ position: "sticky", left: 0, width: "100cqi" }}>
-              {bulkBar}
-            </div>
-          </Box>
+          </div>
+          {/* The foot of the card. It stays put while the ledger scrolls, so
+              what you have picked and what it comes to never scroll away. It is
+              outside the ledger, so on a phone, where the rows scroll sideways,
+              the selection's buttons do not go with them. */}
+          <div ref={footRef}>{bulkBar}</div>
 
           {tip.node}
           {/* Right-click context menu, anchored at the cursor. */}

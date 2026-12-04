@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The ledger's vertical scrollbar takes width from its rows on systems where
-// scrollbars take room (Windows). The rows once overflowed the ledger by that
-// width, and the register showed two sideways scrollbars, one above the other.
-// Headless Chromium hides scrollbars by default, which is how this slipped
-// past the suite: this file turns them back on.
+// The ledger is the register's one scroll box, both ways (#839): its header
+// and new-entry bands stick to its top, so its vertical scrollbar stays at the
+// card's right edge however far the rows are scrolled sideways, and there is
+// no second sideways scrollbar. Scrollbars that take room (Windows) are where
+// this goes wrong, and headless Chromium hides scrollbars by default, which
+// is how it slipped past the suite before (#826): this file turns them back on.
 // On a wallet of its own; named "zrj-" so it runs after the main journey,
 // whose admin it reuses, and it also sets itself up when run alone.
 
@@ -76,67 +77,131 @@ async function openRegister(page: Page) {
   await expect(page.getByText("Groceries 29")).toBeVisible();
 }
 
-// How the ledger and its bands measure: the ledger's own sideways overflow,
-// its scrollbar's width, and where the header and the first row end their
-// last column (the row actions), which must line up.
-const measure = (page: Page) =>
-  page.evaluate(() => {
+// How the ledger, its card and its bands measure, with the ledger scrolled
+// sideways to `at` (0 to 1 of the way): the scrollbars' room both ways, the
+// sideways overflow of ledger and card, where the header and the first row
+// start and end (they must line up), and where the last pinned cell of each
+// ends (it must stay put at the ledger's visible right edge).
+const measure = (page: Page, at = 0) =>
+  page.evaluate((at) => {
     const ledger = document.querySelector<HTMLElement>(".cb-ledger")!;
-    const header = [...ledger.parentElement!.children].find(
-      (c) => c !== ledger && getComputedStyle(c).display === "grid",
-    )!;
-    const row = [...ledger.firstElementChild!.children].find(
-      (c) => getComputedStyle(c).display === "grid",
-    )!;
+    ledger.scrollLeft = at * (ledger.scrollWidth - ledger.clientWidth);
+    const card = ledger.parentElement!;
+    const header = ledger.firstElementChild!.firstElementChild!;
+    const row = ledger.querySelector("[data-row-id]")!;
     const end = (el: Element) =>
       el.lastElementChild!.getBoundingClientRect().right;
     const start = (el: Element) =>
       el.firstElementChild!.getBoundingClientRect().left;
-    const card = ledger.parentElement!.parentElement!;
+    const pinEnd = (el: Element) =>
+      [...el.querySelectorAll(":scope > .cb-pin")]
+        .at(-1)
+        ?.getBoundingClientRect().right ?? null;
+    const l = ledger.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
     return {
       cardScrolls: card.scrollWidth > card.clientWidth,
-      gutter: ledger.offsetWidth - ledger.clientWidth,
+      vScrolls: ledger.scrollHeight > ledger.clientHeight,
+      // The vertical bar's width, and the horizontal one's height.
+      vBar: ledger.offsetWidth - ledger.clientWidth,
+      hBar: ledger.offsetHeight - ledger.clientHeight,
       overflow: ledger.scrollWidth - ledger.clientWidth,
+      // The ledger's right edge (its vertical bar's), and the right edge of
+      // what the card shows (inside its border).
+      ledgerRight: l.right,
+      cardRight: c.left + card.clientLeft + card.clientWidth,
+      // Where the rows' visible area ends: the vertical bar's left edge.
+      viewRight: l.left + ledger.clientLeft + ledger.clientWidth,
+      pinning: ledger.classList.contains("cb-pinning"),
+      headerPin: pinEnd(header),
+      rowPin: pinEnd(row),
       headerStart: start(header),
       rowStart: start(row),
       headerEnd: end(header),
       rowEnd: end(row),
     };
-  });
+  }, at);
 
-// 1100: the card is narrower than a row and scrolls sideways itself. 1440 and
-// 2200: the row fits and its widest column takes the room left.
+// The columns line up, and the only scroll box is the ledger.
+function expectOneScroller(m: Awaited<ReturnType<typeof measure>>) {
+  // Scrollbars take room here, or the test proves nothing.
+  expect(m.vBar).toBeGreaterThan(0);
+  expect(m.vScrolls).toBe(true);
+  expect(m.cardScrolls).toBe(false);
+  expect(Math.abs(m.headerStart - m.rowStart)).toBeLessThanOrEqual(1);
+  expect(Math.abs(m.headerEnd - m.rowEnd)).toBeLessThanOrEqual(1);
+}
+
+// Scrolled sideways to the start, the middle and the end: the vertical bar is
+// on screen inside the card, and the pinned cells keep their place at the
+// edge of the rows' visible area.
+async function expectBarsInView(page: Page) {
+  // The actions end the row's inset (18px) short of the rows' visible edge,
+  // and scroll timelines move them on the next frame.
+  await expect
+    .poll(async () => {
+      const m = await measure(page, 0);
+      const gap = m.viewRight - (m.rowPin ?? 0);
+      return m.pinning && gap >= 0 && gap <= 19;
+    })
+    .toBe(true);
+  const first = await measure(page, 0);
+  expect(first.overflow).toBeGreaterThan(0);
+  // The one sideways bar is the ledger's own.
+  expect(first.hBar).toBeGreaterThan(0);
+  for (const at of [0, 0.5, 1]) {
+    await expect
+      .poll(async () => {
+        const m = await measure(page, at);
+        return Math.abs((m.rowPin ?? 0) - (first.rowPin ?? 0)) <= 1;
+      })
+      .toBe(true);
+    const m = await measure(page, at);
+    expectOneScroller(m);
+    // The vertical bar is inside what the card shows.
+    expect(m.ledgerRight).toBeLessThanOrEqual(m.cardRight + 0.5);
+    expect(m.vBar).toBeGreaterThan(0);
+    expect(Math.abs((m.headerPin ?? 0) - (m.rowPin ?? 0))).toBeLessThanOrEqual(
+      1,
+    );
+  }
+}
+
+// 1100: the ledger is narrower than a row and scrolls sideways itself. 1440
+// and 2200: the row fits and its widest column takes the room left.
 for (const width of [1100, 1440, 2200]) {
-  test(`the register has one sideways scrollbar and aligned columns at ${width}px`, async ({
+  test(`the register has one scroll box, its bars in view, and aligned columns at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await openRegister(page);
     const m = await measure(page);
-    // Scrollbars take room here, or the test proves nothing.
-    expect(m.gutter).toBeGreaterThan(0);
-    expect(m.cardScrolls).toBe(width === 1100);
-    expect(m.overflow).toBeLessThanOrEqual(0);
-    expect(Math.abs(m.headerStart - m.rowStart)).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.headerEnd - m.rowEnd)).toBeLessThanOrEqual(1);
+    expectOneScroller(m);
+    if (width === 1100) await expectBarsInView(page);
+    else {
+      expect(m.overflow).toBeLessThanOrEqual(0);
+      expect(m.hBar).toBe(0);
+    }
   });
 }
 
-// At 125% scaling the scrollbar is a fraction of a pixel wide in CSS pixels,
-// and a width rounded down left the row that fraction short.
-test("the register has one sideways scrollbar at 125% scaling", async ({
+// At 125% scaling a scrollbar is a fraction of a pixel wide in CSS pixels.
+test("the register has one scroll box and its bars in view at 125% scaling", async ({
   browser,
   baseURL,
 }) => {
   const context = await browser.newContext({
     baseURL,
-    viewport: { width: 1100, height: 900 },
+    viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1.25,
   });
   const page = await context.newPage();
   await openRegister(page);
   const m = await measure(page);
-  expect(m.gutter).toBeGreaterThan(0);
+  expectOneScroller(m);
   expect(m.overflow).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect.poll(async () => (await measure(page)).pinning).toBe(true);
+  await expectBarsInView(page);
   await context.close();
 });

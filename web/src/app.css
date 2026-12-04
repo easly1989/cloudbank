@@ -235,6 +235,8 @@ body {
 :root {
   --cb-ledger-surface: #ffffff;
   --cb-ledger-border: #e2e6ec;
+  /* The ledger's scrollbar thumb: a tone of the border, on the card's surface. */
+  --cb-ledger-thumb: #c3cad5;
   --cb-band-notice: #f3f6fb;
   --cb-band-header: #fbfcfd;
   --cb-band-new: #fafbfe;
@@ -244,6 +246,7 @@ body {
 :root[data-mantine-color-scheme="dark"] {
   --cb-ledger-surface: #161c25;
   --cb-ledger-border: #232b37;
+  --cb-ledger-thumb: #374254;
   --cb-band-notice: #1a2331;
   --cb-band-header: #1a212b;
   --cb-band-new: #1b2330;
@@ -346,10 +349,25 @@ body {
    click into the rows does not light it up — only arriving by keyboard does. */
 .cb-ledger {
   outline: none;
+  /* Its scrollbars, both ways, thin and in the card's own colours (#839). */
+  scrollbar-width: thin;
+  scrollbar-color: var(--cb-ledger-thumb) var(--cb-ledger-surface);
 }
 .cb-ledger:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: -2px;
+}
+/* The header and new-entry bands stick to the ledger's top over the ring's top
+   edge, so the ring's top is drawn again under them, round the rows as before. */
+.cb-ledger:focus-visible > .cb-ledger-bands::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+  background: var(--mantine-primary-color-filled);
 }
 
 /* The Columns panel's ↔ toggle: a lit one is filled with the primary colour, so
@@ -368,13 +386,12 @@ body {
   cursor: pointer;
 }
 
-/* The amount, running balance and actions at the card's right edge (#782).
- * When a row is wider than the card (RegisterTable sets .cb-pinning on the
- * card), those cells stay put and the columns before them scroll under. Sticky
- * cannot do it, since a row's own scroll box is the ledger, which only scrolls
- * up and down. Where the browser has scroll timelines, the card's sideways
- * scroll moves the cells; elsewhere (Firefox, Safari before 26) RegisterTable writes how
- * far into --cb-pin-x and sets data-pin-shade from a scroll listener.
+/* The amount, running balance and actions at the ledger's right edge (#782).
+ * When a row is wider than the ledger (RegisterTable sets .cb-pinning on it),
+ * those cells stay put and the columns before them scroll under. Where the
+ * browser has scroll timelines, the ledger's sideways scroll moves the cells;
+ * elsewhere (Firefox, Safari before 26) RegisterTable writes how far into
+ * --cb-pin-x and sets data-pin-shade from a scroll listener.
  *
  * A pinned cell's ::after is its surface: the row's own tint (--cb-row-tint:
  * selection, cursor) over the card, opaque in every state, reaching over the
@@ -393,7 +410,7 @@ body {
   isolation: isolate;
   align-self: stretch;
 }
-.cb-pinning .cb-ledger .cb-pin:not(.mantine-Group-root) {
+.cb-pinning [data-row-id] > .cb-pin:not(.mantine-Group-root) {
   display: flex;
   flex-direction: column;
   justify-content: center;
