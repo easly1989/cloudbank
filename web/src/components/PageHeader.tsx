@@ -54,7 +54,10 @@ export function PageHeader({
   usePageTour(tour);
   const slots = useTopBarSlots();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
-  const fold = useFold(slots.title, slots.tools, !phone && !!actions);
+  // A bar under 700px (a tablet beside the sidebar) is laid out as a phone's:
+  // the eye and the "?" go in the "⋯" too, and the main action shows its icon.
+  const narrow = useBarNarrow(slots.title) || phone;
+  const fold = useFold(slots.title, slots.tools, !narrow && !!actions);
 
   const icons = (
     <>
@@ -62,8 +65,8 @@ export function PageHeader({
       {tour && <TourButton id={tour} size={40} />}
     </>
   );
-  const tools = phone ? (
-    <TopBarMore quiet>
+  const tools = narrow ? (
+    <TopBarMore quiet={phone}>
       <Group gap="xs" wrap="nowrap">
         {icons}
       </Group>
@@ -81,7 +84,9 @@ export function PageHeader({
       {slots.title &&
         createPortal(
           <Group gap="md" wrap="nowrap" align="center" style={{ minWidth: 0 }}>
-            <Title order={1} className="cb-topbar-h1">
+            {/* On a phone a long name ends in "…" on purpose: the bar keeps
+                its buttons and the page says the rest. */}
+            <Title order={1} className="cb-topbar-h1" data-truncate-ok={phone || undefined}>
               {title}
             </Title>
             {!phone && beside}
@@ -97,6 +102,19 @@ export function PageHeader({
       )}
     </>
   );
+}
+
+/** Whether the bar is under 700px wide, measured on the bar itself. */
+function useBarNarrow(titlePlace: HTMLElement | null) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const bar = titlePlace?.parentElement;
+    if (!bar) return;
+    const watch = new ResizeObserver(() => setNarrow(bar.clientWidth < 700));
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, [titlePlace]);
+  return narrow;
 }
 
 /** Narrower than this, the title place counts as too small. */

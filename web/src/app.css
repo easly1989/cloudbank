@@ -228,6 +228,25 @@ body {
     display: none;
   }
 }
+/* A bar under 700px (a tablet beside the sidebar) shows the main action as
+   its icon, as a phone does; the name stays for the screen reader. */
+@container topbar (max-width: 699px) {
+  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) {
+    width: 40px;
+    padding: 0;
+  }
+  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) .mantine-Button-section {
+    margin: 0;
+  }
+  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) .mantine-Button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 @media (max-width: 47.99em) {
   .cb-topbar {
     gap: 2px;

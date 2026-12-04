@@ -284,6 +284,9 @@ export function TransactionsPage() {
 
   const balances = pickBalances(user?.preferences?.registerBalances);
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  // The bank line fits beside the account in the bar from 1440px (#811);
+  // narrower, it takes its own row under the bar, as on a phone.
+  const bankBeside = useMediaQuery("(min-width: 90em)") ?? false;
   // Filters and columns open beside the ledger. On a desktop both can be open,
   // one above the other (#535); on a phone each is a sheet, so one at a time.
   const [panels, setPanels] = useState<RegisterPanels>(noPanels);
@@ -705,10 +708,11 @@ export function TransactionsPage() {
             because the title is the switch. */}
         <PageHeader
           tour="register"
-          // On a desktop the account's bank sits beside its name, where the
-          // row it used to take under the header goes back to the ledger (#535).
+          // On a wide screen the account's bank sits beside its name, where
+          // the row it used to take under the header goes back to the ledger
+          // (#535).
           beside={
-            account && !phone ? (
+            account && bankBeside ? (
               <RegisterBankRow walletId={walletId} accountId={account.id} inline />
             ) : undefined
           }
@@ -811,7 +815,7 @@ export function TransactionsPage() {
             places, so it should not have two answers. */}
         {/* The account's bank and what it has to review, when it has
             either (#504, #505). */}
-        {account && phone && <RegisterBankRow walletId={walletId} accountId={account.id} />}
+        {account && !bankBeside && <RegisterBankRow walletId={walletId} accountId={account.id} />}
 
         {/* On one line whatever the screen: when the three do not fit a
             phone, they step through a strip one figure high (#503). */}
