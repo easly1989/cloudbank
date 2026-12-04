@@ -235,8 +235,9 @@ body {
 :root {
   --cb-ledger-surface: #ffffff;
   --cb-ledger-border: #e2e6ec;
-  /* The ledger's scrollbar thumb: a tone of the border, on the card's surface. */
-  --cb-ledger-thumb: #c3cad5;
+  /* The ledger's scrollbar thumb: a tone of the border, on the card's surface,
+     at 3:1 against it so a short thumb on a long ledger is still seen. */
+  --cb-ledger-thumb: #8a94a3;
   --cb-band-notice: #f3f6fb;
   --cb-band-header: #fbfcfd;
   --cb-band-new: #fafbfe;
@@ -246,7 +247,7 @@ body {
 :root[data-mantine-color-scheme="dark"] {
   --cb-ledger-surface: #161c25;
   --cb-ledger-border: #232b37;
-  --cb-ledger-thumb: #374254;
+  --cb-ledger-thumb: #5d687b;
   --cb-band-notice: #1a2331;
   --cb-band-header: #1a212b;
   --cb-band-new: #1b2330;
