@@ -185,6 +185,50 @@ for (const width of [1100, 1440, 2200]) {
   });
 }
 
+// PageDown pages what shows below the bands and keeps the last row seen: the
+// browser's own paging counted the bands as shown and skipped the rows under
+// them (#839). Rows seen are those whose top is below the bands' bottom and
+// whose bottom is above the ledger's visible bottom.
+test("PageDown and PageUp skip no row under the bands", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await openRegister(page);
+  const seen = () =>
+    page.evaluate(() => {
+      const ledger = document.querySelector<HTMLElement>(".cb-ledger")!;
+      const top = ledger
+        .querySelector(".cb-ledger-bands")!
+        .getBoundingClientRect().bottom;
+      const l = ledger.getBoundingClientRect();
+      const bottom = l.top + ledger.clientTop + ledger.clientHeight;
+      return [...ledger.querySelectorAll<HTMLElement>("[data-row-id]")]
+        .filter((r) => {
+          const b = r.getBoundingClientRect();
+          return b.top >= top - 1 && b.bottom <= bottom + 1;
+        })
+        .map((r) => r.dataset.rowId!)
+        .sort((a, b) => {
+          const y = (id: string) =>
+            ledger
+              .querySelector(`[data-row-id="${id}"]`)!
+              .getBoundingClientRect().top;
+          return y(a) - y(b);
+        });
+    });
+  await page.locator(".cb-ledger").focus();
+  const before = await seen();
+  expect(before.length).toBeGreaterThan(2);
+  await page.keyboard.press("PageDown");
+  // The last row seen before is still seen, at the top of the next page.
+  await expect
+    .poll(async () => (await seen()).includes(before.at(-1)!))
+    .toBe(true);
+  const after = await seen();
+  expect(after[0]).toBe(before.at(-1));
+  // And back: the first row seen is the last one seen after PageUp.
+  await page.keyboard.press("PageUp");
+  await expect.poll(async () => (await seen()).at(-1)).toBe(after[0]);
+});
+
 // At 125% scaling a scrollbar is a fraction of a pixel wide in CSS pixels.
 test("the register has one scroll box and its bars in view at 125% scaling", async ({
   browser,

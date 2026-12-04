@@ -649,7 +649,9 @@ export function RegisterTable({
     if (!ledger || !el) return;
     const check = () => {
       setBands(el.offsetHeight);
-      setGutter(ledger.getBoundingClientRect().width - ledger.clientWidth);
+      // Never below 0: an overlay bar takes no room, and a fractional box
+      // against its whole clientWidth would read as a sliver less than none.
+      setGutter(Math.max(0, ledger.getBoundingClientRect().width - ledger.clientWidth));
     };
     check();
     const ro = new ResizeObserver(check);
@@ -754,6 +756,11 @@ export function RegisterTable({
     scrollMargin: bands,
     scrollPaddingStart: bands,
   });
+  // The rows under the sticky bands are out of sight, though inside the
+  // scroller's box: a row there that grows is above the view, and the view is
+  // held still for it as for one scrolled past (#839).
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, v) =>
+    item.start < (v.scrollOffset ?? 0) + bands;
 
   // Another account, filter or sort is another ledger: it starts at its top,
   // with heights of its own and no cursor carried over from the last one.
@@ -864,7 +871,11 @@ export function RegisterTable({
     queueMicrotask(() => {
       if (!live) return;
       const atEnd = firstOnScreen > 0 && lastOnScreen >= paged.total - 1;
-      const shown = cursorIndex >= firstOnScreen && cursorIndex <= lastOnScreen;
+      // The first row below the bands, not the first one the scroller holds.
+      const firstSeen =
+        virtualizer.getVirtualItemForOffset((virtualizer.scrollOffset ?? 0) + bands)?.index ??
+        firstOnScreen;
+      const shown = cursorIndex >= firstSeen && cursorIndex <= lastOnScreen;
       let grew = false;
       for (const vi of items)
         if (paged.at.has(vi.index) && vi.size !== rowHeight(vi.index)) {
@@ -880,7 +891,7 @@ export function RegisterTable({
     return () => {
       live = false;
     };
-  }, [paged, items, rowHeight, virtualizer, cursorIndex, firstOnScreen, lastOnScreen]);
+  }, [paged, items, rowHeight, virtualizer, cursorIndex, firstOnScreen, lastOnScreen, bands]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (count === 0) return;
@@ -891,6 +902,22 @@ export function RegisterTable({
       virtualizer.scrollToIndex(next, { align: "auto" });
     };
     const move = (delta: number) => goTo(cursorIndex < 0 ? 0 : cursorIndex + delta);
+    // A page down brings the last row seen whole to the top, below the bands,
+    // and a page up the first one to the bottom: the browser's own paging
+    // counts the bands as shown, and skipped the rows they cover (#839).
+    const page = (dir: number) => {
+      const ledger = parentRef.current;
+      if (!ledger) return;
+      const top = (virtualizer.scrollOffset ?? 0) + bands;
+      const bottom = (virtualizer.scrollOffset ?? 0) + ledger.clientHeight;
+      const whole = virtualizer
+        .getVirtualItems()
+        .filter((vi) => vi.start >= top - 1 && vi.end <= bottom + 1);
+      const keep = dir > 0 ? whole.at(-1) : whole[0];
+      if (keep && whole.length > 1)
+        virtualizer.scrollToIndex(keep.index, { align: dir > 0 ? "start" : "end" });
+      else virtualizer.scrollBy(dir * Math.max(ROW_HEIGHT, ledger.clientHeight - bands));
+    };
     // Nothing to act on while the cursor's row is a placeholder.
     const sel = cursorRow >= 0 ? display[cursorRow] : null;
     switch (e.key) {
@@ -910,10 +937,19 @@ export function RegisterTable({
         e.preventDefault();
         goTo(e.key === "Home" ? 0 : count - 1);
         break;
+      case "PageDown":
+      case "PageUp":
+        e.preventDefault();
+        page(e.key === "PageUp" ? -1 : 1);
+        break;
       case " ":
         if (sel) {
           e.preventDefault();
           onToggleSelect(sel.id);
+        } else if (e.target === e.currentTarget) {
+          // Space on the ledger itself pages, as the browser's would.
+          e.preventDefault();
+          page(e.shiftKey ? -1 : 1);
         }
         break;
       case "Enter":
