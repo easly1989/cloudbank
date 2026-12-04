@@ -637,6 +637,122 @@ func TestRenamedAccounts(t *testing.T) {
 	}
 }
 
+// The one-candidate rule (#870): a linked account the identifiers cannot place
+// follows the only new account of its currency and kind, and never guesses
+// between two.
+func TestLoneMatches(t *testing.T) {
+	before := []ebStoredAccount{
+		{UID: "card1", Currency: "EUR", IBAN: "5398********7465", Card: true}, // masked number changed
+		{UID: "bare1", Currency: "USD", Card: true},                           // no identifier
+		{UID: "iban1", Currency: "GBP", IBAN: "GB11"},                         // IBAN changed: another account
+		{UID: "two1", Currency: "CHF", Card: true},                            // two candidates
+		{UID: "free1", Currency: "JPY", Card: true},                           // not linked
+		{UID: "kept", Currency: "SEK", Card: true},                            // still in the session
+	}
+	after := []ebStoredAccount{
+		{UID: "card2", Currency: "eur", IBAN: "5398********9911", Card: true},
+		{UID: "bare2", Currency: "USD", Card: true},
+		{UID: "iban2", Currency: "GBP", IBAN: "GB22"},
+		{UID: "two2", Currency: "CHF", Card: true},
+		{UID: "two3", Currency: "CHF", Card: true},
+		{UID: "free2", Currency: "JPY", Card: true},
+		{UID: "kept", Currency: "SEK", Card: true},
+		{UID: "sek2", Currency: "SEK", Card: true},
+	}
+	linked := map[string]bool{"card1": true, "bare1": true, "iban1": true, "two1": true, "kept": true}
+	got := loneMatches(before, after, linked, map[string]string{})
+	if len(got) != 2 || got["card1"] != "card2" || got["bare1"] != "bare2" {
+		t.Fatalf("loneMatches = %v, want card1 -> card2, bare1 -> bare2", got)
+	}
+	// A new account an IBAN match already took is no candidate.
+	got = loneMatches(before, after, linked, map[string]string{"x": "card2"})
+	if _, ok := got["card1"]; ok {
+		t.Fatalf("loneMatches paired card1 with a taken account: %v", got)
+	}
+}
+
+// A reconnect links a card whose masked number changed by itself, and says so;
+// with two cards to choose from it links neither, the connection lists the lost
+// link, and linking the account again clears it (#870).
+func TestEnableBankingReauthLoneMatch(t *testing.T) {
+	svc, q, wid, acc, pemStr := newEBFixture(t)
+	ctx := context.Background()
+	if err := svc.SetEBankingConfig(ctx, wid, "app-1", pemStr, "sandbox"); err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	mock := svc.hc.(*ebMockDoer)
+	session := func(id string, cards ...string) string {
+		accs := `{"uid":"cur-` + id + `","name":"Conto","currency":"EUR","account_id":{"iban":"IT60X0542811101000000123456"}}`
+		for _, c := range cards {
+			accs += `,{"uid":"` + c + `","currency":"EUR","product":"Carta","account_id":{"other":{"identification":"5398********` + c[len(c)-4:] + `","scheme_name":"CPAN"}}}`
+		}
+		return `{"session_id":"sess-` + id + `","access":{"valid_until":"2025-09-30T00:00:00.000000+00:00"},"accounts":[` + accs + `]}`
+	}
+	mock.sessionJSON = session("1", "card-1111")
+	_, state, _ := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "Intesa", "https://cb.example/bank-sync/callback")
+	conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "code")
+	if err != nil {
+		t.Fatalf("CompleteAuth: %v", err)
+	}
+	if err := svc.Link(ctx, wid, conn.ID, "card-1111", acc); err != nil {
+		t.Fatalf("Link: %v", err)
+	}
+	reauth := func(s string) Connection {
+		t.Helper()
+		mock.sessionJSON = s
+		_, st, err := svc.EBankingStartReauth(ctx, wid, conn.ID, "https://cb.example/bank-sync/callback")
+		if err != nil {
+			t.Fatalf("StartReauth: %v", err)
+		}
+		c, err := svc.EBankingCompleteAuth(ctx, wid, st, "code-again")
+		if err != nil {
+			t.Fatalf("CompleteAuth (reauth): %v", err)
+		}
+		return c
+	}
+	lost := func() []LostLink {
+		t.Helper()
+		list, err := svc.ListConnections(ctx, wid)
+		if err != nil || len(list) != 1 {
+			t.Fatalf("ListConnections = %+v, %v", list, err)
+		}
+		return list[0].LostLinks
+	}
+
+	// The card's number changed: the only EUR card left takes its link.
+	c := reauth(session("2", "card-2222"))
+	if len(c.AutoLinked) != 1 || c.AutoLinked[0] != "card-2222" {
+		t.Fatalf("AutoLinked = %v, want [card-2222]", c.AutoLinked)
+	}
+	links, _ := q.ListBankLinks(ctx, conn.ID)
+	if len(links) != 1 || links[0].ExternalID != "card-2222" || links[0].AccountID != acc {
+		t.Fatalf("links = %+v, want card-2222 -> %d", links, acc)
+	}
+	if l := lost(); len(l) != 0 {
+		t.Fatalf("LostLinks = %+v, want none", l)
+	}
+
+	// Two new cards: no guess, and the link is listed as lost.
+	c = reauth(session("3", "card-3333", "card-4444"))
+	if len(c.AutoLinked) != 0 {
+		t.Fatalf("AutoLinked = %v, want none with two candidates", c.AutoLinked)
+	}
+	if l := lost(); len(l) != 1 || l[0].ExternalID != "card-2222" || l[0].AccountID != acc {
+		t.Fatalf("LostLinks = %+v, want card-2222 -> %d", l, acc)
+	}
+	// Linking the account again drops its lost link.
+	if err := svc.Link(ctx, wid, conn.ID, "card-4444", acc); err != nil {
+		t.Fatalf("Link: %v", err)
+	}
+	if l := lost(); len(l) != 0 {
+		t.Fatalf("LostLinks after linking = %+v, want none", l)
+	}
+	links, _ = q.ListBankLinks(ctx, conn.ID)
+	if len(links) != 1 || links[0].ExternalID != "card-4444" {
+		t.Fatalf("links = %+v, want only card-4444", links)
+	}
+}
+
 func TestEnableBankingWalletIsolation(t *testing.T) {
 	svc, q, wid, _, pemStr := newEBFixture(t)
 	ctx := context.Background()

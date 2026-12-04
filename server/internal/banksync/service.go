@@ -75,6 +75,45 @@ type Connection struct {
 	// from its links alone: the register shows its Sync button for them
 	// without asking the bank anything (#504). Filled by ListConnections.
 	LinkedAccountIDs []int64 `json:"linkedAccountIds,omitempty"`
+	// LostLinks are links whose bank account the Enable Banking session no
+	// longer holds, as after a reconnect that could not tell which new account
+	// is which (#870): their CloudBank account waits to be linked again.
+	// Filled by ListConnections.
+	LostLinks []LostLink `json:"lostLinks,omitempty"`
+	// AutoLinked are the session accounts a reconnect linked because each was
+	// the only candidate left, not by its IBAN (#870). Filled by
+	// EBankingCompleteAuth alone.
+	AutoLinked []string `json:"autoLinked,omitempty"`
+}
+
+// LostLink is a link to a bank account that left the connection's session.
+type LostLink struct {
+	ExternalID string `json:"externalId"`
+	AccountID  int64  `json:"accountId"`
+}
+
+// lostLinks lists the links of an Enable Banking connection whose account is
+// not among its session's accounts. A session whose accounts are unknown says
+// nothing, since every link would look lost.
+func lostLinks(c db.BankConnection, links []db.ListBankLinksRow) []LostLink {
+	if c.Provider != providerEnableBanking {
+		return nil
+	}
+	stored := parseStoredAccounts(c.AccountsJson)
+	if len(stored) == 0 {
+		return nil
+	}
+	held := map[string]bool{}
+	for _, a := range stored {
+		held[a.UID] = true
+	}
+	var out []LostLink
+	for _, l := range links {
+		if !held[l.ExternalID] {
+			out = append(out, LostLink{ExternalID: l.ExternalID, AccountID: l.AccountID})
+		}
+	}
+	return out
 }
 
 // RemoteAccount is a provider account, with the linked CloudBank account if any.
@@ -232,6 +271,7 @@ func (s *Service) ListConnections(ctx context.Context, walletID int64) ([]Connec
 			}
 		}
 		slices.Sort(conn.LinkedAccountIDs)
+		conn.LostLinks = lostLinks(c, links)
 		out = append(out, conn)
 	}
 	return out, nil
@@ -322,6 +362,21 @@ func (s *Service) Link(ctx context.Context, walletID, connID int64, externalID s
 		ConnectionID: connID, ExternalID: externalID, AccountID: accountID,
 	}); err != nil {
 		return err
+	}
+	// The account's lost link has its bank account again: drop it (#870).
+	links, err := s.q.ListBankLinks(ctx, connID)
+	if err != nil {
+		return err
+	}
+	for _, l := range lostLinks(c, links) {
+		if l.AccountID != accountID || l.ExternalID == externalID {
+			continue
+		}
+		if err := s.q.DeleteBankLink(ctx, db.DeleteBankLinkParams{
+			ConnectionID: connID, ExternalID: l.ExternalID,
+		}); err != nil {
+			return err
+		}
 	}
 	// A bank account without a number takes the IBAN the bank gave (#775).
 	// Enable Banking is the provider that reports one.

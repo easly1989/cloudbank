@@ -23,6 +23,10 @@ export interface BankConnection {
   lastSyncMessage?: string;
   /** The CloudBank accounts this connection feeds (its links). */
   linkedAccountIds?: number[];
+  /** Links whose bank account left the Enable Banking session (#870). */
+  lostLinks?: { externalId: string; accountId: number }[];
+  /** Session accounts a reconnect linked as the only candidate (callback only). */
+  autoLinked?: string[];
 }
 
 export interface BankSyncAccountResult {

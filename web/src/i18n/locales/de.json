@@ -1086,6 +1086,22 @@
     "linked": "Verknüpft",
     "notLinked": "Nicht verknüpft",
     "linkTo": "Mit Konto verknüpfen…",
+    "toLink": "Zu verknüpfen",
+    "linkedAuto": "Automatisch verknüpft",
+    "openBankSync": "Banksynchronisierung öffnen",
+    "relink": {
+      "reconnected": "Wieder verbunden.",
+      "kept_one": "Wieder verbunden. {{count}} Konto wie zuvor verknüpft.",
+      "kept_other": "Wieder verbunden. {{count}} Konten wie zuvor verknüpft.",
+      "lostTitle_one": "{{count}} Konto zu verknüpfen",
+      "lostTitle_other": "{{count}} Konten zu verknüpfen",
+      "lostBody_one": "Die Bank hat die Kennungen ihrer Konten geändert, und {{accounts}} hat seine Verknüpfung verloren. Wähle unten unter „Mit Konto verknüpfen…“ sein Bankkonto. Wird dieser Hinweis geschlossen, wird die alte Verknüpfung vergessen.",
+      "lostBody_other": "Die Bank hat die Kennungen ihrer Konten geändert, und {{accounts}} haben ihre Verknüpfungen verloren. Wähle unten unter „Mit Konto verknüpfen…“ ihre Bankkonten. Wird dieser Hinweis geschlossen, werden die alten Verknüpfungen vergessen.",
+      "goneBody_one": "{{accounts}} hat seine Verknüpfung verloren: Die Bank führt sein Konto nicht mehr. Schließe diesen Hinweis, um die Verknüpfung zu vergessen.",
+      "goneBody_other": "{{accounts}} haben ihre Verknüpfungen verloren: Die Bank führt ihre Konten nicht mehr. Schließe diesen Hinweis, um die Verknüpfungen zu vergessen.",
+      "auto": "{{bank}} wurde automatisch mit {{account}} verknüpft, als einzige verbliebene Übereinstimmung. Bitte prüfen.",
+      "dismiss": "Schließen"
+    },
     "simplefin": {
       "title": "SimpleFIN",
       "hint": "Banken weltweit über SimpleFIN. Du brauchst ein eigenes SimpleFIN-Bridge-Abo (etwa 15 $ im Jahr) und fügst einen Setup-Token ein."

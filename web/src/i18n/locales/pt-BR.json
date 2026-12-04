@@ -1086,6 +1086,22 @@
     "linked": "Vinculada",
     "notLinked": "Não vinculada",
     "linkTo": "Vincular à conta…",
+    "toLink": "A vincular",
+    "linkedAuto": "Vinculada automaticamente",
+    "openBankSync": "Abrir sincronização bancária",
+    "relink": {
+      "reconnected": "Reconectado.",
+      "kept_one": "Reconectado. {{count}} conta vinculada como antes.",
+      "kept_other": "Reconectado. {{count}} contas vinculadas como antes.",
+      "lostTitle_one": "{{count}} conta a vincular",
+      "lostTitle_other": "{{count}} contas a vincular",
+      "lostBody_one": "O banco mudou os identificadores das contas e {{accounts}} perdeu o vínculo. Escolha a conta bancária dela abaixo, em “Vincular à conta…”. Fechar este aviso esquece o vínculo antigo.",
+      "lostBody_other": "O banco mudou os identificadores das contas e {{accounts}} perderam os vínculos. Escolha as contas bancárias delas abaixo, em “Vincular à conta…”. Fechar este aviso esquece os vínculos antigos.",
+      "goneBody_one": "{{accounts}} perdeu o vínculo: o banco não lista mais a conta dela. Feche este aviso para esquecer o vínculo.",
+      "goneBody_other": "{{accounts}} perderam os vínculos: o banco não lista mais as contas delas. Feche este aviso para esquecer os vínculos.",
+      "auto": "{{bank}} foi vinculada automaticamente a {{account}}, a única correspondência restante. Confira.",
+      "dismiss": "Fechar"
+    },
     "simplefin": {
       "title": "SimpleFIN",
       "hint": "Bancos do mundo todo via SimpleFIN. Use a sua própria assinatura do SimpleFIN Bridge (cerca de US$ 15/ano) e cole um token de configuração."

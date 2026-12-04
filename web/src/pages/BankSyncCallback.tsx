@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { completeEnableBankingAuth } from "../api/client";
 import { useWallet } from "../wallet/WalletProvider";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { type BankReconnected, bankSyncPath, RECONNECTING_KEY } from "../bankSyncNotice";
 
 // One in-flight completion per state, at module scope, so React StrictMode's
 // double-mount (and any remount) reuses the single POST rather than firing a
@@ -42,12 +43,26 @@ export function BankSyncCallback() {
       inflight.set(state, promise);
     }
     void promise
-      .then(() => {
+      .then((res) => {
         if (!alive) return;
         setStatus("done");
-        setTimeout(() => nav("/settings/connections/bank-sync"), 1200);
+        // A reconnect brings word of its links to the connection's card (#870).
+        const id = res.connection.id;
+        const reconnected = sessionStorage.getItem(RECONNECTING_KEY) === String(id);
+        sessionStorage.removeItem(RECONNECTING_KEY);
+        const back: BankReconnected | null = reconnected
+          ? { connectionId: id, autoLinked: res.connection.autoLinked ?? [] }
+          : null;
+        setTimeout(
+          () =>
+            nav(bankSyncPath(back ? id : undefined), {
+              state: back ? { reconnected: back } : null,
+            }),
+          1200,
+        );
       })
       .catch((err: unknown) => {
+        sessionStorage.removeItem(RECONNECTING_KEY);
         if (!alive) return;
         setStatus("error");
         setFailure(err);
