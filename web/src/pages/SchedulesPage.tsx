@@ -5,6 +5,7 @@ import {
   IconCalendarRepeat,
   IconChevronLeft,
   IconChevronRight,
+  IconPlus,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -340,7 +341,11 @@ export function SchedulesPage() {
   const size = (n: number) => formatMagnitude(n, money.base);
 
   const addButton = (
-    <Button data-tour="schedules-add" onClick={() => openSchedule(null)}>
+    <Button
+      data-tour="schedules-add"
+      leftSection={<IconPlus size={16} />}
+      onClick={() => openSchedule(null)}
+    >
       {t("schedules.add")}
     </Button>
   );
@@ -537,7 +542,7 @@ export function SchedulesPage() {
         tour="schedules"
         title={t("schedules.title")}
         hint={t("schedules.hint")}
-        actions={schedules.length > 0 ? addButton : undefined}
+        main={schedules.length > 0 ? addButton : undefined}
       />
 
       {withoutPayee.length > 0 && (

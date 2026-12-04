@@ -3884,5 +3884,8 @@
     "full": "{{max}} de {{max}}: quita una para añadir otra",
     "addOne": "Añadir llave de acceso",
     "already": "Este dispositivo ya tiene una llave de acceso para esta cuenta."
+  },
+  "topbar": {
+    "more": "Más"
   }
 }

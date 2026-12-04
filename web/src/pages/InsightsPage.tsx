@@ -183,27 +183,29 @@ export function InsightsPage() {
     <PageHeader
       title={t("insights.title")}
       hint={t("insights.hint")}
-      actions={
+      main={
         on && (
-          <>
-            <Select
-              aria-label={t("insights.month")}
-              data={months.map((m) => ({ value: m, label: monthName(m, i18n.language) }))}
-              value={period}
-              onChange={(v) => v && setPeriod(v)}
-              allowDeselect={false}
-              w={200}
-            />
-            <Button
-              leftSection={<IconSparkles size={16} />}
-              loading={generate.isPending}
-              onClick={() => generate.mutate()}
-            >
-              {t("insights.generate")}
-            </Button>
-          </>
+          <Button
+            leftSection={<IconSparkles size={16} />}
+            loading={generate.isPending}
+            onClick={() => generate.mutate()}
+          >
+            {t("insights.generate")}
+          </Button>
         )
       }
+    />
+  );
+  // The month a report is made for: a choice of what the page shows, so it
+  // stays in the page rather than in the bar (#811).
+  const monthPicker = (
+    <Select
+      aria-label={t("insights.month")}
+      data={months.map((m) => ({ value: m, label: monthName(m, i18n.language) }))}
+      value={period}
+      onChange={(v) => v && setPeriod(v)}
+      allowDeselect={false}
+      w={200}
     />
   );
 
@@ -253,6 +255,7 @@ export function InsightsPage() {
   return (
     <Stack gap="lg">
       {header}
+      {monthPicker}
       {askBox}
       <Stack gap="lg" maw={760}>
         {reports.isSuccess && !shown && (

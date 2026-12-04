@@ -1,4 +1,5 @@
 import { Button, Stack } from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -229,23 +230,27 @@ export function AssignmentsPage() {
         hint={t("assignments.subtitle")}
         actions={
           order.length > 0 && (
-            <>
-              <Button
-                variant="default"
-                onClick={async () => {
-                  const ok = await confirm({
-                    title: t("assignments.confirmApplyTitle"),
-                    body: t("assignments.confirmApplyBody"),
-                    confirmLabel: t("assignments.applyToExisting"),
-                  });
-                  if (ok) apply.mutate(null);
-                }}
-                loading={apply.isPending}
-              >
-                {t("assignments.applyToExisting")}
-              </Button>
-              <Button onClick={openNew}>{t("assignments.add")}</Button>
-            </>
+            <Button
+              variant="default"
+              onClick={async () => {
+                const ok = await confirm({
+                  title: t("assignments.confirmApplyTitle"),
+                  body: t("assignments.confirmApplyBody"),
+                  confirmLabel: t("assignments.applyToExisting"),
+                });
+                if (ok) apply.mutate(null);
+              }}
+              loading={apply.isPending}
+            >
+              {t("assignments.applyToExisting")}
+            </Button>
+          )
+        }
+        main={
+          order.length > 0 && (
+            <Button leftSection={<IconPlus size={16} />} onClick={openNew}>
+              {t("assignments.add")}
+            </Button>
           )
         }
       />

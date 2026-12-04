@@ -1,4 +1,5 @@
 import { Button, Stack } from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
 import { useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -278,9 +279,13 @@ export function BudgetPage() {
         tour="budget"
         title={t("budget.title")}
         hint={t("budget.hint")}
-        actions={
+        main={
           !noBudgets && (
-            <Button onClick={() => open(null)} data-tour="budget-add">
+            <Button
+              leftSection={<IconPlus size={16} />}
+              onClick={() => open(null)}
+              data-tour="budget-add"
+            >
               {t("budget.add")}
             </Button>
           )

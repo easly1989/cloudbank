@@ -1,7 +1,7 @@
-import { Alert, Button, Group, Stack } from "@mantine/core";
+import { Alert, Button, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconAlertTriangle, IconRefresh } from "@tabler/icons-react";
+import { IconAlertTriangle, IconPlus, IconRefresh } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -132,26 +132,27 @@ export function CurrenciesPage() {
 
   if (!currentWallet) return null;
 
-  const header = (
-    <Group gap="sm" wrap="nowrap">
-      <Button
-        variant="default"
-        leftSection={<IconRefresh size={16} />}
-        onClick={() => refresh.mutate()}
-        loading={refresh.isPending}
-        disabled={currencies.length < 2}
-      >
-        {phone ? t("currencies.refreshShort") : t("currencies.refresh")}
-      </Button>
-      <Button
-        onClick={() => {
-          setEditing(null);
-          setSheetOpen(true);
-        }}
-      >
-        {t("currencies.add")}
-      </Button>
-    </Group>
+  const refreshButton = (
+    <Button
+      variant="default"
+      leftSection={<IconRefresh size={16} />}
+      onClick={() => refresh.mutate()}
+      loading={refresh.isPending}
+      disabled={currencies.length < 2}
+    >
+      {phone ? t("currencies.refreshShort") : t("currencies.refresh")}
+    </Button>
+  );
+  const addButton = (
+    <Button
+      leftSection={<IconPlus size={16} />}
+      onClick={() => {
+        setEditing(null);
+        setSheetOpen(true);
+      }}
+    >
+      {t("currencies.add")}
+    </Button>
   );
 
   const tableProps = base ? { rows, base, day, actions } : null;
@@ -159,7 +160,12 @@ export function CurrenciesPage() {
 
   return (
     <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
-      <PageHeader title={t("currencies.title")} hint={t("currencies.hint")} actions={header} />
+      <PageHeader
+        title={t("currencies.title")}
+        hint={t("currencies.hint")}
+        actions={refreshButton}
+        main={addButton}
+      />
 
       {providerError && (
         <Alert

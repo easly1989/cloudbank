@@ -1,7 +1,7 @@
 import { Button, Stack, TextInput, UnstyledButton } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconSearch, IconSparkles, IconUsers } from "@tabler/icons-react";
+import { IconPlus, IconSearch, IconSparkles, IconUsers } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -201,6 +201,7 @@ export function PayeesPage() {
   // One button, shown in the header or in the empty state — never both.
   const addButton = (
     <Button
+      leftSection={<IconPlus size={16} />}
       onClick={() => {
         setEditing(null);
         setSheetOpen(true);
@@ -253,7 +254,7 @@ export function PayeesPage() {
         title={t("payees.title")}
         hint={t("payees.hint")}
         actions={
-          payees.length > 0 ? (
+          payees.length > 0 && cleanupOn ? (
             <>
               {cleanupOn && (
                 <Button
@@ -266,10 +267,10 @@ export function PayeesPage() {
                   {t("payees.cleanup.button")}
                 </Button>
               )}
-              {addButton}
             </>
           ) : undefined
         }
+        main={payees.length > 0 ? addButton : undefined}
       />
 
       {cleanup ? (

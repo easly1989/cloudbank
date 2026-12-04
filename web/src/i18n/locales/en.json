@@ -3884,5 +3884,8 @@
     "full": "{{max}} of {{max}}: remove one to add another",
     "addOne": "Add passkey",
     "already": "This device already has a passkey for this account."
+  },
+  "topbar": {
+    "more": "More"
   }
 }

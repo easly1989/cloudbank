@@ -154,6 +154,94 @@ body {
   background: var(--mantine-color-default-hover);
 }
 
+/* The bar over the content (#811, A1 of the #810 mockup): 64px, the page's
+   title at 24/700 on the left; the search, the bell, the page's icons and
+   buttons at 40px, a 1px rule, and the main action on the right. On a phone
+   it is 52px with a 17px title, and the main action keeps only its icon. */
+.cb-topbar {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+}
+.cb-topbar-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+:root .cb-topbar-h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cb-topbar-tools,
+.cb-topbar-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.cb-topbar-main:not(:empty)::before {
+  content: "";
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--cb-shell-border);
+}
+/* The register's account picker is its title: it takes the title's type. */
+.cb-topbar-h1 .cb-title-switch,
+.cb-topbar-h1 .cb-title-switch .mantine-Text-root {
+  font: inherit;
+}
+.cb-search-row.cb-search-bar {
+  height: 36px;
+  padding-block: 0;
+  display: flex;
+  align-items: center;
+  width: 240px;
+  flex: 0 1 240px;
+  min-width: 120px;
+}
+@media (max-width: 47.99em) {
+  .cb-topbar {
+    gap: 2px;
+    padding: 0 8px 0 4px;
+  }
+  :root .cb-topbar-h1 {
+    margin-left: 4px;
+    font-size: 17px;
+  }
+  .cb-topbar-main:not(:empty)::before {
+    display: none;
+  }
+  .cb-topbar-main {
+    margin-left: 4px;
+  }
+  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) {
+    width: 40px;
+    padding: 0;
+  }
+  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) .mantine-Button-section {
+    margin: 0;
+  }
+  /* The label stays for the screen reader; the icon is what shows. */
+  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) .mantine-Button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* The wallet card and the search row at the head of the sidebar.
    Both are buttons that must not look like buttons: they are the frame the
    pages sit in, so they stay quiet until the pointer is on them. */
@@ -705,14 +793,6 @@ body {
   font-size: 14px;
   font-weight: 600;
 }
-.cb-page-actions[data-prominent] .mantine-Button-root {
-  --button-height-sm: 44px;
-}
-.cb-page-actions:not([data-prominent])
-  .mantine-Button-root:is(:not([data-size]), [data-size="sm"]):is(
-    :not([data-variant]),
-    [data-variant="filled"]
-  ),
 .cb-quiet-primary
   .mantine-Button-root:is(:not([data-size]), [data-size="sm"]):is(
     :not([data-variant]),

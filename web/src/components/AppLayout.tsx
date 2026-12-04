@@ -3,17 +3,15 @@ import {
   Box,
   Burger,
   Center,
-  Group,
   Indicator,
   Loader,
   ScrollArea,
   Stack,
-  Text,
   useMantineColorScheme,
 } from "@mantine/core";
 import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router-dom";
 
@@ -22,7 +20,6 @@ import { DemoChrome } from "../demo/DemoChrome";
 import { useAuth } from "../auth/AuthProvider";
 import { loadFallbackLanguage } from "../i18n";
 import { togglePrivacy } from "../privacy";
-import { useWallet } from "../wallet/WalletProvider";
 import { AppFooter } from "./AppFooter";
 import {
   SIDEBAR_BLOCK_GAP,
@@ -31,25 +28,32 @@ import {
   SIDEBAR_RAIL_WIDTH,
   SIDEBAR_WIDTH,
 } from "./shellTheme";
-import { Logo } from "./Logo";
 import { NewNavPagesNotice } from "./NewNavPagesNotice";
-import { NotificationBell } from "./NotificationBell";
 import { PageErrorBoundary } from "./PageErrorBoundary";
 import { SidebarFoot } from "./SidebarFoot";
 import { SidebarHead } from "./SidebarHead";
 import { UpdateCard } from "./updates/UpdateCard";
 import { useUpdateCard } from "./updates/updateModel";
 import { SidebarNav } from "./SidebarNav";
+import { TopBar } from "./TopBar";
+import { TOP_BAR_HEIGHT, TopBarSlotsContext } from "./topBarSlots";
 
 export function AppLayout() {
   const [opened, { toggle, close }] = useDisclosure();
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
-  const { currentWallet } = useWallet();
   const qc = useQueryClient();
   const { setColorScheme } = useMantineColorScheme();
   const location = useLocation();
   const updateCard = useUpdateCard();
+  // The bar's three places, filled by each page's PageHeader (#811).
+  const [titleEl, setTitleEl] = useState<HTMLElement | null>(null);
+  const [toolsEl, setToolsEl] = useState<HTMLElement | null>(null);
+  const [mainEl, setMainEl] = useState<HTMLElement | null>(null);
+  const slots = useMemo(
+    () => ({ title: titleEl, tools: toolsEl, main: mainEl }),
+    [titleEl, toolsEl, mainEl],
+  );
   // Privacy mode on and off from anywhere (#626); not while typing in a field.
   useHotkeys([["shift+H", togglePrivacy]]);
 
@@ -93,93 +97,103 @@ export function AppLayout() {
   }, [user?.locale, user?.theme]);
 
   return (
-    <AppShell
-      // No bar across the top: the style tile puts the product, the wallet and
-      // the search at the head of the sidebar, and the page's own actions in
-      // its header. A phone still needs somewhere to open the drawer from, so
-      // the bar survives there and only there.
-      header={{ height: 48, collapsed: !!isDesktop }}
-      navbar={{
-        width: railMode ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDTH,
-        breakpoint: "sm",
-        collapsed: { mobile: !opened },
-      }}
-      footer={{ height: 36, collapsed: !!touch || !showFooter }}
-      padding="md"
-    >
-      <AppShell.Header hiddenFrom="sm">
-        <Group h="100%" px="md" gap="xs" wrap="nowrap">
-          {/* On a phone the menu hides the update card, so its button says
-              there is something in it (#582). */}
-          <Indicator inline disabled={!updateCard.visible || opened} size={8} offset={12}>
-            <Burger
-              opened={opened}
-              onClick={toggle}
-              size="sm"
-              aria-label={t("nav.toggleSidebar")}
-            />
-          </Indicator>
-          <Logo size={22} />
-          <Text fw={700} truncate>
-            {currentWallet?.title ?? t("app.name")}
-          </Text>
-          {/* The bell's place on a phone (#685): the page header has no room. */}
-          <Box ml="auto">
-            <NotificationBell size={36} variant="subtle" />
-          </Box>
-        </Group>
-      </AppShell.Header>
-
-      <AppShell.Navbar
-        className="cb-sidebar"
-        data-tour="nav"
-        style={{ padding: `${SIDEBAR_PAD_Y}px ${SIDEBAR_PAD_X}px` }}
+    <TopBarSlotsContext.Provider value={slots}>
+      <AppShell
+        // The bar over the content (#811, A1 of the #810 mockup): the page's
+        // title, tools and main action. "alt" keeps it beside the sidebar, which
+        // keeps the window's full height with the brand and the wallet at its
+        // head; the search moved from there into the bar.
+        layout="alt"
+        header={{ height: TOP_BAR_HEIGHT }}
+        navbar={{
+          width: railMode ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDTH,
+          breakpoint: "sm",
+          collapsed: { mobile: !opened },
+        }}
+        footer={{ height: 36, collapsed: !!touch || !showFooter }}
+        padding="md"
       >
-        {/* The nav scrolls; the foot does not. Settings is the one
+        <AppShell.Header>
+          <TopBar
+            setTitle={setTitleEl}
+            setTools={setToolsEl}
+            setMain={setMainEl}
+            start={
+              // On a phone the menu hides the update card, so its button says
+              // there is something in it (#582).
+              <Indicator
+                inline
+                disabled={!updateCard.visible || opened}
+                size={8}
+                offset={12}
+                hiddenFrom="sm"
+              >
+                <Burger
+                  opened={opened}
+                  onClick={toggle}
+                  size="sm"
+                  aria-label={t("nav.toggleSidebar")}
+                />
+              </Indicator>
+            }
+          />
+        </AppShell.Header>
+
+        <AppShell.Navbar
+          className="cb-sidebar"
+          data-tour="nav"
+          style={{ padding: `${SIDEBAR_PAD_Y}px ${SIDEBAR_PAD_X}px` }}
+        >
+          {/* The nav scrolls; the foot does not. Settings is the one
               destination reachable from anywhere, so it must not depend on how
               far down a long list of pages the reader has scrolled. */}
-        <Stack h="100%" gap={SIDEBAR_BLOCK_GAP} justify="space-between">
-          <SidebarHead railMode={railMode} onNavigate={close} />
-          <ScrollArea style={{ flex: 1, minHeight: 0 }} type="scroll">
-            <SidebarNav railMode={railMode} onNavigate={close} />
-          </ScrollArea>
-          {/* Pages added since a customised menu was saved (#537). */}
-          {!railMode && <NewNavPagesNotice />}
-          {/* A newer CloudBank is out, for admins (#582). */}
-          {!railMode && <UpdateCard />}
-          <SidebarFoot railMode={railMode} onNavigate={close} onToggleCollapse={toggleCollapsed} />
-        </Stack>
-      </AppShell.Navbar>
+          <Stack h="100%" gap={SIDEBAR_BLOCK_GAP} justify="space-between">
+            <SidebarHead railMode={railMode} onNavigate={close} />
+            <ScrollArea style={{ flex: 1, minHeight: 0 }} type="scroll">
+              <SidebarNav railMode={railMode} onNavigate={close} />
+            </ScrollArea>
+            {/* Pages added since a customised menu was saved (#537). */}
+            {!railMode && <NewNavPagesNotice />}
+            {/* A newer CloudBank is out, for admins (#582). */}
+            {!railMode && <UpdateCard />}
+            <SidebarFoot
+              railMode={railMode}
+              onNavigate={close}
+              onToggleCollapse={toggleCollapsed}
+            />
+          </Stack>
+        </AppShell.Navbar>
 
-      <AppShell.Main>
-        {__DEMO__ && <DemoChrome />}
-        {/* Each page is a lazy chunk; show a loader in the content area (the
+        <AppShell.Main>
+          {__DEMO__ && <DemoChrome />}
+          {/* Each page is a lazy chunk; show a loader in the content area (the
               shell stays put) while it loads. A page that throws is replaced
               by a message, the shell stays usable, and any navigation (the
               location key changes on every one) clears it (#518). */}
-        <PageErrorBoundary resetKey={location.key}>
-          <Suspense
-            fallback={
-              <Center mih="60vh">
-                <Loader />
-              </Center>
-            }
-          >
-            <Outlet />
-          </Suspense>
-        </PageErrorBoundary>
-        {touch && showFooter && (
-          <Box component="footer" mt="xl" className="cb-footer-inline">
-            <AppFooter compact />
-          </Box>
-        )}
-      </AppShell.Main>
+          <PageErrorBoundary resetKey={location.key}>
+            <Suspense
+              fallback={
+                <Center mih="60vh">
+                  <Loader />
+                </Center>
+              }
+            >
+              <Outlet />
+            </Suspense>
+          </PageErrorBoundary>
+          {touch && showFooter && (
+            <Box component="footer" mt="xl" className="cb-footer-inline">
+              <AppFooter compact />
+            </Box>
+          )}
+        </AppShell.Main>
 
-      {!touch && showFooter && (
-        <AppShell.Footer>
-          <AppFooter />
-        </AppShell.Footer>
-      )}
-    </AppShell>
+        {!touch && showFooter && (
+          <AppShell.Footer>
+            <AppFooter />
+          </AppShell.Footer>
+        )}
+      </AppShell>
+    </TopBarSlotsContext.Provider>
   );
 }

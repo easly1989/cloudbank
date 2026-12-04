@@ -18,6 +18,7 @@ import {
   IconChecklist,
   IconInfoCircle,
   IconDots,
+  IconPlus,
   IconSelector,
   IconWallet,
 } from "@tabler/icons-react";
@@ -704,7 +705,6 @@ export function TransactionsPage() {
             beside it says the wrong thing twice; switching stays one click,
             because the title is the switch. */}
         <PageHeader
-          prominent
           tour="register"
           // On a desktop the account's bank sits beside its name, where the
           // row it used to take under the header goes back to the ledger (#535).
@@ -750,7 +750,7 @@ export function TransactionsPage() {
                 <Menu.Target>
                   <ActionIcon
                     variant="default"
-                    size={44}
+                    size={40}
                     aria-label={t("register.moreActions")}
                     data-tour="register-more"
                   >
@@ -784,17 +784,20 @@ export function TransactionsPage() {
               <Button component={Link} to="/settings/wallet/import" variant="default">
                 {t("register.import")}
               </Button>
-              <Button
-                disabled={!account}
-                onClick={() => {
-                  setDuplicating(null);
-                  setEditing(null);
-                  form.open();
-                }}
-              >
-                <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
-              </Button>
             </>
+          }
+          main={
+            <Button
+              leftSection={<IconPlus size={16} />}
+              disabled={!account}
+              onClick={() => {
+                setDuplicating(null);
+                setEditing(null);
+                form.open();
+              }}
+            >
+              <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
+            </Button>
           }
         />
 
