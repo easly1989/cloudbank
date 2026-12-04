@@ -1086,6 +1086,22 @@
     "linked": "Collegato",
     "notLinked": "Non collegato",
     "linkTo": "Collega a conto…",
+    "toLink": "Da collegare",
+    "linkedAuto": "Collegato in automatico",
+    "openBankSync": "Apri Sincronizzazione bancaria",
+    "relink": {
+      "reconnected": "Riconnesso.",
+      "kept_one": "Riconnesso. {{count}} conto collegato come prima.",
+      "kept_other": "Riconnesso. {{count}} conti collegati come prima.",
+      "lostTitle_one": "{{count}} conto da collegare",
+      "lostTitle_other": "{{count}} conti da collegare",
+      "lostBody_one": "La banca ha cambiato gli identificativi dei conti e {{accounts}} ha perso il collegamento. Scegli il suo conto bancario qui sotto, in “Collega a conto…”.",
+      "lostBody_other": "La banca ha cambiato gli identificativi dei conti e {{accounts}} hanno perso il collegamento. Scegli i loro conti bancari qui sotto, in “Collega a conto…”.",
+      "goneBody_one": "{{accounts}} ha perso il collegamento: la banca non elenca più il suo conto. Chiudi questo avviso per dimenticare il collegamento.",
+      "goneBody_other": "{{accounts}} hanno perso il collegamento: la banca non elenca più i loro conti. Chiudi questo avviso per dimenticare i collegamenti.",
+      "auto": "{{bank}} è stato collegato in automatico a {{account}}, l'unica corrispondenza rimasta. Controllalo.",
+      "dismiss": "Chiudi"
+    },
     "simplefin": {
       "title": "SimpleFIN",
       "hint": "Banche di tutto il mondo via SimpleFIN. Porti il tuo abbonamento SimpleFIN Bridge (circa $15/anno) e incolli un setup token."

@@ -26,6 +26,7 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
+  IconAlertTriangle,
   IconBuildingBank,
   IconCheck,
   IconCopy,
@@ -38,8 +39,9 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
 import { errorColor } from "../amountTone";
 import { useConfirm } from "../components/confirmContext";
 
@@ -72,7 +74,7 @@ import {
 import { useDateFormat } from "../dates";
 import { localScheduleToUtc, utcScheduleToLocal } from "../schedule";
 import { useWallet } from "../wallet/WalletProvider";
-import { showSyncResult } from "../bankSyncNotice";
+import { type BankReconnected, RECONNECTING_KEY, showSyncResult } from "../bankSyncNotice";
 import { EmptyState } from "../components/EmptyState";
 import { notifyError } from "../notifyError";
 
@@ -271,6 +273,8 @@ function ConnectionCard({
   const reconnect = useMutation({
     mutationFn: () => reauthEnableBankingConnection(walletId, connection.id, ebRedirectUrl()),
     onSuccess: (res) => {
+      // The callback tells a reconnect from a new connection by this (#870).
+      sessionStorage.setItem(RECONNECTING_KEY, String(connection.id));
       window.location.href = res.url;
     },
     onError,
@@ -324,8 +328,53 @@ function ConnectionCard({
       v.accountId
         ? linkBankAccount(walletId, connection.id, v.externalId, v.accountId)
         : unlinkBankAccount(walletId, connection.id, v.externalId),
-    onSuccess: () =>
-      void qc.invalidateQueries({ queryKey: ["bankRemote", walletId, connection.id] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["bankRemote", walletId, connection.id] });
+      // Linking an account again clears its lost link (#870).
+      refreshConns();
+    },
+    onError,
+  });
+
+  // After a reconnect (#870): what became of the links. A link whose bank
+  // account left the session is lost; while there is one, the bank accounts
+  // with no link are the ones to pick from. The notice stays until they are
+  // linked, or dismissed, which forgets the lost links.
+  const location = useLocation();
+  const nav = useNavigate();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const reconnected = (location.state as { reconnected?: BankReconnected } | null)?.reconnected;
+  const justReconnected = reconnected?.connectionId === connection.id ? reconnected : undefined;
+  const clearReconnected = () =>
+    nav(location.pathname + location.hash, { replace: true, state: null });
+  useEffect(() => {
+    if (location.hash === `#bank-conn-${connection.id}`)
+      cardRef.current?.scrollIntoView({ block: "start" });
+  }, [location.hash, connection.id]);
+  const lost = connection.lostLinks ?? [];
+  const rows = remote.data ?? [];
+  const accountName = (id: number) =>
+    (accountsQuery.data ?? []).find((a) => a.id === id)?.name ?? `#${id}`;
+  const lostNames = [...new Set(lost.map((l) => accountName(l.accountId)))];
+  const toLink = new Set(
+    lost.length > 0 ? rows.filter((r) => !r.linkedAccountId).map((r) => r.externalId) : [],
+  );
+  const autoLinked = new Set(justReconnected?.autoLinked ?? []);
+  const autoLines = rows
+    .filter((r) => r.linkedAccountId && autoLinked.has(r.externalId))
+    .map((r) => (
+      <Text size="sm" key={r.externalId}>
+        {t("banksync.relink.auto", { bank: r.name, account: accountName(r.linkedAccountId!) })}
+      </Text>
+    ));
+  const keptCount = rows.filter((r) => r.linkedAccountId && !autoLinked.has(r.externalId)).length;
+  const forget = useMutation({
+    mutationFn: () =>
+      Promise.all(lost.map((l) => unlinkBankAccount(walletId, connection.id, l.externalId))),
+    onSuccess: () => {
+      refreshConns();
+      clearReconnected();
+    },
     onError,
   });
   const clearHistory = useMutation({
@@ -341,7 +390,12 @@ function ConnectionCard({
   }));
 
   return (
-    <Card withBorder>
+    <Card
+      withBorder
+      ref={cardRef}
+      id={`bank-conn-${connection.id}`}
+      style={{ scrollMarginTop: "calc(var(--app-shell-header-height, 0px) + 16px)" }}
+    >
       <Group justify="space-between" align="flex-start">
         <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
           <ThemeIcon variant="light" color="gray" size={38} radius="md">
@@ -440,6 +494,57 @@ function ConnectionCard({
         </Group>
       </Group>
 
+      {lost.length > 0 ? (
+        <Alert
+          mt="md"
+          color="orange"
+          variant="light"
+          icon={<IconAlertTriangle size={18} />}
+          title={t("banksync.relink.lostTitle", { count: lostNames.length })}
+          // The orange title on the orange wash reads 3.6:1; the text colour does not.
+          styles={{ title: { color: "var(--mantine-color-text)" } }}
+          withCloseButton
+          closeButtonLabel={t("banksync.relink.dismiss")}
+          onClose={() => forget.mutate()}
+          data-testid="bank-relink-notice"
+        >
+          <Stack gap={4}>
+            <Text size="sm">
+              {t(toLink.size > 0 ? "banksync.relink.lostBody" : "banksync.relink.goneBody", {
+                count: lostNames.length,
+                accounts: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
+                  lostNames,
+                ),
+              })}
+            </Text>
+            {autoLines}
+          </Stack>
+        </Alert>
+      ) : (
+        justReconnected &&
+        remote.isSuccess && (
+          <Alert
+            mt="md"
+            color="teal"
+            variant="light"
+            icon={<IconCheck size={18} />}
+            withCloseButton
+            closeButtonLabel={t("banksync.relink.dismiss")}
+            onClose={clearReconnected}
+            data-testid="bank-relink-notice"
+          >
+            <Stack gap={4}>
+              <Text size="sm">
+                {keptCount > 0
+                  ? t("banksync.relink.kept", { count: keptCount })
+                  : t("banksync.relink.reconnected")}
+              </Text>
+              {autoLines}
+            </Stack>
+          </Alert>
+        )
+      )}
+
       <Divider my="md" label={t("banksync.section.autoSync")} labelPosition="left" />
 
       <Stack gap="xs">
@@ -512,41 +617,80 @@ function ConnectionCard({
               )}
             </Stack>
           ) : (
-            (remote.data ?? []).map((ra) => (
-              // The badge sits with the balance; on a phone the account picker
-              // takes the whole line under them.
-              <Group key={ra.externalId} justify="space-between" gap="sm">
-                <div style={{ minWidth: 0, flex: "1 1 140px" }}>
-                  <Text size="sm" truncate>
-                    {ra.name}
-                  </Text>
-                  <Group gap="xs" wrap="nowrap">
-                    <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                      {ra.balance} {ra.currency}
-                    </Text>
-                    {ra.linkedAccountId ? (
-                      <Badge size="sm" color="teal" variant="dot" style={{ flexShrink: 0 }}>
-                        {t("banksync.linked")}
-                      </Badge>
-                    ) : (
-                      <Badge size="sm" color="gray" variant="dot" style={{ flexShrink: 0 }}>
-                        {t("banksync.notLinked")}
-                      </Badge>
-                    )}
-                  </Group>
-                </div>
-                <Select
-                  placeholder={t("banksync.linkTo")}
-                  data={accountOptions}
-                  value={ra.linkedAccountId ? String(ra.linkedAccountId) : null}
-                  onChange={(v) =>
-                    link.mutate({ externalId: ra.externalId, accountId: v ? Number(v) : null })
+            (remote.data ?? []).map((ra) => {
+              // After a reconnect, the accounts left to link stand out (#870).
+              const pending = toLink.has(ra.externalId);
+              return (
+                // The badge sits with the balance; on a phone the account picker
+                // takes the whole line under them.
+                <Group
+                  key={ra.externalId}
+                  justify="space-between"
+                  gap="sm"
+                  data-to-link={pending || undefined}
+                  style={
+                    pending
+                      ? {
+                          // A softer wash than the notice's.
+                          background:
+                            "light-dark(var(--mantine-color-orange-0), rgba(253, 126, 20, 0.08))",
+                          borderRadius: "var(--mantine-radius-sm)",
+                          padding: "6px 8px",
+                          margin: "0 -8px",
+                        }
+                      : undefined
                   }
-                  clearable
-                  w={{ base: "100%", xs: 200 }}
-                />
-              </Group>
-            ))
+                >
+                  <div style={{ minWidth: 0, flex: "1 1 140px" }}>
+                    <Text size="sm" truncate>
+                      {ra.name}
+                    </Text>
+                    <Group gap="xs" wrap="nowrap">
+                      {/* Dimmed grey on the dark wash falls under 4.5:1. */}
+                      <Text
+                        size="xs"
+                        c={pending ? "var(--mantine-color-text)" : "dimmed"}
+                        style={{ whiteSpace: "nowrap" }}
+                      >
+                        {ra.balance} {ra.currency}
+                      </Text>
+                      {ra.linkedAccountId ? (
+                        <Badge size="sm" color="teal" variant="dot" style={{ flexShrink: 0 }}>
+                          {autoLinked.has(ra.externalId)
+                            ? t("banksync.linkedAuto")
+                            : t("banksync.linked")}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          size="sm"
+                          color={pending ? "orange" : "gray"}
+                          variant="dot"
+                          style={{ flexShrink: 0 }}
+                        >
+                          {pending ? t("banksync.toLink") : t("banksync.notLinked")}
+                        </Badge>
+                      )}
+                    </Group>
+                  </div>
+                  <Select
+                    placeholder={t("banksync.linkTo")}
+                    aria-label={`${t("banksync.linkTo")} ${ra.name}`}
+                    data={accountOptions}
+                    value={ra.linkedAccountId ? String(ra.linkedAccountId) : null}
+                    onChange={(v) =>
+                      link.mutate({ externalId: ra.externalId, accountId: v ? Number(v) : null })
+                    }
+                    clearable
+                    w={{ base: "100%", xs: 200 }}
+                    styles={
+                      pending
+                        ? { input: { borderColor: "var(--mantine-color-orange-filled)" } }
+                        : undefined
+                    }
+                  />
+                </Group>
+              );
+            })
           )}
         </Stack>
       )}

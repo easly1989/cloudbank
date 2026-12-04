@@ -2,10 +2,10 @@ import { Button, Group, Text, Tooltip } from "@mantine/core";
 import { IconBuildingBank, IconRefresh } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { listBankConnections, syncBankConnection } from "../api/client";
-import { showSyncResult, sinceNow } from "../bankSyncNotice";
+import { bankSyncPath, showSyncResult, sinceNow } from "../bankSyncNotice";
 import { notifyError } from "../notifyError";
 import { reviewQuery } from "./registerPaging";
 
@@ -34,6 +34,7 @@ export function RegisterBankRow({
 }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const connections = useQuery({
     queryKey: ["bankConnections", walletId],
@@ -57,7 +58,9 @@ export function RegisterBankRow({
   const sync = useMutation({
     mutationFn: () => syncBankConnection(walletId, connection!.id),
     onSuccess: (res) => {
-      showSyncResult(res, t);
+      // Accounts that failed are linked again on the Bank sync page (#870).
+      const id = connection!.id;
+      showSyncResult(res, t, () => void navigate(bankSyncPath(id)));
       void qc.invalidateQueries({ queryKey: ["register", walletId] });
       void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
       void qc.invalidateQueries({ queryKey: ["bankConnections", walletId] });

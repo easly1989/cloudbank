@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -276,14 +278,30 @@ func (s *Service) EBankingCompleteAuth(ctx context.Context, walletID int64, stat
 		if err != nil {
 			return Connection{}, err
 		}
-		if err := relink(ctx, qtx, row.ID, renamedAccounts(before, accs)); err != nil {
+		links, err := qtx.ListBankLinks(ctx, row.ID)
+		if err != nil {
+			return Connection{}, err
+		}
+		linked := map[string]bool{}
+		for _, l := range links {
+			linked[l.ExternalID] = true
+		}
+		renamed := renamedAccounts(before, accs)
+		lone := loneMatches(before, accs, linked, renamed)
+		maps.Copy(renamed, lone)
+		if err := relink(ctx, qtx, row.ID, renamed); err != nil {
 			return Connection{}, err
 		}
 		if err := tx.Commit(); err != nil {
 			return Connection{}, err
 		}
 		_ = s.q.DeleteEBankingAuth(ctx, state)
-		return toConnection(row), nil
+		conn := toConnection(row)
+		for _, uid := range lone {
+			conn.AutoLinked = append(conn.AutoLinked, uid)
+		}
+		slices.Sort(conn.AutoLinked)
+		return conn, nil
 	}
 
 	row, err := s.q.InsertEBankingConnection(ctx, db.InsertEBankingConnectionParams{
@@ -331,6 +349,51 @@ func renamedAccounts(before, after []ebStoredAccount) map[string]string {
 		if uid, ok := newByKey[k]; ok && !shared[k] && oldCount[k] == 1 && uid != a.UID {
 			out[a.UID] = uid
 		}
+	}
+	return out
+}
+
+// loneMatches pairs the linked accounts renamedAccounts could not place (#870):
+// when, for one currency and kind, exactly one linked account left the session
+// and exactly one session account is new and unlinked, they are taken as the
+// same account. Two IBAN accounts are never paired this way: had their IBANs
+// been the same, renamedAccounts would have matched them. Anything with two
+// candidates is left for the reader.
+func loneMatches(before, after []ebStoredAccount, linked map[string]bool, renamed map[string]string) map[string]string {
+	held := map[string]bool{}
+	for _, a := range after {
+		held[a.UID] = true
+	}
+	taken := map[string]bool{}
+	for _, uid := range renamed {
+		taken[uid] = true
+	}
+	group := func(a ebStoredAccount) string {
+		return fmt.Sprintf("%s|%t", strings.ToUpper(a.Currency), a.Card)
+	}
+	lost := map[string][]ebStoredAccount{}
+	for _, a := range before {
+		if linked[a.UID] && !held[a.UID] && renamed[a.UID] == "" {
+			lost[group(a)] = append(lost[group(a)], a)
+		}
+	}
+	fresh := map[string][]ebStoredAccount{}
+	for _, a := range after {
+		if !linked[a.UID] && !taken[a.UID] {
+			fresh[group(a)] = append(fresh[group(a)], a)
+		}
+	}
+	out := map[string]string{}
+	for g, olds := range lost {
+		news := fresh[g]
+		if len(olds) != 1 || len(news) != 1 {
+			continue
+		}
+		o, n := olds[0], news[0]
+		if !o.Card && o.IBAN != "" && n.IBAN != "" {
+			continue
+		}
+		out[o.UID] = n.UID
 	}
 	return out
 }

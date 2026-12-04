@@ -1086,6 +1086,22 @@
     "linked": "Lié",
     "notLinked": "Non lié",
     "linkTo": "Lier à un compte…",
+    "toLink": "À lier",
+    "linkedAuto": "Lié automatiquement",
+    "openBankSync": "Ouvrir la synchronisation bancaire",
+    "relink": {
+      "reconnected": "Reconnecté.",
+      "kept_one": "Reconnecté. {{count}} compte lié comme avant.",
+      "kept_other": "Reconnecté. {{count}} comptes liés comme avant.",
+      "lostTitle_one": "{{count}} compte à lier",
+      "lostTitle_other": "{{count}} comptes à lier",
+      "lostBody_one": "La banque a changé les identifiants de ses comptes et {{accounts}} a perdu son lien. Choisissez son compte bancaire ci-dessous, dans « Lier à un compte… ».",
+      "lostBody_other": "La banque a changé les identifiants de ses comptes et {{accounts}} ont perdu leurs liens. Choisissez leurs comptes bancaires ci-dessous, dans « Lier à un compte… ».",
+      "goneBody_one": "{{accounts}} a perdu son lien : la banque ne liste plus son compte. Fermez cet avis pour oublier le lien.",
+      "goneBody_other": "{{accounts}} ont perdu leurs liens : la banque ne liste plus leurs comptes. Fermez cet avis pour oublier les liens.",
+      "auto": "{{bank}} a été lié automatiquement à {{account}}, seule correspondance restante. Vérifiez-le.",
+      "dismiss": "Fermer"
+    },
     "simplefin": {
       "title": "SimpleFIN",
       "hint": "Des banques du monde entier via SimpleFIN. Utilisez votre propre abonnement SimpleFIN Bridge (environ 15 $ par an) et collez un jeton de configuration."

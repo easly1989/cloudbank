@@ -5242,6 +5242,16 @@ export interface components {
             lastSyncMessage?: string;
             /** @description the CloudBank accounts this connection feeds, from its links (listing only; no provider call) */
             linkedAccountIds?: number[];
+            /** @description links whose bank account the Enable Banking session no longer holds, as after a reconnect that could not match it (listing only) */
+            lostLinks?: components["schemas"]["BankLostLink"][];
+            /** @description session accounts a reconnect linked as the only candidate left, not by IBAN (Enable Banking callback only) */
+            autoLinked?: string[];
+        };
+        /** @description A link to a bank account that left the connection's session. */
+        BankLostLink: {
+            externalId: string;
+            /** Format: int64 */
+            accountId: number;
         };
         /** @description One linked account's outcome within a sync run. */
         BankSyncAccountResult: {

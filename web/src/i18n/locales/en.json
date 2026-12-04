@@ -1086,6 +1086,22 @@
     "linked": "Linked",
     "notLinked": "Not linked",
     "linkTo": "Link to account…",
+    "toLink": "To link",
+    "linkedAuto": "Linked by itself",
+    "openBankSync": "Open Bank sync",
+    "relink": {
+      "reconnected": "Reconnected.",
+      "kept_one": "Reconnected. {{count}} account linked as before.",
+      "kept_other": "Reconnected. {{count}} accounts linked as before.",
+      "lostTitle_one": "{{count}} account to link",
+      "lostTitle_other": "{{count}} accounts to link",
+      "lostBody_one": "The bank changed its accounts' ids, and {{accounts}} lost its link. Pick its bank account below, under “Link to account…”.",
+      "lostBody_other": "The bank changed its accounts' ids, and {{accounts}} lost their links. Pick their bank accounts below, under “Link to account…”.",
+      "goneBody_one": "{{accounts}} lost its link: the bank no longer lists its account. Dismiss this to forget the link.",
+      "goneBody_other": "{{accounts}} lost their links: the bank no longer lists their accounts. Dismiss this to forget the links.",
+      "auto": "{{bank}} was linked to {{account}} by itself, as the only match left. Check it.",
+      "dismiss": "Dismiss"
+    },
     "simplefin": {
       "title": "SimpleFIN",
       "hint": "Banks worldwide via SimpleFIN. Bring your own SimpleFIN Bridge subscription (about $15/year) and paste a setup token."
