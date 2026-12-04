@@ -96,9 +96,7 @@ test("desktop filters: chips in the panel, a red ×, no empty ledger", async ({
       "No transfers",
     );
     // The ledger's card and the panel end on the same line.
-    const card = await box(
-      ledger.locator("xpath=ancestor::div[contains(@style,'overflow-x')][1]"),
-    );
+    const card = await box(ledger.locator("xpath=.."));
     const p = await box(panel);
     expect(
       Math.abs(card.y + card.height - (p.y + p.height)),
