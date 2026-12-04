@@ -18,3 +18,6 @@ export const useTopBarSlots = () => useContext(TopBarSlotsContext);
 
 /** The bar's height: 52px on a phone, 64 from the tablet up (#810 mockup). */
 export const TOP_BAR_HEIGHT = { base: 52, sm: 64 };
+
+/** True inside the bar's "⋯", where a page's controls show their names. */
+export const InTopBarMore = createContext(false);

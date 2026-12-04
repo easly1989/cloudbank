@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Button,
   Card,
   Group,
@@ -17,7 +16,6 @@ import {
   IconArrowsExchange,
   IconChecklist,
   IconInfoCircle,
-  IconDots,
   IconPlus,
   IconSelector,
   IconWallet,
@@ -30,6 +28,7 @@ import { FigureStrip } from "../components/FigureStrip";
 import { ShortLabel } from "../components/ShortLabel";
 import { FilterChips } from "../components/FilterChips";
 import { PageHeader } from "../components/PageHeader";
+import { TopBarMenuButton } from "../components/TopBar";
 import { Link, useSearchParams } from "react-router-dom";
 
 import {
@@ -719,7 +718,7 @@ export function TransactionsPage() {
                 <UnstyledButton
                   className="cb-title-switch"
                   data-tour="register-account"
-                  aria-label={t("transactions.account")}
+                  aria-label={`${t("transactions.account")}: ${account?.name ?? t("transactions.title")}`}
                   disabled={accounts.length < 2}
                 >
                   <Group gap={6} wrap="nowrap">
@@ -748,14 +747,7 @@ export function TransactionsPage() {
                   the two that matter stay the two you see. */}
               <Menu position="bottom-end" withinPortal>
                 <Menu.Target>
-                  <ActionIcon
-                    variant="default"
-                    size={40}
-                    aria-label={t("register.moreActions")}
-                    data-tour="register-more"
-                  >
-                    <IconDots size={18} />
-                  </ActionIcon>
+                  <TopBarMenuButton label={t("register.moreActions")} data-tour="register-more" />
                 </Menu.Target>
                 <Menu.Dropdown>
                   <Menu.Item

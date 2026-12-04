@@ -1,6 +1,6 @@
 import { Group, Text, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { TourButton } from "../onboarding/TourButton";
@@ -21,9 +21,10 @@ import { useTopBarSlots } from "./topBarSlots";
 // every page, so nothing moves when the page changes.
 //
 // The bar holds, left to right: the title, the search, the bell, the eye and
-// the "?", the page's other buttons, a rule and the main action. Under 1200px
-// the other buttons fold into a "⋯"; on a phone the eye and the "?" join them
-// there, and the main action keeps only its icon (app.css).
+// the "?", the page's other buttons, a rule and the main action. When the bar
+// is too narrow for the other buttons beside the whole title, they fold into a
+// "⋯"; on a phone the eye and the "?" join them there, and the main action
+// keeps only its icon (app.css).
 export function PageHeader({
   title,
   hint,
@@ -53,7 +54,7 @@ export function PageHeader({
   usePageTour(tour);
   const slots = useTopBarSlots();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
-  const wide = useMediaQuery("(min-width: 75em)") ?? true;
+  const fold = useFold(slots.title, !phone && !!actions);
 
   const icons = (
     <>
@@ -71,7 +72,7 @@ export function PageHeader({
   ) : (
     <>
       {icons}
-      {actions && (wide ? actions : <TopBarMore>{actions}</TopBarMore>)}
+      {actions && (fold ? <TopBarMore>{actions}</TopBarMore> : actions)}
     </>
   );
 
@@ -96,4 +97,39 @@ export function PageHeader({
       )}
     </>
   );
+}
+
+/** Narrower than this, the title place counts as too small. */
+const MIN_TITLE = 120;
+
+/**
+ * Whether the page's other buttons go into the "⋯": the bar's own width
+ * decides, not the window's, since the sidebar (open or a rail) takes its
+ * share. They fold when the title is cut short, and come back once the bar
+ * has grown by what the title was missing.
+ */
+function useFold(titlePlace: HTMLElement | null, enabled: boolean) {
+  const [fold, setFold] = useState(false);
+  const need = useRef(0);
+  useEffect(() => {
+    const bar = titlePlace?.parentElement;
+    if (!enabled || !titlePlace || !bar) return;
+    const check = () => {
+      const h1 = titlePlace.querySelector<HTMLElement>(".cb-topbar-h1");
+      if (!h1) return;
+      const short = Math.max(h1.scrollWidth - h1.clientWidth, MIN_TITLE - titlePlace.clientWidth);
+      setFold((was) => {
+        if (!was && short > 1) {
+          need.current = bar.clientWidth + short + 16;
+          return true;
+        }
+        return was && bar.clientWidth < need.current;
+      });
+    };
+    const watch = new ResizeObserver(check);
+    watch.observe(bar);
+    watch.observe(titlePlace);
+    return () => watch.disconnect();
+  }, [titlePlace, enabled]);
+  return enabled && fold;
 }

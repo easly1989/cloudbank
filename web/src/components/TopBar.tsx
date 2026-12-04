@@ -1,12 +1,13 @@
-import { ActionIcon, Popover, Stack } from "@mantine/core";
+import { ActionIcon, Button, Popover, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconDots } from "@tabler/icons-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type Ref, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useWallet } from "../wallet/WalletProvider";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationBell } from "./NotificationBell";
+import { InTopBarMore } from "./topBarSlots";
 
 // The bar over the content (#811, A1 of the #810 mockup): the page's title on
 // the left; on the right the search, the bell, the page's own icons and
@@ -45,22 +46,27 @@ export function TopBar({
 }
 
 /**
- * A "⋯" holding what the bar has no room for: the page's other buttons under
- * 1200px, and on a phone the privacy eye and the "?" too. `quiet` is the
- * phone's borderless look, like the bell beside it. A click on a button
- * inside closes it; one that opens a menu or a dialog of its own does not, and
- * neither does a click inside that menu or dialog.
+ * A "⋯" holding what the bar has no room for: the page's other buttons when
+ * the bar is too narrow for them beside the title, and on a phone the privacy
+ * eye and the "?" too. `quiet` is the phone's borderless look, like the bell
+ * beside it. Focus moves in when it opens and back to the "⋯" when it closes.
+ * A click on a button inside closes it; one that opens a menu or a dialog of
+ * its own does not, and neither does a click inside that menu or dialog.
  */
 export function TopBarMore({ children, quiet = false }: { children: ReactNode; quiet?: boolean }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const target = useRef<HTMLButtonElement>(null);
+  const dropdown = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!opened) return;
     const onDown = (e: MouseEvent) => {
       const el = e.target as Element | null;
-      if (!el || target.current?.contains(el) || el.closest("[data-portal]")) return;
+      if (!el || target.current?.contains(el) || dropdown.current?.contains(el)) return;
+      // A menu, list or dialog opened from a button inside it.
+      if (el.closest(".mantine-Menu-dropdown, .mantine-Combobox-dropdown, .mantine-Modal-root"))
+        return;
       setOpened(false);
     };
     document.addEventListener("mousedown", onDown);
@@ -72,6 +78,8 @@ export function TopBarMore({ children, quiet = false }: { children: ReactNode; q
       opened={opened}
       onChange={setOpened}
       closeOnClickOutside={false}
+      trapFocus
+      returnFocus
       position="bottom-end"
       shadow="md"
       withinPortal
@@ -90,15 +98,39 @@ export function TopBarMore({ children, quiet = false }: { children: ReactNode; q
         </ActionIcon>
       </Popover.Target>
       <Popover.Dropdown
+        ref={dropdown}
         onClickCapture={(e) => {
           const hit = (e.target as Element).closest("button, a");
           if (hit && !hit.hasAttribute("aria-haspopup")) setTimeout(() => setOpened(false), 0);
         }}
       >
-        <Stack gap="xs" align="stretch" className="cb-topbar-more">
-          {children}
-        </Stack>
+        <InTopBarMore.Provider value>
+          <Stack gap="xs" align="stretch" className="cb-topbar-more">
+            {children}
+          </Stack>
+        </InTopBarMore.Provider>
       </Popover.Dropdown>
     </Popover>
+  );
+}
+
+/**
+ * The icon button a page's own menu opens from. Folded into the "⋯", a second
+ * bare "⋯" would say nothing, so there it shows its name (#811).
+ */
+export function TopBarMenuButton({
+  label,
+  ref,
+  ...rest
+}: { label: string; ref?: Ref<HTMLButtonElement> } & Record<string, unknown>) {
+  const inMore = useContext(InTopBarMore);
+  return inMore ? (
+    <Button ref={ref} variant="default" leftSection={<IconDots size={16} />} {...rest}>
+      {label}
+    </Button>
+  ) : (
+    <ActionIcon ref={ref} variant="default" size={40} aria-label={label} {...rest}>
+      <IconDots size={18} />
+    </ActionIcon>
   );
 }
