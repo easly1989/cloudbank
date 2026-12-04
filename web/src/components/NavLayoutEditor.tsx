@@ -72,8 +72,8 @@ const entryDndId = (e: NavEntry) => (e.kind === "item" ? `I:${e.to}` : `S:${e.id
 // groups, drag items within a group or across groups, show/hide items and whole
 // groups, rename or create groups, add separators, and reset to the default.
 // Changes are debounce-saved to the user's preferences, so they apply on desktop
-// and mobile alike. The dashboard is pinned and the Settings group is locked, so
-// neither is editable here.
+// and mobile alike. The dashboard is a page like the others since #812; the
+// Settings group is locked and not editable here.
 export function NavLayoutEditor() {
   const { t } = useTranslation();
   const confirm = useConfirm();

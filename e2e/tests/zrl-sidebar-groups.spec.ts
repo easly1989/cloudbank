@@ -94,8 +94,11 @@ test("the menu is Money, Planning and Data, with Review and its count", async ({
   await expect(nav.getByRole("link", { name: "Currencies" })).toBeVisible();
 
   // With Data open the menu fits 900px: its list does not scroll.
-  await page.waitForTimeout(400);
-  const scrolls = await page.evaluate(() => {
+  await expect(nav.getByRole("link", { name: "Currencies" })).toBeInViewport();
+  const scrolls = await page.evaluate(async () => {
+    await new Promise((r) =>
+      requestAnimationFrame(() => requestAnimationFrame(r)),
+    );
     const v = document.querySelector(
       ".cb-sidebar .mantine-ScrollArea-viewport",
     );

@@ -3,6 +3,7 @@ import {
   Collapse,
   Divider,
   Group,
+  Indicator,
   NavLink,
   Stack,
   Text,
@@ -11,9 +12,9 @@ import {
 } from "@mantine/core";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink as RouterNavLink } from "react-router-dom";
+import { matchPath, NavLink as RouterNavLink, useLocation } from "react-router-dom";
 
 import { NAV } from "./shellTheme";
 
@@ -108,7 +109,26 @@ export function SidebarNav({
     .filter((g) => g.entries.some((e) => "item" in e));
 
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
-  const toggle = (key: string) =>
+  // A closed group holding the page you are on opens, so its link shows.
+  const { pathname } = useLocation();
+  const holdsCurrent = (g: (typeof groups)[number]) =>
+    g.entries.some(
+      (e) => "item" in e && matchPath({ path: e.item.to, end: e.item.end }, pathname) !== null,
+    );
+  // An opened group is brought into view: in a phone's drawer Data opens below
+  // the fold, and a list that grew out of sight looks empty.
+  const boxes = useRef(new Map<string, HTMLDivElement>());
+  const reveal = (key: string) =>
+    setTimeout(
+      () =>
+        boxes.current.get(key)?.scrollIntoView({
+          block: "nearest",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        }),
+      250,
+    );
+  const toggle = (key: string) => {
+    if (collapsed.has(key)) reveal(key);
     setCollapsed((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -116,13 +136,16 @@ export function SidebarNav({
       saveCollapsed(next);
       return next;
     });
+  };
 
   // Collapsed rail: icons only (tooltips), a small gap between sections.
   if (railMode) {
     return (
       <Stack gap={4}>
-        {groups.map((g) => (
-          <Stack key={g.id} gap={4} mt={6}>
+        {groups.map((g, i) => (
+          <Stack key={g.id} gap={4}>
+            {/* The groups stay apart on the rail too. */}
+            {i > 0 && <Divider my={4} />}
             {g.entries.map((e) =>
               "sep" in e ? (
                 <Divider key={e.key} my={2} />
@@ -142,9 +165,15 @@ export function SidebarNav({
     // clearly different sizes or the list reads as one undifferentiated column.
     <Stack gap={NAV.groupGap}>
       {groups.map((g) => {
-        const isCollapsed = collapsed.has(g.id);
+        const isCollapsed = collapsed.has(g.id) && !holdsCurrent(g);
         return (
-          <Box key={g.id}>
+          <Box
+            key={g.id}
+            ref={(el: HTMLDivElement | null) => {
+              if (el) boxes.current.set(g.id, el);
+              else boxes.current.delete(g.id);
+            }}
+          >
             <UnstyledButton
               onClick={() => toggle(g.id)}
               aria-expanded={!isCollapsed}
@@ -294,7 +323,13 @@ function RailIcon({ item, onNavigate }: { item: NavItemDef; onNavigate?: () => v
         to={item.to}
         end={item.end}
         onClick={onNavigate}
-        leftSection={<item.icon size={18} />}
+        aria-label={waiting > 0 ? t("nav.reviewWaiting", { count: waiting }) : t(item.labelKey)}
+        leftSection={
+          // On the rail, Review's count is a dot; the tooltip and name say it.
+          <Indicator disabled={waiting === 0} color="yellow.5" size={8} offset={2}>
+            <item.icon size={18} />
+          </Indicator>
+        }
         styles={{ body: { display: "none" } }}
       />
     </Tooltip>

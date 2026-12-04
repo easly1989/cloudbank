@@ -200,7 +200,8 @@ export function migrateNavLayout(raw: unknown): NavLayout {
     // The dashboard, pinned above the groups before layout 3, comes first in
     // Money, where it sat for the reader all along.
     if (to === HOME && defId) {
-      let home = groups.find((g) => g.id === defId) ?? groups[0];
+      // Always in sight, as it was when pinned: a hidden group would hide it.
+      let home = [groups.find((g) => g.id === defId), ...groups].find((g) => g && !g.hidden);
       if (!home) {
         home = { id: defId, labelKey: DEFAULT_GROUP_LABELKEY.get(defId), entries: [] };
         groups.push(home);
