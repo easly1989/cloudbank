@@ -62,6 +62,7 @@ export function BankSyncCallback() {
         );
       })
       .catch((err: unknown) => {
+        sessionStorage.removeItem(RECONNECTING_KEY);
         if (!alive) return;
         setStatus("error");
         setFailure(err);

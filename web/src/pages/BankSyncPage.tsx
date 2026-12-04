@@ -494,57 +494,6 @@ function ConnectionCard({
         </Group>
       </Group>
 
-      {lost.length > 0 ? (
-        <Alert
-          mt="md"
-          color="orange"
-          variant="light"
-          icon={<IconAlertTriangle size={18} />}
-          title={t("banksync.relink.lostTitle", { count: lostNames.length })}
-          // The orange title on the orange wash reads 3.6:1; the text colour does not.
-          styles={{ title: { color: "var(--mantine-color-text)" } }}
-          withCloseButton
-          closeButtonLabel={t("banksync.relink.dismiss")}
-          onClose={() => forget.mutate()}
-          data-testid="bank-relink-notice"
-        >
-          <Stack gap={4}>
-            <Text size="sm">
-              {t(toLink.size > 0 ? "banksync.relink.lostBody" : "banksync.relink.goneBody", {
-                count: lostNames.length,
-                accounts: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
-                  lostNames,
-                ),
-              })}
-            </Text>
-            {autoLines}
-          </Stack>
-        </Alert>
-      ) : (
-        justReconnected &&
-        remote.isSuccess && (
-          <Alert
-            mt="md"
-            color="teal"
-            variant="light"
-            icon={<IconCheck size={18} />}
-            withCloseButton
-            closeButtonLabel={t("banksync.relink.dismiss")}
-            onClose={clearReconnected}
-            data-testid="bank-relink-notice"
-          >
-            <Stack gap={4}>
-              <Text size="sm">
-                {keptCount > 0
-                  ? t("banksync.relink.kept", { count: keptCount })
-                  : t("banksync.relink.reconnected")}
-              </Text>
-              {autoLines}
-            </Stack>
-          </Alert>
-        )
-      )}
-
       <Divider my="md" label={t("banksync.section.autoSync")} labelPosition="left" />
 
       <Stack gap="xs">
@@ -600,6 +549,69 @@ function ConnectionCard({
       </Stack>
 
       <Divider my="md" label={t("banksync.section.accounts")} labelPosition="left" />
+
+      {/* After a reconnect (#870), right above the accounts it is about. A
+          standing notice, so a status rather than an alert. */}
+      {!accountsQuery.isSuccess ? null : lost.length > 0 ? (
+        <Alert
+          mb="sm"
+          color="orange"
+          variant="light"
+          icon={<IconAlertTriangle size={18} />}
+          title={t("banksync.relink.lostTitle", { count: lostNames.length })}
+          // The orange title on the orange wash reads 3.6:1; the text colour does not.
+          styles={{ title: { color: "var(--mantine-color-text)" } }}
+          withCloseButton
+          closeButtonLabel={t("banksync.relink.dismiss")}
+          onClose={() => forget.mutate()}
+          data-testid="bank-relink-notice"
+          role="status"
+        >
+          <Stack gap={4}>
+            <Text size="sm">
+              {
+                // "No longer listed" only once the bank's list is in.
+                t(
+                  remote.isSuccess && toLink.size === 0
+                    ? "banksync.relink.goneBody"
+                    : "banksync.relink.lostBody",
+                  {
+                    count: lostNames.length,
+                    accounts: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
+                      lostNames,
+                    ),
+                  },
+                )
+              }
+            </Text>
+            {autoLines}
+          </Stack>
+        </Alert>
+      ) : (
+        justReconnected &&
+        remote.isSuccess && (
+          <Alert
+            mb="sm"
+            color="teal"
+            variant="light"
+            icon={<IconCheck size={18} />}
+            withCloseButton
+            closeButtonLabel={t("banksync.relink.dismiss")}
+            onClose={clearReconnected}
+            data-testid="bank-relink-notice"
+            role="status"
+          >
+            <Stack gap={4}>
+              <Text size="sm">
+                {keptCount > 0
+                  ? t("banksync.relink.kept", { count: keptCount })
+                  : t("banksync.relink.reconnected")}
+              </Text>
+              {autoLines}
+            </Stack>
+          </Alert>
+        )
+      )}
 
       {remote.isError ? (
         <Alert color="red">{t("banksync.remoteError")}</Alert>
@@ -674,7 +686,7 @@ function ConnectionCard({
                   </div>
                   <Select
                     placeholder={t("banksync.linkTo")}
-                    aria-label={`${t("banksync.linkTo")} ${ra.name}`}
+                    aria-label={`${t("banksync.linkTo")} ${ra.name}${pending ? ` (${t("banksync.toLink")})` : ""}`}
                     data={accountOptions}
                     value={ra.linkedAccountId ? String(ra.linkedAccountId) : null}
                     onChange={(v) =>
