@@ -17,6 +17,8 @@
     "schedules": "Programados",
     "bankSync": "Conexión bancaria",
     "review": "Revisar",
+    "reviewWaiting_one": "Revisar, {{count}} pendiente",
+    "reviewWaiting_other": "Revisar, {{count}} pendientes",
     "templates": "Plantillas",
     "tags": "Etiquetas",
     "vehicles": "Vehículos",
@@ -37,7 +39,7 @@
       "insights": "Análisis",
       "settings": "Ajustes",
       "other": "Otros",
-      "wallet": "Datos de la cartera"
+      "wallet": "Datos"
     },
     "newPages": {
       "title": "Novedades en el menú",

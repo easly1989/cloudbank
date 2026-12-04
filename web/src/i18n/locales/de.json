@@ -17,6 +17,8 @@
     "schedules": "Wiederkehrend",
     "bankSync": "Bankanbindung",
     "review": "Prüfen",
+    "reviewWaiting_one": "Prüfen, {{count}} wartet",
+    "reviewWaiting_other": "Prüfen, {{count}} warten",
     "templates": "Vorlagen",
     "tags": "Tags",
     "vehicles": "Fahrzeuge",
@@ -37,7 +39,7 @@
       "insights": "Auswertung",
       "settings": "Einstellungen",
       "other": "Sonstiges",
-      "wallet": "Daten des Haushaltsbuchs"
+      "wallet": "Daten"
     },
     "newPages": {
       "title": "Neu im Menü",

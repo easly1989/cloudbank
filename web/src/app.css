@@ -285,6 +285,24 @@ body {
   }
 }
 
+/* Review's count in the menu (#812, G2 of the #810 mockup): an amber pill,
+   12/600 in the figures' face; none at zero. */
+.cb-nav-count {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: #9a6100;
+  background: #fff3bf;
+}
+:root[data-mantine-color-scheme="dark"] .cb-nav-count {
+  color: #e0a43c;
+  background: #3d2e12;
+}
+
 /* The wallet card and the search row at the head of the sidebar.
    Both are buttons that must not look like buttons: they are the frame the
    pages sit in, so they stay quiet until the pointer is on them. */

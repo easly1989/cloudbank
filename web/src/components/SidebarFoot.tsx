@@ -19,10 +19,10 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { useAuth, useLogout } from "../auth/AuthProvider";
-import { DonateButton } from "./DonateButton";
 import { FOOT } from "./shellTheme";
 
-// The foot of the sidebar: support, and who you are signed in as.
+// The foot of the sidebar: who you are signed in as. Support CloudBank is in the
+// app's footer and in Settings, once (#812).
 //
 // The gear lives here, beside your name, because that is where the style tile
 // put it and because the alternative — a nav entry at the end of the list — is
@@ -86,7 +86,6 @@ export function SidebarFoot({
 
   return (
     <Stack gap={FOOT.gap} pt={FOOT.padTop}>
-      <DonateButton fullWidth />
       <Group justify="space-between" wrap="nowrap" gap={FOOT.user.gearGap} h={FOOT.user.height}>
         <Menu position="top-start" withinPortal>
           <Menu.Target>

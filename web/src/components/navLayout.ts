@@ -2,15 +2,16 @@
 // grouping introduced earlier is now user-editable: groups and items can be
 // reordered, hidden, renamed, split with separators, and new groups created —
 // all persisted per user (synced preferences) so the layout is identical on
-// desktop and mobile. The dashboard ("/") stays pinned above the groups, and
-// the Settings group is locked: it can't be moved, renamed,
+// desktop and mobile. The dashboard ("/") is the first page of Money (#812),
+// and the Settings group is locked: it can't be moved, renamed,
 // hidden, or have other items dropped into it. People management lives inside
 // the Settings page rather than as its own destination.
 
 import { NAV_GROUPS, NAV_ITEMS } from "./navItems";
 
 // 2 (#537): Categories, Payees and Currencies joined the menu.
-export const NAV_LAYOUT_VERSION = 2;
+// 3 (#812): Review joined it, and the dashboard became a page of the layout.
+export const NAV_LAYOUT_VERSION = 3;
 
 // The layout version each destination arrived in, when later than the first.
 // A layout saved before a destination existed did not leave it out; it never
@@ -22,14 +23,16 @@ const ADDED_IN = new Map<string, number>([
   ["/categories", 2],
   ["/payees", 2],
   ["/currencies", 2],
+  ["/review", 3],
 ]);
 
 // The Settings group and its members are locked (never movable/hideable).
 export const SETTINGS_GROUP_LABELKEY = "nav.group.settings";
 export const SETTINGS_GROUP_ID = "settings";
 export const LOCKED_ITEMS = new Set(["/settings"]);
-// The dashboard is pinned above the groups, so it is never part of the layout.
-export const PINNED_HOME = "/";
+// The dashboard. Until layout 3 it was pinned above the groups and kept out of
+// the layout; a layout from then gets it back first in Money (#812).
+const HOME = "/";
 
 /** One entry inside a group: a nav destination, or a visual separator line. */
 export type NavEntry =
@@ -107,6 +110,13 @@ function savedLayout(v: unknown): SavedLayout | null {
 
 const isUnseen = (to: string, saved: SavedLayout) => (ADDED_IN.get(to) ?? 1) > saved.version;
 
+// An entry a saved layout cannot have meant: a page added after it was saved
+// (Review left the menu with #505 and came back with #812, so an old layout's
+// Review is the Banking group's), or the dashboard, kept out of layouts before
+// 3. It is dropped and comes back where this release puts it.
+const isStale = (to: string, saved: SavedLayout) =>
+  isUnseen(to, saved) || (to === HOME && saved.version < 3);
+
 /**
  * The pages a saved layout has never seen: added to the menu in a release after
  * it was saved, and missing from it. They are in the migrated layout, hidden;
@@ -119,7 +129,9 @@ export function unseenNavPages(raw: unknown): string[] {
   if (!saved) return [];
   const present = new Set(
     saved.groups.flatMap((g) =>
-      (Array.isArray(g.entries) ? g.entries : []).flatMap((e) => (e.kind === "item" ? [e.to] : [])),
+      (Array.isArray(g.entries) ? g.entries : []).flatMap((e) =>
+        e.kind === "item" && !isStale(e.to, saved) ? [e.to] : [],
+      ),
     ),
   );
   return NAV_ITEMS.map((i) => i.to).filter((to) => isUnseen(to, saved) && !present.has(to));
@@ -152,7 +164,7 @@ export function migrateNavLayout(raw: unknown): NavLayout {
       } else if (
         e.kind === "item" &&
         KNOWN_DESTINATIONS.has(e.to) &&
-        e.to !== PINNED_HOME &&
+        !isStale(e.to, saved) &&
         !LOCKED_ITEMS.has(e.to) &&
         !seenItems.has(e.to)
       ) {
@@ -183,8 +195,20 @@ export function migrateNavLayout(raw: unknown): NavLayout {
   // nothing until the reader shows the page.
   for (const item of NAV_ITEMS) {
     const to = item.to;
-    if (to === PINNED_HOME || LOCKED_ITEMS.has(to) || seenItems.has(to)) continue;
+    if (LOCKED_ITEMS.has(to) || seenItems.has(to)) continue;
     const defId = DEFAULT_GROUP_OF.get(to);
+    // The dashboard, pinned above the groups before layout 3, comes first in
+    // Money, where it sat for the reader all along.
+    if (to === HOME && defId) {
+      let home = groups.find((g) => g.id === defId) ?? groups[0];
+      if (!home) {
+        home = { id: defId, labelKey: DEFAULT_GROUP_LABELKEY.get(defId), entries: [] };
+        groups.push(home);
+      }
+      home.entries.unshift({ kind: "item", to, hidden: false });
+      seenItems.add(to);
+      continue;
+    }
     if (isUnseen(to, saved) && defId) {
       let home = groups.find((g) => g.id === defId);
       if (!home) {

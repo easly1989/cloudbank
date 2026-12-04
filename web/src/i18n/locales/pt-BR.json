@@ -17,6 +17,8 @@
     "schedules": "Agendamentos",
     "bankSync": "Sincronização bancária",
     "review": "Revisão",
+    "reviewWaiting_one": "Revisão, {{count}} aguardando",
+    "reviewWaiting_other": "Revisão, {{count}} aguardando",
     "templates": "Modelos",
     "tags": "Tags",
     "vehicles": "Veículos",
@@ -37,7 +39,7 @@
       "insights": "Análises",
       "settings": "Configurações",
       "other": "Outros",
-      "wallet": "Dados da carteira"
+      "wallet": "Dados"
     },
     "newPages": {
       "title": "Novidades no menu",

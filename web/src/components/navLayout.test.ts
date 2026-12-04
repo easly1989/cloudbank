@@ -54,7 +54,7 @@ describe("navLayout", () => {
     expect(migrateNavLayout({ foo: 1 })).toEqual(defaultNavLayout());
   });
 
-  it("drops unknown, duplicate, pinned and locked items from user groups", () => {
+  it("drops unknown, duplicate, stale and locked items from user groups", () => {
     const m = migrateNavLayout({
       version: 1,
       groups: [
@@ -65,7 +65,7 @@ describe("navLayout", () => {
             { kind: "item", to: "/accounts" },
             { kind: "item", to: "/accounts" }, // duplicate
             { kind: "item", to: "/bogus" }, // unknown
-            { kind: "item", to: "/" }, // pinned dashboard
+            { kind: "item", to: "/" }, // the dashboard, pinned before layout 3
             { kind: "item", to: "/settings" }, // locked, wrong group
             { kind: "separator", id: "s1" },
           ],
@@ -78,7 +78,9 @@ describe("navLayout", () => {
       .map((e) => (e as { to: string }).to);
     expect(items.filter((to) => to === "/accounts")).toHaveLength(1);
     expect(items).not.toContain("/bogus");
-    expect(items).not.toContain("/");
+    // The dashboard comes back once, first in Money (#812).
+    expect(items.filter((to) => to === "/")).toHaveLength(1);
+    expect(items[0]).toBe("/");
     expect(items).not.toContain("/settings");
     expect(money?.entries.some((e) => e.kind === "separator")).toBe(true);
   });
@@ -126,7 +128,7 @@ describe("navLayout", () => {
 
   // Bank sync and Review left the sidebar (#504, #505). A layout saved before
   // loses them, and the group that held them unless the reader put their own
-  // page in it.
+  // page in it. Review came back with #812: it arrives hidden, offered.
   it("drops Bank sync, Review and their emptied Banking group", () => {
     const banking = (entries: { kind: "item"; to: string }[]) => ({
       id: "banking",
@@ -147,13 +149,18 @@ describe("navLayout", () => {
       g.entries.flatMap((e) => (e.kind === "item" ? [e.to] : [])),
     );
     expect(paths).not.toContain("/bank-sync");
-    expect(paths).not.toContain("/review");
+    expect(
+      gone.groups.flatMap((g) => g.entries).find((e) => e.kind === "item" && e.to === "/review"),
+    ).toEqual({ kind: "item", to: "/review", hidden: true });
+    expect(
+      unseenNavPages({ version: 1, groups: [banking([{ kind: "item", to: "/review" }])] }),
+    ).toContain("/review");
 
     const kept = migrateNavLayout({
       version: 1,
       groups: [banking([{ kind: "item", to: "/reports" }])],
     });
-    expect(kept.groups.find((g) => g.id === "banking")?.entries[0]).toEqual({
+    expect(kept.groups.find((g) => g.id === "banking")?.entries).toContainEqual({
       kind: "item",
       to: "/reports",
       hidden: false,
@@ -164,14 +171,22 @@ describe("navLayout", () => {
   // entry and keeps the rest of Planning in its order.
   it("drops Bills from a saved menu", () => {
     const m = migrateNavLayout(V1_DEFAULT);
-    expect(paths(m, "planning")).toEqual(["/schedules", "/budget", "/goals"]);
-    expect(paths(defaultNavLayout(), "planning")).toEqual(["/schedules", "/budget", "/goals"]);
+    // AI Insights, missing from that menu, joins Planning, its group since #812.
+    expect(paths(m, "planning")).toEqual(["/schedules", "/budget", "/goals", "/insights"]);
   });
 
-  // #537: the wallet's own lists get a group; Money keeps the two work pages.
-  it("gives the wallet's data a group of its own by default", () => {
+  // #812 (B2 and G2 of the #810 mockup): Money, Planning and Data.
+  it("groups the default menu into Money, Planning and Data", () => {
     const d = defaultNavLayout();
-    expect(paths(d, "money")).toEqual(["/accounts", "/transactions"]);
+    expect(d.groups.map((g) => g.id)).toEqual(["money", "planning", "wallet"]);
+    expect(paths(d, "money")).toEqual(["/", "/accounts", "/transactions", "/review", "/schedules"]);
+    expect(paths(d, "planning")).toEqual([
+      "/budget",
+      "/goals",
+      "/reports",
+      "/vehicles",
+      "/insights",
+    ]);
     expect(paths(d, "wallet")).toEqual([
       "/categories",
       "/payees",
@@ -189,12 +204,19 @@ describe("navLayout", () => {
   it("keeps a customised menu as it was and brings the new pages hidden", () => {
     const m = migrateNavLayout(V1_DEFAULT);
     expect(paths(m, "money")).toEqual([
+      "/",
       "/accounts",
       "/transactions",
       "/templates",
       "/tags",
       "/assignments",
+      "/review",
     ]);
+    expect(m.groups.find((g) => g.id === "money")?.entries.at(-1)).toEqual({
+      kind: "item",
+      to: "/review",
+      hidden: true,
+    });
     const wallet = m.groups.find((g) => g.id === "wallet");
     expect(wallet?.labelKey).toBe("nav.group.wallet");
     expect(wallet?.entries).toEqual([
@@ -202,7 +224,12 @@ describe("navLayout", () => {
       { kind: "item", to: "/payees", hidden: true },
       { kind: "item", to: "/currencies", hidden: true },
     ]);
-    expect(unseenNavPages(V1_DEFAULT)).toEqual(["/categories", "/payees", "/currencies"]);
+    expect(unseenNavPages(V1_DEFAULT)).toEqual([
+      "/review",
+      "/categories",
+      "/payees",
+      "/currencies",
+    ]);
   });
 
   it("asks once: a saved choice leaves nothing unseen and does not change", () => {
@@ -219,8 +246,9 @@ describe("navLayout", () => {
         g.id === "insights" ? { ...g, entries: [{ kind: "item", to: "/reports" }] } : g,
       ),
     };
-    const insights = migrateNavLayout(noVehicles).groups.find((g) => g.id === "insights");
-    expect(insights?.entries).toContainEqual({ kind: "item", to: "/vehicles", hidden: false });
+    // It lands in its default group, Planning since #812.
+    const planning = migrateNavLayout(noVehicles).groups.find((g) => g.id === "planning");
+    expect(planning?.entries).toContainEqual({ kind: "item", to: "/vehicles", hidden: false });
     expect(unseenNavPages(noVehicles)).not.toContain("/vehicles");
   });
 });
