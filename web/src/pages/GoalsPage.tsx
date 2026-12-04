@@ -1,4 +1,5 @@
 import { Button, Stack } from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
 import { useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -295,9 +296,13 @@ export function GoalsPage() {
         tour="goals"
         title={t("goals.title")}
         hint={t("goals.hint")}
-        actions={
+        main={
           !empty && (
-            <Button onClick={() => openGoal(null)} data-tour="goals-add">
+            <Button
+              leftSection={<IconPlus size={16} />}
+              onClick={() => openGoal(null)}
+              data-tour="goals-add"
+            >
               {t("goals.add")}
             </Button>
           )

@@ -1,6 +1,12 @@
 import { Button, SegmentedControl, Stack, TextInput, UnstyledButton } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconCategory, IconLayoutColumns, IconLayoutList, IconSearch } from "@tabler/icons-react";
+import {
+  IconCategory,
+  IconLayoutColumns,
+  IconLayoutList,
+  IconPlus,
+  IconSearch,
+} from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -174,7 +180,11 @@ export function CategoriesPage() {
 
   const tops = categories.filter((c) => !c.parentId);
   // One button, shown in the header or in the empty state — never both.
-  const addButton = <Button onClick={openAdd}>{t("categories.add")}</Button>;
+  const addButton = (
+    <Button leftSection={<IconPlus size={16} />} onClick={openAdd}>
+      {t("categories.add")}
+    </Button>
+  );
 
   const count = (n: number) => <span className={classes.segCount}>{n}</span>;
   const kinds = (
@@ -277,7 +287,7 @@ export function CategoriesPage() {
       <PageHeader
         title={t("categories.title")}
         hint={t("categories.hint")}
-        actions={categories.length > 0 ? addButton : undefined}
+        main={categories.length > 0 ? addButton : undefined}
       />
 
       {categories.length === 0 && query.isSuccess && (

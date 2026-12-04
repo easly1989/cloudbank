@@ -1,6 +1,6 @@
 import { Button, Stack, TextInput, UnstyledButton } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconSearch, IconTags } from "@tabler/icons-react";
+import { IconPlus, IconSearch, IconTags } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -131,6 +131,7 @@ export function TagsPage() {
   // One button, shown in the header or in the empty state — never both.
   const addButton = (
     <Button
+      leftSection={<IconPlus size={16} />}
       onClick={() => {
         setEditing(null);
         setSheetOpen(true);
@@ -169,7 +170,7 @@ export function TagsPage() {
       <PageHeader
         title={t("tags.title")}
         hint={t("tags.hint")}
-        actions={tags.length > 0 ? addButton : undefined}
+        main={tags.length > 0 ? addButton : undefined}
       />
 
       {tags.length === 0 && tagsQuery.isSuccess && (

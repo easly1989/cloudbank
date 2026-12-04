@@ -76,7 +76,7 @@ test("the overview's Add transaction opens the sheet on the overview", async ({ 
   await expect(page.getByText("Balance today")).toBeVisible();
 
   // The header's button, not the Add transaction widget's.
-  await page.locator(".cb-page-actions").getByText("Add transaction", { exact: true }).click();
+  await page.locator(".cb-topbar-main").getByText("Add transaction", { exact: true }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   // Still on the overview, under the sheet.

@@ -1,6 +1,6 @@
 import { Button, Stack, UnstyledButton } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconWallet } from "@tabler/icons-react";
+import { IconPlus, IconWallet } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -120,6 +120,7 @@ export function AccountsPage() {
   // One button, shown in the header or in the empty state — never both.
   const addButton = (
     <Button
+      leftSection={<IconPlus size={16} />}
       data-tour="accounts-add"
       onClick={() => {
         setEditing(null);
@@ -143,7 +144,7 @@ export function AccountsPage() {
       <PageHeader
         tour="accounts"
         title={t("accounts.title")}
-        actions={accounts.length > 0 ? addButton : undefined}
+        main={accounts.length > 0 ? addButton : undefined}
       />
 
       {accounts.length === 0 && accountsQuery.isSuccess && (

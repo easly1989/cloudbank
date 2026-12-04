@@ -1,127 +1,158 @@
-import { Group, Stack, Text, Title } from "@mantine/core";
+import { Group, Text, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { TourButton } from "../onboarding/TourButton";
-import { NotificationBell } from "./NotificationBell";
-import { PrivacyButton } from "./PrivacyButton";
 import { usePageTour } from "../onboarding/tourContext";
 import type { TourId } from "../onboarding/tours";
+import { PrivacyButton } from "./PrivacyButton";
+import { TopBarMore } from "./TopBar";
+import { useTopBarSlots } from "./topBarSlots";
 
-// The one page header in the app: what the page is called, optionally a line
-// saying what it is for, and the page's own actions on the right.
+// The one page header in the app: what the page is called, its tools and its
+// main action, all in the bar over the content (#811), and optionally a line
+// under the bar saying what the page is for.
 //
 // It exists because the alternative had grown into sixteen slightly different
-// headers — the hint above the buttons on one page and below them on the next,
-// the title alone on a third — and a reader moving between pages pays for every
-// one of those differences without ever being told why.
+// headers, and a reader moving between pages pays for every difference without
+// ever being told why. The bar takes that further: the bell, the privacy eye
+// (#626), the page's "?" (#421) and its main action sit in the same place on
+// every page, so nothing moves when the page changes.
 //
-// On a narrow screen the whole action block drops under the title, and the
-// buttons inside it wrap among themselves. Both are needed: the register's
-// header carries an account picker and five buttons, and a block that only
-// moved down as one piece would still be 400px wider than a phone.
-//
-// On a phone the ? leaves the actions for the title's own line (#500). In the
-// action block it was the one button left behind on pages with no other
-// action, and so took a 60px row to itself; beside the title it takes none.
-//
-// The privacy eye (#626) comes first, beside the ?, on every page that has this
-// header — which is every page but Settings, whose layout has its own. The
-// bell (#685) goes before the eye; on a phone it lives in the top bar instead.
+// The bar holds, left to right: the title, the search, the bell, the eye and
+// the "?", the page's other buttons, a rule and the main action. When the bar
+// is too narrow for the other buttons beside the whole title, they fold into a
+// "⋯"; on a phone the eye and the "?" join them there, and the main action
+// keeps only its icon (app.css).
 export function PageHeader({
   title,
   hint,
   actions,
-  prominent = false,
+  main,
   tour,
   beside,
 }: {
   /** Usually the page's name; the register passes a control, because there the
       name of the account *is* the title and switching it is one click. */
   title: ReactNode;
-  /** One line on what the page is for. Skip it when the title already says. */
+  /** One line on what the page is for, under the bar. Skip it when the title
+      already says. */
   hint?: ReactNode;
-  /** Buttons, switches, anything that acts on the page as a whole. */
+  /** The page's other buttons, before the rule. */
   actions?: ReactNode;
-  /** The register and the overview: the two screens the app is used from. The
-      boards give their header buttons 44px and every other page's 40, with a
-      13px primary instead of 14 — the difference between a page you work in
-      and one you visit. The sizes themselves are in app.css (#465). */
-  prominent?: boolean;
+  /** The page's main action, after the rule: a filled button with an icon, which
+      is all a phone shows of it. */
+  main?: ReactNode;
   /** The page's tour: offered the first time the page is opened, and replayed
-      from a ? at the head of the actions (#421). */
+      from the bar's "?" (#421). */
   tour?: TourId;
-  /** Beside the title, on its line: a desktop only slot, for a fact about what
+  /** Beside the title, in the bar: a desktop only slot, for a fact about what
       the title names (the register's bank line, #535). */
   beside?: ReactNode;
 }) {
   usePageTour(tour);
+  const slots = useTopBarSlots();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
-  if (phone) {
-    return (
-      <Stack gap="sm">
-        <Stack gap={2}>
-          <Group justify="space-between" align="center" gap="xs" wrap="nowrap">
-            <Title order={2} style={{ minWidth: 0 }}>
-              {title}
-            </Title>
-            <Group gap={4} wrap="nowrap">
-              <PrivacyButton size={32} round />
-              {tour && <TourButton id={tour} size={32} round />}
-            </Group>
-          </Group>
-          {hint && (
-            <Text c="dimmed" size="sm">
-              {hint}
-            </Text>
-          )}
-        </Stack>
-        {actions && (
-          <Group
-            className="cb-page-actions"
-            data-prominent={prominent || undefined}
-            gap="xs"
-            wrap="wrap"
-            justify="flex-end"
-          >
-            {actions}
-          </Group>
-        )}
-      </Stack>
-    );
-  }
-  return (
-    <Group justify="space-between" align="flex-start" gap="md" wrap="wrap">
-      <Stack gap={2} style={{ minWidth: 0, flex: "1 1 auto" }}>
-        {beside ? (
-          <Group gap="md" wrap="nowrap" align="center" mih={44}>
-            <Title order={2} style={{ flexShrink: 0 }}>
-              {title}
-            </Title>
-            {beside}
-          </Group>
-        ) : (
-          <Title order={2}>{title}</Title>
-        )}
-        {hint && (
-          <Text c="dimmed" size="sm" maw={680}>
-            {hint}
-          </Text>
-        )}
-      </Stack>
-      <Group
-        className="cb-page-actions"
-        data-prominent={prominent || undefined}
-        gap="xs"
-        wrap="wrap"
-        justify="flex-end"
-        style={{ minWidth: 0 }}
-      >
-        <NotificationBell size={prominent ? 44 : 40} />
-        <PrivacyButton size={prominent ? 44 : 40} />
-        {tour && <TourButton id={tour} size={prominent ? 44 : 40} />}
-        {actions}
-      </Group>
-    </Group>
+  // A bar under 700px (a tablet beside the sidebar) is laid out as a phone's:
+  // the eye and the "?" go in the "⋯" too, and the main action shows its icon.
+  const narrow = useBarNarrow(slots.title) || phone;
+  const fold = useFold(slots.title, slots.tools, !narrow && !!actions);
+
+  const icons = (
+    <>
+      <PrivacyButton size={40} />
+      {tour && <TourButton id={tour} size={40} />}
+    </>
   );
+  const tools = narrow ? (
+    <TopBarMore quiet={phone}>
+      <Group gap="xs" wrap="nowrap">
+        {icons}
+      </Group>
+      {actions}
+    </TopBarMore>
+  ) : (
+    <>
+      {icons}
+      {actions && (fold ? <TopBarMore>{actions}</TopBarMore> : actions)}
+    </>
+  );
+
+  return (
+    <>
+      {slots.title &&
+        createPortal(
+          <Group gap="md" wrap="nowrap" align="center" style={{ minWidth: 0 }}>
+            {/* On a phone a long name ends in "…" on purpose: the bar keeps
+                its buttons and the page says the rest. */}
+            <Title order={1} className="cb-topbar-h1" data-truncate-ok={phone || undefined}>
+              {title}
+            </Title>
+            {!phone && beside}
+          </Group>,
+          slots.title,
+        )}
+      {slots.tools && createPortal(tools, slots.tools)}
+      {slots.main && main && createPortal(main, slots.main)}
+      {hint && (
+        <Text c="dimmed" size="sm" maw={680} className="cb-page-hint">
+          {hint}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/** Whether the bar is under 700px wide, measured on the bar itself. */
+function useBarNarrow(titlePlace: HTMLElement | null) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const bar = titlePlace?.parentElement;
+    if (!bar) return;
+    const watch = new ResizeObserver(() => setNarrow(bar.clientWidth < 700));
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, [titlePlace]);
+  return narrow;
+}
+
+/** Narrower than this, the title place counts as too small. */
+const MIN_TITLE = 120;
+
+/**
+ * Whether the page's other buttons go into the "⋯": the bar's own width
+ * decides, not the window's, since the sidebar (open or a rail) takes its
+ * share. They fold when the title is cut short, and come back when the title
+ * place has room for the width the fold saved, so a title that was cut only
+ * while the page loaded gets them back.
+ */
+function useFold(titlePlace: HTMLElement | null, tools: HTMLElement | null, enabled: boolean) {
+  const [fold, setFold] = useState(false);
+  const unfolded = useRef(0);
+  useEffect(() => {
+    const bar = titlePlace?.parentElement;
+    if (!enabled || !titlePlace || !tools || !bar) return;
+    const check = () => {
+      const h1 = titlePlace.querySelector<HTMLElement>(".cb-topbar-h1");
+      if (!h1) return;
+      const short = Math.max(h1.scrollWidth - h1.clientWidth, MIN_TITLE - titlePlace.clientWidth);
+      // The title with what stands beside it (the register's bank line).
+      const group = titlePlace.firstElementChild as HTMLElement | null;
+      const used = group ? group.offsetWidth : h1.scrollWidth;
+      const free = titlePlace.clientWidth - Math.max(used, MIN_TITLE);
+      setFold((was) => {
+        if (!was && short > 1) {
+          unfolded.current = tools.clientWidth;
+          return true;
+        }
+        return was && free < unfolded.current - tools.clientWidth + 16;
+      });
+    };
+    const watch = new ResizeObserver(check);
+    watch.observe(bar);
+    watch.observe(titlePlace);
+    return () => watch.disconnect();
+  }, [titlePlace, tools, enabled]);
+  return enabled && fold;
 }

@@ -44,15 +44,16 @@ function accountFormat(a?: Account): MoneyFormat | undefined {
 // account's register with the query pre-applied, so the row lands in its ledger
 // context. ⌘/Ctrl-K opens it from anywhere.
 //
-// The "sidebar" variant is a row rather than an icon: with no bar across the
-// top of the window, a lone magnifying glass would be the only unlabelled
-// control left, and a keyboard shortcut nobody is told about is not a feature.
+// The "sidebar" and "bar" variants are a row rather than an icon: a lone
+// magnifying glass would be an unlabelled control, and a keyboard shortcut
+// nobody is told about is not a feature. The row sits in the bar over the
+// content (#811), and at the head of the menu on a phone.
 export function GlobalSearch({
   walletId,
   variant = "icon",
 }: {
   walletId: number;
-  variant?: "icon" | "sidebar";
+  variant?: "icon" | "sidebar" | "bar";
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -106,8 +107,12 @@ export function GlobalSearch({
 
   return (
     <>
-      {variant === "sidebar" ? (
-        <UnstyledButton onClick={open} aria-label={t("search.open")} className="cb-search-row">
+      {variant !== "icon" ? (
+        <UnstyledButton
+          onClick={open}
+          aria-label={t("search.open")}
+          className={variant === "bar" ? "cb-search-row cb-search-bar" : "cb-search-row"}
+        >
           <Group gap={6} wrap="nowrap">
             <IconSearch size={15} opacity={0.7} />
             <Text size="sm" c="dimmed" truncate style={{ flex: 1 }}>

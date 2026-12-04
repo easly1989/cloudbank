@@ -74,7 +74,7 @@ test("an ended session goes to sign-in, then back to the same page", async ({
 }) => {
   await signIn(page);
   await page.goto("/budget");
-  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   // Every request of the page has its answer: one still to leave would meet
   // the ended session and go to sign-in before the click below finds its link.
   await page.waitForLoadState("networkidle");

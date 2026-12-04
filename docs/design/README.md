@@ -54,13 +54,27 @@ drift apart quietly.
 
 Added since:
 
+- **A bar over the content** (#811, A1 of the #810 mockup). The tile has no bar
+  across the top; the app now has one over the content only, so the sidebar
+  keeps the window's full height with the brand and the wallet at its head. It
+  is 64px tall with a 1px rule under it. On the left is the page's title at
+  24/700, which replaces the title in the page. On the right, 10px apart, come
+  the search (a 240 by 40px row, moved from the head of the sidebar), then the
+  bell, the privacy eye and the page's "?" as 40px default icon buttons, then
+  the page's other buttons. A 1px by 24px rule follows, then the page's main action
+  as a filled 40px button. Where the bar is under 1080px wide the search
+  becomes its icon, and when the other buttons would cut the title they fold
+  into a "⋯". On a phone the bar is 52px: the menu button, the title at
+  17/700, the bell, a "⋯" holding the eye, the "?" and the other buttons, and
+  the main action as an icon. A page's line on what it is for stays in the page, 24px under the bar. The
+  "?" below is now in the bar.
 - **The collapse-sidebar button in the sidebar foot** (#465). The overview board
   puts only the gear beside the user row; the app keeps a 34px button to fold
   the sidebar into a rail, so the user row is 162px wide instead of 198.
   `e2e/design-size-audit.mjs` checks that row's height only, for this reason.
 - **Page tours** (#421). The boards draw no help at all. Each page with a tour
-  has a **?** as the first of its header actions: a default icon button, 44px on
-  the register and the overview and 40 elsewhere, like its neighbours. The two
+  has a **?** in the bar over the content (#811): a 40px default icon button,
+  like its neighbours. The two
   settings pages with tours (Personalization, Wallet, Bank sync, Bank mails)
   put it beside the page title.
   The first time a page is opened, a 320px card in the bottom-right corner

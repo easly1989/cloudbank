@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Button,
   Card,
   Group,
@@ -17,7 +16,7 @@ import {
   IconArrowsExchange,
   IconChecklist,
   IconInfoCircle,
-  IconDots,
+  IconPlus,
   IconSelector,
   IconWallet,
 } from "@tabler/icons-react";
@@ -29,6 +28,7 @@ import { FigureStrip } from "../components/FigureStrip";
 import { ShortLabel } from "../components/ShortLabel";
 import { FilterChips } from "../components/FilterChips";
 import { PageHeader } from "../components/PageHeader";
+import { TopBarMenuButton } from "../components/TopBar";
 import { Link, useSearchParams } from "react-router-dom";
 
 import {
@@ -284,6 +284,9 @@ export function TransactionsPage() {
 
   const balances = pickBalances(user?.preferences?.registerBalances);
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  // The bank line fits beside the account in the bar from 1440px (#811);
+  // narrower, it takes its own row under the bar, as on a phone.
+  const bankBeside = useMediaQuery("(min-width: 90em)") ?? false;
   // Filters and columns open beside the ledger. On a desktop both can be open,
   // one above the other (#535); on a phone each is a sheet, so one at a time.
   const [panels, setPanels] = useState<RegisterPanels>(noPanels);
@@ -704,12 +707,12 @@ export function TransactionsPage() {
             beside it says the wrong thing twice; switching stays one click,
             because the title is the switch. */}
         <PageHeader
-          prominent
           tour="register"
-          // On a desktop the account's bank sits beside its name, where the
-          // row it used to take under the header goes back to the ledger (#535).
+          // On a wide screen the account's bank sits beside its name, where
+          // the row it used to take under the header goes back to the ledger
+          // (#535).
           beside={
-            account && !phone ? (
+            account && bankBeside ? (
               <RegisterBankRow walletId={walletId} accountId={account.id} inline />
             ) : undefined
           }
@@ -719,7 +722,7 @@ export function TransactionsPage() {
                 <UnstyledButton
                   className="cb-title-switch"
                   data-tour="register-account"
-                  aria-label={t("transactions.account")}
+                  aria-label={`${t("transactions.account")}: ${account?.name ?? t("transactions.title")}`}
                   disabled={accounts.length < 2}
                 >
                   <Group gap={6} wrap="nowrap">
@@ -748,14 +751,7 @@ export function TransactionsPage() {
                   the two that matter stay the two you see. */}
               <Menu position="bottom-end" withinPortal>
                 <Menu.Target>
-                  <ActionIcon
-                    variant="default"
-                    size={44}
-                    aria-label={t("register.moreActions")}
-                    data-tour="register-more"
-                  >
-                    <IconDots size={18} />
-                  </ActionIcon>
+                  <TopBarMenuButton label={t("register.moreActions")} data-tour="register-more" />
                 </Menu.Target>
                 <Menu.Dropdown>
                   <Menu.Item
@@ -784,17 +780,20 @@ export function TransactionsPage() {
               <Button component={Link} to="/settings/wallet/import" variant="default">
                 {t("register.import")}
               </Button>
-              <Button
-                disabled={!account}
-                onClick={() => {
-                  setDuplicating(null);
-                  setEditing(null);
-                  form.open();
-                }}
-              >
-                <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
-              </Button>
             </>
+          }
+          main={
+            <Button
+              leftSection={<IconPlus size={16} />}
+              disabled={!account}
+              onClick={() => {
+                setDuplicating(null);
+                setEditing(null);
+                form.open();
+              }}
+            >
+              <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
+            </Button>
           }
         />
 
@@ -816,7 +815,7 @@ export function TransactionsPage() {
             places, so it should not have two answers. */}
         {/* The account's bank and what it has to review, when it has
             either (#504, #505). */}
-        {account && phone && <RegisterBankRow walletId={walletId} accountId={account.id} />}
+        {account && !bankBeside && <RegisterBankRow walletId={walletId} accountId={account.id} />}
 
         {/* On one line whatever the screen: when the three do not fit a
             phone, they step through a strip one figure high (#503). */}

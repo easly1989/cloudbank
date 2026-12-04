@@ -359,7 +359,6 @@ export function DashboardPage() {
   return (
     <Stack>
       <PageHeader
-        prominent
         tour="dashboard"
         title={t("dashboard.title")}
         hint={t(`overview.hint.${pagePeriod}`)}
@@ -368,7 +367,7 @@ export function DashboardPage() {
             {editingLayout && (
               <Menu position="bottom-end" withinPortal>
                 <Menu.Target>
-                  <Button variant="default" size="xs" leftSection={<IconPlus size={16} />}>
+                  <Button variant="default" leftSection={<IconPlus size={16} />}>
                     {t("dashboard.addWidget")}
                   </Button>
                 </Menu.Target>
@@ -385,7 +384,6 @@ export function DashboardPage() {
               <>
                 <Button
                   variant="default"
-                  size="xs"
                   leftSection={<IconArrowsMinimize size={16} />}
                   onClick={tidy}
                 >
@@ -393,7 +391,6 @@ export function DashboardPage() {
                 </Button>
                 <Button
                   variant="default"
-                  size="xs"
                   color="gray"
                   leftSection={<IconRestore size={16} />}
                   onClick={resetToDefault}
@@ -413,18 +410,20 @@ export function DashboardPage() {
             >
               {editingLayout ? t("dashboard.layoutDone") : t("overview.customise")}
             </Button>
-            {/* The sheet opens here, over the overview (#624); a wallet with no
-                account yet goes to Transactions, which says to make one. */}
-            {quick.account ? (
-              <Button onClick={quick.open}>
-                <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
-              </Button>
-            ) : (
-              <Button component={Link} to="/transactions">
-                <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
-              </Button>
-            )}
           </>
+        }
+        main={
+          // The sheet opens here, over the overview (#624); a wallet with no
+          // account yet goes to Transactions, which says to make one.
+          quick.account ? (
+            <Button leftSection={<IconPlus size={16} />} onClick={quick.open}>
+              <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
+            </Button>
+          ) : (
+            <Button leftSection={<IconPlus size={16} />} component={Link} to="/transactions">
+              <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
+            </Button>
+          )
         }
       />
 
