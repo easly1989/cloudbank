@@ -54,7 +54,7 @@ export function PageHeader({
   usePageTour(tour);
   const slots = useTopBarSlots();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
-  const fold = useFold(slots.title, !phone && !!actions);
+  const fold = useFold(slots.title, slots.tools, !phone && !!actions);
 
   const icons = (
     <>
@@ -105,31 +105,36 @@ const MIN_TITLE = 120;
 /**
  * Whether the page's other buttons go into the "⋯": the bar's own width
  * decides, not the window's, since the sidebar (open or a rail) takes its
- * share. They fold when the title is cut short, and come back once the bar
- * has grown by what the title was missing.
+ * share. They fold when the title is cut short, and come back when the title
+ * place has room for the width the fold saved, so a title that was cut only
+ * while the page loaded gets them back.
  */
-function useFold(titlePlace: HTMLElement | null, enabled: boolean) {
+function useFold(titlePlace: HTMLElement | null, tools: HTMLElement | null, enabled: boolean) {
   const [fold, setFold] = useState(false);
-  const need = useRef(0);
+  const unfolded = useRef(0);
   useEffect(() => {
     const bar = titlePlace?.parentElement;
-    if (!enabled || !titlePlace || !bar) return;
+    if (!enabled || !titlePlace || !tools || !bar) return;
     const check = () => {
       const h1 = titlePlace.querySelector<HTMLElement>(".cb-topbar-h1");
       if (!h1) return;
       const short = Math.max(h1.scrollWidth - h1.clientWidth, MIN_TITLE - titlePlace.clientWidth);
+      // The title with what stands beside it (the register's bank line).
+      const group = titlePlace.firstElementChild as HTMLElement | null;
+      const used = group ? group.offsetWidth : h1.scrollWidth;
+      const free = titlePlace.clientWidth - Math.max(used, MIN_TITLE);
       setFold((was) => {
         if (!was && short > 1) {
-          need.current = bar.clientWidth + short + 16;
+          unfolded.current = tools.clientWidth;
           return true;
         }
-        return was && bar.clientWidth < need.current;
+        return was && free < unfolded.current - tools.clientWidth + 16;
       });
     };
     const watch = new ResizeObserver(check);
     watch.observe(bar);
     watch.observe(titlePlace);
     return () => watch.disconnect();
-  }, [titlePlace, enabled]);
+  }, [titlePlace, tools, enabled]);
   return enabled && fold;
 }

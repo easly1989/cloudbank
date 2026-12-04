@@ -211,12 +211,12 @@ body {
   flex: 0 1 240px;
   min-width: 120px;
 }
-/* A narrow bar (a tablet, or a window beside the open sidebar) keeps the
-   title whole: the search becomes its icon. */
+/* A bar under 1080px (a laptop beside the open sidebar, a tablet) keeps the
+   title and the page's buttons in view: the search becomes its icon. */
 .mantine-AppShell-header {
   container: topbar / inline-size;
 }
-@container topbar (max-width: 760px) {
+@container topbar (max-width: 1080px) {
   .cb-search-row.cb-search-bar {
     width: 40px;
     min-width: 40px;
