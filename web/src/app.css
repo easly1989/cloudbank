@@ -197,13 +197,18 @@ body {
   margin: 0 4px;
   background: var(--cb-shell-border);
 }
+/* A page's line on what it is for, first in the content: 24px under the bar,
+   the content's own rhythm, rather than the shell's 16px padding. */
+.cb-page-hint {
+  margin-top: 8px;
+}
 /* The register's account picker is its title: it takes the title's type. */
 .cb-topbar-h1 .cb-title-switch,
 .cb-topbar-h1 .cb-title-switch .mantine-Text-root {
   font: inherit;
 }
 .cb-search-row.cb-search-bar {
-  height: 36px;
+  height: 40px;
   padding-block: 0;
   display: flex;
   align-items: center;

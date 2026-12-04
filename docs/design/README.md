@@ -59,14 +59,14 @@ Added since:
   keeps the window's full height with the brand and the wallet at its head. It
   is 64px tall with a 1px rule under it. On the left is the page's title at
   24/700, which replaces the title in the page. On the right, 10px apart, come
-  the search (a 240px row, moved from the head of the sidebar), then the bell,
-  the privacy eye and the page's "?" as 40px default icon buttons, then the
-  page's other buttons. A 1px by 24px rule follows, then the page's main action
+  the search (a 240 by 40px row, moved from the head of the sidebar), then the
+  bell, the privacy eye and the page's "?" as 40px default icon buttons, then
+  the page's other buttons. A 1px by 24px rule follows, then the page's main action
   as a filled 40px button. Where the bar is under 1080px wide the search
   becomes its icon, and when the other buttons would cut the title they fold
   into a "⋯". On a phone the bar is 52px: the menu button, the title at
   17/700, the bell, a "⋯" holding the eye, the "?" and the other buttons, and
-  the main action as an icon. A page's line on what it is for stays in the page, under the bar. The
+  the main action as an icon. A page's line on what it is for stays in the page, 24px under the bar. The
   "?" below is now in the bar.
 - **The collapse-sidebar button in the sidebar foot** (#465). The overview board
   puts only the gear beside the user row; the app keeps a 34px button to fold
