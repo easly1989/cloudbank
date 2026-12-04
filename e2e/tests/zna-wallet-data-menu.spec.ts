@@ -100,9 +100,10 @@ test("the wallet's pages get a menu group; a customised menu is asked", async ({
   await page.goto("/");
   await page.waitForLoadState("networkidle");
 
-  await test.step("an untouched menu gets Wallet data, and no question", async () => {
+  await test.step("an untouched menu gets Data, and no question", async () => {
     await prefs(page);
-    await expect(nav.getByText("Wallet data")).toBeVisible();
+    // Data starts closed (#812).
+    await nav.getByRole("button", { name: /^Data/ }).click();
     await expect(nav.getByRole("link", { name: "Categories" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Currencies" })).toBeVisible();
     await expect(notice).toHaveCount(0);

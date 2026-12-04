@@ -16,7 +16,9 @@
     "transactions": "Transazioni",
     "schedules": "Programmate",
     "bankSync": "Sync bancario",
-    "review": "Revisione",
+    "review": "Da rivedere",
+    "reviewWaiting_one": "Da rivedere, {{count}} in attesa",
+    "reviewWaiting_other": "Da rivedere, {{count}} in attesa",
     "templates": "Modelli",
     "tags": "Tag",
     "vehicles": "Veicoli",
@@ -37,7 +39,7 @@
       "insights": "Analisi",
       "settings": "Impostazioni",
       "other": "Altro",
-      "wallet": "Dati del portafoglio"
+      "wallet": "Dati"
     },
     "newPages": {
       "title": "Novità nel menu",

@@ -17,6 +17,8 @@
     "schedules": "Schedules",
     "bankSync": "Bank sync",
     "review": "Review",
+    "reviewWaiting_one": "Review, {{count}} waiting",
+    "reviewWaiting_other": "Review, {{count}} waiting",
     "templates": "Templates",
     "tags": "Tags",
     "vehicles": "Vehicles",
@@ -37,7 +39,7 @@
       "insights": "Insights",
       "settings": "Settings",
       "other": "Other",
-      "wallet": "Wallet data"
+      "wallet": "Data"
     },
     "newPages": {
       "title": "New in the menu",

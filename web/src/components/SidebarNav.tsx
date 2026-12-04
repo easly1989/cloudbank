@@ -3,6 +3,7 @@ import {
   Collapse,
   Divider,
   Group,
+  Indicator,
   NavLink,
   Stack,
   Text,
@@ -11,31 +12,41 @@ import {
 } from "@mantine/core";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink as RouterNavLink } from "react-router-dom";
+import { matchPath, NavLink as RouterNavLink, useLocation } from "react-router-dom";
 
 import { NAV } from "./shellTheme";
 
-import { AI_SETTINGS_KEY, aiInsightsOn, getAISettings, listAccounts } from "../api/client";
+import {
+  AI_SETTINGS_KEY,
+  aiInsightsOn,
+  getAISettings,
+  getTransactionReviewCounts,
+  listAccounts,
+} from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
 import { formatMinor } from "../money";
 import { negativeOnlyColor } from "../amountTone";
 import { useWallet } from "../wallet/WalletProvider";
 import { NAV_ITEMS, type NavItemDef } from "./navItems";
-import { migrateNavLayout, PINNED_HOME, type NavGroupLayout } from "./navLayout";
+import { migrateNavLayout, type NavGroupLayout } from "./navLayout";
 import { pickSidebarAccounts } from "./sidebarAccounts";
 
 // Which nav sections the user has collapsed. This is a per-device UI convenience,
 // so it lives in localStorage rather than synced preferences.
 const COLLAPSED_KEY = "cb.nav.collapsedGroups";
 
+// Data starts closed (#812): its pages are set up once and visited now and
+// then, and closed it leaves the whole menu room at 900px.
+const COLLAPSED_BY_DEFAULT = ["wallet"];
+
 function loadCollapsed(): Set<string> {
   try {
     const raw = localStorage.getItem(COLLAPSED_KEY);
-    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    return new Set(raw ? (JSON.parse(raw) as string[]) : COLLAPSED_BY_DEFAULT);
   } catch {
-    return new Set();
+    return new Set(COLLAPSED_BY_DEFAULT);
   }
 }
 
@@ -47,9 +58,8 @@ function saveCollapsed(s: Set<string>) {
   }
 }
 
-// SidebarNav renders the navigation from the user's customizable layout: the
-// dashboard pinned on top, then each visible group (with its visible items and
-// separators). The same component drives desktop, the collapsed icon rail, and
+// SidebarNav renders the navigation from the user's customizable layout: each
+// visible group, with its visible items and separators. The same component drives desktop, the collapsed icon rail, and
 // the mobile drawer, so all three stay in sync with the saved layout.
 export function SidebarNav({
   railMode,
@@ -63,7 +73,6 @@ export function SidebarNav({
   const isAdmin = Boolean(user?.isAdmin);
 
   const byTo = useMemo(() => new Map(NAV_ITEMS.map((i) => [i.to, i])), []);
-  const home = byTo.get(PINNED_HOME) ?? NAV_ITEMS[0];
   const layout = useMemo(
     () => migrateNavLayout(user?.preferences?.navLayout),
     [user?.preferences?.navLayout],
@@ -100,7 +109,26 @@ export function SidebarNav({
     .filter((g) => g.entries.some((e) => "item" in e));
 
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
-  const toggle = (key: string) =>
+  // A closed group holding the page you are on opens, so its link shows.
+  const { pathname } = useLocation();
+  const holdsCurrent = (g: (typeof groups)[number]) =>
+    g.entries.some(
+      (e) => "item" in e && matchPath({ path: e.item.to, end: e.item.end }, pathname) !== null,
+    );
+  // An opened group is brought into view: in a phone's drawer Data opens below
+  // the fold, and a list that grew out of sight looks empty.
+  const boxes = useRef(new Map<string, HTMLDivElement>());
+  const reveal = (key: string) =>
+    setTimeout(
+      () =>
+        boxes.current.get(key)?.scrollIntoView({
+          block: "nearest",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        }),
+      250,
+    );
+  const toggle = (key: string) => {
+    if (collapsed.has(key)) reveal(key);
     setCollapsed((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -108,14 +136,16 @@ export function SidebarNav({
       saveCollapsed(next);
       return next;
     });
+  };
 
   // Collapsed rail: icons only (tooltips), a small gap between sections.
   if (railMode) {
     return (
       <Stack gap={4}>
-        <RailIcon item={home} onNavigate={onNavigate} />
-        {groups.map((g) => (
-          <Stack key={g.id} gap={4} mt={6}>
+        {groups.map((g, i) => (
+          <Stack key={g.id} gap={4}>
+            {/* The groups stay apart on the rail too. */}
+            {i > 0 && <Divider my={4} />}
             {g.entries.map((e) =>
               "sep" in e ? (
                 <Divider key={e.key} my={2} />
@@ -134,11 +164,16 @@ export function SidebarNav({
     // is the whole of the grouping — no rules, no boxes — so the two have to be
     // clearly different sizes or the list reads as one undifferentiated column.
     <Stack gap={NAV.groupGap}>
-      <NavItemLink item={home} onNavigate={onNavigate} />
       {groups.map((g) => {
-        const isCollapsed = collapsed.has(g.id);
+        const isCollapsed = collapsed.has(g.id) && !holdsCurrent(g);
         return (
-          <Box key={g.id}>
+          <Box
+            key={g.id}
+            ref={(el: HTMLDivElement | null) => {
+              if (el) boxes.current.set(g.id, el);
+              else boxes.current.delete(g.id);
+            }}
+          >
             <UnstyledButton
               onClick={() => toggle(g.id)}
               aria-expanded={!isCollapsed}
@@ -149,6 +184,12 @@ export function SidebarNav({
                 <Text inherit truncate>
                   {g.label}
                 </Text>
+                {/* Closed, the group says how many pages it holds. */}
+                {isCollapsed && (
+                  <span className="cb-nav-group-count">
+                    {g.entries.filter((e) => "item" in e).length}
+                  </span>
+                )}
                 {isCollapsed ? (
                   <IconChevronRight size={14} opacity={0.5} />
                 ) : (
@@ -224,8 +265,29 @@ function SidebarBalances() {
   );
 }
 
+/**
+ * How many rows wait in Review (#812, G2): the uncategorised and the possible
+ * duplicates, the counts the overview reads too (#832). Nothing while it is
+ * unknown or none.
+ */
+function useReviewWaiting(item: NavItemDef): number {
+  const { currentWallet } = useWallet();
+  const walletId = currentWallet?.id ?? 0;
+  const counts = useQuery({
+    // Part of the shell: its failure must not take the page down (queryClient.ts).
+    throwOnError: false,
+    queryKey: ["review", walletId, "counts"],
+    queryFn: () => getTransactionReviewCounts(walletId),
+    enabled: walletId > 0 && item.to === "/review",
+  });
+  return item.to === "/review" && counts.data
+    ? counts.data.needsCategory + counts.data.duplicates
+    : 0;
+}
+
 function NavItemLink({ item, onNavigate }: { item: NavItemDef; onNavigate?: () => void }) {
   const { t } = useTranslation();
+  const waiting = useReviewWaiting(item);
   return (
     <NavLink
       component={RouterNavLink}
@@ -233,7 +295,15 @@ function NavItemLink({ item, onNavigate }: { item: NavItemDef; onNavigate?: () =
       end={item.end}
       onClick={onNavigate}
       label={t(item.labelKey)}
+      aria-label={waiting > 0 ? t("nav.reviewWaiting", { count: waiting }) : undefined}
       leftSection={<item.icon size={18} />}
+      rightSection={
+        waiting > 0 ? (
+          <span className="cb-nav-count" aria-hidden>
+            {waiting}
+          </span>
+        ) : undefined
+      }
       data-tour={item.to === "/settings" ? "settings" : undefined}
     />
   );
@@ -241,14 +311,25 @@ function NavItemLink({ item, onNavigate }: { item: NavItemDef; onNavigate?: () =
 
 function RailIcon({ item, onNavigate }: { item: NavItemDef; onNavigate?: () => void }) {
   const { t } = useTranslation();
+  const waiting = useReviewWaiting(item);
   return (
-    <Tooltip label={t(item.labelKey)} position="right" withinPortal>
+    <Tooltip
+      label={waiting > 0 ? t("nav.reviewWaiting", { count: waiting }) : t(item.labelKey)}
+      position="right"
+      withinPortal
+    >
       <NavLink
         component={RouterNavLink}
         to={item.to}
         end={item.end}
         onClick={onNavigate}
-        leftSection={<item.icon size={18} />}
+        aria-label={waiting > 0 ? t("nav.reviewWaiting", { count: waiting }) : t(item.labelKey)}
+        leftSection={
+          // On the rail, Review's count is a dot; the tooltip and name say it.
+          <Indicator disabled={waiting === 0} color="yellow.5" size={8} offset={2}>
+            <item.icon size={18} />
+          </Indicator>
+        }
         styles={{ body: { display: "none" } }}
       />
     </Tooltip>

@@ -61,8 +61,7 @@ export interface Preferences {
   /**
    * Customizable sidebar navigation layout: ordered groups of items and
    * separators, with hidden flags and user-created groups. Normalized on load
-   * (see components/navLayout.ts); the dashboard is pinned and the Settings
-   * group is locked.
+   * (see components/navLayout.ts); the Settings group is locked.
    */
   navLayout?: {
     version: number;

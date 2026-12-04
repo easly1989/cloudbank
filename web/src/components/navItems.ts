@@ -2,9 +2,10 @@ import {
   IconArrowsExchange,
   IconCalendarRepeat,
   IconCar,
-  IconCategory,
   IconChartBar,
   IconCoin,
+  IconInbox,
+  IconListTree,
   IconLayoutDashboard,
   IconPigMoney,
   IconReportMoney,
@@ -27,11 +28,9 @@ export interface NavItemDef {
 
 // The full set of navigation destinations, in their default order.
 //
-// Bank sync and Review are not among them (#504, #505): the bank connections
-// are a setting, under Settings › Bank sync, and Review is reached from
-// where its work is — the register's "to review" button and the overview's
-// list of things that want doing — rather than from a page that sits in the
-// sidebar whether or not there is anything to review.
+// Bank sync is not among them (#504): the bank connections are a setting, under
+// Settings › Bank sync. Review is (#812, G2 of the #810 mockup): it sits between
+// Transactions and Schedules and says how many rows wait for it.
 export const NAV_ITEMS: NavItemDef[] = [
   { to: "/", labelKey: "nav.dashboard", icon: IconLayoutDashboard, end: true, adminOnly: false },
   { to: "/accounts", labelKey: "nav.accounts", icon: IconWallet, end: false, adminOnly: false },
@@ -42,6 +41,7 @@ export const NAV_ITEMS: NavItemDef[] = [
     end: false,
     adminOnly: false,
   },
+  { to: "/review", labelKey: "nav.review", icon: IconInbox, end: false, adminOnly: false },
   {
     to: "/schedules",
     labelKey: "nav.schedules",
@@ -68,7 +68,7 @@ export const NAV_ITEMS: NavItemDef[] = [
   {
     to: "/categories",
     labelKey: "nav.categories",
-    icon: IconCategory,
+    icon: IconListTree,
     end: false,
     adminOnly: false,
   },
@@ -82,17 +82,24 @@ export interface NavGroupDef {
   items: string[];
 }
 
-// Destinations organized into sections. The dashboard ("/") is rendered on its
-// own above the groups. Any destination not listed here (e.g. a future one) falls
-// into an "Other" group so it can never disappear from the nav.
+// Destinations organized into sections (#812, B2 of the #810 mockup).
 //
-// Money is where the work is done; "Wallet data" is what describes the wallet —
-// the lists a transaction picks from, and the rules and templates that fill one
-// in (#537). It comes last: those pages are set up once and visited now and then.
+// Money is where the work is done, the overview first. Planning is what looks
+// ahead or back: the budget, goals, reports, vehicles and the AI's reports.
+// Data is what describes the wallet: the lists a transaction picks from, and
+// the rules and templates that fill one in (#537). It comes last and starts
+// closed: those pages are set up once and visited now and then. Any
+// destination not listed here (a future one) falls into an "Other" group, so it
+// never disappears from the nav.
 export const NAV_GROUPS: NavGroupDef[] = [
-  { labelKey: "nav.group.money", items: ["/accounts", "/transactions"] },
-  { labelKey: "nav.group.planning", items: ["/schedules", "/budget", "/goals"] },
-  { labelKey: "nav.group.insights", items: ["/reports", "/insights", "/vehicles"] },
+  {
+    labelKey: "nav.group.money",
+    items: ["/", "/accounts", "/transactions", "/review", "/schedules"],
+  },
+  {
+    labelKey: "nav.group.planning",
+    items: ["/budget", "/goals", "/reports", "/vehicles", "/insights"],
+  },
   {
     labelKey: "nav.group.wallet",
     items: ["/categories", "/payees", "/tags", "/assignments", "/templates", "/currencies"],

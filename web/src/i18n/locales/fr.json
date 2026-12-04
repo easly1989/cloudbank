@@ -17,6 +17,8 @@
     "schedules": "Échéancier",
     "bankSync": "Connexion bancaire",
     "review": "À vérifier",
+    "reviewWaiting_one": "À vérifier, {{count}} en attente",
+    "reviewWaiting_other": "À vérifier, {{count}} en attente",
     "templates": "Modèles",
     "tags": "Étiquettes",
     "vehicles": "Véhicules",
@@ -37,7 +39,7 @@
       "insights": "Analyses",
       "settings": "Paramètres",
       "other": "Autres",
-      "wallet": "Données du classeur"
+      "wallet": "Données"
     },
     "newPages": {
       "title": "Nouveau dans le menu",
