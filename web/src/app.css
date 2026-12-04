@@ -292,6 +292,16 @@ body {
   min-width: 0;
 }
 
+/* A closed group's page count, in the figures' face like Review's count. */
+.cb-nav-group-count {
+  margin-left: auto;
+  margin-right: 6px;
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* Review's count in the menu (#812, G2 of the #810 mockup): an amber pill,
    12/600 in the figures' face; none at zero. */
 .cb-nav-count {

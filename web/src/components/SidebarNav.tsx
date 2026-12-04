@@ -186,9 +186,9 @@ export function SidebarNav({
                 </Text>
                 {/* Closed, the group says how many pages it holds. */}
                 {isCollapsed && (
-                  <Text inherit ml="auto" mr={6} fw={500}>
+                  <span className="cb-nav-group-count">
                     {g.entries.filter((e) => "item" in e).length}
-                  </Text>
+                  </span>
                 )}
                 {isCollapsed ? (
                   <IconChevronRight size={14} opacity={0.5} />

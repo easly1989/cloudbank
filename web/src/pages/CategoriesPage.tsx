@@ -1,7 +1,7 @@
 import { Button, SegmentedControl, Stack, TextInput, UnstyledButton } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import {
-  IconCategory,
+  IconListTree,
   IconLayoutColumns,
   IconLayoutList,
   IconPlus,
@@ -292,7 +292,7 @@ export function CategoriesPage() {
 
       {categories.length === 0 && query.isSuccess && (
         <EmptyState
-          icon={IconCategory}
+          icon={IconListTree}
           message={t("categories.empty")}
           hint={t("categories.emptyHint")}
           action={addButton}
