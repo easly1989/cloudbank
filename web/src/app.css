@@ -357,6 +357,11 @@ body {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: -2px;
 }
+/* A row's control reached with Tab scrolls clear of the bands stuck above the
+   rows (--cb-bands: their height, set by RegisterTable). */
+.cb-ledger [data-row-id] :is(input, button, a, [tabindex]) {
+  scroll-margin-top: var(--cb-bands, 0px);
+}
 /* The header and new-entry bands stick to the ledger's top over the ring's top
    edge, so the ring's top is drawn again under them, round the rows as before. */
 .cb-ledger:focus-visible > .cb-ledger-bands::after {

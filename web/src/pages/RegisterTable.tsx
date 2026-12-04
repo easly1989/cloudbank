@@ -1167,8 +1167,10 @@ export function RegisterTable({
             style={{
               height: bodyHeight ?? `calc(min(560px, 65vh) + ${bands}px)`,
               overflow: "auto",
-              // Focus moving to a row scrolls it clear of the bands.
-              scrollPaddingTop: bands,
+              // Focus moving to a row's control scrolls it clear of the bands
+              // (app.css). Not scroll-padding on the ledger: the bands' own
+              // controls sit in that strip, and focusing one scrolled the rows.
+              ["--cb-bands" as string]: `${bands}px`,
               // How far the pinned cells travel, and how wide they are with their
               // gaps and the row's inset (app.css, .cb-pin).
               ["--cb-row-min" as string]: `${minRowWidth + gutter}px`,
