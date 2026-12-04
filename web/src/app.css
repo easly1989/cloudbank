@@ -330,17 +330,19 @@ body {
 /* The current page. React Router marks it with aria-current, which is also the
    honest hook: the highlight and the thing a screen reader announces are then
    the same fact, rather than two that can drift. */
+/* Weight 500 at most: the tint and the colour carry the current page, and size
+   and colour the group labels (#839's review). */
 .cb-sidebar .mantine-NavLink-root[aria-current="page"] {
   background: var(--cb-nav-active-bg);
   color: var(--cb-nav-active);
-  font-weight: 600;
+  font-weight: 500;
 }
 .cb-sidebar .mantine-NavLink-root[aria-current="page"] .mantine-NavLink-label {
-  font-weight: 600;
+  font-weight: 500;
 }
 .cb-nav-group-label {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--cb-nav-label);
   padding: 0 8px 6px;
 }
@@ -406,10 +408,14 @@ body {
  * scrolled under them. */
 .cb-pinning {
   scroll-timeline: --cb-row-x x;
-  --cb-pin-shade: rgba(18, 22, 29, 0.16);
+  /* The block's left edge: a rule like the rows', with a faint fade beside it
+     in light; in dark, where a shadow reads as a hole, the rule alone. */
+  --cb-pin-shade: rgba(18, 22, 29, 0.07);
+  --cb-pin-fade: 4px;
 }
 :root[data-mantine-color-scheme="dark"] .cb-pinning {
-  --cb-pin-shade: rgba(0, 0, 0, 0.8);
+  --cb-pin-shade: transparent;
+  --cb-pin-fade: 0px;
 }
 .cb-pinning .cb-pin {
   position: relative;
@@ -475,9 +481,11 @@ body {
   top: calc(-1 * var(--cb-pin-pad, 0px));
   bottom: calc(-1 * var(--cb-pin-pad, 0px));
   right: calc(100% + 12px);
-  width: 10px;
+  width: calc(var(--cb-pin-fade) + 1px);
   pointer-events: none;
-  background: linear-gradient(to right, transparent, var(--cb-pin-shade));
+  background:
+    linear-gradient(var(--cb-ledger-border), var(--cb-ledger-border)) right / 1px 100% no-repeat,
+    linear-gradient(to right, transparent, var(--cb-pin-shade));
   opacity: 0;
 }
 @supports (animation-timeline: scroll()) {
