@@ -54,11 +54,10 @@
   color: var(--mantine-color-dimmed);
 }
 
-/* A narrow card, a tablet beside the sidebar: smaller figures. */
+/* A narrow card (a tablet beside the sidebar, a phone): smaller figures, two
+   to a row and an odd last one across, as the mockup draws a phone. Four
+   cells in a row under 720 px cut a figure like "14.560,18 €" in two. */
 @container (max-width: 719px) {
-  .cell {
-    padding: 12px 16px;
-  }
   .value {
     font-size: 18px;
     line-height: 28px;
@@ -66,17 +65,12 @@
   .cell:first-child .value {
     font-size: 22px;
   }
-}
-
-/* Two to a row, an odd last one across, as the mockup draws a phone; from
-   here, not only on a phone, since four cells in a row under 720 px cut a
-   figure like "14.560,18 €" in two. */
-@container (max-width: 719px) {
   .cells {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .cell {
+    padding: 12px 16px;
     border-left: 0;
   }
   .cell:nth-child(2n) {

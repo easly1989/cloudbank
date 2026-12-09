@@ -171,16 +171,23 @@ test("on a tablet, two to a row, no figure in two", async ({ page }) => {
   expect(m.cells[0].top).toBe(m.cells[1].top);
   expect(m.cells[2].top).toBeGreaterThan(m.cells[0].top);
   expect(m.cells[2].width).toBeGreaterThan(m.width - 4);
+  // The seeded figures are short: each cell is given a balance as long as a
+  // real one ("14.560,18 €") before the lines are counted.
   const lines = await page
     .getByTestId("kpi-strip")
     .locator("dd:first-of-type")
     .evaluateAll((dds) =>
-      dds.map((d) =>
-        Math.round(
-          d.getBoundingClientRect().height /
-            parseFloat(getComputedStyle(d).lineHeight),
+      dds
+        .map((d) => {
+          d.textContent = "14.560,18 €";
+          return d;
+        })
+        .map((d) =>
+          Math.round(
+            d.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(d).lineHeight),
+          ),
         ),
-      ),
     );
   expect(lines.every((n) => n === 1)).toBe(true);
   expect(m.cells[0].padding).toBe("12 16");
