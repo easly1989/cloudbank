@@ -7,6 +7,7 @@
   background: var(--cb-ledger-surface);
 }
 .cells {
+  margin: 0;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -27,6 +28,10 @@
   font-weight: 500;
   color: var(--mantine-color-dimmed);
 }
+.value,
+.sub {
+  margin: 0;
+}
 .value {
   font-family: var(--mantine-font-family-monospace);
   font-size: 26px;
@@ -42,8 +47,18 @@
   color: var(--mantine-color-dimmed);
 }
 
-/* Too narrow for a figure a third of the card wide: two to a row. */
+/* A narrow card, a tablet beside the sidebar: smaller cells, still in a row. */
 @container (max-width: 719px) {
+  .cell {
+    padding: 14px 16px;
+  }
+  .value {
+    font-size: 20px;
+  }
+}
+
+/* A phone, as the mockup draws it: two to a row, an odd last one across. */
+@container (max-width: 439px) {
   .cells {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -59,16 +74,6 @@
   }
   .cell:last-child:nth-child(odd) {
     grid-column: 1 / -1;
-  }
-}
-
-/* A phone, as the mockup draws it. */
-@container (max-width: 479px) {
-  .cell {
-    padding: 14px 16px;
-  }
-  .value {
-    font-size: 20px;
   }
 }
 

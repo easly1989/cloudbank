@@ -250,6 +250,7 @@ export function Figures({
           value={over}
           color={over > 0 ? "var(--cb-attention)" : undefined}
           testId="budget-over"
+          sensitive={false}
           sub={t("budget.overOf", { count: view.spending.length })}
         />
       </KpiStrip>

@@ -308,7 +308,7 @@
     "exportCsv": "Export CSV",
     "spent": "Spent",
     "left": "Left",
-    "overLabel": "Over",
+    "overLabel": "Over budget",
     "overCell": "Categories over",
     "overOf_one": "of {{count}} category",
     "overOf_other": "of {{count}} categories",

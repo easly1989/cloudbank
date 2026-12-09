@@ -2,8 +2,9 @@ import { type Page, expect, test } from "@playwright/test";
 
 // The KPI strip (#813): Scheduled, Budget, Goals and Reports open on the same
 // card of equal cells, to mockup D2 of #810. Every figure says how much, with
-// no minus sign (#805). On a phone the cells go two to a row and an odd last
-// one takes the whole row. On a wallet of its own, seeded here.
+// no minus sign (#805). Beside the sidebar on a tablet the cells get smaller
+// but stay in a row; on a phone they go two to a row and an odd last one
+// takes the whole row. On a wallet of its own, seeded here.
 // Named "zrm-" so it runs after the main journey, whose admin it reuses; it
 // also sets itself up when run alone.
 
@@ -158,6 +159,17 @@ test("one strip on Scheduled, Budget, Goals and Reports", async ({ page }) => {
       });
     });
   }
+});
+
+test("on a tablet, smaller cells still in one row", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await seed(page);
+  await page.goto("/budget");
+  const m = await measure(page);
+  expect(m.cells).toHaveLength(3);
+  expect(new Set(m.cells.map((c) => c.top)).size).toBe(1);
+  expect(m.cells[0].padding).toBe("14 16");
+  expect(m.cells[0].value).toBe("20/600");
 });
 
 test("on a phone, two to a row and an odd last one across", async ({
