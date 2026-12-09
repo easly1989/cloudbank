@@ -2835,8 +2835,6 @@
         "title": "Flusso di cassa"
       },
       "figures": {
-        "balance_one": "Saldo oggi · {{count}} conto",
-        "balance_other": "Saldo oggi · {{count}} conti",
         "due": "Da pagare a {{month}}",
         "late_one": "{{count}} in ritardo",
         "late_other": "{{count}} in ritardo",

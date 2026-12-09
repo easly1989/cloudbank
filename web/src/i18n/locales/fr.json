@@ -2835,8 +2835,6 @@
         "title": "Flux de trésorerie"
       },
       "figures": {
-        "balance_one": "Solde aujourd'hui · {{count}} compte",
-        "balance_other": "Solde aujourd'hui · {{count}} comptes",
         "due": "À payer en {{month}}",
         "late_one": "{{count}} en retard",
         "late_other": "{{count}} en retard",

@@ -2835,8 +2835,6 @@
         "title": "Cashflow"
       },
       "figures": {
-        "balance_one": "Saldo heute · {{count}} Konto",
-        "balance_other": "Saldo heute · {{count}} Konten",
         "due": "Fällig im {{month}}",
         "late_one": "{{count}} überfällig",
         "late_other": "{{count}} überfällig",

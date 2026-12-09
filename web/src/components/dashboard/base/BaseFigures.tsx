@@ -6,10 +6,11 @@ import { getBills, getBudgetReport } from "../../../api/client";
 import { todayCivil } from "../../../civilDate";
 import { formatMagnitude, formatMinor } from "../../../money";
 import { Kpi, KpiStrip } from "../../KpiStrip";
-import { countedAccounts } from "../../totalsCount";
+import { accountsLabel } from "../../totalsCount";
 import { daysLeft } from "../../../pages/budget/budgetList";
 import { monthRange } from "../attention";
 import { dashboardBalancesQuery, dashboardFlowQuery } from "../dashboardQueries";
+import { BreakdownLabel } from "../OverviewFigures";
 import { budgetLeft, dueThisMonth, previousMonth, spentComparison } from "./baseFiguresModel";
 
 const DASH = "—";
@@ -55,7 +56,6 @@ export function BaseFigures({ walletId }: { walletId: number }) {
   const k = (key: string) => `dashboard.base.figures.${key}`;
 
   // Saldo oggi
-  const accounts = balances.data ? countedAccounts(balances.data.accounts) : undefined;
   const totals = balances.data?.totals;
 
   // Speso
@@ -88,7 +88,20 @@ export function BaseFigures({ walletId }: { walletId: number }) {
   return (
     <KpiStrip tour="dashboard-figures">
       <Kpi
-        label={accounts ? t(k("balance"), { count: accounts.length }) : t("overview.balanceToday")}
+        label={
+          balances.data?.baseCurrency && totals && balances.data.accounts.length > 0 ? (
+            // It opens the accounts the figure adds up, as the classic grid's did (#579).
+            <BreakdownLabel
+              label={`${t("overview.balanceToday")} · ${accountsLabel(t, balances.data.accounts)}`}
+              accounts={balances.data.accounts}
+              balance="today"
+              total={totals.today}
+              base={balances.data.baseCurrency}
+            />
+          ) : (
+            t("overview.balanceToday")
+          )
+        }
         value={totals ? fmt(totals.today) : DASH}
         color={totals && totals.today < 0 ? "var(--cb-negative)" : undefined}
         testId="base-balance"

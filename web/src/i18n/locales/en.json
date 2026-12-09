@@ -2835,8 +2835,6 @@
         "title": "Cash flow"
       },
       "figures": {
-        "balance_one": "Balance today · {{count}} account",
-        "balance_other": "Balance today · {{count}} accounts",
         "due": "Due in {{month}}",
         "late_one": "{{count}} late",
         "late_other": "{{count}} late",

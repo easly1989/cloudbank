@@ -2835,8 +2835,6 @@
         "title": "Fluxo de caixa"
       },
       "figures": {
-        "balance_one": "Saldo hoje · {{count}} conta",
-        "balance_other": "Saldo hoje · {{count}} contas",
         "due": "A pagar em {{month}}",
         "late_one": "{{count}} atrasado",
         "late_other": "{{count}} atrasados",

@@ -2835,8 +2835,6 @@
         "title": "Flujo de caja"
       },
       "figures": {
-        "balance_one": "Saldo hoy · {{count}} cuenta",
-        "balance_other": "Saldo hoy · {{count}} cuentas",
         "due": "Por pagar en {{month}}",
         "late_one": "{{count}} atrasado",
         "late_other": "{{count}} atrasados",

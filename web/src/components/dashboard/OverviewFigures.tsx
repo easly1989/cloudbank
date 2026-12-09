@@ -116,7 +116,7 @@ export function OverviewFigures({
 }
 
 /** The headline's label, which opens the accounts its figure adds up. */
-function BreakdownLabel({
+export function BreakdownLabel({
   label,
   ...breakdown
 }: {

@@ -288,7 +288,8 @@ test("goals outside the page: accounts, the register and the overview", async ({
 
   await test.step("the overview asks for the reached goal to be closed", async () => {
     await page.goto("/");
-    const strip = page.locator(".cb-attention");
+    // Base's "things to look at" (#814).
+    const strip = page.getByRole("region", { name: /things? to look at/ });
     await expect(strip).toContainText("goal reached its target");
     await strip.getByRole("link", { name: "Review goals" }).click();
     await expect(page).toHaveURL(/\/goals$/);
