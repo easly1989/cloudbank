@@ -2,9 +2,9 @@ import { type Page, expect, test } from "@playwright/test";
 
 // The KPI strip (#813): Scheduled, Budget, Goals and Reports open on the same
 // card of equal cells, to mockup D2 of #810. Every figure says how much, with
-// no minus sign (#805). Beside the sidebar on a tablet the cells get smaller
-// but stay in a row; on a phone they go two to a row and an odd last one
-// takes the whole row. On a wallet of its own, seeded here.
+// no minus sign (#805). On a card under 720 px wide (a tablet beside the
+// sidebar, a phone) the cells go two to a row and an odd last one takes the
+// whole row, so no figure breaks in two. On a wallet of its own, seeded here.
 // Named "zrm-" so it runs after the main journey, whose admin it reuses; it
 // also sets itself up when run alone.
 
@@ -162,13 +162,34 @@ test("one strip on Scheduled, Budget, Goals and Reports", async ({ page }) => {
   }
 });
 
-test("on a tablet, smaller cells still in one row", async ({ page }) => {
+test("on a tablet, two to a row, no figure in two", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await seed(page);
   await page.goto("/budget");
   const m = await measure(page);
   expect(m.cells).toHaveLength(3);
-  expect(new Set(m.cells.map((c) => c.top)).size).toBe(1);
+  expect(m.cells[0].top).toBe(m.cells[1].top);
+  expect(m.cells[2].top).toBeGreaterThan(m.cells[0].top);
+  expect(m.cells[2].width).toBeGreaterThan(m.width - 4);
+  // The seeded figures are short: each cell is given a balance as long as a
+  // real one ("14.560,18 €") before the lines are counted.
+  const lines = await page
+    .getByTestId("kpi-strip")
+    .locator("dd:first-of-type")
+    .evaluateAll((dds) =>
+      dds
+        .map((d) => {
+          d.textContent = "14.560,18 €";
+          return d;
+        })
+        .map((d) =>
+          Math.round(
+            d.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(d).lineHeight),
+          ),
+        ),
+    );
+  expect(lines.every((n) => n === 1)).toBe(true);
   expect(m.cells[0].padding).toBe("12 16");
   expect(m.cells[0].value).toBe("22/600");
   expect(m.cells[1].value).toBe("18/500");
