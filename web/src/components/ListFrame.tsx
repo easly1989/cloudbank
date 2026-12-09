@@ -1,6 +1,7 @@
-import { TextInput, UnstyledButton } from "@mantine/core";
+import { Button, TextInput, UnstyledButton } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import classes from "./listFrame.module.css";
 
@@ -77,11 +78,17 @@ export function FilterChip({
   );
 }
 
-/** The card a search with no match leaves. */
-export function NoMatch({ children }: { children: ReactNode }) {
+/** The card a search with no match leaves, with a way back to every row. */
+export function NoMatch({ children, onClear }: { children: ReactNode; onClear: () => void }) {
+  const { t } = useTranslation();
   return (
     <div className={classes.card}>
-      <div className={classes.none}>{children}</div>
+      <div className={classes.none}>
+        {children}
+        <Button variant="subtle" size="compact-sm" ml="xs" onClick={onClear}>
+          {t("common.clearSearch")}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -3335,6 +3335,7 @@
     "unusualAction": "Check them"
   },
   "common": {
+    "clearSearch": "Clear search",
     "cancel": "Cancel",
     "close": "Close",
     "confirm": "Confirm",

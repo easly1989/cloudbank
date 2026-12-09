@@ -3335,6 +3335,7 @@
     "unusualAction": "Controllali"
   },
   "common": {
+    "clearSearch": "Cancella la ricerca",
     "cancel": "Annulla",
     "close": "Chiudi",
     "confirm": "Conferma",

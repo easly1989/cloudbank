@@ -3335,6 +3335,7 @@
     "unusualAction": "Prüfen"
   },
   "common": {
+    "clearSearch": "Suche leeren",
     "cancel": "Abbrechen",
     "close": "Schließen",
     "confirm": "Bestätigen",

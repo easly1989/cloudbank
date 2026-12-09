@@ -181,7 +181,7 @@ export function TagsPage() {
             phone={phone}
           />
           {shown.length === 0 ? (
-            <NoMatch>{t("tags.noMatch")}</NoMatch>
+            <NoMatch onClear={() => setSearch("")}>{t("tags.noMatch")}</NoMatch>
           ) : phone ? (
             <TagPhoneList {...tableProps} />
           ) : (

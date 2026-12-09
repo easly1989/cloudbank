@@ -294,7 +294,7 @@ export function PayeesPage() {
             phone={phone}
           />
           {shown.length === 0 ? (
-            <NoMatch>{t("payees.noMatch")}</NoMatch>
+            <NoMatch onClear={() => setSearch("")}>{t("payees.noMatch")}</NoMatch>
           ) : phone ? (
             <PayeePhoneList {...tableProps} />
           ) : (
