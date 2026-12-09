@@ -365,3 +365,35 @@ Added since:
   - Reduced motion: `animation: false` and a tooltip with no transition, so
     every chart appears whole, on entry and on every change. The column shade
     still shows on hover.
+- **One frame for the list pages** (#817), C1 of the approved mockup
+  (https://claude.ai/artifact/NqDBQVzU8ULziSB4QEPLu7). Payees, Tags,
+  Categories, Templates and Rules share it; each keeps the columns its own entry
+  above lists. From the top:
+  - The bar over the content (#811): the title, then the eye, **?**, the
+    page's own actions and its main action. All five get a tour (#821).
+  - The hint, one dimmed line. The second lines of Templates (where a template
+    is picked) and Rules (the order rules are tried in) move into the tour.
+  - One toolbar row, wrapping when narrow: a 240px search field (Templates and
+    Rules gain one), the page's filters (Categories' All / Spending / Income
+    switch, then the chips with their counts, each shown only above 0), and on
+    the right "Figures cover the last 12 months" where the page has them
+    (Payees, Tags, Categories), then Categories' Rows / Index switch.
+  - The register's card, band and 46px rows (Rules keep their 60px), numbers
+    right-aligned in the mono face. The last column is ⋯ with the row's actions
+    on every page. A template that a schedule posts keeps its › to Schedules;
+    Rules keep the grip and ▶ before ⋯. Templates' two groups become two bands
+    in one card, as Categories' sections are.
+
+  A row still opens the 396px sheet.
+- **The entry sheet puts the payee first** (#817), F1 of the same mockup. It
+  replaces the default order of the #469 entry above; the Settings part of that
+  entry stays, and a reader who has already arranged the fields keeps their
+  arrangement. From the top: Payee (focus starts here), Amount (48px, the sign
+  button inside), Category · Date, Account · Status, then More details: Memo,
+  Payment · Info, Vehicle (when the wallet has one) · Tags, Split. Closed, More
+  details names what it holds ("memo, payment, info, vehicle, tags, split").
+  - Status is a select of its five names with their icons (None, Cleared,
+    Reconciled, Remind, Void) in place of the row of icons.
+  - Picking a payee fills an empty category with the payee's default category,
+    marked "from the payee" beside the label, and puts "Last time €65.00 on
+    9 Dec · Use €65.00" under the amount. It never fills the amount itself.
