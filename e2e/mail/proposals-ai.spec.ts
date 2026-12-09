@@ -149,7 +149,7 @@ test("turned on, a proposal comes; Apply fills the form and saves nothing", asyn
   ).toBeVisible();
 });
 
-test("the overview has the short box, and Later hides it", async ({ page }) => {
+test("the overview lists it, and Later hides it", async ({ page }) => {
   await signIn(page);
   const base = `/api/v1/wallets/${walletId}`;
   const list = async () =>
@@ -160,14 +160,16 @@ test("the overview has the short box, and Later hides it", async ({ page }) => {
         proposals: { id: number }[];
       }
     ).proposals;
+  // Base lists it among the things to look at, and leads to Budget (#814).
   await page.goto("/");
-  await expect(
-    box(page).getByRole("link", { name: "See in Budget" }),
-  ).toBeVisible();
-  await expect(box(page).getByRole("button", { name: /^Apply/ })).toHaveCount(
-    0,
-  );
+  const look = page.getByRole("region", { name: /things? to look at/ });
+  await expect(look).toContainText("AI budget proposal");
+  await look.getByRole("link", { name: "See in Budget" }).click();
+  await expect(page).toHaveURL(/\/budget$/);
   await box(page).getByRole("button", { name: "Later" }).click();
   await expect(box(page)).toHaveCount(0);
   expect(await list()).toHaveLength(0);
+  await page.goto("/");
+  await expect(page.getByTestId("base-dashboard")).toBeVisible();
+  await expect(page.getByText("AI budget proposal")).toHaveCount(0);
 });

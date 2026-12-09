@@ -1,0 +1,75 @@
+/* The things to look at (#814), E1: a bordered box, a heading, one line each. */
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--cb-attention-border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.count {
+  min-width: 26px;
+  font-family: var(--mantine-font-family-monospace);
+  font-weight: 600;
+}
+
+.text {
+  color: var(--mantine-color-dimmed);
+  min-width: 0;
+}
+
+.action {
+  margin-left: auto;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--cb-accent-text);
+  text-decoration: none;
+}
+
+.action:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 47.99em) {
+  .box {
+    padding: 16px;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .text {
+    flex: 1 1 0;
+  }
+
+  /* The link drops under the text, in line with it (count 26 + gap 12). */
+  .action {
+    margin-left: 38px;
+  }
+}

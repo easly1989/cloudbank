@@ -31,6 +31,56 @@ func decodeTxn(t *testing.T, resp *http.Response) map[string]any {
 	return m
 }
 
+// Without an accountId the list is the wallet's latest transactions across
+// all its accounts, up to the to date, and never another wallet's (#814).
+func TestListLatestAcrossWallet(t *testing.T) {
+	c := newTestAPI(t)
+	wid, acc := makeAccount(t, c)
+	base := "/api/v1/wallets/" + strconv.FormatInt(wid, 10)
+	txns := base + "/transactions"
+	acc2 := decodeAccount(t, c.do(http.MethodPost, base+"/accounts",
+		map[string]any{"name": "Savings", "type": "savings"}, true)).ID
+	for _, tx := range []map[string]any{
+		{"accountId": acc, "date": "2026-01-10", "amount": -100},
+		{"accountId": acc2, "date": "2026-01-12", "amount": -200},
+		{"accountId": acc, "date": "2026-01-11", "amount": -300},
+		{"accountId": acc2, "date": "2026-02-01", "amount": -400},
+	} {
+		c.do(http.MethodPost, txns, tx, true).Body.Close()
+	}
+	other := "/api/v1/wallets/" + strconv.FormatInt(createWalletWithBase(t, c, "EUR"), 10)
+	oacc := decodeAccount(t, c.do(http.MethodPost, other+"/accounts",
+		map[string]any{"name": "Other", "type": "checking"}, true)).ID
+	c.do(http.MethodPost, other+"/transactions",
+		map[string]any{"accountId": oacc, "date": "2026-01-15", "amount": -999}, true).Body.Close()
+
+	resp := c.do(http.MethodGet, txns+"?limit=2&to=2026-01-31", nil, false)
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("latest = %d, want 200", resp.StatusCode)
+	}
+	var list struct {
+		Transactions []map[string]any `json:"transactions"`
+		Total        int64            `json:"total"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+		t.Fatal(err)
+	}
+	var amounts []float64
+	for _, tx := range list.Transactions {
+		amounts = append(amounts, tx["amount"].(float64))
+	}
+	if !slices.Equal(amounts, []float64{-200, -300}) || list.Total != 2 {
+		t.Fatalf("latest = %v total %d, want [-200 -300] total 2", amounts, list.Total)
+	}
+
+	bad := c.do(http.MethodGet, txns+"?to=31/01/2026", nil, false)
+	bad.Body.Close()
+	if bad.StatusCode != http.StatusBadRequest {
+		t.Fatalf("bad to = %d, want 400", bad.StatusCode)
+	}
+}
+
 func TestTransactionCrud(t *testing.T) {
 	c := newTestAPI(t)
 	wid, acc := makeAccount(t, c)

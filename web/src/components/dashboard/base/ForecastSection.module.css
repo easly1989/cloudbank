@@ -1,0 +1,68 @@
+/* The 30-day forecast: a step line and three facts, to the E1 design numbers. */
+
+.chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.skeleton {
+  width: 100%;
+  aspect-ratio: 340 / 130;
+  border-radius: 6px;
+  background: var(--cb-track-bg);
+  opacity: 0.5;
+}
+
+.grid {
+  stroke: var(--cb-ledger-border);
+  stroke-width: 1;
+}
+
+.ax {
+  fill: var(--mantine-color-dimmed);
+  font-size: 11px;
+}
+
+.line {
+  fill: none;
+  stroke: var(--cb-accent-text);
+  stroke-width: 2;
+}
+
+.low {
+  fill: var(--cb-attention);
+}
+
+.end {
+  fill: var(--cb-accent-text);
+}
+
+/* Side by side while they fit, so the column is not much taller than the
+   cash flow beside it; on a wide screen the cash flow chart grows taller, and
+   the facts stack again to match it. */
+.facts {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 12px;
+}
+
+.key {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.value {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+@container (min-width: 400px) {
+  .facts > * {
+    flex-basis: 100%;
+  }
+}

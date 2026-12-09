@@ -1,0 +1,77 @@
+import type { ReactNode } from "react";
+
+import { WidgetErrorBoundary } from "../WidgetErrorBoundary";
+import { AccountsSection } from "./AccountsSection";
+import { BaseAttention } from "./BaseAttention";
+import { BaseFigures } from "./BaseFigures";
+import { BudgetSection } from "./BudgetSection";
+import { CashflowSection } from "./CashflowSection";
+import { ForecastSection } from "./ForecastSection";
+import { LatestSection } from "./LatestSection";
+import { SpendingSection } from "./SpendingSection";
+import { UpcomingSection } from "./UpcomingSection";
+import classes from "./base.module.css";
+import { type DashboardSections, type PlacedSection, rowColumns } from "./sections";
+
+/** The props every section gets: the wallet, and its own settings. */
+export interface SectionProps {
+  walletId: number;
+  config?: Record<string, unknown>;
+}
+
+function renderSection(s: PlacedSection, walletId: number): ReactNode {
+  const props: SectionProps = { walletId, config: s.config };
+  switch (s.type) {
+    case "cashflow":
+      return <CashflowSection {...props} />;
+    case "forecast":
+      return <ForecastSection {...props} />;
+    case "spending":
+      return <SpendingSection {...props} />;
+    case "budget":
+      return <BudgetSection {...props} />;
+    case "accounts":
+      return <AccountsSection {...props} />;
+    case "upcoming":
+      return <UpcomingSection {...props} />;
+    case "latest":
+      return <LatestSection {...props} />;
+  }
+}
+
+/**
+ * The Base dashboard (#814): the month's figures, the things to look at, then
+ * the sections in rows. Each part reads its own data and fails on its own: one
+ * that cannot load says so in its place and the rest stays.
+ */
+export function BaseDashboard({
+  walletId,
+  layout,
+}: {
+  walletId: number;
+  layout: DashboardSections;
+}) {
+  return (
+    <div className={classes.page} data-testid="base-dashboard">
+      {!layout.figuresHidden && (
+        <WidgetErrorBoundary>
+          <BaseFigures walletId={walletId} />
+        </WidgetErrorBoundary>
+      )}
+      <WidgetErrorBoundary>
+        <BaseAttention walletId={walletId} />
+      </WidgetErrorBoundary>
+      {layout.rows.map((row, i) => {
+        const shown = row.sections.filter((s) => !s.hidden);
+        if (shown.length === 0) return null;
+        return (
+          <div key={i} className={classes.row} style={{ gridTemplateColumns: rowColumns(row) }}>
+            {shown.map((s) => (
+              <WidgetErrorBoundary key={s.type}>{renderSection(s, walletId)}</WidgetErrorBoundary>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

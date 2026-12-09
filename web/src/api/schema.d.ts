@@ -2759,7 +2759,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List an account's transactions (newest first) */
+        /** List an account's transactions, or the wallet's latest (newest first) */
         get: operations["listTransactions"];
         put?: never;
         /** Create a transaction */
@@ -12385,10 +12385,13 @@ export interface operations {
     };
     listTransactions: {
         parameters: {
-            query: {
-                accountId: number;
+            query?: {
+                /** @description absent: the wallet's latest transactions across all its accounts, up to `to`; offset is ignored and total is the number of rows returned */
+                accountId?: number;
                 limit?: number;
                 offset?: number;
+                /** @description without accountId: the last day to include (the reader's today); default today in UTC */
+                to?: string;
             };
             header?: never;
             path: {

@@ -2794,7 +2794,135 @@
     "goalsSetAside_one": "reservado en {{count}} meta",
     "goalsSetAside_other": "reservado en {{count}} metas",
     "goalsThisMonth": "este mes {{amount}}",
-    "goalsNone": "No hay metas en curso."
+    "goalsNone": "No hay metas en curso.",
+    "base": {
+      "accounts": {
+        "all": "Todas las cuentas",
+        "empty": "Aún no hay cuentas.",
+        "title": "Cuentas",
+        "total": "Total"
+      },
+      "attention": {
+        "budgetProposal_one": "propuesta de presupuesto de la IA: una categoría que ajustar",
+        "budgetProposal_other": "propuesta de presupuesto de la IA: {{count}} categorías que ajustar",
+        "overdueBill": "recibo vencido: {{name}}, <amount>{{amount}}</amount> desde el {{date}}",
+        "savingsProposal": "propuesta de ahorro de la IA: unos <amount>{{amount}}</amount> al mes que conservar",
+        "title_one": "{{count}} cosa que mirar",
+        "title_other": "{{count}} cosas que mirar"
+      },
+      "budget": {
+        "empty": "No hay presupuesto para este mes.",
+        "noneOver": "ninguna categoría excedida",
+        "open": "Abrir Presupuesto",
+        "outside": "Fuera del presupuesto: {{names}}",
+        "over_one": "{{count}} categoría excedida",
+        "over_other": "{{count}} categorías excedidas",
+        "setUp": "Crear uno",
+        "spentOf": "gastados de",
+        "title": "Presupuesto de {{month}}"
+      },
+      "cashflow": {
+        "chartLabel": "Ingresos y gastos por mes, de {{from}} a {{to}}",
+        "empty": "Aún no hay ingresos ni gastos que mostrar.",
+        "hintAll": "ingresos y gastos, todos los meses",
+        "hint_one": "ingresos y gastos, último mes",
+        "hint_other": "ingresos y gastos, últimos {{count}} meses",
+        "income": "Ingresos",
+        "kept": "ahorrado {{value}} %",
+        "soFar": "hasta ahora",
+        "spending": "Gastos",
+        "summary": "{{period}}: ingresos {{income}} · gastos {{spending}}",
+        "title": "Flujo de caja"
+      },
+      "figures": {
+        "due": "Por pagar en {{month}}",
+        "late_one": "{{count}} atrasado",
+        "late_other": "{{count}} atrasados",
+        "left": "Queda en el presupuesto",
+        "noBudget": "aún no hay presupuesto",
+        "of": "de {{amount}}",
+        "reconciled": "Conciliado {{amount}}",
+        "scheduled_one": "{{count}} programado",
+        "scheduled_other": "{{count}} programados",
+        "spent": "Gastado en {{month}}",
+        "spentLess": "hasta ahora · {{amount}} menos que en {{month}}",
+        "spentMore": "hasta ahora · {{amount}} más que en {{month}}",
+        "spentSame": "hasta ahora · igual que en {{month}}",
+        "spentSoFar": "hasta ahora este mes"
+      },
+      "forecast": {
+        "chartLabel": "Saldo previsto de {{account}}, de {{from}} a {{to}}",
+        "empty": "Aún no hay una cuenta abierta que prever.",
+        "hint": "{{account}}, con lo programado",
+        "lowest": "El punto más bajo, {{date}}",
+        "on": "El {{date}}",
+        "title": "Próximos 30 días",
+        "today": "Hoy"
+      },
+      "latest": {
+        "empty": "Aún no hay transacciones.",
+        "noPayee": "Sin beneficiario",
+        "open": "Abrir Transacciones",
+        "title": "Últimas transacciones"
+      },
+      "spending": {
+        "empty": "Aún no hay gastos este mes.",
+        "hint": "por categoría, hasta ahora",
+        "title": "Gastos de {{month}}"
+      },
+      "upcoming": {
+        "empty": "Nada programado.",
+        "late": "vencida",
+        "open": "Abrir Programadas",
+        "title": "Próximas programadas"
+      }
+    },
+    "sections": {
+      "account": "Cuenta",
+      "attention": "Para revisar",
+      "attentionSub": "siempre visible si hay algo",
+      "defaultAccount": "Cuenta predeterminada",
+      "done": "Listo",
+      "edit": "Editar secciones",
+      "figures": "Cifras del mes",
+      "figuresSub": "4 cifras",
+      "months": "Meses",
+      "monthsAll": "Todos",
+      "monthsAllSub": "todos los meses",
+      "monthsCount_one": "{{count}} mes",
+      "monthsCount_other": "{{count}} meses",
+      "move": "Mover {{name}}",
+      "names": {
+        "budget": "Presupuesto del mes",
+        "spending": "Gastos del mes"
+      },
+      "newRow": "Nueva fila",
+      "perRow": "Por fila",
+      "reset": "Restaurar Base",
+      "resetBody": "El orden, las filas y los ajustes se sustituyen por el panel Base.",
+      "resetTitle": "¿Restaurar Base?",
+      "row": "Fila {{n}}",
+      "rowColumns": "Secciones en la fila {{n}}",
+      "settings": "Ajustes de {{name}}",
+      "show": "Mostrar {{name}}",
+      "sub": {
+        "accounts": "todas, con su evolución",
+        "budget": "el presupuesto del mes",
+        "forecast": "una cuenta, con lo programado",
+        "latest": "las últimas, todas las cuentas",
+        "spending": "por categoría",
+        "upcoming": "las próximas programadas"
+      },
+      "subtitle": "Arrastra para cambiar el orden. Se guarda solo.",
+      "top": "Arriba",
+      "a11y": {
+        "cancelled": "Movimiento cancelado: {{name}} vuelve a su sitio.",
+        "dropped": "{{name}} ahora está en {{place}}.",
+        "instructions": "Pulsa espacio para coger una sección. Muévela con las flechas y pulsa espacio para soltarla o Escape para cancelar.",
+        "over": "{{name}} está sobre {{place}}.",
+        "picked": "Has cogido {{name}}."
+      }
+    }
   },
   "import": {
     "title": "Importar",
@@ -3103,6 +3231,11 @@
     "tourOffersHint": "La primera vez que abres una página, una tarjeta en la esquina ofrece un recorrido breve.",
     "resetTours": "Ver de nuevo los recorridos",
     "toursReset": "Cada página volverá a ofrecer su recorrido.",
+    "dashboard": "Panel",
+    "dashboardHint": "Base es igual para todos. Personalizado empieza como Base: oculta, mueve y configura sus secciones con Editar secciones en el panel.",
+    "dashboardBase": "Base",
+    "dashboardCustom": "Personalizado",
+    "dashboardClassic": "Cuadrícula clásica",
     "showFooter": "Mostrar el pie de página",
     "showFooterHint": "Desactivado, la versión, la licencia y los enlaces quedan en Ajustes › Inicio.",
     "registerTip": "Información al pasar el ratón",
@@ -3139,9 +3272,9 @@
       "title": "Añade movimientos rápido",
       "body": "Registra un gasto o un ingreso directamente desde el panel, sin abrir los movimientos."
     },
-    "customize": {
-      "title": "A tu manera",
-      "body": "Reordena, cambia el tamaño, oculta o muestra los widgets del panel para que lo que te importa salga primero."
+    "figures": {
+      "title": "El mes de un vistazo",
+      "body": "Tu saldo de hoy, lo que has gastado este mes, lo que queda en el presupuesto y lo que falta por pagar."
     },
     "settings": {
       "title": "Ajustes y preferencias",

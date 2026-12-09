@@ -2794,7 +2794,135 @@
     "goalsSetAside_one": "mis de côté pour {{count}} objectif",
     "goalsSetAside_other": "mis de côté pour {{count}} objectifs",
     "goalsThisMonth": "ce mois-ci {{amount}}",
-    "goalsNone": "Aucun objectif en cours."
+    "goalsNone": "Aucun objectif en cours.",
+    "base": {
+      "accounts": {
+        "all": "Tous les comptes",
+        "empty": "Aucun compte pour l'instant.",
+        "title": "Comptes",
+        "total": "Total"
+      },
+      "attention": {
+        "budgetProposal_one": "proposition de budget de l'IA : une catégorie à ajuster",
+        "budgetProposal_other": "proposition de budget de l'IA : {{count}} catégories à ajuster",
+        "overdueBill": "facture en retard : {{name}}, <amount>{{amount}}</amount> depuis le {{date}}",
+        "savingsProposal": "proposition d'épargne de l'IA : environ <amount>{{amount}}</amount> par mois à garder",
+        "title_one": "{{count}} point à voir",
+        "title_other": "{{count}} points à voir"
+      },
+      "budget": {
+        "empty": "Aucun budget défini pour ce mois.",
+        "noneOver": "aucune catégorie dépassée",
+        "open": "Ouvrir Budget",
+        "outside": "Hors budget : {{names}}",
+        "over_one": "{{count}} catégorie dépassée",
+        "over_other": "{{count}} catégories dépassées",
+        "setUp": "En définir un",
+        "spentOf": "dépensés sur",
+        "title": "Budget de {{month}}"
+      },
+      "cashflow": {
+        "chartLabel": "Revenus et dépenses par mois, de {{from}} à {{to}}",
+        "empty": "Aucun revenu ni dépense à afficher pour l'instant.",
+        "hintAll": "revenus et dépenses, tous les mois",
+        "hint_one": "revenus et dépenses, dernier mois",
+        "hint_other": "revenus et dépenses, {{count}} derniers mois",
+        "income": "Revenus",
+        "kept": "conservé {{value}} %",
+        "soFar": "à ce jour",
+        "spending": "Dépenses",
+        "summary": "{{period}} : revenus {{income}} · dépenses {{spending}}",
+        "title": "Flux de trésorerie"
+      },
+      "figures": {
+        "due": "À payer en {{month}}",
+        "late_one": "{{count}} en retard",
+        "late_other": "{{count}} en retard",
+        "left": "Reste dans le budget",
+        "noBudget": "pas encore de budget",
+        "of": "sur {{amount}}",
+        "reconciled": "Rapproché {{amount}}",
+        "scheduled_one": "{{count}} programmé",
+        "scheduled_other": "{{count}} programmés",
+        "spent": "Dépensé en {{month}}",
+        "spentLess": "jusqu'ici · {{amount}} de moins qu'en {{month}}",
+        "spentMore": "jusqu'ici · {{amount}} de plus qu'en {{month}}",
+        "spentSame": "jusqu'ici · comme en {{month}}",
+        "spentSoFar": "jusqu'ici ce mois-ci"
+      },
+      "forecast": {
+        "chartLabel": "Solde prévu de {{account}}, du {{from}} au {{to}}",
+        "empty": "Aucun compte ouvert à prévoir pour l'instant.",
+        "hint": "{{account}}, avec les opérations planifiées",
+        "lowest": "Point le plus bas, {{date}}",
+        "on": "Le {{date}}",
+        "title": "30 prochains jours",
+        "today": "Aujourd'hui"
+      },
+      "latest": {
+        "empty": "Aucune transaction pour l'instant.",
+        "noPayee": "Sans bénéficiaire",
+        "open": "Ouvrir Transactions",
+        "title": "Dernières transactions"
+      },
+      "spending": {
+        "empty": "Aucune dépense ce mois-ci.",
+        "hint": "par catégorie, à ce jour",
+        "title": "Dépenses de {{month}}"
+      },
+      "upcoming": {
+        "empty": "Rien de programmé.",
+        "late": "en retard",
+        "open": "Ouvrir Programmées",
+        "title": "Prochaines programmées"
+      }
+    },
+    "sections": {
+      "account": "Compte",
+      "attention": "À surveiller",
+      "attentionSub": "toujours visible s'il y a quelque chose",
+      "defaultAccount": "Compte par défaut",
+      "done": "Terminé",
+      "edit": "Modifier les sections",
+      "figures": "Chiffres du mois",
+      "figuresSub": "4 chiffres",
+      "months": "Mois",
+      "monthsAll": "Tous",
+      "monthsAllSub": "tous les mois",
+      "monthsCount_one": "{{count}} mois",
+      "monthsCount_other": "{{count}} mois",
+      "move": "Déplacer {{name}}",
+      "names": {
+        "budget": "Budget du mois",
+        "spending": "Dépenses du mois"
+      },
+      "newRow": "Nouvelle ligne",
+      "perRow": "Par ligne",
+      "reset": "Rétablir Base",
+      "resetBody": "L'ordre, les lignes et les réglages sont remplacés par le tableau de bord Base.",
+      "resetTitle": "Rétablir Base ?",
+      "row": "Ligne {{n}}",
+      "rowColumns": "Sections dans la ligne {{n}}",
+      "settings": "Réglages de {{name}}",
+      "show": "Afficher {{name}}",
+      "sub": {
+        "accounts": "tous, avec leur évolution",
+        "budget": "le budget du mois",
+        "forecast": "un compte, avec le planifié",
+        "latest": "les dernières, tous les comptes",
+        "spending": "par catégorie",
+        "upcoming": "les prochaines planifiées"
+      },
+      "subtitle": "Faites glisser pour changer l'ordre. L'enregistrement est automatique.",
+      "top": "En haut",
+      "a11y": {
+        "cancelled": "Déplacement annulé : {{name}} reste à sa place.",
+        "dropped": "{{name}} est maintenant dans {{place}}.",
+        "instructions": "Appuie sur espace pour prendre une section. Déplace-la avec les flèches, puis appuie sur espace pour la poser ou Échap pour annuler.",
+        "over": "{{name}} est sur {{place}}.",
+        "picked": "Tu as pris {{name}}."
+      }
+    }
   },
   "import": {
     "title": "Importer",
@@ -3103,6 +3231,11 @@
     "tourOffersHint": "La première fois que vous ouvrez une page, une carte dans le coin propose une courte visite.",
     "resetTours": "Revoir toutes les visites",
     "toursReset": "Chaque page proposera de nouveau sa visite.",
+    "dashboard": "Tableau de bord",
+    "dashboardHint": "Base est le même pour tous. Personnalisé part de Base : masque, déplace et règle ses sections avec Modifier les sections sur le tableau de bord.",
+    "dashboardBase": "Base",
+    "dashboardCustom": "Personnalisé",
+    "dashboardClassic": "Grille classique",
     "showFooter": "Afficher le pied de page",
     "showFooterHint": "Désactivé, la version, la licence et les liens restent dans Paramètres › Accueil.",
     "registerTip": "Infobulles du registre",
@@ -3139,9 +3272,9 @@
       "title": "Ajoutez des opérations rapidement",
       "body": "Enregistrez une dépense ou un revenu directement depuis le tableau de bord, sans ouvrir les opérations."
     },
-    "customize": {
-      "title": "À votre façon",
-      "body": "Réorganisez, redimensionnez, masquez ou affichez les widgets du tableau de bord pour que ce qui compte pour vous passe en premier."
+    "figures": {
+      "title": "Le mois en un coup d’œil",
+      "body": "Ton solde du jour, ce que tu as dépensé ce mois-ci, ce qui reste dans le budget et ce qu’il reste à payer."
     },
     "settings": {
       "title": "Paramètres et préférences",

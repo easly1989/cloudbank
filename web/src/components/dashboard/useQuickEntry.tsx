@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { listAccounts, listTemplates } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
 import { TransactionForm } from "../TransactionForm";
+import { pickDefaultAccount } from "./defaultAccount";
 
 /**
  * The entry sheet opened from the overview, without leaving it: by the header's
@@ -40,9 +41,8 @@ export function useQuickEntry(walletId: number) {
   // the list if the accounts load late.
   const [picked, setPicked] = useState<string | null>(null);
   const preferred = user?.preferences?.defaultAccountId;
-  const fallback = accounts.length
-    ? String(preferred && accounts.some((a) => a.id === preferred) ? preferred : accounts[0].id)
-    : null;
+  const fallbackAccount = pickDefaultAccount(accounts, preferred);
+  const fallback = fallbackAccount ? String(fallbackAccount.id) : null;
   const accountId = picked ?? fallback;
   const account = accounts.find((a) => String(a.id) === accountId);
 

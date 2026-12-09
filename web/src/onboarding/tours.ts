@@ -30,7 +30,7 @@ export const TOURS = {
     { target: "nav", titleKey: "tour.nav.title", bodyKey: "tour.nav.body" },
     { target: "wallet", titleKey: "tour.wallet.title", bodyKey: "tour.wallet.body" },
     { target: "quick-add", titleKey: "tour.quickAdd.title", bodyKey: "tour.quickAdd.body" },
-    { target: "customize", titleKey: "tour.customize.title", bodyKey: "tour.customize.body" },
+    { target: "dashboard-figures", titleKey: "tour.figures.title", bodyKey: "tour.figures.body" },
     { target: "settings", titleKey: "tour.settings.title", bodyKey: "tour.settings.body" },
   ],
   register: [

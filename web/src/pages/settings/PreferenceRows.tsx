@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { listAccounts, saveMe } from "../../api/client";
 import type { MeChange } from "../../api/preferences";
 import { useAuth } from "../../auth/AuthProvider";
+import { dashboardMode, untouchedLayout } from "../../components/dashboard/layout";
 import { BetaBadge } from "../../components/LanguageSwitcher";
 import { SIDEBAR_ACCOUNTS_MAX } from "../../components/sidebarAccounts";
 import {
@@ -356,6 +357,28 @@ export function AppearanceRows() {
               </ColorSwatch>
             ))}
           </Group>
+        }
+      />
+      <SettingRow
+        id="dashboard"
+        control={
+          <SegmentedControl
+            className="cb-choice"
+            aria-label={t("preferences.dashboard")}
+            value={dashboardMode(prefs)}
+            onChange={(v) =>
+              save({ preferences: { dashboardMode: v as "base" | "custom" | "classic" } })
+            }
+            data={[
+              { label: t("preferences.dashboardBase"), value: "base" },
+              { label: t("preferences.dashboardCustom"), value: "custom" },
+              // Only for a user who had arranged the free grid before Base, or
+              // who is on it: it stays theirs, and nobody else starts on it.
+              ...(dashboardMode(prefs) !== "classic" && untouchedLayout(prefs.dashboardLayout)
+                ? []
+                : [{ label: t("preferences.dashboardClassic"), value: "classic" }]),
+            ]}
+          />
         }
       />
       <SettingRow

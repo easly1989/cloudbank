@@ -48,6 +48,7 @@ import {
   WIDGET_SIZES,
   WIDGET_TYPES,
   type WidgetType,
+  dashboardMode,
   defaultLayout,
   migrateLayout,
   newInstanceId,
@@ -86,8 +87,78 @@ import { SpendingCard } from "../components/dashboard/widgets/SpendingCard";
 import { TotalsWidget } from "../components/dashboard/widgets/TotalsWidget";
 import { UpcomingPanel } from "../components/dashboard/widgets/UpcomingPanel";
 import { useWallet } from "../wallet/WalletProvider";
+import { BaseDashboard } from "../components/dashboard/base/BaseDashboard";
+import { BASE_SECTIONS, readSections } from "../components/dashboard/base/sections";
+import { SectionsEditor } from "../components/dashboard/base/SectionsEditor";
 
+/**
+ * The dashboard (#814): Base, the same for everyone; Personalizzata, Base made
+ * to measure; or the free grid a user had arranged before Base (classic).
+ */
 export function DashboardPage() {
+  const { user } = useAuth();
+  const mode = dashboardMode(user?.preferences);
+  return mode === "classic" ? <ClassicDashboard /> : <BasePage custom={mode === "custom"} />;
+}
+
+function BasePage({ custom }: { custom: boolean }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const { currentWallet } = useWallet();
+  const walletId = currentWallet?.id ?? 0;
+  const quick = useQuickEntry(walletId);
+  const [editing, setEditing] = useState(false);
+  if (!currentWallet) return null;
+  const layout = custom ? readSections(user?.preferences?.dashboardSections) : BASE_SECTIONS;
+  return (
+    <Stack>
+      <PageHeader
+        tour="dashboard"
+        title={t("dashboard.title")}
+        actions={
+          custom && (
+            <Button
+              variant="default"
+              leftSection={<IconAdjustmentsHorizontal size={16} />}
+              onClick={() => setEditing(true)}
+            >
+              {t("dashboard.sections.edit")}
+            </Button>
+          )
+        }
+        main={
+          quick.account ? (
+            <Button leftSection={<IconPlus size={16} />} onClick={quick.open} data-tour="quick-add">
+              <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
+            </Button>
+          ) : (
+            <Button
+              leftSection={<IconPlus size={16} />}
+              component={Link}
+              to="/transactions"
+              data-tour="quick-add"
+            >
+              <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
+            </Button>
+          )
+        }
+      />
+      {quick.form}
+      <BaseDashboard walletId={walletId} layout={layout} />
+      {custom && (
+        <SectionsEditor
+          opened={editing}
+          onClose={() => setEditing(false)}
+          layout={layout}
+          walletId={walletId}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/** The free grid of widgets, for a user who had arranged it before Base. */
+function ClassicDashboard() {
   const { t, i18n } = useTranslation();
   const confirm = useConfirm();
   const { currentWallet } = useWallet();

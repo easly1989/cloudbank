@@ -2794,7 +2794,135 @@
     "goalsSetAside_one": "messi da parte in {{count}} obiettivo",
     "goalsSetAside_other": "messi da parte in {{count}} obiettivi",
     "goalsThisMonth": "questo mese {{amount}}",
-    "goalsNone": "Nessun obiettivo in corso."
+    "goalsNone": "Nessun obiettivo in corso.",
+    "base": {
+      "accounts": {
+        "all": "Tutti i conti",
+        "empty": "Ancora nessun conto.",
+        "title": "Conti",
+        "total": "Totale"
+      },
+      "attention": {
+        "budgetProposal_one": "proposta di budget dell'IA: una categoria da aggiustare",
+        "budgetProposal_other": "proposta di budget dell'IA: {{count}} categorie da aggiustare",
+        "overdueBill": "bolletta scaduta: {{name}}, <amount>{{amount}}</amount> dal {{date}}",
+        "savingsProposal": "proposta di risparmio dell'IA: circa <amount>{{amount}}</amount> al mese da tenere",
+        "title_one": "{{count}} cosa da guardare",
+        "title_other": "{{count}} cose da guardare"
+      },
+      "budget": {
+        "empty": "Nessun budget impostato per questo mese.",
+        "noneOver": "nessuna categoria sforata",
+        "open": "Apri Budget",
+        "outside": "Fuori budget: {{names}}",
+        "over_one": "{{count}} categoria sforata",
+        "over_other": "{{count}} categorie sforate",
+        "setUp": "Impostalo",
+        "spentOf": "spesi di",
+        "title": "Budget di {{month}}"
+      },
+      "cashflow": {
+        "chartLabel": "Entrate e uscite per mese, da {{from}} a {{to}}",
+        "empty": "Ancora nessuna entrata o uscita da mostrare.",
+        "hintAll": "entrate e uscite, tutti i mesi",
+        "hint_one": "entrate e uscite, ultimo mese",
+        "hint_other": "entrate e uscite, ultimi {{count}} mesi",
+        "income": "Entrate",
+        "kept": "trattenuto {{value}} %",
+        "soFar": "finora",
+        "spending": "Uscite",
+        "summary": "{{period}}: entrate {{income}} · uscite {{spending}}",
+        "title": "Flusso di cassa"
+      },
+      "figures": {
+        "due": "Da pagare a {{month}}",
+        "late_one": "{{count}} in ritardo",
+        "late_other": "{{count}} in ritardo",
+        "left": "Rimasto nel budget",
+        "noBudget": "nessun budget impostato",
+        "of": "di {{amount}}",
+        "reconciled": "Riconciliato {{amount}}",
+        "scheduled_one": "{{count}} programmata",
+        "scheduled_other": "{{count}} programmate",
+        "spent": "Speso a {{month}}",
+        "spentLess": "finora · {{amount}} meno di {{month}}",
+        "spentMore": "finora · {{amount}} più di {{month}}",
+        "spentSame": "finora · come a {{month}}",
+        "spentSoFar": "finora, questo mese"
+      },
+      "forecast": {
+        "chartLabel": "Saldo previsto di {{account}}, da {{from}} a {{to}}",
+        "empty": "Nessun conto aperto da prevedere.",
+        "hint": "{{account}}, con le programmate",
+        "lowest": "Il punto più basso, {{date}}",
+        "on": "Il {{date}}",
+        "title": "Prossimi 30 giorni",
+        "today": "Oggi"
+      },
+      "latest": {
+        "empty": "Ancora nessuna transazione.",
+        "noPayee": "Senza beneficiario",
+        "open": "Apri Transazioni",
+        "title": "Ultime transazioni"
+      },
+      "spending": {
+        "empty": "Nessuna spesa questo mese.",
+        "hint": "per categoria, finora",
+        "title": "Spese di {{month}}"
+      },
+      "upcoming": {
+        "empty": "Nessuna programmata.",
+        "late": "in ritardo",
+        "open": "Apri Programmate",
+        "title": "Prossime programmate"
+      }
+    },
+    "sections": {
+      "account": "Conto",
+      "attention": "Da guardare",
+      "attentionSub": "sempre visibile se c'è qualcosa",
+      "defaultAccount": "Conto predefinito",
+      "done": "Fine",
+      "edit": "Modifica sezioni",
+      "figures": "Cifre del mese",
+      "figuresSub": "4 cifre",
+      "months": "Mesi",
+      "monthsAll": "Tutti",
+      "monthsAllSub": "tutti i mesi",
+      "monthsCount_one": "{{count}} mese",
+      "monthsCount_other": "{{count}} mesi",
+      "move": "Sposta {{name}}",
+      "names": {
+        "budget": "Budget del mese",
+        "spending": "Spese del mese"
+      },
+      "newRow": "Nuova riga",
+      "perRow": "Per riga",
+      "reset": "Ripristina Base",
+      "resetBody": "Ordine, righe e impostazioni vengono sostituiti dalla dashboard Base.",
+      "resetTitle": "Ripristinare Base?",
+      "row": "Riga {{n}}",
+      "rowColumns": "Sezioni nella riga {{n}}",
+      "settings": "Impostazioni di {{name}}",
+      "show": "Mostra {{name}}",
+      "sub": {
+        "accounts": "tutti, con l'andamento",
+        "budget": "il budget del mese",
+        "forecast": "un conto, con le programmate",
+        "latest": "le ultime, tutti i conti",
+        "spending": "per categoria",
+        "upcoming": "le prossime programmate"
+      },
+      "subtitle": "Trascina per cambiare l'ordine. Si salva da solo.",
+      "top": "In cima",
+      "a11y": {
+        "cancelled": "Spostamento annullato: {{name}} resta dov'era.",
+        "dropped": "{{name}} ora è in {{place}}.",
+        "instructions": "Premi spazio per prendere una sezione. Spostala con le frecce, poi premi spazio per lasciarla o Esc per annullare.",
+        "over": "{{name}} è su {{place}}.",
+        "picked": "Hai preso {{name}}."
+      }
+    }
   },
   "import": {
     "title": "Importa",
@@ -3103,6 +3231,11 @@
     "tourOffersHint": "La prima volta che apri una pagina, una card nell'angolo propone un breve giro.",
     "resetTours": "Mostra di nuovo tutti i tour",
     "toursReset": "Ogni pagina proporrà di nuovo il suo tour.",
+    "dashboard": "Cruscotto",
+    "dashboardHint": "Base è uguale per tutti. Personalizzata parte da Base: nascondi, sposta e imposta le sezioni con Modifica sezioni sul cruscotto.",
+    "dashboardBase": "Base",
+    "dashboardCustom": "Personalizzata",
+    "dashboardClassic": "Griglia classica",
     "showFooter": "Mostra il piè di pagina",
     "showFooterHint": "Spento, versione, licenza e link restano in Impostazioni › Home.",
     "registerTip": "Suggerimenti al passaggio del mouse",
@@ -3139,9 +3272,9 @@
       "title": "Aggiungi transazioni al volo",
       "body": "Registra una spesa o un'entrata direttamente dalla dashboard, senza aprire il registro."
     },
-    "customize": {
-      "title": "Personalizzala",
-      "body": "Riordina, ridimensiona, nascondi o mostra i widget della dashboard così le cose importanti vengono prima."
+    "figures": {
+      "title": "Il mese in un colpo d'occhio",
+      "body": "Il saldo di oggi, quanto hai speso nel mese, quanto resta nel budget e cosa c'è ancora da pagare."
     },
     "settings": {
       "title": "Impostazioni e preferenze",

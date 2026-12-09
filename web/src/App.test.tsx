@@ -200,6 +200,11 @@ describe("App routing", () => {
       "/api/v1/wallets/1/budgets/report": {
         body: { rows: [], totalBudget: 0, totalActual: 0, from: "", to: "" },
       },
+      // The Base dashboard's accounts sparklines and latest transactions (#814).
+      "/api/v1/wallets/1/reports/balance": {
+        body: { buckets: [], series: [], total: [], startTotal: 0, todayTotal: 0, asOf: "" },
+      },
+      "/api/v1/wallets/1/transactions": { body: { transactions: [], total: 0 } },
     });
     renderApp("/");
     // Assert on data from the response, not on chrome that renders regardless.

@@ -2794,7 +2794,135 @@
     "goalsSetAside_one": "zurückgelegt in {{count}} Sparziel",
     "goalsSetAside_other": "zurückgelegt in {{count}} Sparzielen",
     "goalsThisMonth": "diesen Monat {{amount}}",
-    "goalsNone": "Keine laufenden Sparziele."
+    "goalsNone": "Keine laufenden Sparziele.",
+    "base": {
+      "accounts": {
+        "all": "Alle Konten",
+        "empty": "Noch keine Konten.",
+        "title": "Konten",
+        "total": "Gesamt"
+      },
+      "attention": {
+        "budgetProposal_one": "KI-Budgetvorschlag: eine Kategorie anzupassen",
+        "budgetProposal_other": "KI-Budgetvorschlag: {{count}} Kategorien anzupassen",
+        "overdueBill": "überfällige Rechnung: {{name}}, <amount>{{amount}}</amount> seit {{date}}",
+        "savingsProposal": "KI-Sparvorschlag: etwa <amount>{{amount}}</amount> im Monat zu behalten",
+        "title_one": "{{count}} Punkt zum Ansehen",
+        "title_other": "{{count}} Punkte zum Ansehen"
+      },
+      "budget": {
+        "empty": "Für diesen Monat ist kein Budget festgelegt.",
+        "noneOver": "keine Kategorie überschritten",
+        "open": "Budget öffnen",
+        "outside": "Außerhalb des Budgets: {{names}}",
+        "over_one": "{{count}} Kategorie überschritten",
+        "over_other": "{{count}} Kategorien überschritten",
+        "setUp": "Eines einrichten",
+        "spentOf": "ausgegeben von",
+        "title": "Budget für {{month}}"
+      },
+      "cashflow": {
+        "chartLabel": "Einnahmen und Ausgaben pro Monat, {{from}} bis {{to}}",
+        "empty": "Noch keine Einnahmen oder Ausgaben zum Anzeigen.",
+        "hintAll": "Einnahmen und Ausgaben, alle Monate",
+        "hint_one": "Einnahmen und Ausgaben, letzter Monat",
+        "hint_other": "Einnahmen und Ausgaben, letzte {{count}} Monate",
+        "income": "Einnahmen",
+        "kept": "{{value}} % behalten",
+        "soFar": "bisher",
+        "spending": "Ausgaben",
+        "summary": "{{period}}: Einnahmen {{income}} · Ausgaben {{spending}}",
+        "title": "Cashflow"
+      },
+      "figures": {
+        "due": "Fällig im {{month}}",
+        "late_one": "{{count}} überfällig",
+        "late_other": "{{count}} überfällig",
+        "left": "Im Budget übrig",
+        "noBudget": "noch kein Budget festgelegt",
+        "of": "von {{amount}}",
+        "reconciled": "Abgeglichen {{amount}}",
+        "scheduled_one": "{{count}} geplant",
+        "scheduled_other": "{{count}} geplant",
+        "spent": "Ausgegeben im {{month}}",
+        "spentLess": "bisher · {{amount}} weniger als im {{month}}",
+        "spentMore": "bisher · {{amount}} mehr als im {{month}}",
+        "spentSame": "bisher · wie im {{month}}",
+        "spentSoFar": "bisher in diesem Monat"
+      },
+      "forecast": {
+        "chartLabel": "Prognostizierter Kontostand von {{account}}, {{from}} bis {{to}}",
+        "empty": "Noch kein offenes Konto für eine Prognose.",
+        "hint": "{{account}}, mit Geplantem",
+        "lowest": "Tiefster Stand, {{date}}",
+        "on": "Am {{date}}",
+        "title": "Nächste 30 Tage",
+        "today": "Heute"
+      },
+      "latest": {
+        "empty": "Noch keine Buchungen.",
+        "noPayee": "Kein Zahlungsempfänger",
+        "open": "Buchungen öffnen",
+        "title": "Letzte Buchungen"
+      },
+      "spending": {
+        "empty": "Diesen Monat noch keine Ausgaben.",
+        "hint": "nach Kategorie, bisher",
+        "title": "Ausgaben im {{month}}"
+      },
+      "upcoming": {
+        "empty": "Nichts geplant.",
+        "late": "überfällig",
+        "open": "Geplante öffnen",
+        "title": "Nächste geplante"
+      }
+    },
+    "sections": {
+      "account": "Konto",
+      "attention": "Zum Hinschauen",
+      "attentionSub": "immer sichtbar, wenn es etwas gibt",
+      "defaultAccount": "Standardkonto",
+      "done": "Fertig",
+      "edit": "Bereiche bearbeiten",
+      "figures": "Zahlen des Monats",
+      "figuresSub": "4 Zahlen",
+      "months": "Monate",
+      "monthsAll": "Alle",
+      "monthsAllSub": "alle Monate",
+      "monthsCount_one": "{{count}} Monat",
+      "monthsCount_other": "{{count}} Monate",
+      "move": "{{name}} verschieben",
+      "names": {
+        "budget": "Budget des Monats",
+        "spending": "Ausgaben des Monats"
+      },
+      "newRow": "Neue Zeile",
+      "perRow": "Pro Zeile",
+      "reset": "Base wiederherstellen",
+      "resetBody": "Reihenfolge, Zeilen und Einstellungen werden durch das Base-Dashboard ersetzt.",
+      "resetTitle": "Base wiederherstellen?",
+      "row": "Zeile {{n}}",
+      "rowColumns": "Bereiche in Zeile {{n}}",
+      "settings": "Einstellungen für {{name}}",
+      "show": "{{name}} anzeigen",
+      "sub": {
+        "accounts": "alle, mit Verlauf",
+        "budget": "das Budget des Monats",
+        "forecast": "ein Konto, mit Geplantem",
+        "latest": "die neuesten, alle Konten",
+        "spending": "nach Kategorie",
+        "upcoming": "die nächsten geplanten"
+      },
+      "subtitle": "Zum Ändern der Reihenfolge ziehen. Wird automatisch gespeichert.",
+      "top": "Ganz oben",
+      "a11y": {
+        "cancelled": "Verschieben abgebrochen: {{name}} ist wieder an der alten Stelle.",
+        "dropped": "{{name}} abgelegt in {{place}}.",
+        "instructions": "Drücke die Leertaste, um einen Bereich aufzunehmen. Verschiebe ihn mit den Pfeiltasten, dann Leertaste zum Ablegen oder Escape zum Abbrechen.",
+        "over": "{{name}} ist über {{place}}.",
+        "picked": "{{name}} aufgenommen."
+      }
+    }
   },
   "import": {
     "title": "Import",
@@ -3103,6 +3231,11 @@
     "tourOffersHint": "Wenn du eine Seite zum ersten Mal öffnest, bietet eine Karte in der Ecke einen kurzen Rundgang an.",
     "resetTours": "Rundgänge zurücksetzen",
     "toursReset": "Jede Seite bietet ihren Rundgang wieder an.",
+    "dashboard": "Übersicht",
+    "dashboardHint": "Base ist für alle gleich. Angepasst beginnt als Base: Bereiche mit Bereiche bearbeiten in der Übersicht ausblenden, verschieben und einrichten.",
+    "dashboardBase": "Base",
+    "dashboardCustom": "Angepasst",
+    "dashboardClassic": "Klassisches Raster",
     "showFooter": "Fußzeile anzeigen",
     "showFooterHint": "Ausgeschaltet stehen Version, Lizenz und Links unter Einstellungen › Start.",
     "registerTip": "Hinweise beim Überfahren",
@@ -3139,9 +3272,9 @@
       "title": "Buchungen schnell hinzufügen",
       "body": "Erfasse eine Ausgabe oder Einnahme direkt aus der Übersicht, ohne die Buchungen zu öffnen."
     },
-    "customize": {
-      "title": "Mach es zu deinem",
-      "body": "Ordne die Widgets der Übersicht neu, ändere ihre Größe, blende sie aus oder ein, damit das, was dir wichtig ist, zuerst kommt."
+    "figures": {
+      "title": "Der Monat auf einen Blick",
+      "body": "Dein Kontostand heute, was du diesen Monat ausgegeben hast, was im Budget übrig ist und was noch zu zahlen ist."
     },
     "settings": {
       "title": "Einstellungen",
