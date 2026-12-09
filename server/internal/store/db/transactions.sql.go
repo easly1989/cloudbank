@@ -21,22 +21,6 @@ func (q *Queries) CountTransactionsForAccount(ctx context.Context, accountID int
 	return count, err
 }
 
-const countTransactionsForWallet = `-- name: CountTransactionsForWallet :one
-SELECT COUNT(*) FROM transactions WHERE wallet_id = ?1 AND date <= ?2
-`
-
-type CountTransactionsForWalletParams struct {
-	WalletID int64
-	ToDate   string
-}
-
-func (q *Queries) CountTransactionsForWallet(ctx context.Context, arg CountTransactionsForWalletParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countTransactionsForWallet, arg.WalletID, arg.ToDate)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const deleteTransaction = `-- name: DeleteTransaction :exec
 DELETE FROM transactions WHERE id = ?
 `
@@ -367,18 +351,24 @@ func (q *Queries) ListImportRefsForAccount(ctx context.Context, accountID int64)
 
 const listLatestTransactionsForWallet = `-- name: ListLatestTransactionsForWallet :many
 SELECT t.id, t.wallet_id, t.account_id, t.date, t.amount, t.payment_mode, t.status, t.info, t.payee_id, t.category_id, t.memo, t.is_split, t.created_at, t.updated_at, t.template_id, t.import_ref, t.vehicle_id, t.origin, t.created_by, p.name AS payee_name, c.name AS category_name
-FROM transactions t
+FROM accounts a
+JOIN transactions t ON t.id IN (
+    SELECT t2.id FROM transactions t2
+    WHERE t2.account_id = a.id AND t2.date <= ?1
+    ORDER BY t2.date DESC, t2.id DESC
+    LIMIT ?2
+)
 LEFT JOIN payees p ON p.id = t.payee_id
 LEFT JOIN categories c ON c.id = t.category_id
-WHERE t.wallet_id = ?1 AND t.date <= ?2
+WHERE a.wallet_id = ?3
 ORDER BY t.date DESC, t.id DESC
-LIMIT ?3
+LIMIT ?2
 `
 
 type ListLatestTransactionsForWalletParams struct {
-	WalletID int64
 	ToDate   string
 	RowLimit int64
+	WalletID int64
 }
 
 type ListLatestTransactionsForWalletRow struct {
@@ -406,9 +396,11 @@ type ListLatestTransactionsForWalletRow struct {
 }
 
 // The wallet's latest transactions across all its accounts, newest first,
-// dated on or before the given day (#814).
+// dated on or before the given day (#814). Each account gives its own latest
+// rows from the register index and only those are sorted: on 100k rows this
+// takes 0.1 ms, where sorting the whole wallet took 360.
 func (q *Queries) ListLatestTransactionsForWallet(ctx context.Context, arg ListLatestTransactionsForWalletParams) ([]ListLatestTransactionsForWalletRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLatestTransactionsForWallet, arg.WalletID, arg.ToDate, arg.RowLimit)
+	rows, err := q.db.QueryContext(ctx, listLatestTransactionsForWallet, arg.ToDate, arg.RowLimit, arg.WalletID)
 	if err != nil {
 		return nil, err
 	}

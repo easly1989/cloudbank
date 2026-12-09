@@ -2811,7 +2811,7 @@ paths:
       operationId: listTransactions
       summary: List an account's transactions, or the wallet's latest (newest first)
       parameters:
-        - { name: accountId, in: query, required: false, schema: { type: integer, format: int64 }, description: "absent: the wallet's latest transactions across all its accounts, up to `to` (offset is ignored)" }
+        - { name: accountId, in: query, required: false, schema: { type: integer, format: int64 }, description: "absent: the wallet's latest transactions across all its accounts, up to `to`; offset is ignored and total is the number of rows returned" }
         - { name: limit, in: query, required: false, schema: { type: integer } }
         - { name: offset, in: query, required: false, schema: { type: integer } }
         - { name: to, in: query, required: false, schema: { type: string, format: date }, description: "without accountId: the last day to include (the reader's today); default today in UTC" }

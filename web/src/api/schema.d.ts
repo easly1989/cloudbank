@@ -12386,7 +12386,7 @@ export interface operations {
     listTransactions: {
         parameters: {
             query?: {
-                /** @description absent: the wallet's latest transactions across all its accounts, up to `to` (offset is ignored) */
+                /** @description absent: the wallet's latest transactions across all its accounts, up to `to`; offset is ignored and total is the number of rows returned */
                 accountId?: number;
                 limit?: number;
                 offset?: number;

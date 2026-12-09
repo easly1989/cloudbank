@@ -70,8 +70,8 @@ func TestListLatestAcrossWallet(t *testing.T) {
 	for _, tx := range list.Transactions {
 		amounts = append(amounts, tx["amount"].(float64))
 	}
-	if !slices.Equal(amounts, []float64{-200, -300}) || list.Total != 3 {
-		t.Fatalf("latest = %v total %d, want [-200 -300] total 3", amounts, list.Total)
+	if !slices.Equal(amounts, []float64{-200, -300}) || list.Total != 2 {
+		t.Fatalf("latest = %v total %d, want [-200 -300] total 2", amounts, list.Total)
 	}
 
 	bad := c.do(http.MethodGet, txns+"?to=31/01/2026", nil, false)
