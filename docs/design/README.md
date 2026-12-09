@@ -362,4 +362,4 @@ Added since:
     chart.
   - Reduced motion: `animation: false` and a tooltip with no transition, so
     every chart appears whole, on entry and on every change. The column shade
-    stays: it is a state, not a movement.
+    still shows on hover.
