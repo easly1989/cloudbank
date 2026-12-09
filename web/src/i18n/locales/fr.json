@@ -2878,6 +2878,52 @@
         "open": "Ouvrir Programmées",
         "title": "Prochaines programmées"
       }
+    },
+    "sections": {
+      "account": "Compte",
+      "attention": "À surveiller",
+      "attentionSub": "toujours visible s'il y a quelque chose",
+      "defaultAccount": "Compte par défaut",
+      "done": "Terminé",
+      "edit": "Modifier les sections",
+      "figures": "Chiffres du mois",
+      "figuresSub": "4 chiffres",
+      "months": "Mois",
+      "monthsAll": "Tous",
+      "monthsAllSub": "tous les mois",
+      "monthsCount_one": "{{count}} mois",
+      "monthsCount_other": "{{count}} mois",
+      "move": "Déplacer {{name}}",
+      "names": {
+        "budget": "Budget du mois",
+        "spending": "Dépenses du mois"
+      },
+      "newRow": "Nouvelle ligne",
+      "perRow": "Par ligne",
+      "reset": "Rétablir Base",
+      "resetBody": "L'ordre, les lignes et les réglages sont remplacés par le tableau de bord Base.",
+      "resetTitle": "Rétablir Base ?",
+      "row": "Ligne {{n}}",
+      "rowColumns": "Sections dans la ligne {{n}}",
+      "settings": "Réglages de {{name}}",
+      "show": "Afficher {{name}}",
+      "sub": {
+        "accounts": "tous, avec leur évolution",
+        "budget": "le budget du mois",
+        "forecast": "un compte, avec le planifié",
+        "latest": "les dernières, tous les comptes",
+        "spending": "par catégorie",
+        "upcoming": "les prochaines planifiées"
+      },
+      "subtitle": "Faites glisser pour changer l'ordre. L'enregistrement est automatique.",
+      "top": "En haut",
+      "a11y": {
+        "cancelled": "Déplacement annulé : {{name}} reste à sa place.",
+        "dropped": "{{name}} est maintenant dans {{place}}.",
+        "instructions": "Appuie sur espace pour prendre une section. Déplace-la avec les flèches, puis appuie sur espace pour la poser ou Échap pour annuler.",
+        "over": "{{name}} est sur {{place}}.",
+        "picked": "Tu as pris {{name}}."
+      }
     }
   },
   "import": {
@@ -3187,6 +3233,11 @@
     "tourOffersHint": "La première fois que vous ouvrez une page, une carte dans le coin propose une courte visite.",
     "resetTours": "Revoir toutes les visites",
     "toursReset": "Chaque page proposera de nouveau sa visite.",
+    "dashboard": "Tableau de bord",
+    "dashboardHint": "Base est le même pour tous. Personnalisé part de Base : masque, déplace et règle ses sections avec Modifier les sections sur le tableau de bord.",
+    "dashboardBase": "Base",
+    "dashboardCustom": "Personnalisé",
+    "dashboardClassic": "Grille classique",
     "showFooter": "Afficher le pied de page",
     "showFooterHint": "Désactivé, la version, la licence et les liens restent dans Paramètres › Accueil.",
     "registerTip": "Infobulles du registre",

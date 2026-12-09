@@ -53,9 +53,11 @@ export function BaseDashboard({
 }) {
   return (
     <div className={classes.page} data-testid="base-dashboard">
-      <WidgetErrorBoundary>
-        <BaseFigures walletId={walletId} />
-      </WidgetErrorBoundary>
+      {!layout.figuresHidden && (
+        <WidgetErrorBoundary>
+          <BaseFigures walletId={walletId} />
+        </WidgetErrorBoundary>
+      )}
       <WidgetErrorBoundary>
         <BaseAttention walletId={walletId} />
       </WidgetErrorBoundary>

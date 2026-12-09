@@ -40,12 +40,18 @@ export const aiProposalsOn = (s: AISettings | undefined, walletId: number, kind:
 
 /** The proposal of a kind waiting on a wallet, if the AI makes them there. */
 export function useProposal(walletId: number, kind: AIProposalKind) {
-  const settings = useQuery({ queryKey: AI_SETTINGS_KEY, queryFn: getAISettings });
+  const settings = useQuery({
+    queryKey: AI_SETTINGS_KEY,
+    queryFn: getAISettings,
+    throwOnError: false,
+  });
   const on = aiProposalsOn(settings.data, walletId, kind);
   const q = useQuery({
     queryKey: aiProposalsKey(walletId),
     queryFn: () => listAIProposals(walletId),
     enabled: on && walletId > 0,
+    // An extra: when it cannot load, the page around it stays (#814).
+    throwOnError: false,
   });
   return on ? q.data?.proposals.find((p) => p.kind === kind && p.basis.rows.length > 0) : undefined;
 }

@@ -88,28 +88,44 @@ import { TotalsWidget } from "../components/dashboard/widgets/TotalsWidget";
 import { UpcomingPanel } from "../components/dashboard/widgets/UpcomingPanel";
 import { useWallet } from "../wallet/WalletProvider";
 import { BaseDashboard } from "../components/dashboard/base/BaseDashboard";
-import { BASE_SECTIONS } from "../components/dashboard/base/sections";
+import { BASE_SECTIONS, readSections } from "../components/dashboard/base/sections";
+import { SectionsEditor } from "../components/dashboard/base/SectionsEditor";
 
 /**
- * The dashboard (#814): Base, the same for everyone, unless the user keeps
- * the free grid they had already arranged before Base existed (classic).
+ * The dashboard (#814): Base, the same for everyone; Personalizzata, Base made
+ * to measure; or the free grid a user had arranged before Base (classic).
  */
 export function DashboardPage() {
   const { user } = useAuth();
-  return dashboardMode(user?.preferences) === "classic" ? <ClassicDashboard /> : <BasePage />;
+  const mode = dashboardMode(user?.preferences);
+  return mode === "classic" ? <ClassicDashboard /> : <BasePage custom={mode === "custom"} />;
 }
 
-function BasePage() {
+function BasePage({ custom }: { custom: boolean }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
   const quick = useQuickEntry(walletId);
+  const [editing, setEditing] = useState(false);
   if (!currentWallet) return null;
+  const layout = custom ? readSections(user?.preferences?.dashboardSections) : BASE_SECTIONS;
   return (
     <Stack>
       <PageHeader
         tour="dashboard"
         title={t("dashboard.title")}
+        actions={
+          custom && (
+            <Button
+              variant="default"
+              leftSection={<IconAdjustmentsHorizontal size={16} />}
+              onClick={() => setEditing(true)}
+            >
+              {t("dashboard.sections.edit")}
+            </Button>
+          )
+        }
         main={
           quick.account ? (
             <Button leftSection={<IconPlus size={16} />} onClick={quick.open} data-tour="quick-add">
@@ -128,7 +144,15 @@ function BasePage() {
         }
       />
       {quick.form}
-      <BaseDashboard walletId={walletId} layout={BASE_SECTIONS} />
+      <BaseDashboard walletId={walletId} layout={layout} />
+      {custom && (
+        <SectionsEditor
+          opened={editing}
+          onClose={() => setEditing(false)}
+          layout={layout}
+          walletId={walletId}
+        />
+      )}
     </Stack>
   );
 }

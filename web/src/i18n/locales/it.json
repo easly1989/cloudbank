@@ -2878,6 +2878,52 @@
         "open": "Apri Programmate",
         "title": "Prossime programmate"
       }
+    },
+    "sections": {
+      "account": "Conto",
+      "attention": "Da guardare",
+      "attentionSub": "sempre visibile se c'è qualcosa",
+      "defaultAccount": "Conto predefinito",
+      "done": "Fine",
+      "edit": "Modifica sezioni",
+      "figures": "Cifre del mese",
+      "figuresSub": "4 cifre",
+      "months": "Mesi",
+      "monthsAll": "Tutti",
+      "monthsAllSub": "tutti i mesi",
+      "monthsCount_one": "{{count}} mese",
+      "monthsCount_other": "{{count}} mesi",
+      "move": "Sposta {{name}}",
+      "names": {
+        "budget": "Budget del mese",
+        "spending": "Spese del mese"
+      },
+      "newRow": "Nuova riga",
+      "perRow": "Per riga",
+      "reset": "Ripristina Base",
+      "resetBody": "Ordine, righe e impostazioni vengono sostituiti dalla dashboard Base.",
+      "resetTitle": "Ripristinare Base?",
+      "row": "Riga {{n}}",
+      "rowColumns": "Sezioni nella riga {{n}}",
+      "settings": "Impostazioni di {{name}}",
+      "show": "Mostra {{name}}",
+      "sub": {
+        "accounts": "tutti, con l'andamento",
+        "budget": "il budget del mese",
+        "forecast": "un conto, con le programmate",
+        "latest": "le ultime, tutti i conti",
+        "spending": "per categoria",
+        "upcoming": "le prossime programmate"
+      },
+      "subtitle": "Trascina per cambiare l'ordine. Si salva da solo.",
+      "top": "In cima",
+      "a11y": {
+        "cancelled": "Spostamento annullato: {{name}} resta dov'era.",
+        "dropped": "{{name}} ora è in {{place}}.",
+        "instructions": "Premi spazio per prendere una sezione. Spostala con le frecce, poi premi spazio per lasciarla o Esc per annullare.",
+        "over": "{{name}} è su {{place}}.",
+        "picked": "Hai preso {{name}}."
+      }
     }
   },
   "import": {
@@ -3187,6 +3233,11 @@
     "tourOffersHint": "La prima volta che apri una pagina, una card nell'angolo propone un breve giro.",
     "resetTours": "Mostra di nuovo tutti i tour",
     "toursReset": "Ogni pagina proporrà di nuovo il suo tour.",
+    "dashboard": "Cruscotto",
+    "dashboardHint": "Base è uguale per tutti. Personalizzata parte da Base: nascondi, sposta e imposta le sezioni con Modifica sezioni sul cruscotto.",
+    "dashboardBase": "Base",
+    "dashboardCustom": "Personalizzata",
+    "dashboardClassic": "Griglia classica",
     "showFooter": "Mostra il piè di pagina",
     "showFooterHint": "Spento, versione, licenza e link restano in Impostazioni › Home.",
     "registerTip": "Suggerimenti al passaggio del mouse",

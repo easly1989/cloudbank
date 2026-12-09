@@ -98,6 +98,8 @@ export interface Preferences {
    * derived from the saved layout (#814).
    */
   dashboardMode?: "base" | "custom" | "classic";
+  /** Personalizzata's sections, as the user arranged them; absent: Base (#814). */
+  dashboardSections?: unknown;
   /** Legacy: whether the one tour there used to be (the overview's) had run.
       Read only while toursSeen is absent; see onboarding/TourProvider. */
   tutorialSeen?: boolean;

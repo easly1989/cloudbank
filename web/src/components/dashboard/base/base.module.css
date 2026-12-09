@@ -6,6 +6,7 @@
   flex-direction: column;
   gap: 22px;
   min-width: 0;
+  container: base / inline-size;
 }
 
 /* A row of sections: a rule above, the sections side by side. */
@@ -109,7 +110,9 @@
 }
 
 /* On a phone the rows stack: one section under the other, each with its rule. */
-@media (max-width: 47.99em) {
+/* Stacked by the page's own width, as the KPI strip: beside the sidebar on a
+   tablet, two sections side by side would cut every name. */
+@container base (max-width: 719px) {
   .row {
     display: flex;
     flex-direction: column;

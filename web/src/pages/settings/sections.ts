@@ -223,6 +223,13 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   ),
   row(
     "personalization",
+    "dashboard",
+    IconLayoutDashboard,
+    "preferences.dashboard",
+    "preferences.dashboardHint",
+  ),
+  row(
+    "personalization",
     "footer",
     IconLayoutBottombar,
     "preferences.showFooter",

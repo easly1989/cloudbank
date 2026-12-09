@@ -2878,6 +2878,52 @@
         "open": "Open Scheduled",
         "title": "Upcoming scheduled"
       }
+    },
+    "sections": {
+      "account": "Account",
+      "attention": "Things to look at",
+      "attentionSub": "always shown when there is something",
+      "defaultAccount": "Default account",
+      "done": "Done",
+      "edit": "Edit sections",
+      "figures": "Month's figures",
+      "figuresSub": "4 figures",
+      "months": "Months",
+      "monthsAll": "All",
+      "monthsAllSub": "all months",
+      "monthsCount_one": "{{count}} month",
+      "monthsCount_other": "{{count}} months",
+      "move": "Move {{name}}",
+      "names": {
+        "budget": "Month's budget",
+        "spending": "Month's spending"
+      },
+      "newRow": "New row",
+      "perRow": "Per row",
+      "reset": "Restore Base",
+      "resetBody": "Your order, rows and settings are replaced by the Base dashboard.",
+      "resetTitle": "Restore Base?",
+      "row": "Row {{n}}",
+      "rowColumns": "Sections in row {{n}}",
+      "settings": "Settings of {{name}}",
+      "show": "Show {{name}}",
+      "sub": {
+        "accounts": "all, with their trend",
+        "budget": "this month's budget",
+        "forecast": "one account, with scheduled",
+        "latest": "the latest, all accounts",
+        "spending": "by category",
+        "upcoming": "the next scheduled"
+      },
+      "subtitle": "Drag to change the order. It saves by itself.",
+      "top": "At the top",
+      "a11y": {
+        "cancelled": "Move cancelled: {{name}} is back where it was.",
+        "dropped": "{{name}} dropped in {{place}}.",
+        "instructions": "Press space to pick a section up. Move it with the arrow keys, then press space to drop it or Escape to cancel.",
+        "over": "{{name}} is over {{place}}.",
+        "picked": "Picked up {{name}}."
+      }
     }
   },
   "import": {
@@ -3187,6 +3233,11 @@
     "tourOffersHint": "The first time you open a page, a card in the corner offers a short tour.",
     "resetTours": "Show all tours again",
     "toursReset": "Each page will offer its tour again.",
+    "dashboard": "Dashboard",
+    "dashboardHint": "Base is the same for everyone. Custom starts as Base: hide, move and set up its sections with Edit sections on the dashboard.",
+    "dashboardBase": "Base",
+    "dashboardCustom": "Custom",
+    "dashboardClassic": "Classic grid",
     "showFooter": "Show the footer",
     "showFooterHint": "Off, the version, the licence and the links stay in Settings › Home.",
     "registerTip": "Hover tips in the register",

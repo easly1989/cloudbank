@@ -2878,6 +2878,52 @@
         "open": "Geplante öffnen",
         "title": "Nächste geplante"
       }
+    },
+    "sections": {
+      "account": "Konto",
+      "attention": "Zum Hinschauen",
+      "attentionSub": "immer sichtbar, wenn es etwas gibt",
+      "defaultAccount": "Standardkonto",
+      "done": "Fertig",
+      "edit": "Bereiche bearbeiten",
+      "figures": "Zahlen des Monats",
+      "figuresSub": "4 Zahlen",
+      "months": "Monate",
+      "monthsAll": "Alle",
+      "monthsAllSub": "alle Monate",
+      "monthsCount_one": "{{count}} Monat",
+      "monthsCount_other": "{{count}} Monate",
+      "move": "{{name}} verschieben",
+      "names": {
+        "budget": "Budget des Monats",
+        "spending": "Ausgaben des Monats"
+      },
+      "newRow": "Neue Zeile",
+      "perRow": "Pro Zeile",
+      "reset": "Base wiederherstellen",
+      "resetBody": "Reihenfolge, Zeilen und Einstellungen werden durch das Base-Dashboard ersetzt.",
+      "resetTitle": "Base wiederherstellen?",
+      "row": "Zeile {{n}}",
+      "rowColumns": "Bereiche in Zeile {{n}}",
+      "settings": "Einstellungen für {{name}}",
+      "show": "{{name}} anzeigen",
+      "sub": {
+        "accounts": "alle, mit Verlauf",
+        "budget": "das Budget des Monats",
+        "forecast": "ein Konto, mit Geplantem",
+        "latest": "die neuesten, alle Konten",
+        "spending": "nach Kategorie",
+        "upcoming": "die nächsten geplanten"
+      },
+      "subtitle": "Zum Ändern der Reihenfolge ziehen. Wird automatisch gespeichert.",
+      "top": "Ganz oben",
+      "a11y": {
+        "cancelled": "Verschieben abgebrochen: {{name}} ist wieder an der alten Stelle.",
+        "dropped": "{{name}} abgelegt in {{place}}.",
+        "instructions": "Drücke die Leertaste, um einen Bereich aufzunehmen. Verschiebe ihn mit den Pfeiltasten, dann Leertaste zum Ablegen oder Escape zum Abbrechen.",
+        "over": "{{name}} ist über {{place}}.",
+        "picked": "{{name}} aufgenommen."
+      }
     }
   },
   "import": {
@@ -3187,6 +3233,11 @@
     "tourOffersHint": "Wenn du eine Seite zum ersten Mal öffnest, bietet eine Karte in der Ecke einen kurzen Rundgang an.",
     "resetTours": "Rundgänge zurücksetzen",
     "toursReset": "Jede Seite bietet ihren Rundgang wieder an.",
+    "dashboard": "Übersicht",
+    "dashboardHint": "Basis ist für alle gleich. Angepasst beginnt als Basis: Bereiche mit Bereiche bearbeiten in der Übersicht ausblenden, verschieben und einrichten.",
+    "dashboardBase": "Basis",
+    "dashboardCustom": "Angepasst",
+    "dashboardClassic": "Klassisches Raster",
     "showFooter": "Fußzeile anzeigen",
     "showFooterHint": "Ausgeschaltet stehen Version, Lizenz und Links unter Einstellungen › Start.",
     "registerTip": "Hinweise beim Überfahren",

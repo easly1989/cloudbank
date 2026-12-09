@@ -14,12 +14,18 @@ import { aiFeatureOn } from "./proposalData";
 
 /** The flags waiting on a wallet, if the AI looks for them there. */
 export function useUnusual(walletId: number): AIUnusual | undefined {
-  const settings = useQuery({ queryKey: AI_SETTINGS_KEY, queryFn: getAISettings });
+  const settings = useQuery({
+    queryKey: AI_SETTINGS_KEY,
+    queryFn: getAISettings,
+    throwOnError: false,
+  });
   const on = aiFeatureOn(settings.data, walletId, "unusual");
   const q = useQuery({
     queryKey: aiUnusualKey(walletId),
     queryFn: () => getAIUnusual(walletId),
     enabled: on && walletId > 0,
+    // An extra: when it cannot load, the page around it stays (#814).
+    throwOnError: false,
   });
   return on ? q.data : undefined;
 }

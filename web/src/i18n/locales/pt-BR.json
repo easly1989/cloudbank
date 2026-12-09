@@ -2878,6 +2878,52 @@
         "open": "Abrir Agendadas",
         "title": "Próximas agendadas"
       }
+    },
+    "sections": {
+      "account": "Conta",
+      "attention": "Para olhar",
+      "attentionSub": "sempre visível se houver algo",
+      "defaultAccount": "Conta padrão",
+      "done": "Concluído",
+      "edit": "Editar seções",
+      "figures": "Números do mês",
+      "figuresSub": "4 números",
+      "months": "Meses",
+      "monthsAll": "Todos",
+      "monthsAllSub": "todos os meses",
+      "monthsCount_one": "{{count}} mês",
+      "monthsCount_other": "{{count}} meses",
+      "move": "Mover {{name}}",
+      "names": {
+        "budget": "Orçamento do mês",
+        "spending": "Gastos do mês"
+      },
+      "newRow": "Nova linha",
+      "perRow": "Por linha",
+      "reset": "Restaurar Base",
+      "resetBody": "Ordem, linhas e configurações são substituídas pelo painel Base.",
+      "resetTitle": "Restaurar Base?",
+      "row": "Linha {{n}}",
+      "rowColumns": "Seções na linha {{n}}",
+      "settings": "Configurações de {{name}}",
+      "show": "Mostrar {{name}}",
+      "sub": {
+        "accounts": "todas, com a evolução",
+        "budget": "o orçamento do mês",
+        "forecast": "uma conta, com as programadas",
+        "latest": "as últimas, todas as contas",
+        "spending": "por categoria",
+        "upcoming": "as próximas programadas"
+      },
+      "subtitle": "Arraste para mudar a ordem. Salva sozinho.",
+      "top": "No topo",
+      "a11y": {
+        "cancelled": "Movimento cancelado: {{name}} voltou ao lugar.",
+        "dropped": "{{name}} agora está em {{place}}.",
+        "instructions": "Pressione espaço para pegar uma seção. Mova com as setas e pressione espaço para soltar ou Esc para cancelar.",
+        "over": "{{name}} está sobre {{place}}.",
+        "picked": "Você pegou {{name}}."
+      }
     }
   },
   "import": {
@@ -3187,6 +3233,11 @@
     "tourOffersHint": "Na primeira vez que você abre uma página, um cartão no canto oferece um tour curto.",
     "resetTours": "Mostrar todos os tours de novo",
     "toursReset": "Cada página vai oferecer o tour de novo.",
+    "dashboard": "Painel",
+    "dashboardHint": "Base é igual para todos. Personalizado começa como Base: oculte, mova e configure as seções com Editar seções no painel.",
+    "dashboardBase": "Base",
+    "dashboardCustom": "Personalizado",
+    "dashboardClassic": "Grade clássica",
     "showFooter": "Mostrar o rodapé",
     "showFooterHint": "Desligado, a versão, a licença e os links ficam em Configurações › Início.",
     "registerTip": "Dicas ao passar o mouse",
