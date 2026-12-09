@@ -291,7 +291,9 @@ export function AssignmentsPage() {
             phone={phone}
           />
           {keep && !order.some(keep) ? (
-            <NoMatch onClear={() => setSearch("")}>{t("assignments.noMatch")}</NoMatch>
+            <NoMatch onClear={search ? () => setSearch("") : undefined}>
+              {t("assignments.noMatch")}
+            </NoMatch>
           ) : phone ? (
             <RulePhoneList rules={order} lookups={lookups} actions={actions} keep={keep} />
           ) : (

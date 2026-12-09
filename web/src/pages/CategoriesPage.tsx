@@ -249,7 +249,9 @@ export function CategoriesPage() {
   const viewProps = { sections: shown, format, since, actions };
   const list =
     shown.length === 0 ? (
-      <NoMatch onClear={() => setSearch("")}>{t("categories.noMatch")}</NoMatch>
+      <NoMatch onClear={search ? () => setSearch("") : undefined}>
+        {t("categories.noMatch")}
+      </NoMatch>
     ) : phone ? (
       <CategoryPhoneList {...viewProps} />
     ) : view === "index" ? (

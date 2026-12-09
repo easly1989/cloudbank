@@ -200,7 +200,9 @@ export function TemplatesPage() {
             phone={phone}
           />
           {shown.quick.length + shown.scheduled.length === 0 ? (
-            <NoMatch onClear={() => setSearch("")}>{t("templates.noMatch")}</NoMatch>
+            <NoMatch onClear={search ? () => setSearch("") : undefined}>
+              {t("templates.noMatch")}
+            </NoMatch>
           ) : phone ? (
             <TemplatePhoneList {...tableProps} />
           ) : (

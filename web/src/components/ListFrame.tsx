@@ -1,4 +1,4 @@
-import { Button, TextInput, UnstyledButton } from "@mantine/core";
+import { Anchor, TextInput, UnstyledButton } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,6 +37,7 @@ export function ListToolbar({
       leftSection={<IconSearch size={16} />}
       placeholder={find}
       aria-label={find}
+      data-list-search
       value={query}
       onChange={(e) => onQuery(e.currentTarget.value)}
     />
@@ -78,16 +79,33 @@ export function FilterChip({
   );
 }
 
-/** The card a search with no match leaves, with a way back to every row. */
-export function NoMatch({ children, onClear }: { children: ReactNode; onClear: () => void }) {
+/** The card a search or filter with no match leaves. With a search on, it can clear it. */
+export function NoMatch({ children, onClear }: { children: ReactNode; onClear?: () => void }) {
   const { t } = useTranslation();
+  // The card goes away with the search, so the field takes the focus back.
+  const clear = (e: React.MouseEvent<HTMLElement>) => {
+    const field = e.currentTarget
+      .closest("main")
+      ?.querySelector<HTMLInputElement>("[data-list-search]");
+    onClear?.();
+    field?.focus();
+  };
   return (
     <div className={classes.card}>
       <div className={classes.none}>
-        {children}
-        <Button variant="subtle" size="compact-sm" ml="xs" onClick={onClear}>
-          {t("common.clearSearch")}
-        </Button>
+        <span>{children}</span>
+        {onClear && (
+          <Anchor
+            component="button"
+            type="button"
+            className={classes.clear}
+            fz="sm"
+            fw={600}
+            onClick={clear}
+          >
+            {t("common.clearSearch")}
+          </Anchor>
+        )}
       </div>
     </div>
   );
