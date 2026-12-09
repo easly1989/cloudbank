@@ -14,7 +14,7 @@ import { useChartColors } from "../../chartPalette";
 import { toCivilDate } from "../../civilDate";
 import { formatAxisMinor, formatMinor } from "../../money";
 import { Chart, type ChartHandle } from "../Chart";
-import { Figure, Figures } from "./Figures";
+import { Kpi, KpiStrip } from "../KpiStrip";
 import {
   type ReportContext,
   csvAmount,
@@ -181,10 +181,9 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
   return (
     <Stack gap="lg">
       {res && res.series.length > 0 && (
-        <Figures>
+        <KpiStrip>
           {!past && !future && (
-            <Figure
-              big
+            <Kpi
               testId="balances-today"
               label={t(picked ? "reports.balances.pickedToday" : "reports.balances.allToday")}
               value={formatMinor(res.todayTotal, fmt)}
@@ -194,8 +193,7 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
             />
           )}
           {past && (
-            <Figure
-              big
+            <Kpi
               testId="balances-end"
               label={periodPhrase(period, t, i18n.language, "atEnd")}
               value={formatMinor(end, fmt)}
@@ -204,14 +202,14 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
             />
           )}
           {projects && (
-            <Figure
+            <Kpi
               testId="balances-projected"
               label={periodPhrase(period, t, i18n.language, "byEnd")}
               value={formatMinor(end, fmt)}
               sub={t("reports.balances.withScheduled")}
             />
           )}
-        </Figures>
+        </KpiStrip>
       )}
 
       <div className={classes.controls}>

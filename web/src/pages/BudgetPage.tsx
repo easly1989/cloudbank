@@ -303,14 +303,8 @@ export function BudgetPage() {
         </>
       ) : (
         <>
-          {phone && periodBar}
-          <Figures
-            view={view}
-            pace={pace}
-            days={days}
-            money={money}
-            period={phone ? undefined : periodBar}
-          />
+          {periodBar}
+          <Figures view={view} pace={pace} days={days} money={money} />
           {proposalBox}
           {phone ? (
             <BudgetPhoneList view={view} pace={pace} money={money} actions={actions} />

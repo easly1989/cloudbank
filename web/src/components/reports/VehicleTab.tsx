@@ -9,7 +9,7 @@ import { getVehicleReport, listVehicles } from "../../api/client";
 import { categoryColor, useChartColors } from "../../chartPalette";
 import { formatMinor, formatNumber } from "../../money";
 import { Chart, type ChartHandle } from "../Chart";
-import { Figure, Figures } from "./Figures";
+import { Kpi, KpiStrip } from "../KpiStrip";
 import { type ReportContext, csvAmount, shortDay } from "./reportContext";
 import classes from "./reports.module.css";
 
@@ -162,9 +162,8 @@ export function VehicleTab({ ctx }: { ctx: ReportContext }) {
 
       {report && entries.length > 0 && (
         <>
-          <Figures>
-            <Figure
-              big
+          <KpiStrip>
+            <Kpi
               testId="vehicle-cost"
               label={t("reports.fuel.costPerKm")}
               value={costPerKm === null ? "—" : formatMinor(costPerKm, fmt)}
@@ -174,7 +173,7 @@ export function VehicleTab({ ctx }: { ctx: ReportContext }) {
                 distance: `${num(report.totalDistance, 0)} ${km}`,
               })}
             />
-            <Figure
+            <Kpi
               testId="vehicle-consumption"
               label={t("reports.consumption")}
               value={report.avgConsumption ? `${num(report.avgConsumption)} ${per100}` : "—"}
@@ -183,7 +182,7 @@ export function VehicleTab({ ctx }: { ctx: ReportContext }) {
                 count: entries.length,
               })}
             />
-          </Figures>
+          </KpiStrip>
 
           <div className={classes.cols}>
             <div>

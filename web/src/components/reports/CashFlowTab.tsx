@@ -9,7 +9,7 @@ import { useChartColors } from "../../chartPalette";
 import { toCivilDate } from "../../civilDate";
 import { formatAxisMinor, formatMagnitude, formatMinor } from "../../money";
 import { Chart, type ChartHandle } from "../Chart";
-import { Figure, Figures } from "./Figures";
+import { Kpi, KpiStrip } from "../KpiStrip";
 import { type ReportContext, csvAmount, periodName, periodPhrase, shortDay } from "./reportContext";
 import { FLOW_BUCKETS, type FlowBucket, defaultBucket } from "./reportState";
 import { todayBucketKey } from "./reportUtils";
@@ -172,9 +172,8 @@ export function CashFlowTab({ ctx }: { ctx: ReportContext }) {
       {future ? (
         <Text c="dimmed">{t("reports.cashflow.future")}</Text>
       ) : (
-        <Figures>
-          <Figure
-            big
+        <KpiStrip>
+          <Kpi
             testId="cashflow-kept"
             label={t(current ? "reports.cashflow.keptSoFar" : "reports.cashflow.keptIn", {
               when: periodPhrase(period, t, i18n.language, "in"),
@@ -189,17 +188,17 @@ export function CashFlowTab({ ctx }: { ctx: ReportContext }) {
                   : undefined
             }
           />
-          <Figure
+          <Kpi
             label={t("reports.cashflow.in")}
             value={formatMinor(totalIn, fmt)}
             color={totalIn ? colors.in : undefined}
           />
-          <Figure
+          <Kpi
             label={t("reports.cashflow.out")}
             value={formatMagnitude(totalOut, fmt)}
             color={totalOut ? colors.out : undefined}
           />
-        </Figures>
+        </KpiStrip>
       )}
 
       <div className={classes.controls}>

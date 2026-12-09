@@ -125,32 +125,6 @@
   background: var(--mantine-color-body);
 }
 
-/* The period and the answer. */
-.top {
-  display: flex;
-  align-items: flex-end;
-  gap: 28px;
-  flex-wrap: wrap;
-}
-.fig {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.figLabel,
-.figSub {
-  font-size: 13px;
-  color: var(--mantine-color-dimmed);
-}
-.figValue {
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 28px;
-  font-weight: 500;
-  line-height: 1.15;
-}
-.figValue[data-small] {
-  font-size: 22px;
-}
 .period {
   margin-left: auto;
   display: flex;

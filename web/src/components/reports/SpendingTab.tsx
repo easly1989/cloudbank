@@ -23,7 +23,7 @@ import {
 import { categoryColor, useChartColors } from "../../chartPalette";
 import { type MoneyFormat, formatMinor } from "../../money";
 import { filtersToParams } from "../../pages/registerFilterModel";
-import { Figure, Figures } from "./Figures";
+import { Kpi, KpiStrip } from "../KpiStrip";
 import { type ReportContext, csvAmount, periodName, periodPhrase, shortDay } from "./reportContext";
 import { type SpendBy, type SpendType, previousPeriod, reportApiParams } from "./reportState";
 import classes from "./reports.module.css";
@@ -134,9 +134,8 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
 
   return (
     <Stack gap="lg">
-      <Figures>
-        <Figure
-          big
+      <KpiStrip>
+        <Kpi
           testId="spending-total"
           label={t(`reports.spending.total.${type}${current ? "SoFar" : ""}`, {
             when: periodPhrase(period, t, i18n.language, "in"),
@@ -146,20 +145,24 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
           sub={state.filters.transfers === "none" ? t("reports.spending.noTransfers") : undefined}
         />
         {prev && prevTotal !== undefined && (
-          <Figure
+          <Kpi
             testId="spending-compare"
-            label={periodPhrase(prev, t, i18n.language, "vs")}
-            value={
+            label={
               total === prevTotal
-                ? t("reports.spending.same")
+                ? periodPhrase(prev, t, i18n.language, "vs")
                 : t(total > prevTotal ? "reports.spending.more" : "reports.spending.less", {
-                    amount: formatMinor(Math.abs(total - prevTotal), fmt),
+                    when: periodPhrase(prev, t, i18n.language, "in"),
                   })
             }
-            sub={movers(rows, prevQuery.data?.groups ?? [], t, labelOf)}
+            value={formatMinor(Math.abs(total - prevTotal), fmt)}
+            sub={
+              total === prevTotal
+                ? t("reports.spending.same")
+                : movers(rows, prevQuery.data?.groups ?? [], t, labelOf)
+            }
           />
         )}
-      </Figures>
+      </KpiStrip>
 
       <div className={classes.controls}>
         <SegmentedControl

@@ -126,7 +126,9 @@ test("budget: the month's answer, lines, the sheet, this year only and remove", 
     // Food 200 (its Groceries) + Dining 80, of 300 + 50 planned.
     await expect(page.getByTestId("budget-spent")).toContainText(/280[,.]00/);
     await expect(page.getByText(/of 350[,.]00.*planned/)).toBeVisible();
-    await expect(page.getByText("1 category over")).toBeVisible();
+    // Over has a cell of its own (#813): how many, of how many budgeted.
+    await expect(page.getByTestId("budget-over")).toHaveText("1");
+    await expect(page.getByText("of 2 categories")).toBeVisible();
   });
 
   await test.step("a parent's budget covers its subcategories without one", async () => {
