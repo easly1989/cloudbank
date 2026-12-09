@@ -102,9 +102,9 @@ test("a category grown lately: the overview, the rows, then Set budget", async (
       timeout: 2_000,
     });
   }).toPass({ timeout: 30_000 });
-  await expect(
-    look.getByRole("button", { name: /^Set a budget/ }),
-  ).toHaveCount(0);
+  await expect(look.getByRole("button", { name: /^Set a budget/ })).toHaveCount(
+    0,
+  );
 
   // The model got the category and the amounts, nothing else.
   const sent = await (await page.request.get(`${FAKE}/ai/last`)).text();
