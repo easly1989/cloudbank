@@ -81,11 +81,10 @@ Added since:
   offers its tour. It is not a dialog, and it sits above the page but below any
   modal.
 - **The entry sheet's fields are the reader's to arrange** (#469). The Entering
-  and deciding board draws Date · Account, Memo, Category · Payee. By default the
-  app instead shows what a transaction needs: Date · Account, Memo, Payment ·
-  Category, and the status as a row of icons. Payee waits under More details
-  with the rest. Settings → Personalization → Transaction sheet moves any field either
-  way, and names the default a new entry takes when the date or the account is
+  and deciding board draws Date · Account, Memo, Category · Payee. The app's
+  default order is now the payee-first one of the #817 entry below.
+  Settings → Personalization → Transaction sheet moves any field either way,
+  and names the default a new entry takes when the date or the account is
   out of view. The board's "Save and add another" gains a joined toggle on its
   left, which keeps every field for the next entry and relabels the button
   "Save and keep". The board's "Enter saves ↵" line is gone. Each foot button
@@ -93,7 +92,8 @@ Added since:
   on the other (save and start another). The keys are hidden on a touch screen.
   This makes both buttons wider than the board draws, so the audit checks their
   height and type only. It still measures the amount, a paired field (Date) and
-  a full-width field (Memo) against the board.
+  a full-width field (Memo; from #819 Payee, as Memo moves under More details)
+  against the board.
 - **The demo build's band and notice** (#420). Only the `:demo` image has them.
   A yellow band opens every page, with "What's different here?" at its right.
   On the dark theme that link takes the band's own text colour, underlined,
@@ -373,27 +373,37 @@ Added since:
     page's own actions and its main action. All five get a tour (#821).
   - The hint, one dimmed line. The second lines of Templates (where a template
     is picked) and Rules (the order rules are tried in) move into the tour.
-  - One toolbar row, wrapping when narrow: a 240px search field (Templates and
-    Rules gain one), the page's filters (Categories' All / Spending / Income
-    switch, then the chips with their counts, each shown only above 0), and on
-    the right "Figures cover the last 12 months" where the page has them
-    (Payees, Tags, Categories), then Categories' Rows / Index switch.
+  - One toolbar row, wrapping when narrow: the 280px search field the pages
+    have today (Templates and Rules gain one), the page's filters (Categories'
+    All / Spending / Income switch, then the chips with their counts, such as
+    "No default category" and "Unused in 12 months", each shown only above 0),
+    and on the right "Figures cover the last 12 months" where the page has
+    12-month figures (Payees, Tags, Categories and Templates; once, above both
+    Templates bands), then Categories' Rows / Index switch.
   - The register's card, band and 46px rows (Rules keep their 60px), numbers
-    right-aligned in the mono face. The last column is ⋯ with the row's actions
-    on every page. A template that a schedule posts keeps its › to Schedules;
-    Rules keep the grip and ▶ before ⋯. Templates' two groups become two bands
-    in one card, as Categories' sections are.
+    right-aligned in the mono face. The last column is ⋯ with the row's
+    actions. A template that a schedule posts has › to Schedules there instead,
+    since nothing about it is deleted here. Rules keep the grip as their first
+    column and ▶ just before ⋯. Templates' two groups become two bands in one
+    card, as Categories' sections are; each band keeps its own column heads,
+    so the last one reads Used in one and Schedule in the other.
 
   A row still opens the 396px sheet.
 - **The entry sheet puts the payee first** (#817), F1 of the same mockup. It
   replaces the default order of the #469 entry above; the Settings part of that
   entry stays, and a reader who has already arranged the fields keeps their
-  arrangement. From the top: Payee (focus starts here), Amount (48px, the sign
-  button inside), Category · Date, Account · Status, then More details: Memo,
-  Payment · Info, Vehicle (when the wallet has one) · Tags, Split. Closed, More
-  details names what it holds ("memo, payment, info, vehicle, tags, split").
+  arrangement. From the top: Payee, which takes the focus the amount has
+  today; Amount, as today (58px high, 26px type, the sign button inside on the
+  left); Category · Date; Account · Status; then More details: Memo, Payment ·
+  Info, Vehicle (when the wallet has one) · Tags, Split. Closed, More details
+  lists in order the fields that are under it for this reader ("memo, payment,
+  info, vehicle, tags, split" by default).
   - Status is a select of its five names with their icons (None, Cleared,
     Reconciled, Remind, Void) in place of the row of icons.
   - Picking a payee fills an empty category with the payee's default category,
-    marked "from the payee" beside the label, and puts "Last time €65.00 on
-    9 Dec · Use €65.00" under the amount. It never fills the amount itself.
+    marked "from the payee" beside the label. Under the amount it shows the
+    payee's latest transaction, in the wallet's money and date formats: "Last
+    time €65.00 on 9 Dec · Use €65.00". Use puts that figure in the amount,
+    keeping the entry's sign. The line is hidden when the payee has no
+    transaction or the latest is in another currency. Nothing fills the amount
+    without Use.
