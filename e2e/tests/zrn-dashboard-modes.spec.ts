@@ -138,10 +138,12 @@ test("Custom is kept across reloads, and its drawer hides, moves and resets sect
   // Move the forecast before the cash flow with the keyboard alone.
   await page.getByRole("button", { name: "Edit sections" }).click();
   const grip = drawer.getByRole("button", { name: "Move Next 30 days" });
+  // dnd-kit measures the list after each key, as a person's pace allows.
   await grip.focus();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("Space");
+  for (const key of ["Space", "ArrowUp", "Space"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+  }
   await expect
     .poll(async () => {
       const s = (await prefs(page)).dashboardSections as
