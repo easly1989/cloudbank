@@ -84,6 +84,7 @@ type Querier interface {
 	// Every payee's transactions in a wallet, all dates: what a cleanup moves.
 	CountTransactionsByPayee(ctx context.Context, walletID int64) ([]CountTransactionsByPayeeRow, error)
 	CountTransactionsForAccount(ctx context.Context, accountID int64) (int64, error)
+	CountTransactionsForWallet(ctx context.Context, arg CountTransactionsForWalletParams) (int64, error)
 	CountTransactionsWithCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
 	CountTransactionsWithPayee(ctx context.Context, payeeID sql.NullInt64) (int64, error)
 	CountUnreadNotifications(ctx context.Context, userID int64) (int64, error)
@@ -362,6 +363,9 @@ type Querier interface {
 	ListLargeThresholds(ctx context.Context) ([]ListLargeThresholdsRow, error)
 	// Each currency's latest recorded rate: where it came from, and its date.
 	ListLatestRatesForWallet(ctx context.Context, walletID int64) ([]ListLatestRatesForWalletRow, error)
+	// The wallet's latest transactions across all its accounts, newest first,
+	// dated on or before the given day (#814).
+	ListLatestTransactionsForWallet(ctx context.Context, arg ListLatestTransactionsForWalletParams) ([]ListLatestTransactionsForWalletRow, error)
 	// Every low-balance threshold of a person still a member of the account's
 	// wallet, with the account's balance parts.
 	ListLowThresholds(ctx context.Context, today string) ([]ListLowThresholdsRow, error)

@@ -21,6 +21,22 @@ func (q *Queries) CountTransactionsForAccount(ctx context.Context, accountID int
 	return count, err
 }
 
+const countTransactionsForWallet = `-- name: CountTransactionsForWallet :one
+SELECT COUNT(*) FROM transactions WHERE wallet_id = ?1 AND date <= ?2
+`
+
+type CountTransactionsForWalletParams struct {
+	WalletID int64
+	ToDate   string
+}
+
+func (q *Queries) CountTransactionsForWallet(ctx context.Context, arg CountTransactionsForWalletParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countTransactionsForWallet, arg.WalletID, arg.ToDate)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteTransaction = `-- name: DeleteTransaction :exec
 DELETE FROM transactions WHERE id = ?
 `
@@ -339,6 +355,93 @@ func (q *Queries) ListImportRefsForAccount(ctx context.Context, accountID int64)
 			return nil, err
 		}
 		items = append(items, import_ref)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLatestTransactionsForWallet = `-- name: ListLatestTransactionsForWallet :many
+SELECT t.id, t.wallet_id, t.account_id, t.date, t.amount, t.payment_mode, t.status, t.info, t.payee_id, t.category_id, t.memo, t.is_split, t.created_at, t.updated_at, t.template_id, t.import_ref, t.vehicle_id, t.origin, t.created_by, p.name AS payee_name, c.name AS category_name
+FROM transactions t
+LEFT JOIN payees p ON p.id = t.payee_id
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.wallet_id = ?1 AND t.date <= ?2
+ORDER BY t.date DESC, t.id DESC
+LIMIT ?3
+`
+
+type ListLatestTransactionsForWalletParams struct {
+	WalletID int64
+	ToDate   string
+	RowLimit int64
+}
+
+type ListLatestTransactionsForWalletRow struct {
+	ID           int64
+	WalletID     int64
+	AccountID    int64
+	Date         string
+	Amount       int64
+	PaymentMode  int64
+	Status       int64
+	Info         string
+	PayeeID      sql.NullInt64
+	CategoryID   sql.NullInt64
+	Memo         string
+	IsSplit      int64
+	CreatedAt    string
+	UpdatedAt    string
+	TemplateID   sql.NullInt64
+	ImportRef    string
+	VehicleID    sql.NullInt64
+	Origin       string
+	CreatedBy    sql.NullInt64
+	PayeeName    sql.NullString
+	CategoryName sql.NullString
+}
+
+// The wallet's latest transactions across all its accounts, newest first,
+// dated on or before the given day (#814).
+func (q *Queries) ListLatestTransactionsForWallet(ctx context.Context, arg ListLatestTransactionsForWalletParams) ([]ListLatestTransactionsForWalletRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLatestTransactionsForWallet, arg.WalletID, arg.ToDate, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLatestTransactionsForWalletRow{}
+	for rows.Next() {
+		var i ListLatestTransactionsForWalletRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WalletID,
+			&i.AccountID,
+			&i.Date,
+			&i.Amount,
+			&i.PaymentMode,
+			&i.Status,
+			&i.Info,
+			&i.PayeeID,
+			&i.CategoryID,
+			&i.Memo,
+			&i.IsSplit,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.TemplateID,
+			&i.ImportRef,
+			&i.VehicleID,
+			&i.Origin,
+			&i.CreatedBy,
+			&i.PayeeName,
+			&i.CategoryName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

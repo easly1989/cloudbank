@@ -415,6 +415,31 @@ func (s *Service) List(ctx context.Context, accountID int64, limit, offset int64
 	if err != nil {
 		return nil, 0, err
 	}
+	return s.listRows(ctx, rows, total)
+}
+
+// ListLatest returns the wallet's latest transactions across all its accounts
+// (newest first), dated on or before toDate, and how many there are (#814).
+func (s *Service) ListLatest(ctx context.Context, walletID int64, toDate string, limit int64) ([]Transaction, int64, error) {
+	rows, err := s.rq.ListLatestTransactionsForWallet(ctx, db.ListLatestTransactionsForWalletParams{
+		WalletID: walletID, ToDate: toDate, RowLimit: limit,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.rq.CountTransactionsForWallet(ctx, db.CountTransactionsForWalletParams{WalletID: walletID, ToDate: toDate})
+	if err != nil {
+		return nil, 0, err
+	}
+	same := make([]db.ListTransactionsForAccountRow, len(rows))
+	for i, r := range rows {
+		same[i] = db.ListTransactionsForAccountRow(r)
+	}
+	return s.listRows(ctx, same, total)
+}
+
+func (s *Service) listRows(ctx context.Context, rows []db.ListTransactionsForAccountRow, total int64) ([]Transaction, int64, error) {
+	var err error
 	out := make([]Transaction, 0, len(rows))
 	for _, r := range rows {
 		t := Transaction{

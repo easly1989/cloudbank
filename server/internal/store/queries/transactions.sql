@@ -51,6 +51,20 @@ LEFT JOIN transactions ot ON ot.id = (CASE WHEN tr.txn_from_id = t.id THEN tr.tx
 WHERE t.account_id = ?
 ORDER BY t.date, t.id;
 
+-- name: ListLatestTransactionsForWallet :many
+-- The wallet's latest transactions across all its accounts, newest first,
+-- dated on or before the given day (#814).
+SELECT t.*, p.name AS payee_name, c.name AS category_name
+FROM transactions t
+LEFT JOIN payees p ON p.id = t.payee_id
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.wallet_id = sqlc.arg(wallet_id) AND t.date <= sqlc.arg(to_date)
+ORDER BY t.date DESC, t.id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: CountTransactionsForWallet :one
+SELECT COUNT(*) FROM transactions WHERE wallet_id = sqlc.arg(wallet_id) AND date <= sqlc.arg(to_date);
+
 -- name: CountTransactionsForAccount :one
 SELECT COUNT(*) FROM transactions WHERE account_id = ?;
 

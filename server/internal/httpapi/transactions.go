@@ -613,16 +613,40 @@ func (h *transactionHandlers) requireAccountInWallet(w http.ResponseWriter, r *h
 }
 
 func (h *transactionHandlers) list(w http.ResponseWriter, r *http.Request) {
-	accountID, ok := h.requireAccountInWallet(w, r)
-	if !ok {
-		return
-	}
 	limit := queryInt(r, "limit", 100)
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
+	if r.URL.Query().Get("accountId") == "" {
+		h.listLatest(w, r, limit)
+		return
+	}
+	accountID, ok := h.requireAccountInWallet(w, r)
+	if !ok {
+		return
+	}
 	offset := queryInt(r, "offset", 0)
 	txns, total, err := h.svc.List(r.Context(), accountID, limit, offset)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not list transactions")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"transactions": txns, "total": total})
+}
+
+// listLatest serves the list without an accountId: the wallet's latest
+// transactions across all its accounts, up to the to date (default: today in
+// UTC), for the dashboard (#814).
+func (h *transactionHandlers) listLatest(w http.ResponseWriter, r *http.Request, limit int64) {
+	wl, _ := walletFromContext(r.Context())
+	to := r.URL.Query().Get("to")
+	if to == "" {
+		to = time.Now().UTC().Format("2006-01-02")
+	} else if _, err := time.Parse("2006-01-02", to); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", "to must be YYYY-MM-DD")
+		return
+	}
+	txns, total, err := h.svc.ListLatest(r.Context(), wl.ID, to, limit)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not list transactions")
 		return
