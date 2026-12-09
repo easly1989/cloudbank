@@ -1,0 +1,54 @@
+import type { ReactNode } from "react";
+
+import classes from "./KpiStrip.module.css";
+
+/**
+ * The figures that answer a page's question, above everything else on it
+ * (#813): one card of equal cells split by 1 px rules. Scheduled, Budget,
+ * Goals and Reports share it.
+ *
+ * Each cell is a label saying what the number is, the number in the money
+ * face, and a line of context under it. Where the card is narrow the cells
+ * go two to a row, and an odd last one takes the whole row; on the narrowest
+ * phones, one to a row.
+ */
+export function KpiStrip({ children, tour }: { children: ReactNode; tour?: string }) {
+  return (
+    <div className={classes.strip} data-tour={tour} data-testid="kpi-strip">
+      <div className={classes.cells}>{children}</div>
+    </div>
+  );
+}
+
+export function Kpi({
+  label,
+  value,
+  sub,
+  color,
+  testId,
+  subSensitive = false,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  color?: string;
+  /** On the figure itself, so a test reads the number and not its context. */
+  testId?: string;
+  /** The line under the figure carries figures or names of its own, so it is
+      hidden with them in privacy mode (#626). The figure itself always is. */
+  subSensitive?: boolean;
+}) {
+  return (
+    <div className={classes.cell}>
+      <div className={classes.label}>{label}</div>
+      <div className={classes.value} data-cb-sensitive data-testid={testId} style={{ color }}>
+        {value}
+      </div>
+      {sub && (
+        <div className={classes.sub} data-cb-sensitive={subSensitive || undefined}>
+          {sub}
+        </div>
+      )}
+    </div>
+  );
+}

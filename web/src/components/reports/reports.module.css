@@ -47,46 +47,6 @@
   }
 }
 
-/* The figures that answer the tab's question, before any control. */
-.answer {
-  display: flex;
-  gap: 18px 40px;
-  flex-wrap: wrap;
-  align-items: flex-end;
-}
-.figureLabel {
-  font-size: 13px;
-  color: var(--mantine-color-dimmed);
-}
-.figure {
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 28px;
-  font-weight: 500;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-.figure[data-big] {
-  font-size: 40px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.figureSub {
-  font-size: 13px;
-  color: var(--mantine-color-dimmed);
-  margin-top: 2px;
-}
-@container (max-width: 600px) {
-  .answer {
-    gap: 18px 28px;
-  }
-  .figure {
-    font-size: 22px;
-  }
-  .figure[data-big] {
-    font-size: 32px;
-  }
-}
-
 .controls {
   display: flex;
   gap: 10px;

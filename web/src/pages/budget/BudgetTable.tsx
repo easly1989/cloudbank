@@ -8,7 +8,7 @@ import {
   IconReceipt,
   IconTrash,
 } from "@tabler/icons-react";
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -22,6 +22,7 @@ import {
   type Period,
   type PeriodKind,
 } from "./budgetList";
+import { Kpi, KpiStrip } from "../../components/KpiStrip";
 import { usePrivacy } from "../../privacy";
 import classes from "./budget.module.css";
 
@@ -201,63 +202,57 @@ export function PeriodBar({
   );
 }
 
-/** Spent, left, and the one bar over the whole budget. */
+/** Spent, left and how many are over, then the one bar over the whole budget. */
 export function Figures({
   view,
   pace,
   days,
   money,
-  period,
 }: {
   view: BudgetView;
   pace: Pace | null;
   days: number | null;
   money: Money;
-  period?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { total, over } = view;
   const left = leftOf(total);
-  const sub = [
-    days == null ? null : days === 0 ? t("budget.lastDay") : t("budget.daysToGo", { count: days }),
-    over > 0 ? (
-      <span key="o" className={classes.amber}>
-        {t("budget.overCount", { count: over })}
-      </span>
-    ) : (
-      t("budget.noneOver")
-    ),
-  ].filter((x) => x != null);
   return (
     <>
-      <div className={classes.top} data-tour="budget-figures">
-        <div className={classes.fig}>
-          <span className={classes.figLabel}>{t("budget.spent")}</span>
-          <span className={classes.figValue} data-testid="budget-spent">
-            {money(total.spent)}
-          </span>
-          <span data-cb-sensitive className={classes.figSub}>
-            {t("budget.ofPlanned", { amount: money(total.plan) })}
-            {total.coming > 0 && ` · ${t("budget.stillToCome", { amount: money(total.coming) })}`}
-          </span>
-        </div>
-        <div className={classes.fig}>
-          <span className={classes.figLabel}>
-            {left >= 0 ? t("budget.left") : t("budget.overLabel")}
-          </span>
-          <span
-            className={`${classes.figValue} ${left < 0 ? classes.amber : ""}`}
-            data-small
-            data-testid="budget-left"
-          >
-            {money(Math.abs(left))}
-          </span>
-          <span className={classes.figSub}>
-            {sub.flatMap((s, i) => (i === 0 ? [s] : [" · ", s]))}
-          </span>
-        </div>
-        {period}
-      </div>
+      <KpiStrip tour="budget-figures">
+        <Kpi
+          label={t("budget.spent")}
+          value={money(total.spent)}
+          testId="budget-spent"
+          sub={
+            <>
+              {t("budget.ofPlanned", { amount: money(total.plan) })}
+              {total.coming > 0 && ` · ${t("budget.stillToCome", { amount: money(total.coming) })}`}
+            </>
+          }
+          subSensitive
+        />
+        <Kpi
+          label={left >= 0 ? t("budget.left") : t("budget.overLabel")}
+          value={money(Math.abs(left))}
+          color={left < 0 ? "var(--cb-attention)" : undefined}
+          testId="budget-left"
+          sub={
+            days == null
+              ? undefined
+              : days === 0
+                ? t("budget.lastDay")
+                : t("budget.daysToGo", { count: days })
+          }
+        />
+        <Kpi
+          label={t("budget.overCell")}
+          value={over}
+          color={over > 0 ? "var(--cb-attention)" : undefined}
+          testId="budget-over"
+          sub={t("budget.overOf", { count: view.spending.length })}
+        />
+      </KpiStrip>
       <div className={classes.totalBar} data-pace={pace ? "" : undefined}>
         <BudgetBar line={total} pace={pace} money={money} big />
       </div>

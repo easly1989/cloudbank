@@ -1,0 +1,86 @@
+/* The KPI strip of #813, to mockup D2 of #810. */
+.strip {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 10px;
+  background: var(--cb-ledger-surface);
+}
+.cells {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 18px 20px;
+  border-left: 1px solid var(--cb-ledger-border);
+}
+.cell:first-child {
+  border-left: 0;
+}
+.label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+}
+.value {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  /* A figure in words ("120,00 € more") or past a million goes on two lines
+     rather than out of its cell. */
+  overflow-wrap: break-word;
+}
+.sub {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* Too narrow for a figure a third of the card wide: two to a row. */
+@container (max-width: 719px) {
+  .cells {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cell {
+    border-left: 0;
+  }
+  .cell:nth-child(2n) {
+    border-left: 1px solid var(--cb-ledger-border);
+  }
+  .cell:nth-child(n + 3) {
+    border-top: 1px solid var(--cb-ledger-border);
+  }
+  .cell:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A phone, as the mockup draws it. */
+@container (max-width: 479px) {
+  .cell {
+    padding: 14px 16px;
+  }
+  .value {
+    font-size: 20px;
+  }
+}
+
+/* The narrowest phones: one to a row. */
+@container (max-width: 339px) {
+  .cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cell:nth-child(2n) {
+    border-left: 0;
+  }
+  .cell:nth-child(n + 2) {
+    border-top: 1px solid var(--cb-ledger-border);
+  }
+}

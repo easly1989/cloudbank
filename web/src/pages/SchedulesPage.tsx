@@ -33,7 +33,7 @@ import { asTitle } from "../dates";
 import { PageHeader } from "../components/PageHeader";
 import { useProposal } from "../components/proposalData";
 import { SubscriptionProposal } from "../components/SubscriptionProposal";
-import { Figure, Figures } from "../components/reports/Figures";
+import { Kpi, KpiStrip } from "../components/KpiStrip";
 import { formatMagnitude, formatMinor } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
@@ -437,9 +437,8 @@ export function SchedulesPage() {
   );
 
   const calendarFigures = (
-    <Figures>
-      <Figure
-        big
+    <KpiStrip>
+      <Kpi
         label={t("schedules.fig.toPay")}
         value={fmt(figures.toPay)}
         sub={t("schedules.fig.toPaySub", { total: fmt(figures.outTotal), month: monthTitle })}
@@ -447,7 +446,7 @@ export function SchedulesPage() {
         testId="schedules-to-pay"
       />
       {figures.overdueCount > 0 && (
-        <Figure
+        <Kpi
           label={t("schedules.fig.overdue")}
           value={fmt(figures.overdue)}
           color={attentionColor}
@@ -463,14 +462,14 @@ export function SchedulesPage() {
         />
       )}
       {!phone && figures.overdueCount === 0 && figures.outCount > 0 && (
-        <Figure
+        <Kpi
           label={t("status.2")}
           value={fmt(figures.paid)}
           sub={t("schedules.fig.paidSub", { paid: figures.paidCount, count: figures.outCount })}
         />
       )}
       {figures.inTotal > 0 && (!phone || figures.overdueCount === 0) && (
-        <Figure
+        <Kpi
           label={t("schedules.fig.in")}
           value={fmt(figures.inTotal)}
           color={incomeColor}
@@ -482,13 +481,12 @@ export function SchedulesPage() {
           subSensitive={figures.received < figures.inTotal}
         />
       )}
-    </Figures>
+    </KpiStrip>
   );
   // What the schedules add up to in the next twelve months (#693).
   const listFigures = (
-    <Figures>
-      <Figure
-        big
+    <KpiStrip>
+      <Kpi
         label={t("schedules.fig.outYear")}
         value={size(perPeriod.year.out)}
         color={expenseColor}
@@ -498,14 +496,14 @@ export function SchedulesPage() {
         })}
         subSensitive
       />
-      <Figure
+      <Kpi
         label={t("schedules.fig.inYear")}
         value={fmt(perPeriod.year.in)}
         color={incomeColor}
         sub={t("schedules.fig.perMonth", { amount: fmt(perPeriod.month.in) })}
         subSensitive
       />
-    </Figures>
+    </KpiStrip>
   );
   const subscriptionBox = subscriptions && (
     <SubscriptionProposal walletId={walletId} proposal={subscriptions} onApply={applyRow} />

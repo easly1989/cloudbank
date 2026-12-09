@@ -10,6 +10,7 @@ import {
 import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Kpi, KpiStrip } from "../../components/KpiStrip";
 import type { GoalLine, GoalsView } from "./goalList";
 import { type GoalActions, type Money, useGoalWords } from "./goalWords";
 import classes from "./goals.module.css";
@@ -52,23 +53,20 @@ export function Figures({
   const { t } = useTranslation();
   const dated = view.open.some((l) => l.need != null);
   return (
-    <div className={classes.top} data-tour="goals-figures">
-      <div className={classes.fig}>
-        <span className={classes.figLabel}>{t("goals.saved")}</span>
-        <span className={classes.figValue} data-testid="goals-saved">
-          {money(view.saved)}
-        </span>
-        <span data-cb-sensitive className={classes.figSub}>
-          {t("goals.savedOf", { target: money(view.target), count: view.count })}
-        </span>
-      </div>
-      <div className={classes.fig}>
-        <span className={classes.figLabel}>{t("goals.monthly")}</span>
-        <span className={classes.figValue} data-small data-testid="goals-monthly">
-          {money(view.need)}
-        </span>
-        <span className={classes.figSub}>
-          {dated ? (
+    <KpiStrip tour="goals-figures">
+      <Kpi
+        label={t("goals.saved")}
+        value={money(view.saved)}
+        testId="goals-saved"
+        sub={t("goals.savedOf", { target: money(view.target), count: view.count })}
+        subSensitive
+      />
+      <Kpi
+        label={t("goals.monthly")}
+        value={money(view.need)}
+        testId="goals-monthly"
+        sub={
+          dated ? (
             <>
               {t("goals.monthlySub")} ·{" "}
               <span className={view.pace < view.need ? classes.amber : undefined}>
@@ -77,21 +75,19 @@ export function Figures({
             </>
           ) : (
             t("goals.monthlyNone")
-          )}
-        </span>
-      </div>
-      {wallet != null && (
-        <div className={classes.fig}>
-          <span className={classes.figLabel}>{t("goals.free")}</span>
-          <span className={classes.figValue} data-small data-testid="goals-free">
-            {money(wallet - view.saved)}
-          </span>
-          <span data-cb-sensitive className={classes.figSub}>
-            {t("goals.freeSub", { wallet: money(wallet) })}
-          </span>
-        </div>
-      )}
-    </div>
+          )
+        }
+      />
+      {/* The cell waits for the balance with a dash, so the strip keeps its
+          three cells and does not move under the reader. */}
+      <Kpi
+        label={t("goals.free")}
+        value={wallet == null ? "—" : money(wallet - view.saved)}
+        testId="goals-free"
+        sub={wallet == null ? undefined : t("goals.freeSub", { wallet: money(wallet) })}
+        subSensitive
+      />
+    </KpiStrip>
   );
 }
 

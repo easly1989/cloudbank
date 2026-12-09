@@ -55,33 +55,6 @@
   background: color-mix(in srgb, var(--mantine-color-text) 28%, transparent);
 }
 
-/* The three figures. */
-.top {
-  display: flex;
-  align-items: flex-end;
-  gap: 28px;
-  flex-wrap: wrap;
-}
-.fig {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.figLabel,
-.figSub {
-  font-size: 13px;
-  color: var(--mantine-color-dimmed);
-}
-.figValue {
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 28px;
-  font-weight: 500;
-  line-height: 1.15;
-}
-.figValue[data-small] {
-  font-size: 22px;
-}
-
 .card {
   border: 1px solid var(--cb-ledger-border);
   border-radius: 12px;
