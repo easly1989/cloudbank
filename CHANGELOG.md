@@ -15,8 +15,9 @@ with a 304.
 ### Upgrading
 
 - Two migrations run at start. 0077 adds the triggers behind the revisions
-  that give a wallet's answers their ETags. 0078 adds an index for Reports'
-  statistics.
+  that give a wallet's answers their ETags. 0078 builds an index for
+  Reports' statistics. Back up the data volume first: migrations only go
+  forward.
 - The server now gives Go 80% of the container's memory limit, unless
   `GOMEMLIMIT` is set, and logs the figure at start. With no limit nothing
   changes. `docker-compose.yml` suggests `mem_limit: 512m` in a comment; a
@@ -46,8 +47,10 @@ with a 304.
 - **One bar over the content for every page**, with the page's title, the
   search, the bell, the privacy eye, help and the page's main action always
   in the same place (#811).
-- **The menu in three groups**, Money, Planning and Data. Review is back in
-  it with a count of the rows waiting (#812).
+- **The menu in three groups**, Money, Planning and Data. Review is back,
+  with a count of the rows waiting; someone with a saved menu is offered it
+  in the "New in the menu" card. Support CloudBank moves from the sidebar
+  to the footer and Settings › Home (#812).
 - **One KPI strip** on Scheduled, Budget, Goals and Reports. Budget gains
   "Categories over". On a narrow card the cells go two to a row, so no
   figure breaks in two (#813, #905).
@@ -63,8 +66,10 @@ with a 304.
   when the sheet opens (#876). The demo no longer asks for AI settings it
   does not have (#837).
 - **Memory.** The read pool has as many connections as the server has
-  cores, at least 4, and closes idle ones; memory no longer used goes back
-  to the system every two minutes (#833).
+  cores, at least 4, and closes idle ones. Every two minutes the server
+  gives unused memory back to the system when 64 MB or more is waiting
+  (#833).
+- Dependency updates.
 
 ## [3.17.0] — 2026-12-03
 
