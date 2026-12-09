@@ -112,11 +112,16 @@ function BasePage() {
         title={t("dashboard.title")}
         main={
           quick.account ? (
-            <Button leftSection={<IconPlus size={16} />} onClick={quick.open}>
+            <Button leftSection={<IconPlus size={16} />} onClick={quick.open} data-tour="quick-add">
               <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
             </Button>
           ) : (
-            <Button leftSection={<IconPlus size={16} />} component={Link} to="/transactions">
+            <Button
+              leftSection={<IconPlus size={16} />}
+              component={Link}
+              to="/transactions"
+              data-tour="quick-add"
+            >
               <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
             </Button>
           )
