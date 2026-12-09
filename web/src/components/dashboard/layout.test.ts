@@ -5,6 +5,7 @@ import {
   DEFAULT_WIDGET_TYPES,
   type PlacedWidget,
   WIDGET_SIZES,
+  dashboardMode,
   defaultLayout,
   migrateLayout,
   newInstanceId,
@@ -120,5 +121,57 @@ describe("sameLayout", () => {
     const l = { version: 2 as const, widgets: [kpi("kpi")] };
     expect(sameLayout(l, { version: 2, widgets: [{ ...kpi("kpi"), h: 3 }] })).toBe(false);
     expect(sameLayout(l, undefined)).toBe(false);
+  });
+});
+
+describe("dashboardMode", () => {
+  // The default layout as a dashboard that was only looked at saved it: the
+  // grid measured the heights and moved the rows (captured from a real run).
+  const viewed = {
+    version: 2,
+    widgets: [
+      { id: "quickAdd", type: "quickAdd", w: 12, h: 7, x: 0, y: 0 },
+      { id: "incomeExpense", type: "incomeExpense", w: 6, h: 23, x: 0, y: 7 },
+      { id: "accounts", type: "accounts", w: 6, h: 22, x: 6, y: 7 },
+      { id: "spending", type: "spending", w: 6, h: 8, x: 0, y: 30 },
+      { id: "budget", type: "budget", w: 6, h: 7, x: 6, y: 29 },
+      { id: "upcoming", type: "upcoming", w: 12, h: 9, x: 0, y: 38 },
+    ],
+  };
+
+  it("is Base with no saved layout, or the default only looked at", () => {
+    expect(dashboardMode(undefined)).toBe("base");
+    expect(dashboardMode({})).toBe("base");
+    expect(dashboardMode({ dashboardLayout: viewed })).toBe("base");
+    expect(dashboardMode({ dashboardLayout: defaultLayout() })).toBe("base");
+    expect(dashboardMode({ dashboardLayout: { order: [], hidden: [] } })).toBe("base");
+  });
+
+  it("is Personalizzata when the user changed the layout", () => {
+    const moved = {
+      ...viewed,
+      widgets: viewed.widgets.map((w) => (w.id === "budget" ? { ...w, x: 0, y: 40 } : w)),
+    };
+    expect(dashboardMode({ dashboardLayout: moved })).toBe("custom");
+    const added = {
+      ...viewed,
+      widgets: [...viewed.widgets, { id: "notes", type: "notes", w: 4, h: 4, x: 0, y: 50 }],
+    };
+    expect(dashboardMode({ dashboardLayout: added })).toBe("custom");
+    const configured = {
+      ...viewed,
+      widgets: viewed.widgets.map((w) =>
+        w.id === "spending" ? { ...w, config: { groupBy: "payee" } } : w,
+      ),
+    };
+    expect(dashboardMode({ dashboardLayout: configured })).toBe("custom");
+    expect(dashboardMode({ dashboardLayout: { order: [], hidden: ["budget"] } })).toBe("custom");
+  });
+
+  it("follows the choice made in Settings over the saved layout", () => {
+    expect(dashboardMode({ dashboardMode: "custom", dashboardLayout: viewed })).toBe("custom");
+    expect(
+      dashboardMode({ dashboardMode: "base", dashboardLayout: { order: [], hidden: ["budget"] } }),
+    ).toBe("base");
   });
 });

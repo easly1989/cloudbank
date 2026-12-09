@@ -180,6 +180,50 @@ export function sameLayout(a: DashboardLayoutV2, saved: unknown): boolean {
   return canonical(a) === canonical(saved);
 }
 
+// The default layout before the Base dashboard (#814), frozen: each widget's
+// type, column and width. A saved layout with this shape is the default as
+// the grid measured it, not one the user made.
+const PRE_BASE_DEFAULT = [
+  { type: "quickAdd", x: 0, w: 12 },
+  { type: "incomeExpense", x: 0, w: 6 },
+  { type: "spending", x: 0, w: 6 },
+  { type: "upcoming", x: 0, w: 12 },
+  { type: "accounts", x: 6, w: 6 },
+  { type: "budget", x: 6, w: 6 },
+];
+
+// What a layout holds and where: each widget's type, column, width and
+// settings, column by column, top to bottom. It leaves out the heights and rows,
+// which the grid measures and saves by itself the first time it shows a layout.
+function shape(widgets: PlacedWidget[]): string {
+  return canonical(
+    [...widgets]
+      .sort((a, b) => a.x - b.x || a.y - b.y)
+      .map((w) => ({ type: w.type, x: w.x, w: w.w, config: w.config ?? null })),
+  );
+}
+
+/** Whether a saved layout is absent or still the default the user never changed. */
+export function untouchedLayout(saved: unknown): boolean {
+  if (saved == null) return true;
+  return shape(migrateLayout(saved).widgets) === shape(PRE_BASE_DEFAULT as PlacedWidget[]);
+}
+
+export type DashboardMode = "base" | "custom";
+
+/**
+ * The dashboard a user sees (#814): the one they picked in Settings, or else
+ * Personalizzata if they already changed their layout, and Base if they did not.
+ */
+export function dashboardMode(prefs?: {
+  dashboardMode?: string;
+  dashboardLayout?: unknown;
+}): DashboardMode {
+  if (prefs?.dashboardMode === "base" || prefs?.dashboardMode === "custom")
+    return prefs.dashboardMode;
+  return untouchedLayout(prefs?.dashboardLayout) ? "base" : "custom";
+}
+
 export function migrateLayout(saved: unknown): DashboardLayoutV2 {
   if (
     saved &&

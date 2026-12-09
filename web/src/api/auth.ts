@@ -92,6 +92,11 @@ export interface Preferences {
    * Widgets follow it unless they pin a period of their own.
    */
   dashboardPeriod?: string;
+  /**
+   * Which dashboard the user sees: the fixed Base one, or their own grid
+   * (Personalizzata). Absent: derived from the saved layout (#814).
+   */
+  dashboardMode?: "base" | "custom";
   /** Legacy: whether the one tour there used to be (the overview's) had run.
       Read only while toursSeen is absent; see onboarding/TourProvider. */
   tutorialSeen?: boolean;
