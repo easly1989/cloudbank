@@ -6,6 +6,71 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.18.0] — 2026-12-09
+
+The dashboard opens on Base, the same page for everyone, under a new bar and
+menu. The server keeps its memory in bounds and answers an unchanged page
+with a 304.
+
+### Upgrading
+
+- Two migrations run at start. 0077 adds the triggers behind the revisions
+  that give a wallet's answers their ETags. 0078 builds an index for
+  Reports' statistics. Back up the data volume first: migrations only go
+  forward.
+- The server now gives Go 80% of the container's memory limit, unless
+  `GOMEMLIMIT` is set, and logs the figure at start. With no limit nothing
+  changes. `docker-compose.yml` suggests `mem_limit: 512m` in a comment; a
+  large wallet, a big import or a backup needs more (#833).
+- Nothing to configure. A user who had changed the old dashboard grid keeps
+  it, as Classic grid in Settings › Personalization › Dashboard.
+
+### Added
+
+- **Base dashboard.** The month's four figures (balance today, spent against
+  last month, left in the budget, still to pay this month), the things to
+  look at, cash flow over 12 months beside the next 30 days, this month's
+  spending beside its budget, the accounts with a 12-month line, then the
+  next scheduled payments beside the latest transactions of every account.
+  Settings › Personalization › Dashboard turns on **Custom**, where Edit
+  sections hides sections, moves them by pointer or keyboard, sets 1, 2 or 3
+  per row, picks the cash flow's months and the forecast's account, and
+  restores Base. `GET transactions` without `accountId` lists the wallet's
+  latest transactions across its accounts (#814).
+- **Linking after a bank reconnect.** When the bank gives its accounts new
+  ids, an account with only one new candidate of its currency and kind is
+  linked again by itself, and the connection's card names the accounts left
+  to link (#870).
+
+### Changed
+
+- **One bar over the content for every page**, with the page's title, the
+  search, the bell, the privacy eye, help and the page's main action always
+  in the same place (#811).
+- **The menu in three groups**, Money, Planning and Data. Review is back,
+  with a count of the rows waiting; someone with a saved menu is offered it
+  in the "New in the menu" card. Support CloudBank moves from the sidebar
+  to the footer and Settings › Home (#812).
+- **One KPI strip** on Scheduled, Budget, Goals and Reports. Budget gains
+  "Categories over". On a narrow card the cells go two to a row, so no
+  figure breaks in two (#813, #905).
+- **Merging rows** starts from two selected rows only, from the bulk bar or
+  the right-click menu; "Merge with…" on a single row is gone (#886).
+- **The register's vertical scrollbar** stays in view when the table scrolls
+  sideways, and PageUp and PageDown move by what is visible (#839).
+- **Speed.** An unchanged wallet GET answers 304 with no body (#830).
+  Answers are reused for 30 s and dropped after any write to the wallet
+  (#831). Reports reads only the period's rows (#834). A register sorted by
+  payee builds a page in 21 ms instead of 151 ms, and a select-all no longer
+  asks once per payee (#873). The overview loads the entry sheet's lists
+  when the sheet opens (#876). The demo no longer asks for AI settings it
+  does not have (#837).
+- **Memory.** The read pool has as many connections as the server has
+  cores, at least 4, and closes idle ones. Every two minutes the server
+  gives unused memory back to the system when 64 MB or more is waiting
+  (#833).
+- Dependency updates.
+
 ## [3.17.0] — 2026-12-03
 
 The dashboard's work on the server drops to a third, the app starts from one
@@ -1463,7 +1528,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.17.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.18.0...HEAD
+[3.18.0]: https://github.com/easly1989/cloudbank/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/easly1989/cloudbank/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/easly1989/cloudbank/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/easly1989/cloudbank/compare/v3.15.0...v3.15.1
