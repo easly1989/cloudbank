@@ -193,12 +193,13 @@ function Editor({
     const type = typeOf(id);
     return type ? sectionName(t, type) : "";
   };
-  const placeOf = (id: unknown) => {
+  const placeOf = (id: unknown, named = true) => {
     const over = String(id);
     if (over === NEW_ROW) return t("dashboard.sections.newRow");
     const overType = typeOf(over);
     const row = overType ? rowOf(layoutRef.current, overType) : Number(over.slice(4));
-    return t("dashboard.sections.row", { n: row + 1 });
+    const place = t("dashboard.sections.row", { n: row + 1 });
+    return overType && named ? `${sectionName(t, overType)}, ${place}` : place;
   };
   const accessibility = {
     screenReaderInstructions: { draggable: t("dashboard.sections.a11y.instructions") },
@@ -213,7 +214,7 @@ function Editor({
         over
           ? t("dashboard.sections.a11y.dropped", {
               name: nameOf(active.id),
-              place: placeOf(over.id),
+              place: placeOf(over.id, false),
             })
           : t("dashboard.sections.a11y.cancelled", { name: nameOf(active.id) }),
       onDragCancel: ({ active }: { active: { id: unknown } }) =>
@@ -343,8 +344,10 @@ function RowGroup({
   const { t } = useTranslation();
   const { setNodeRef } = useDroppable({ id: rowId(index) });
   return (
-    <div className={classes.group} ref={setNodeRef}>
-      <div className={classes.groupHead}>
+    <div className={classes.group}>
+      {/* Only the head takes a drop: over the whole group, the keyboard's arrows
+          could land on the row itself and leave the order as it was. */}
+      <div className={classes.groupHead} ref={setNodeRef}>
         {t("dashboard.sections.row", { n: index + 1 })}
         <span className={classes.perRow}>{t("dashboard.sections.perRow")}</span>
         <div

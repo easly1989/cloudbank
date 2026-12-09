@@ -34,24 +34,31 @@ on, on that device, until you turn it off.
 
 ## Dashboard
 
-- **The overview.** The period buttons (Month to All time) set the span for the
-  figures at the top: the balance today, what came in, what went out, and the
-  share you kept.
-- **What the balance adds up.** The balance, here and beside the wallet in the
-  sidebar, is the sum of the wallet's accounts. Its label says how many ("4 of 6
-  accounts" when some are closed or set to stay out of the totals); click it, or
-  the wallet, to see each account's share.
-- **What wants your attention.** When something needs you, like an overdue bill
-  or bank transactions to review, a card says so and links to it.
-- **What the AI proposes.** A [budget proposal](#budget), a
-  [savings proposal](#ai-insights) or [unusual transactions](#review) waiting
-  for you show under it, short, with a link to the rows. Unusual transactions
-  also count in what wants your attention.
-- **Widgets.** Below the overview, widgets show your accounts, the budget, where
-  your money goes, what is scheduled and more.
-- **Customise.** Drag widgets to move them, resize them, hide the ones you don't
-  use and add others. **Tidy** closes the gaps; **Reset** restores the default
-  layout.
+The dashboard comes in two forms, picked under **Settings › Personalization ›
+Dashboard**: **Base**, the same for everyone, and **Custom**, Base arranged your
+way. The choice is yours alone; other people on the wallet keep their own.
+
+- **The month's figures.** At the top: the balance today, what you spent this
+  month against last month, what is left in the budget and what is still to pay
+  this month. The balance's label says how many accounts it adds up ("4 of 6
+  accounts" when some are closed or set to stay out of the totals).
+- **What to look at.** An overdue bill, bank transactions to review, a goal
+  reached, a [budget proposal](#budget), a [savings proposal](#ai-insights)
+  or [unusual transactions](#review): one line each, with a link. It shows
+  only when there is something, and it cannot be hidden.
+- **The sections.** Cash flow over the last 12 months beside the next 30 days of
+  the default account; this month's spending by category beside the budget;
+  the accounts with their balance over the year; the next scheduled payments
+  beside the latest transactions of every account. A transfer shows as its
+  two transactions.
+- **Custom.** **Edit sections** opens a panel where you hide sections, drag
+  them (or move them with the keyboard: Space, the arrows, Space) within a row,
+  to another row or to a new one, choose how many share a row, and set the cash
+  flow's months and the forecast's account. Every change saves by itself;
+  **Restore Base** puts Base back.
+- **Classic grid.** If you had arranged the dashboard's widgets before Base
+  existed, you keep that grid, and Settings offers it as a third choice. There,
+  **Customise** still moves, resizes, hides and adds widgets.
 - **Add transaction** records one without leaving the dashboard.
 
 ## Accounts
@@ -482,7 +489,7 @@ balance, and the account a goal is kept in is only a reference.
   told never to say where to keep or invest the money.
 
 Outside the page, the **Accounts** page and the register say how much an account
-holds for goals, in amber when it holds less, and the dashboard can carry a
+holds for goals, in amber when it holds less, and the classic grid can carry a
 **Goals** widget from **Customise**.
 
 ## Reports

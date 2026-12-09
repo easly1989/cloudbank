@@ -372,9 +372,9 @@ export function AppearanceRows() {
             data={[
               { label: t("preferences.dashboardBase"), value: "base" },
               { label: t("preferences.dashboardCustom"), value: "custom" },
-              // Only for a user who had arranged the free grid before Base: it
-              // stays theirs, and nobody else starts on it.
-              ...(untouchedLayout(prefs.dashboardLayout)
+              // Only for a user who had arranged the free grid before Base, or
+              // who is on it: it stays theirs, and nobody else starts on it.
+              ...(dashboardMode(prefs) !== "classic" && untouchedLayout(prefs.dashboardLayout)
                 ? []
                 : [{ label: t("preferences.dashboardClassic"), value: "classic" }]),
             ]}
