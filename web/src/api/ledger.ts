@@ -62,6 +62,10 @@ export const listTransactions = (walletId: number, accountId: number, limit = 10
     `/api/v1/wallets/${walletId}/transactions?accountId=${accountId}&limit=${limit}&offset=${offset}`,
   );
 
+/** The wallet's latest transactions across all its accounts, newest first, up to `to` (the reader's today). */
+export const listLatestTransactions = (walletId: number, limit: number, to: string) =>
+  api.get<TransactionPage>(`/api/v1/wallets/${walletId}/transactions?limit=${limit}&to=${to}`);
+
 export const createTransaction = (walletId: number, body: TransactionInput) =>
   api.post<Transaction>(`/api/v1/wallets/${walletId}/transactions`, body);
 

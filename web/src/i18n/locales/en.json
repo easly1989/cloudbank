@@ -2794,7 +2794,91 @@
     "goalsSetAside_one": "set aside in {{count}} goal",
     "goalsSetAside_other": "set aside in {{count}} goals",
     "goalsThisMonth": "this month {{amount}}",
-    "goalsNone": "No goals under way."
+    "goalsNone": "No goals under way.",
+    "base": {
+      "accounts": {
+        "all": "All accounts",
+        "empty": "No accounts yet.",
+        "title": "Accounts",
+        "total": "Total"
+      },
+      "attention": {
+        "budgetProposal_one": "AI budget proposal: one category to adjust",
+        "budgetProposal_other": "AI budget proposal: {{count}} categories to adjust",
+        "overdueBill": "overdue bill: {{name}}, <amount>{{amount}}</amount> since {{date}}",
+        "savingsProposal": "AI savings proposal: about <amount>{{amount}}</amount> a month to keep",
+        "title_one": "{{count}} thing to look at",
+        "title_other": "{{count}} things to look at"
+      },
+      "budget": {
+        "empty": "No budget set for this month.",
+        "noneOver": "no category over",
+        "open": "Open Budget",
+        "outside": "Outside budget: {{names}}",
+        "over_one": "{{count}} category over",
+        "over_other": "{{count}} categories over",
+        "setUp": "Set one up",
+        "spentOf": "spent of",
+        "title": "Budget for {{month}}"
+      },
+      "cashflow": {
+        "chartLabel": "Income and spending by month, {{from}} to {{to}}",
+        "empty": "No income or spending to chart yet.",
+        "hintAll": "income and spending, all months",
+        "hint_one": "income and spending, last month",
+        "hint_other": "income and spending, last {{count}} months",
+        "income": "Income",
+        "kept": "kept {{value}} %",
+        "soFar": "so far",
+        "spending": "Spending",
+        "summary": "{{period}}: income {{income}} · spending {{spending}}",
+        "title": "Cash flow"
+      },
+      "figures": {
+        "balance_one": "Balance today · {{count}} account",
+        "balance_other": "Balance today · {{count}} accounts",
+        "due": "Due in {{month}}",
+        "late_one": "{{count}} late",
+        "late_other": "{{count}} late",
+        "left": "Left in budget",
+        "noBudget": "no budget set yet",
+        "of": "of {{amount}}",
+        "reconciled": "Reconciled {{amount}}",
+        "scheduled_one": "{{count}} scheduled",
+        "scheduled_other": "{{count}} scheduled",
+        "spent": "Spent in {{month}}",
+        "spentLess": "so far · {{amount}} less than {{month}}",
+        "spentMore": "so far · {{amount}} more than {{month}}",
+        "spentSame": "so far · same as {{month}}",
+        "spentSoFar": "so far this month"
+      },
+      "forecast": {
+        "chartLabel": "Forecast balance of {{account}}, {{from}} to {{to}}",
+        "empty": "No open account to forecast yet.",
+        "hint": "{{account}}, with scheduled",
+        "lowest": "Lowest point, {{date}}",
+        "on": "On {{date}}",
+        "title": "Next 30 days",
+        "today": "Today"
+      },
+      "latest": {
+        "empty": "No transactions yet.",
+        "noPayee": "No payee",
+        "open": "Open Transactions",
+        "title": "Latest transactions"
+      },
+      "spending": {
+        "empty": "No spending yet this month.",
+        "hint": "by category, so far",
+        "title": "Spending in {{month}}"
+      },
+      "upcoming": {
+        "empty": "Nothing scheduled.",
+        "late": "overdue",
+        "open": "Open Scheduled",
+        "title": "Upcoming scheduled"
+      }
+    }
   },
   "import": {
     "title": "Import",
@@ -3139,9 +3223,9 @@
       "title": "Add transactions fast",
       "body": "Record an expense or income straight from the dashboard, without opening the register."
     },
-    "customize": {
-      "title": "Make it yours",
-      "body": "Rearrange, resize, hide or show the dashboard widgets so the things you care about come first."
+    "figures": {
+      "title": "The month at a glance",
+      "body": "Your balance today, what you spent this month, what is left in the budget and what is still to pay."
     },
     "settings": {
       "title": "Settings & preferences",

@@ -2794,7 +2794,91 @@
     "goalsSetAside_one": "zurückgelegt in {{count}} Sparziel",
     "goalsSetAside_other": "zurückgelegt in {{count}} Sparzielen",
     "goalsThisMonth": "diesen Monat {{amount}}",
-    "goalsNone": "Keine laufenden Sparziele."
+    "goalsNone": "Keine laufenden Sparziele.",
+    "base": {
+      "accounts": {
+        "all": "Alle Konten",
+        "empty": "Noch keine Konten.",
+        "title": "Konten",
+        "total": "Gesamt"
+      },
+      "attention": {
+        "budgetProposal_one": "KI-Budgetvorschlag: eine Kategorie anzupassen",
+        "budgetProposal_other": "KI-Budgetvorschlag: {{count}} Kategorien anzupassen",
+        "overdueBill": "überfällige Rechnung: {{name}}, <amount>{{amount}}</amount> seit {{date}}",
+        "savingsProposal": "KI-Sparvorschlag: etwa <amount>{{amount}}</amount> im Monat zu behalten",
+        "title_one": "{{count}} Punkt zum Ansehen",
+        "title_other": "{{count}} Punkte zum Ansehen"
+      },
+      "budget": {
+        "empty": "Für diesen Monat ist kein Budget festgelegt.",
+        "noneOver": "keine Kategorie überschritten",
+        "open": "Budget öffnen",
+        "outside": "Außerhalb des Budgets: {{names}}",
+        "over_one": "{{count}} Kategorie überschritten",
+        "over_other": "{{count}} Kategorien überschritten",
+        "setUp": "Eines einrichten",
+        "spentOf": "ausgegeben von",
+        "title": "Budget für {{month}}"
+      },
+      "cashflow": {
+        "chartLabel": "Einnahmen und Ausgaben pro Monat, {{from}} bis {{to}}",
+        "empty": "Noch keine Einnahmen oder Ausgaben zum Anzeigen.",
+        "hintAll": "Einnahmen und Ausgaben, alle Monate",
+        "hint_one": "Einnahmen und Ausgaben, letzter Monat",
+        "hint_other": "Einnahmen und Ausgaben, letzte {{count}} Monate",
+        "income": "Einnahmen",
+        "kept": "{{value}} % behalten",
+        "soFar": "bisher",
+        "spending": "Ausgaben",
+        "summary": "{{period}}: Einnahmen {{income}} · Ausgaben {{spending}}",
+        "title": "Cashflow"
+      },
+      "figures": {
+        "balance_one": "Saldo heute · {{count}} Konto",
+        "balance_other": "Saldo heute · {{count}} Konten",
+        "due": "Fällig im {{month}}",
+        "late_one": "{{count}} überfällig",
+        "late_other": "{{count}} überfällig",
+        "left": "Im Budget übrig",
+        "noBudget": "noch kein Budget festgelegt",
+        "of": "von {{amount}}",
+        "reconciled": "Abgeglichen {{amount}}",
+        "scheduled_one": "{{count}} geplant",
+        "scheduled_other": "{{count}} geplant",
+        "spent": "Ausgegeben im {{month}}",
+        "spentLess": "bisher · {{amount}} weniger als im {{month}}",
+        "spentMore": "bisher · {{amount}} mehr als im {{month}}",
+        "spentSame": "bisher · wie im {{month}}",
+        "spentSoFar": "bisher in diesem Monat"
+      },
+      "forecast": {
+        "chartLabel": "Prognostizierter Kontostand von {{account}}, {{from}} bis {{to}}",
+        "empty": "Noch kein offenes Konto für eine Prognose.",
+        "hint": "{{account}}, mit Geplantem",
+        "lowest": "Tiefster Stand, {{date}}",
+        "on": "Am {{date}}",
+        "title": "Nächste 30 Tage",
+        "today": "Heute"
+      },
+      "latest": {
+        "empty": "Noch keine Buchungen.",
+        "noPayee": "Kein Zahlungsempfänger",
+        "open": "Buchungen öffnen",
+        "title": "Letzte Buchungen"
+      },
+      "spending": {
+        "empty": "Diesen Monat noch keine Ausgaben.",
+        "hint": "nach Kategorie, bisher",
+        "title": "Ausgaben im {{month}}"
+      },
+      "upcoming": {
+        "empty": "Nichts geplant.",
+        "late": "überfällig",
+        "open": "Geplante öffnen",
+        "title": "Nächste geplante"
+      }
+    }
   },
   "import": {
     "title": "Import",
@@ -3139,9 +3223,9 @@
       "title": "Buchungen schnell hinzufügen",
       "body": "Erfasse eine Ausgabe oder Einnahme direkt aus der Übersicht, ohne die Buchungen zu öffnen."
     },
-    "customize": {
-      "title": "Mach es zu deinem",
-      "body": "Ordne die Widgets der Übersicht neu, ändere ihre Größe, blende sie aus oder ein, damit das, was dir wichtig ist, zuerst kommt."
+    "figures": {
+      "title": "Der Monat auf einen Blick",
+      "body": "Dein Kontostand heute, was du diesen Monat ausgegeben hast, was im Budget übrig ist und was noch zu zahlen ist."
     },
     "settings": {
       "title": "Einstellungen",

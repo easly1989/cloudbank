@@ -48,6 +48,7 @@ import {
   WIDGET_SIZES,
   WIDGET_TYPES,
   type WidgetType,
+  dashboardMode,
   defaultLayout,
   migrateLayout,
   newInstanceId,
@@ -86,8 +87,49 @@ import { SpendingCard } from "../components/dashboard/widgets/SpendingCard";
 import { TotalsWidget } from "../components/dashboard/widgets/TotalsWidget";
 import { UpcomingPanel } from "../components/dashboard/widgets/UpcomingPanel";
 import { useWallet } from "../wallet/WalletProvider";
+import { BaseDashboard } from "../components/dashboard/base/BaseDashboard";
+import { BASE_SECTIONS } from "../components/dashboard/base/sections";
 
+/**
+ * The dashboard (#814): Base, the same for everyone, unless the user keeps
+ * the free grid they had already arranged before Base existed (classic).
+ */
 export function DashboardPage() {
+  const { user } = useAuth();
+  return dashboardMode(user?.preferences) === "classic" ? <ClassicDashboard /> : <BasePage />;
+}
+
+function BasePage() {
+  const { t } = useTranslation();
+  const { currentWallet } = useWallet();
+  const walletId = currentWallet?.id ?? 0;
+  const quick = useQuickEntry(walletId);
+  if (!currentWallet) return null;
+  return (
+    <Stack>
+      <PageHeader
+        tour="dashboard"
+        title={t("dashboard.title")}
+        main={
+          quick.account ? (
+            <Button leftSection={<IconPlus size={16} />} onClick={quick.open}>
+              <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
+            </Button>
+          ) : (
+            <Button leftSection={<IconPlus size={16} />} component={Link} to="/transactions">
+              <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
+            </Button>
+          )
+        }
+      />
+      {quick.form}
+      <BaseDashboard walletId={walletId} layout={BASE_SECTIONS} />
+    </Stack>
+  );
+}
+
+/** The free grid of widgets, for a user who had arranged it before Base. */
+function ClassicDashboard() {
   const { t, i18n } = useTranslation();
   const confirm = useConfirm();
   const { currentWallet } = useWallet();

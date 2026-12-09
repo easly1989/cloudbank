@@ -2794,7 +2794,91 @@
     "goalsSetAside_one": "guardado em {{count}} meta",
     "goalsSetAside_other": "guardado em {{count}} metas",
     "goalsThisMonth": "este mês {{amount}}",
-    "goalsNone": "Nenhuma meta em andamento."
+    "goalsNone": "Nenhuma meta em andamento.",
+    "base": {
+      "accounts": {
+        "all": "Todas as contas",
+        "empty": "Ainda não há contas.",
+        "title": "Contas",
+        "total": "Total"
+      },
+      "attention": {
+        "budgetProposal_one": "proposta de orçamento da IA: uma categoria a ajustar",
+        "budgetProposal_other": "proposta de orçamento da IA: {{count}} categorias a ajustar",
+        "overdueBill": "conta vencida: {{name}}, <amount>{{amount}}</amount> desde {{date}}",
+        "savingsProposal": "proposta de economia da IA: cerca de <amount>{{amount}}</amount> por mês a guardar",
+        "title_one": "{{count}} coisa para ver",
+        "title_other": "{{count}} coisas para ver"
+      },
+      "budget": {
+        "empty": "Nenhum orçamento definido para este mês.",
+        "noneOver": "nenhuma categoria estourada",
+        "open": "Abrir Orçamento",
+        "outside": "Fora do orçamento: {{names}}",
+        "over_one": "{{count}} categoria estourada",
+        "over_other": "{{count}} categorias estouradas",
+        "setUp": "Definir um",
+        "spentOf": "gastos de",
+        "title": "Orçamento de {{month}}"
+      },
+      "cashflow": {
+        "chartLabel": "Receitas e despesas por mês, de {{from}} a {{to}}",
+        "empty": "Ainda não há receitas nem despesas para mostrar.",
+        "hintAll": "receitas e despesas, todos os meses",
+        "hint_one": "receitas e despesas, último mês",
+        "hint_other": "receitas e despesas, últimos {{count}} meses",
+        "income": "Receitas",
+        "kept": "guardado {{value}} %",
+        "soFar": "até agora",
+        "spending": "Despesas",
+        "summary": "{{period}}: receitas {{income}} · despesas {{spending}}",
+        "title": "Fluxo de caixa"
+      },
+      "figures": {
+        "balance_one": "Saldo hoje · {{count}} conta",
+        "balance_other": "Saldo hoje · {{count}} contas",
+        "due": "A pagar em {{month}}",
+        "late_one": "{{count}} atrasado",
+        "late_other": "{{count}} atrasados",
+        "left": "Restante no orçamento",
+        "noBudget": "ainda sem orçamento",
+        "of": "de {{amount}}",
+        "reconciled": "Conciliado {{amount}}",
+        "scheduled_one": "{{count}} agendado",
+        "scheduled_other": "{{count}} agendados",
+        "spent": "Gasto em {{month}}",
+        "spentLess": "até agora · {{amount}} a menos que em {{month}}",
+        "spentMore": "até agora · {{amount}} a mais que em {{month}}",
+        "spentSame": "até agora · igual a {{month}}",
+        "spentSoFar": "até agora neste mês"
+      },
+      "forecast": {
+        "chartLabel": "Saldo previsto de {{account}}, de {{from}} a {{to}}",
+        "empty": "Ainda não há conta aberta para prever.",
+        "hint": "{{account}}, com os agendados",
+        "lowest": "Ponto mais baixo, {{date}}",
+        "on": "Em {{date}}",
+        "title": "Próximos 30 dias",
+        "today": "Hoje"
+      },
+      "latest": {
+        "empty": "Ainda não há transações.",
+        "noPayee": "Sem beneficiário",
+        "open": "Abrir Transações",
+        "title": "Últimas transações"
+      },
+      "spending": {
+        "empty": "Ainda não há despesas neste mês.",
+        "hint": "por categoria, até agora",
+        "title": "Despesas de {{month}}"
+      },
+      "upcoming": {
+        "empty": "Nada agendado.",
+        "late": "atrasada",
+        "open": "Abrir Agendadas",
+        "title": "Próximas agendadas"
+      }
+    }
   },
   "import": {
     "title": "Importar",
@@ -3139,9 +3223,9 @@
       "title": "Adicione lançamentos rápido",
       "body": "Registre uma despesa ou receita direto do painel, sem abrir os lançamentos."
     },
-    "customize": {
-      "title": "Deixe do seu jeito",
-      "body": "Reorganize, redimensione, oculte ou mostre os widgets do painel para que o que importa para você venha primeiro."
+    "figures": {
+      "title": "O mês num relance",
+      "body": "Seu saldo de hoje, quanto você gastou no mês, quanto resta no orçamento e o que ainda falta pagar."
     },
     "settings": {
       "title": "Configurações e preferências",

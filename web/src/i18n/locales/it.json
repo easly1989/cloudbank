@@ -2794,7 +2794,91 @@
     "goalsSetAside_one": "messi da parte in {{count}} obiettivo",
     "goalsSetAside_other": "messi da parte in {{count}} obiettivi",
     "goalsThisMonth": "questo mese {{amount}}",
-    "goalsNone": "Nessun obiettivo in corso."
+    "goalsNone": "Nessun obiettivo in corso.",
+    "base": {
+      "accounts": {
+        "all": "Tutti i conti",
+        "empty": "Ancora nessun conto.",
+        "title": "Conti",
+        "total": "Totale"
+      },
+      "attention": {
+        "budgetProposal_one": "proposta di budget dell'IA: una categoria da aggiustare",
+        "budgetProposal_other": "proposta di budget dell'IA: {{count}} categorie da aggiustare",
+        "overdueBill": "bolletta scaduta: {{name}}, <amount>{{amount}}</amount> dal {{date}}",
+        "savingsProposal": "proposta di risparmio dell'IA: circa <amount>{{amount}}</amount> al mese da tenere",
+        "title_one": "{{count}} cosa da guardare",
+        "title_other": "{{count}} cose da guardare"
+      },
+      "budget": {
+        "empty": "Nessun budget impostato per questo mese.",
+        "noneOver": "nessuna categoria sforata",
+        "open": "Apri Budget",
+        "outside": "Fuori budget: {{names}}",
+        "over_one": "{{count}} categoria sforata",
+        "over_other": "{{count}} categorie sforate",
+        "setUp": "Impostalo",
+        "spentOf": "spesi di",
+        "title": "Budget di {{month}}"
+      },
+      "cashflow": {
+        "chartLabel": "Entrate e uscite per mese, da {{from}} a {{to}}",
+        "empty": "Ancora nessuna entrata o uscita da mostrare.",
+        "hintAll": "entrate e uscite, tutti i mesi",
+        "hint_one": "entrate e uscite, ultimo mese",
+        "hint_other": "entrate e uscite, ultimi {{count}} mesi",
+        "income": "Entrate",
+        "kept": "trattenuto {{value}} %",
+        "soFar": "finora",
+        "spending": "Uscite",
+        "summary": "{{period}}: entrate {{income}} · uscite {{spending}}",
+        "title": "Flusso di cassa"
+      },
+      "figures": {
+        "balance_one": "Saldo oggi · {{count}} conto",
+        "balance_other": "Saldo oggi · {{count}} conti",
+        "due": "Da pagare a {{month}}",
+        "late_one": "{{count}} in ritardo",
+        "late_other": "{{count}} in ritardo",
+        "left": "Rimasto nel budget",
+        "noBudget": "nessun budget impostato",
+        "of": "di {{amount}}",
+        "reconciled": "Riconciliato {{amount}}",
+        "scheduled_one": "{{count}} programmata",
+        "scheduled_other": "{{count}} programmate",
+        "spent": "Speso a {{month}}",
+        "spentLess": "finora · {{amount}} meno di {{month}}",
+        "spentMore": "finora · {{amount}} più di {{month}}",
+        "spentSame": "finora · come a {{month}}",
+        "spentSoFar": "finora, questo mese"
+      },
+      "forecast": {
+        "chartLabel": "Saldo previsto di {{account}}, da {{from}} a {{to}}",
+        "empty": "Nessun conto aperto da prevedere.",
+        "hint": "{{account}}, con le programmate",
+        "lowest": "Il punto più basso, {{date}}",
+        "on": "Il {{date}}",
+        "title": "Prossimi 30 giorni",
+        "today": "Oggi"
+      },
+      "latest": {
+        "empty": "Ancora nessuna transazione.",
+        "noPayee": "Senza beneficiario",
+        "open": "Apri Transazioni",
+        "title": "Ultime transazioni"
+      },
+      "spending": {
+        "empty": "Nessuna spesa questo mese.",
+        "hint": "per categoria, finora",
+        "title": "Spese di {{month}}"
+      },
+      "upcoming": {
+        "empty": "Nessuna programmata.",
+        "late": "in ritardo",
+        "open": "Apri Programmate",
+        "title": "Prossime programmate"
+      }
+    }
   },
   "import": {
     "title": "Importa",
@@ -3139,9 +3223,9 @@
       "title": "Aggiungi transazioni al volo",
       "body": "Registra una spesa o un'entrata direttamente dalla dashboard, senza aprire il registro."
     },
-    "customize": {
-      "title": "Personalizzala",
-      "body": "Riordina, ridimensiona, nascondi o mostra i widget della dashboard così le cose importanti vengono prima."
+    "figures": {
+      "title": "Il mese in un colpo d'occhio",
+      "body": "Il saldo di oggi, quanto hai speso nel mese, quanto resta nel budget e cosa c'è ancora da pagare."
     },
     "settings": {
       "title": "Impostazioni e preferenze",

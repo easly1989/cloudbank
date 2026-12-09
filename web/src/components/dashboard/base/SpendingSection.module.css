@@ -1,0 +1,54 @@
+/* Spending by category: dot, name, amount, and a bar under them. */
+
+.cats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cat {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amount {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+
+.track {
+  grid-column: 2 / 4;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--cb-track-bg);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.skeleton {
+  height: 120px;
+  border-radius: 6px;
+  background: var(--cb-track-bg);
+  opacity: 0.5;
+}

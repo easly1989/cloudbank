@@ -1,0 +1,10 @@
+/* The first line of a name in the upcoming and latest lists: base.module.css
+   dims every direct span of .name, the context line; the name itself is not. */
+
+.primary {
+  font-size: 14px;
+  color: var(--mantine-color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,76 @@
+/* Conti (#814): name over type, a sparkline, the balance. */
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 120px 150px;
+  gap: 16px;
+  align-items: center;
+  height: 46px;
+  border-top: 1px solid var(--cb-shell-border);
+  font-size: 14px;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.name > span:first-child,
+.name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.type {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.spark {
+  display: block;
+}
+
+.line {
+  fill: none;
+  stroke: var(--mantine-color-dimmed);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dot {
+  fill: var(--mantine-color-text);
+}
+
+.negative .line {
+  stroke: var(--cb-negative);
+}
+
+.negative .dot {
+  fill: var(--cb-negative);
+}
+
+.balance {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.total {
+  font-weight: 600;
+}
+
+.neg {
+  color: var(--cb-negative);
+}
+
+@media (max-width: 47.99em) {
+  .row {
+    grid-template-columns: 1fr 64px auto;
+    gap: 12px;
+  }
+}
