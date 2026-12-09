@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useToday } from "../../../useToday";
+
 import { getBills, getBudgetReport } from "../../../api/client";
-import { todayCivil } from "../../../civilDate";
 import { formatMagnitude, formatMinor } from "../../../money";
 import { Kpi, KpiStrip } from "../../KpiStrip";
 import { accountsLabel } from "../../totalsCount";
@@ -26,8 +27,9 @@ const DASH = "—";
  */
 export function BaseFigures({ walletId }: { walletId: number }) {
   const { t, i18n } = useTranslation();
-  const today = useMemo(() => todayCivil(), []);
-  const { from, to } = useMemo(() => monthRange(), []);
+  // Follows midnight in a tab left open, as the register does.
+  const today = useToday();
+  const { from, to } = useMemo(() => monthRange(new Date(`${today}T00:00:00`)), [today]);
   const monthName = (ym: string) =>
     new Intl.DateTimeFormat(i18n.language, { month: "long" }).format(
       new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1),

@@ -40,7 +40,7 @@ export function dropEmptyRows(layout: DashboardSections): DashboardSections {
   return { ...layout, rows: layout.rows.filter((r) => r.sections.length > 0) };
 }
 
-/** How many sections a row shows side by side; the one already set clears it, back to the Base weights. */
+/** How many sections a row shows side by side, in equal shares; Restore Base brings back its weights. */
 export function setColumns(
   layout: DashboardSections,
   row: number,

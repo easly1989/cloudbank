@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useToday } from "../../../useToday";
+
 import { listLatestTransactions } from "../../../api/client";
-import { todayCivil } from "../../../civilDate";
 import { formatMinor } from "../../../money";
 import { dashboardBalancesQuery } from "../dashboardQueries";
 import classes from "./base.module.css";
@@ -16,7 +17,7 @@ const LIMIT = 5;
 
 export function LatestSection({ walletId }: SectionProps) {
   const { t, i18n } = useTranslation();
-  const today = useMemo(() => todayCivil(), []);
+  const today = useToday();
   const latestQ = useQuery({
     // Under "register": refreshed with the register, and by every save that refreshes it.
     queryKey: ["register", walletId, "latest", LIMIT],

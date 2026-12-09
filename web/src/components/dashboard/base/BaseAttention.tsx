@@ -11,6 +11,7 @@ import {
 } from "../../../api/client";
 import { shortDay } from "./listModel";
 import { formatMagnitude } from "../../../money";
+import { useToday } from "../../../useToday";
 import { countReachedOpen } from "../../../pages/goals/goalList";
 import { round, useProposal } from "../../proposalData";
 import { useUnusual } from "../../unusualData";
@@ -36,7 +37,8 @@ interface Row {
  */
 export function BaseAttention({ walletId }: { walletId: number }) {
   const { t, i18n } = useTranslation();
-  const { from, to } = useMemo(() => monthRange(), []);
+  const today = useToday();
+  const { from, to } = useMemo(() => monthRange(new Date(`${today}T00:00:00`)), [today]);
 
   const review = useQuery({
     queryKey: ["review", walletId, "counts"],

@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useToday } from "../../../useToday";
+
 import { listSchedules, listTemplates } from "../../../api/client";
-import { todayCivil } from "../../../civilDate";
 import { formatMinor } from "../../../money";
 import { dashboardBalancesQuery } from "../dashboardQueries";
 import classes from "./base.module.css";
@@ -16,7 +17,7 @@ const LIMIT = 5;
 
 export function UpcomingSection({ walletId }: SectionProps) {
   const { t, i18n } = useTranslation();
-  const today = useMemo(() => todayCivil(), []);
+  const today = useToday();
   const schedulesQ = useQuery({
     queryKey: ["schedules", walletId],
     queryFn: () => listSchedules(walletId),
