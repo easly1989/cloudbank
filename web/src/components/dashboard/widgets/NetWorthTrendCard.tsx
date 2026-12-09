@@ -5,16 +5,18 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getBalanceReport } from "../../../api/client";
-import { formatMinor } from "../../../money";
+import { formatAxisMinor, formatMinor } from "../../../money";
 import { useChartColors } from "../../../chartPalette";
 import { Chart } from "../../Chart";
+import { civilLabel } from "../base/sectionCharts";
 import { trailingYearBounds } from "./shared";
 import { negativeOnlyColor } from "../../../amountTone";
 
 // NetWorthTrendCard plots total net worth (the sum of every account's balance,
 // so liabilities net out) over the last ~12 months, from the balance report.
 export function NetWorthTrendCard({ walletId }: { walletId: number }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const { from, to } = useMemo(() => trailingYearBounds(), []);
   const q = useQuery({
     queryKey: ["balance", walletId, "month", [], from, to],
@@ -44,13 +46,29 @@ export function NetWorthTrendCard({ walletId }: { walletId: number }) {
       grid: { left: 8, right: 12, top: 12, bottom: 24, containLabel: true },
       xAxis: {
         type: "category",
-        data: buckets,
-        axisLabel: { rotate: buckets.length > 8 ? 45 : 0 },
+        data: buckets.map((b) => civilLabel(b, lang, { month: "long", year: "numeric" })),
+        axisTick: { show: false },
+        axisLabel: {
+          hideOverlap: true,
+          formatter: (_: string, i: number) => civilLabel(buckets[i], lang, { month: "short" }),
+        },
       },
-      yAxis: { type: "value" },
-      series: [{ type: "line", step: "end", areaStyle: {}, color: colors.accent, data: net }],
+      yAxis: {
+        type: "value",
+        axisLabel: { formatter: (v: number) => (base ? formatAxisMinor(v, base) : String(v)) },
+      },
+      series: [
+        {
+          type: "line",
+          step: "end",
+          symbol: "none",
+          areaStyle: {},
+          color: colors.accent,
+          data: net,
+        },
+      ],
     }),
-    [buckets, net, base, colors],
+    [buckets, net, base, colors, lang],
   );
 
   const latest = net.length > 0 ? net[net.length - 1] : undefined;

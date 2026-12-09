@@ -113,8 +113,8 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
           step: "end",
           symbol: "none",
           data: total.map((v, i) => (upTo(i) ? v : null)),
-          lineStyle: { color: colors.ink, width: 2 },
-          itemStyle: { color: colors.ink },
+          lineStyle: { color: colors.accent, width: 2 },
+          itemStyle: { color: colors.accent },
           areaStyle: {},
           markLine:
             todayIdx >= 0 && !past
@@ -139,8 +139,8 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
           step: "end",
           symbol: "none",
           data: total.map((v, i) => (i >= Math.max(todayIdx, 0) && !past ? v : null)),
-          lineStyle: { color: colors.ink, width: 2, type: "dashed", opacity: 0.55 },
-          itemStyle: { color: colors.ink },
+          lineStyle: { color: colors.accent, width: 2, type: "dashed", opacity: 0.55 },
+          itemStyle: { color: colors.accent },
         },
       ],
     };

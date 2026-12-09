@@ -5,9 +5,10 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getCashflowForecast, listAccounts } from "../../../api/client";
-import { formatMinor } from "../../../money";
+import { formatAxisMinor, formatMinor } from "../../../money";
 import { useChartColors } from "../../../chartPalette";
 import { Chart } from "../../Chart";
+import { civilLabel } from "../base/sectionCharts";
 import { attentionColor } from "../../../amountTone";
 
 const HORIZONS = [30, 60, 90] as const;
@@ -24,7 +25,8 @@ export function CashflowForecastCard({
   config: { accountId?: number; days?: number };
   onConfig: (c: { accountId?: number; days?: number }) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const days = config.days ?? 90;
   const accountsQ = useQuery({
     queryKey: ["accounts", walletId],
@@ -61,10 +63,15 @@ export function CashflowForecastCard({
       grid: { left: 8, right: 12, top: 12, bottom: 24, containLabel: true },
       xAxis: {
         type: "category",
-        data: dates,
-        axisLabel: { formatter: (v: string) => v.slice(5) }, // MM-DD
+        data: dates.map((d) => civilLabel(d, lang, { day: "numeric", month: "short" })),
+        axisTick: { show: false },
+        axisLabel: { hideOverlap: true },
       },
-      yAxis: { type: "value", scale: true },
+      yAxis: {
+        type: "value",
+        scale: true,
+        axisLabel: { formatter: (v: number) => (base ? formatAxisMinor(v, base) : String(v)) },
+      },
       series: [
         {
           type: "line",
@@ -83,7 +90,7 @@ export function CashflowForecastCard({
         },
       ],
     }),
-    [dates, balances, base, minimum, breaches, colors],
+    [dates, balances, base, minimum, breaches, colors, lang],
   );
 
   return (
