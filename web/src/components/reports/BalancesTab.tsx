@@ -92,7 +92,6 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
     const money = (v: unknown) => (v == null ? "—" : formatMinor(Number(v) || 0, fmt));
     const upTo = (i: number) => (todayIdx < 0 ? false : i <= todayIdx);
     return {
-      animation: false,
       grid: { left: 8, right: 12, top: 22, bottom: 8, containLabel: true },
       tooltip: { trigger: "axis", valueFormatter: money },
       xAxis: {
@@ -114,9 +113,9 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
           step: "end",
           symbol: "none",
           data: total.map((v, i) => (upTo(i) ? v : null)),
-          lineStyle: { color: colors.ink, width: 2 },
-          itemStyle: { color: colors.ink },
-          areaStyle: { color: colors.ink, opacity: 0.06 },
+          lineStyle: { color: colors.accent, width: 2 },
+          itemStyle: { color: colors.accent },
+          areaStyle: {},
           markLine:
             todayIdx >= 0 && !past
               ? {
@@ -131,7 +130,8 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
                   },
                   data: [{ xAxis: todayIdx }],
                 }
-              : undefined,
+              : // Empty rather than absent: a new period merges into the drawn chart.
+                { data: [] },
         },
         {
           name: t("reports.balances.scheduled"),
@@ -139,8 +139,8 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
           step: "end",
           symbol: "none",
           data: total.map((v, i) => (i >= Math.max(todayIdx, 0) && !past ? v : null)),
-          lineStyle: { color: colors.ink, width: 2, type: "dashed", opacity: 0.55 },
-          itemStyle: { color: colors.ink },
+          lineStyle: { color: colors.accent, width: 2, type: "dashed", opacity: 0.55 },
+          itemStyle: { color: colors.accent },
         },
       ],
     };

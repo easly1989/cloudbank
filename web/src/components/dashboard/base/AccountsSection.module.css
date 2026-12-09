@@ -30,27 +30,7 @@
 }
 
 .spark {
-  display: block;
-}
-
-.line {
-  fill: none;
-  stroke: var(--mantine-color-dimmed);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.dot {
-  fill: var(--mantine-color-text);
-}
-
-.negative .line {
-  stroke: var(--cb-negative);
-}
-
-.negative .dot {
-  fill: var(--cb-negative);
+  height: 28px;
 }
 
 .balance {

@@ -20,7 +20,9 @@ import type { CurrencyInfo, MonthPoint } from "../../../api/client";
 import { dashboardFlowQuery } from "../dashboardQueries";
 import { formatAxisMinor, formatMinor } from "../../../money";
 import type { DatePreset } from "../../../pages/registerFilterModel";
+import { useChartColors } from "../../../chartPalette";
 import { Chart } from "../../Chart";
+import { civilLabel } from "../base/sectionCharts";
 import { FOLLOW_PAGE, IE_MONTHS, periodToMonths, type IEConfig, type IEStyle } from "./shared";
 
 // IncomeExpenseCard is the income/expense-over-time widget: a HomeBank-style
@@ -141,11 +143,13 @@ function IncomeExpenseChart({
   showNet: boolean;
   cumulative: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const incomeLabel = t("dashboard.income");
   const expenseLabel = t("dashboard.expense");
   const netLabel = cumulative ? t("dashboard.netCumulative") : t("dashboard.net");
 
+  const colors = useChartColors();
   const option: EChartsOption = useMemo(() => {
     const seriesType = style === "lines" ? "line" : "bar";
     // Net per month = income − expense (both stored as positive magnitudes);
@@ -181,8 +185,13 @@ function IncomeExpenseChart({
       grid: { left: 8, right: 16, top: 16, bottom: 48, containLabel: true },
       xAxis: {
         type: "category",
-        data: points.map((p) => p.month),
-        axisLabel: { rotate: points.length > 14 ? 60 : 30 },
+        data: points.map((p) => civilLabel(p.month, lang, { month: "long", year: "numeric" })),
+        axisTick: { show: false },
+        axisLabel: {
+          hideOverlap: true,
+          formatter: (_: string, i: number) =>
+            civilLabel(points[i].month, lang, { month: "short" }),
+        },
       },
       // Expense is drawn below zero, but a tick says how much (#805). With the net
       // line shown the ticks keep their sign, since net goes below zero too.
@@ -199,13 +208,17 @@ function IncomeExpenseChart({
         {
           name: incomeLabel,
           type: seriesType,
-          color: "#37b24d",
+          color: colors.in,
+          barMaxWidth: 14,
+          itemStyle: { borderRadius: [2, 2, 0, 0] },
           data: points.map((p) => p.income),
         },
         {
           name: expenseLabel,
           type: seriesType,
-          color: "#f03e3e",
+          color: colors.out,
+          barMaxWidth: 14,
+          itemStyle: { borderRadius: [0, 0, 2, 2] },
           data: points.map((p) => -p.expense),
         },
         ...(showNet
@@ -213,9 +226,8 @@ function IncomeExpenseChart({
               {
                 name: netLabel,
                 type: "line" as const,
-                color: "#1c7ed6",
-                smooth: true,
-                symbolSize: 6,
+                color: colors.accent,
+                symbol: points.length === 1 ? "circle" : "none",
                 z: 3,
                 data: net,
               },
@@ -223,7 +235,7 @@ function IncomeExpenseChart({
           : []),
       ],
     };
-  }, [points, base, style, showNet, cumulative, incomeLabel, expenseLabel, netLabel]);
+  }, [points, base, style, showNet, cumulative, incomeLabel, expenseLabel, netLabel, colors, lang]);
 
   const empty = points.every((p) => p.income === 0 && p.expense === 0);
   if (!base || empty) {

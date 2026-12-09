@@ -4022,5 +4022,9 @@
   },
   "topbar": {
     "more": "Altro"
+  },
+  "charts": {
+    "change": "{{change}} su {{label}}",
+    "same": "come {{label}}"
   }
 }

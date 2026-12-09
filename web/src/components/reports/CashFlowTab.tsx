@@ -88,12 +88,13 @@ export function CashFlowTab({ ctx }: { ctx: ReportContext }) {
 
   const option: EChartsOption = useMemo(() => {
     const money = (v: unknown) => formatMinor(Number(v) || 0, fmt);
+    // A running bucket is lighter, and its tooltip compares it with nothing.
     const partial = (b: Bucket, color: string) => ({
       value: 0,
+      partial: b.partial,
       itemStyle: { color, opacity: b.partial ? 0.55 : 1 },
     });
     return {
-      animation: false,
       grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
       tooltip: { trigger: "axis", valueFormatter: money },
       xAxis: {
