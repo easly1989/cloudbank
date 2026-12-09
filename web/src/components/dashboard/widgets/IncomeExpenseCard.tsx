@@ -227,7 +227,7 @@ function IncomeExpenseChart({
                 name: netLabel,
                 type: "line" as const,
                 color: colors.accent,
-                symbol: "none",
+                symbol: points.length === 1 ? "circle" : "none",
                 z: 3,
                 data: net,
               },

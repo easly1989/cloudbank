@@ -61,7 +61,7 @@ export function NetWorthTrendCard({ walletId }: { walletId: number }) {
         {
           type: "line",
           step: "end",
-          symbol: "none",
+          symbol: net.length === 1 ? "circle" : "none",
           areaStyle: {},
           color: colors.accent,
           data: net,
