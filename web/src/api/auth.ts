@@ -93,10 +93,11 @@ export interface Preferences {
    */
   dashboardPeriod?: string;
   /**
-   * Which dashboard the user sees: the fixed Base one, or their own grid
-   * (Personalizzata). Absent: derived from the saved layout (#814).
+   * Which dashboard the user sees: the fixed Base one, Base made to measure
+   * (custom, "Personalizzata") or the free grid of before (classic). Absent:
+   * derived from the saved layout (#814).
    */
-  dashboardMode?: "base" | "custom";
+  dashboardMode?: "base" | "custom" | "classic";
   /** Legacy: whether the one tour there used to be (the overview's) had run.
       Read only while toursSeen is absent; see onboarding/TourProvider. */
   tutorialSeen?: boolean;

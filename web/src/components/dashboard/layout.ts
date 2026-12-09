@@ -209,19 +209,20 @@ export function untouchedLayout(saved: unknown): boolean {
   return shape(migrateLayout(saved).widgets) === shape(PRE_BASE_DEFAULT as PlacedWidget[]);
 }
 
-export type DashboardMode = "base" | "custom";
+export type DashboardMode = "base" | "custom" | "classic";
 
 /**
  * The dashboard a user sees (#814): the one they picked in Settings, or else
- * Personalizzata if they already changed their layout, and Base if they did not.
+ * the classic grid if they already changed its layout, and Base if they did not.
+ * "custom" is Base made to measure (Personalizzata).
  */
 export function dashboardMode(prefs?: {
   dashboardMode?: string;
   dashboardLayout?: unknown;
 }): DashboardMode {
-  if (prefs?.dashboardMode === "base" || prefs?.dashboardMode === "custom")
-    return prefs.dashboardMode;
-  return untouchedLayout(prefs?.dashboardLayout) ? "base" : "custom";
+  const picked = prefs?.dashboardMode;
+  if (picked === "base" || picked === "custom" || picked === "classic") return picked;
+  return untouchedLayout(prefs?.dashboardLayout) ? "base" : "classic";
 }
 
 export function migrateLayout(saved: unknown): DashboardLayoutV2 {

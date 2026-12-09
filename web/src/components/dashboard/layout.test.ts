@@ -147,25 +147,25 @@ describe("dashboardMode", () => {
     expect(dashboardMode({ dashboardLayout: { order: [], hidden: [] } })).toBe("base");
   });
 
-  it("is Personalizzata when the user changed the layout", () => {
+  it("is the classic grid when the user changed the layout", () => {
     const moved = {
       ...viewed,
       widgets: viewed.widgets.map((w) => (w.id === "budget" ? { ...w, x: 0, y: 40 } : w)),
     };
-    expect(dashboardMode({ dashboardLayout: moved })).toBe("custom");
+    expect(dashboardMode({ dashboardLayout: moved })).toBe("classic");
     const added = {
       ...viewed,
       widgets: [...viewed.widgets, { id: "notes", type: "notes", w: 4, h: 4, x: 0, y: 50 }],
     };
-    expect(dashboardMode({ dashboardLayout: added })).toBe("custom");
+    expect(dashboardMode({ dashboardLayout: added })).toBe("classic");
     const configured = {
       ...viewed,
       widgets: viewed.widgets.map((w) =>
         w.id === "spending" ? { ...w, config: { groupBy: "payee" } } : w,
       ),
     };
-    expect(dashboardMode({ dashboardLayout: configured })).toBe("custom");
-    expect(dashboardMode({ dashboardLayout: { order: [], hidden: ["budget"] } })).toBe("custom");
+    expect(dashboardMode({ dashboardLayout: configured })).toBe("classic");
+    expect(dashboardMode({ dashboardLayout: { order: [], hidden: ["budget"] } })).toBe("classic");
   });
 
   it("follows the choice made in Settings over the saved layout", () => {
