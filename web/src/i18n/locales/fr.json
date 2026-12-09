@@ -410,6 +410,9 @@
     }
   },
   "assignments": {
+    "lineSearch": "La recherche n’affiche que certaines règles, donc l’ordre ne peut pas changer : videz-la pour glisser ou déplacer une règle.",
+    "find": "Chercher une règle",
+    "noMatch": "Aucune règle ne correspond.",
     "addTitle": "Nouvelle règle",
     "editTitle": "Modifier la règle",
     "matchAccount": "Seulement dans le compte",
@@ -1531,6 +1534,9 @@
     "count": "Pièces jointes"
   },
   "templates": {
+    "find": "Chercher un modèle",
+    "noMatch": "Aucun modèle ne correspond.",
+    "period": "Les chiffres portent sur les 12 derniers mois",
     "apply": "Utiliser un modèle",
     "applyPlaceholder": "Choisissez un modèle pour préremplir…",
     "saveAs": "Enregistrer comme modèle",

@@ -18,10 +18,11 @@ import {
 } from "../api/client";
 import { useConfirm } from "../components/confirmContext";
 import { EmptyState } from "../components/EmptyState";
+import { ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
-import { lastTwelveMonths } from "./categories/categoryTree";
+import { holds, lastTwelveMonths } from "./categories/categoryTree";
 import { useDayMonth } from "./categories/labels";
 import { useAccountMoney } from "./schedules/money";
 import { buildGroups, usedKey, type TemplateRow } from "./templates/templateList";
@@ -111,6 +112,17 @@ export function TemplatesPage() {
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Template | null>(null);
+  const [search, setSearch] = useState("");
+  const shown = useMemo(() => {
+    const keep = ({ template: tpl }: TemplateRow) =>
+      holds(search, [
+        tpl.name,
+        names.account(tpl.accountId),
+        names.payee(tpl.payeeId),
+        names.category(tpl.categoryId),
+      ]);
+    return { quick: groups.quick.filter(keep), scheduled: groups.scheduled.filter(keep) };
+  }, [groups, names, search]);
 
   const actions = {
     onOpen: (tpl: Template) => {
@@ -155,7 +167,7 @@ export function TemplatesPage() {
       {t("templates.add")}
     </Button>
   );
-  const tableProps = { groups, names, format, day, actions };
+  const tableProps = { groups: shown, names, format, day, actions };
 
   return (
     <Stack className={classes.page} gap="md">
@@ -176,10 +188,24 @@ export function TemplatesPage() {
 
       {templates.length > 0 && (
         <>
+          {/* Into the page's tour once it has one (#821). */}
           <span className={classes.line}>
             {t(groups.scheduled.length > 0 ? "templates.lineScheduled" : "templates.line")}
           </span>
-          {phone ? <TemplatePhoneList {...tableProps} /> : <TemplateTable {...tableProps} />}
+          <ListToolbar
+            find={t("templates.find")}
+            query={search}
+            onQuery={setSearch}
+            period={t("templates.period")}
+            phone={phone}
+          />
+          {shown.quick.length + shown.scheduled.length === 0 ? (
+            <NoMatch>{t("templates.noMatch")}</NoMatch>
+          ) : phone ? (
+            <TemplatePhoneList {...tableProps} />
+          ) : (
+            <TemplateTable {...tableProps} />
+          )}
         </>
       )}
 
