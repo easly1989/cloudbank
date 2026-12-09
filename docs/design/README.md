@@ -333,3 +333,35 @@ Added since:
   12.5px in a 92px label column, tags 11.5px. It fades in over 120ms, or appears at
   once under reduced motion. Escape closes it from anywhere. No tip on a touch screen or in
   privacy mode.
+- **Charts move, and compare when asked** (#815), Vivace of the approved
+  mockup (https://claude.ai/artifact/18VGAs77g31x89r5f6p8rB). No board animates
+  a chart. Every chart, Base's included, is drawn by ECharts with these numbers:
+  - Entry: bars rise over 700ms and lines draw from the left over 900ms, both
+    `cubicOut`; a bar chart's months follow one another 45ms apart (spending
+    half a step after income), and the account sparklines 80ms apart. A
+    chart's points (the forecast's lowest and last day, a sparkline's end)
+    appear once its line is drawn.
+  - A change of period or account moves the series over 500ms, `cubicInOut`.
+  - Colours come from the chart palette (`chartPalette.ts`), light and dark:
+    income `in`, spending `out`, balances and forecasts `accent`, the lowest
+    day `attention`, a sparkline `muted` with its end point `ink` (both
+    `out` when the account is below zero). Base's bars are at most 14px wide
+    with a 2px top radius; lines are 2px, sparklines 1.5px, points 7px (5px on
+    a sparkline).
+  - Under a line drawn with an area (balances, the forecast, sparklines), a
+    fill of the line's colour from 30% at the top to 2% at the base. Balances
+    stay in steps (`step: 'end'`), sparklines included; the fill follows the
+    step. No line is smoothed: other lines join their points
+    straight.
+  - The pointer shades the hovered month's column in the accent at 8%. The
+    tooltip is the surface with a 1px border, 6px radius and a soft shadow,
+    12px text with the figures in the mono face; it names the month or day,
+    then each figure with the change on the month or day before: "-37.1% on
+    Aug", "same as Aug", "+€2,450.00 on Sep 30" (Italian "-37,1% su ago",
+    "come ago"; keys `charts.change` and `charts.same`). Bars compare by
+    percentage, lines by the signed difference. The running month says "so
+    far" and compares with nothing. It moves over 300ms and stays inside the
+    chart.
+  - Reduced motion: `animation: false` and a tooltip with no transition, so
+    every chart appears whole, on entry and on every change. The column shade
+    still shows on hover.
