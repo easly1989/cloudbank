@@ -344,18 +344,20 @@ Added since:
   - A change of period or account moves the series over 500ms, `cubicInOut`.
   - Colours come from the chart palette (`chartPalette.ts`), light and dark:
     income `in`, spending `out`, balances and forecasts `accent`, the lowest
-    day `attention`, a sparkline `muted` (`out` when the account is below
-    zero). Base's bars are at most 14px wide with a 2px top radius; lines are
-    2px, sparklines 1.5px, points 7px (5px on a sparkline).
-  - Under a line, a fill of the line's colour from 30% at the top to 2% at the
-    base. Balances stay in steps (`step: 'end'`), sparklines included; the fill
-    follows the step. No line is smoothed: other lines join their points
+    day `attention`, a sparkline `muted` with its end point `ink` (both
+    `out` when the account is below zero). Base's bars are at most 14px wide
+    with a 2px top radius; lines are 2px, sparklines 1.5px, points 7px (5px on
+    a sparkline).
+  - Under a line drawn with an area (balances, the forecast, sparklines), a
+    fill of the line's colour from 30% at the top to 2% at the base. Balances
+    stay in steps (`step: 'end'`), sparklines included; the fill follows the
+    step. No line is smoothed: other lines join their points
     straight.
   - The pointer shades the hovered month's column in the accent at 8%. The
     tooltip is the surface with a 1px border, 6px radius and a soft shadow,
     12px text with the figures in the mono face; it names the month or day,
-    then each figure with the change on the month or day before: "−37.1% on
-    Aug", "same as Aug", "+€2,450.00 on Sep 30" (Italian "−37,1 % su ago",
+    then each figure with the change on the month or day before: "-37.1% on
+    Aug", "same as Aug", "+€2,450.00 on Sep 30" (Italian "-37,1% su ago",
     "come ago"; keys `charts.change` and `charts.same`). Bars compare by
     percentage, lines by the signed difference. The running month says "so
     far" and compares with nothing. It moves over 300ms and stays inside the
