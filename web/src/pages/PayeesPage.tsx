@@ -236,7 +236,7 @@ export function PayeesPage() {
   const editingRow = editing ? (rows.find((r) => r.payee.id === editing.id) ?? null) : null;
 
   return (
-    <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
+    <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("payees.title")}
         hint={t("payees.hint")}

@@ -264,7 +264,7 @@ export function CategoriesPage() {
     );
 
   return (
-    <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
+    <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("categories.title")}
         hint={t("categories.hint")}

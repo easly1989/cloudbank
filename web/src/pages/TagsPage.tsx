@@ -154,7 +154,7 @@ export function TagsPage() {
   const editingRow = editing ? (rows.find((r) => r.tag.id === editing.id) ?? null) : null;
 
   return (
-    <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
+    <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("tags.title")}
         hint={t("tags.hint")}
