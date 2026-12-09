@@ -108,6 +108,8 @@ test("the overview's Add transaction opens the sheet on the overview", async ({ 
   );
   expect(register.map((r: { amount: number }) => r.amount)).toContain(-1234);
   await expect(page.getByText(/87\.66/).first()).toBeVisible();
+  // And the latest transactions list it, still without a reload (#814).
+  await expect(page.getByTestId("base-latest")).toContainText("-12.34");
 });
 
 test("?new=1 opens the sheet even when the register has saved filters", async ({ page }) => {

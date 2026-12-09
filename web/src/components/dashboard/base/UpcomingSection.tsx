@@ -40,7 +40,6 @@ export function UpcomingSection({ walletId }: SectionProps) {
       ]),
     );
   }, [templatesQ.data, balances.data]);
-  const base = balances.data?.baseCurrency;
 
   return (
     <Section
@@ -53,7 +52,8 @@ export function UpcomingSection({ walletId }: SectionProps) {
       ) : (
         rows.map((s) => {
           const account = accountOf.get(s.templateId);
-          const fmt = account?.currency ?? base;
+          // The amount is in its account's currency: without the account, none is shown.
+          const fmt = account?.currency;
           const late = s.nextDue < today;
           return (
             <div key={s.id} className={classes.line}>

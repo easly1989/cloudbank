@@ -25,6 +25,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { User } from "../../../api/auth";
 import { listAccounts, savePreferences } from "../../../api/client";
 import { notifyError } from "../../../notifyError";
 import { useConfirm } from "../../confirmContext";
@@ -35,6 +36,7 @@ import {
   type PlacedSection,
   type SectionRow,
   type SectionType,
+  readSections,
 } from "./sections";
 import {
   dropEmptyRows,
@@ -110,10 +112,25 @@ function Editor({
     clearTimeout(timer.current);
     const next = pending.current;
     pending.current = null;
-    if (next) savePreferences(qc, { dashboardSections: next }).catch(notifyError);
+    if (next)
+      savePreferences(qc, { dashboardSections: next }).catch((err: unknown) => {
+        notifyError(err);
+        // Back to what is saved, so the drawer and the page agree.
+        if (!mounted.current) return;
+        const saved = readSections(qc.getQueryData<User>(["me"])?.preferences?.dashboardSections);
+        layoutRef.current = saved;
+        setLayout(saved);
+      });
   };
+  const mounted = useRef(true);
   // Closing the drawer inside the debounce must not lose the last change.
-  useEffect(() => flush, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(
+    () => () => {
+      mounted.current = false;
+      flush();
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const apply = (next: DashboardSections, save = false) => {
     layoutRef.current = next;

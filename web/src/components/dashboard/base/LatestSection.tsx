@@ -18,7 +18,8 @@ export function LatestSection({ walletId }: SectionProps) {
   const { t, i18n } = useTranslation();
   const today = useMemo(() => todayCivil(), []);
   const latestQ = useQuery({
-    queryKey: ["transactions", walletId, "latest", LIMIT],
+    // Under "register": refreshed with the register, and by every save that refreshes it.
+    queryKey: ["register", walletId, "latest", LIMIT],
     queryFn: () => listLatestTransactions(walletId, LIMIT, today),
     enabled: walletId > 0,
   });

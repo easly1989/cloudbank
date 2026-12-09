@@ -90,6 +90,18 @@
   cursor: pointer;
 }
 
+.seg button:focus-visible {
+  outline: 2px solid var(--cb-accent);
+  outline-offset: 1px;
+}
+
+/* A finger needs more than the 24 px the design draws. */
+@media (pointer: coarse) {
+  .seg button {
+    height: 32px;
+  }
+}
+
 .seg button[aria-pressed="true"] {
   background: var(--mantine-color-body);
   color: var(--mantine-color-text);
