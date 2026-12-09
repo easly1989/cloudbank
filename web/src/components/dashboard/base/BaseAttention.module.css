@@ -3,7 +3,7 @@
 .box {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
   border: 1px solid var(--cb-attention-border);
   border-radius: 10px;
   padding: 16px 20px;
@@ -19,7 +19,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -57,7 +57,7 @@
 
 @media (max-width: 47.99em) {
   .box {
-    padding: 14px 16px;
+    padding: 16px;
   }
 
   .row {

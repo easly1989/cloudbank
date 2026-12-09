@@ -9,7 +9,7 @@
 .cat {
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) auto;
-  gap: 6px 10px;
+  gap: 8px 12px;
   align-items: center;
   font-size: 14px;
 }

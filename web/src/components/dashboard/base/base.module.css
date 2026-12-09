@@ -4,7 +4,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
   min-width: 0;
   container: base / inline-size;
 }
@@ -13,7 +13,7 @@
 .row {
   display: grid;
   gap: 56px;
-  padding-top: 22px;
+  padding-top: 24px;
   border-top: 1px solid var(--cb-shell-border);
   min-width: 0;
 }
@@ -66,7 +66,7 @@
   grid-template-columns: 52px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  min-height: 46px;
+  min-height: 48px;
   border-top: 1px solid var(--cb-shell-border);
   font-size: 14px;
 }
@@ -123,6 +123,6 @@
 
   .section {
     border-top: 1px solid var(--cb-shell-border);
-    padding-top: 18px;
+    padding-top: 16px;
   }
 }

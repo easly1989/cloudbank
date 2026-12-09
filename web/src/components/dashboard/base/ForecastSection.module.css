@@ -38,10 +38,14 @@
   fill: var(--cb-accent-text);
 }
 
+/* Side by side while they fit, so the column is not much taller than the
+   cash flow beside it; on a wide screen the cash flow chart grows taller, and
+   the facts stack again to match it. */
 .facts {
+  container-type: inline-size;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 12px 24px;
   margin-top: 12px;
 }
 
@@ -55,4 +59,10 @@
   font-variant-numeric: tabular-nums;
   font-size: 16px;
   font-weight: 500;
+}
+
+@container (min-width: 400px) {
+  .facts > * {
+    flex-basis: 100%;
+  }
 }

@@ -94,15 +94,16 @@ test("a category grown lately: the overview, the rows, then Set budget", async (
   });
   expect(res.ok()).toBe(true);
 
-  // The overview: the short box, no rows.
+  // The overview: one line among the things to look at, no rows (#814).
+  const look = page.getByRole("region", { name: /things? to look at/ });
   await expect(async () => {
     await page.goto("/");
-    await expect(box(page)).toContainText("Eating out has doubled lately", {
+    await expect(look).toContainText("AI savings proposal", {
       timeout: 2_000,
     });
   }).toPass({ timeout: 30_000 });
   await expect(
-    box(page).getByRole("button", { name: /^Set a budget/ }),
+    look.getByRole("button", { name: /^Set a budget/ }),
   ).toHaveCount(0);
 
   // The model got the category and the amounts, nothing else.
@@ -112,8 +113,9 @@ test("a category grown lately: the overview, the rows, then Set budget", async (
   );
 
   // AI insights, with reports off: the rows.
-  await box(page).getByRole("link", { name: "See the details" }).click();
+  await look.getByRole("link", { name: "See the details" }).click();
   await expect(page).toHaveURL(/\/insights$/);
+  await expect(box(page)).toContainText("Eating out has doubled lately");
   await expect(box(page)).toContainText(
     /\+200%: 60[.,]00 .* a month against 20[.,]00/,
   );
