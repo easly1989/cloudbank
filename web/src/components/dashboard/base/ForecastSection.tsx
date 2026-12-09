@@ -136,15 +136,17 @@ export function ForecastSection({ walletId, config }: SectionProps) {
       hint={t("dashboard.base.forecast.hint", { account: account.name })}
       testId={testId}
     >
-      <Chart
-        option={option}
-        height={HEIGHT}
-        label={t("dashboard.base.forecast.chartLabel", {
-          account: account.name,
-          from: day(dates[0]),
-          to: endDate,
-        })}
-      />
+      <div data-cb-sensitive>
+        <Chart
+          option={option}
+          height={HEIGHT}
+          label={t("dashboard.base.forecast.chartLabel", {
+            account: account.name,
+            from: day(dates[0]),
+            to: endDate,
+          })}
+        />
+      </div>
       <div className={classes.facts}>
         <Fact
           label={t("dashboard.base.forecast.today")}

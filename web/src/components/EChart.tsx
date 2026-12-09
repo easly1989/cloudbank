@@ -168,8 +168,22 @@ export default forwardRef<ChartHandle, ChartProps>(function EChart(
   useEffect(() => {
     const instance = chart.current;
     if (!instance) return;
+    // A merge keeps whatever the new option leaves out (an old mark line, say),
+    // so the keys each part sets are in the shape: one dropped draws afresh.
+    const keys = (v: object) =>
+      Object.entries(v)
+        .filter(([, x]) => x !== undefined)
+        .map(([k]) => k)
+        .sort()
+        .join("+");
     const series = (themed.series ?? []) as { type?: string }[];
-    const shape = [scheme, hidden, reduced, ...series.map((s) => s.type)].join();
+    const shape = [
+      scheme,
+      hidden,
+      reduced,
+      keys(themed),
+      ...series.map((s) => `${s.type}:${keys(s)}`),
+    ].join();
     instance.setOption(themed, { notMerge: shape !== drawn.current, replaceMerge: ["series"] });
     drawn.current = shape;
     fit.current();

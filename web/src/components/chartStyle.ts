@@ -165,7 +165,7 @@ export function applyChartStyle(option: EChartsOption, ctx: ChartStyleContext): 
     const s: Dict = { id: `s${i}`, ...asDict(raw) };
     if (s.type === "line" && s.areaStyle) {
       const fill = fillUnder(asDict(s.lineStyle).color ?? asDict(s.itemStyle).color ?? s.color);
-      if (fill) s.areaStyle = { ...asDict(s.areaStyle), color: fill, opacity: 1 };
+      if (fill) s.areaStyle = { opacity: 1, ...asDict(s.areaStyle), color: fill };
     }
     if (ctx.reduced) return s;
     if (s.type === "bar" && s.animationDelay == null) {

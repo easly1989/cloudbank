@@ -17,8 +17,12 @@ import { SPARK_HEIGHT } from "./listModel";
 import { Section, SectionEmpty } from "./Section";
 
 /** An account's last twelve months as a step line, its rows 80 ms apart (#815). */
-function sparkOption(values: number[], row: number, colors: ChartColors): EChartsOption {
-  const negative = values.length > 0 && values[values.length - 1] < 0;
+function sparkOption(
+  values: number[],
+  row: number,
+  negative: boolean,
+  colors: ChartColors,
+): EChartsOption {
   const line = negative ? colors.out : colors.muted;
   const delay = row * 80;
   return {
@@ -104,9 +108,17 @@ export function AccountsSection({ walletId }: SectionProps) {
                   <span data-cb-sensitive>{a.name}</span>
                   <span className={classes.type}>{t(`accounts.types.${a.type}`)}</span>
                 </span>
-                <div className={classes.spark} style={{ width: sparkWidth }} aria-hidden="true">
+                <div
+                  className={classes.spark}
+                  style={{ width: sparkWidth }}
+                  aria-hidden="true"
+                  data-cb-sensitive
+                >
                   {values.length > 1 && (
-                    <Chart option={sparkOption(values, row, colors)} height={SPARK_HEIGHT} />
+                    <Chart
+                      option={sparkOption(values, row, negative, colors)}
+                      height={SPARK_HEIGHT}
+                    />
                   )}
                 </div>
                 <span

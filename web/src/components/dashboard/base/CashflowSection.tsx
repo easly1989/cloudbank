@@ -60,7 +60,13 @@ export function CashflowSection({ walletId, config }: SectionProps) {
             : civilLabel(p.month, lang, { month: "short" }),
         ),
         axisTick: { show: false },
-        axisLabel: { fontSize: 11, interval: (i: number) => i === last || i % thin === 0 },
+        // The axis names the running month alone, so it fits a phone; the
+        // tooltip keeps its "so far" (#816).
+        axisLabel: {
+          fontSize: 11,
+          interval: (i: number) => i === last || i % thin === 0,
+          formatter: (v: string) => v.split(",")[0],
+        },
       },
       yAxis: {
         type: "value",
@@ -117,16 +123,21 @@ export function CashflowSection({ walletId, config }: SectionProps) {
 
   return (
     <Section {...head}>
-      <Chart
-        option={option}
-        height={HEIGHT}
-        label={t("dashboard.base.cashflow.chartLabel", {
-          from: points[0]
-            ? civilLabel(points[0].month, lang, { month: "long", year: "numeric" })
-            : "",
-          to: civilLabel(points[points.length - 1].month, lang, { month: "long", year: "numeric" }),
-        })}
-      />
+      <div data-cb-sensitive>
+        <Chart
+          option={option}
+          height={HEIGHT}
+          label={t("dashboard.base.cashflow.chartLabel", {
+            from: points[0]
+              ? civilLabel(points[0].month, lang, { month: "long", year: "numeric" })
+              : "",
+            to: civilLabel(points[points.length - 1].month, lang, {
+              month: "long",
+              year: "numeric",
+            }),
+          })}
+        />
+      </div>
       <div className={classes.legend}>
         <span>
           <i className={classes.sw} style={{ background: "var(--cb-positive)" }} />
