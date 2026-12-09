@@ -129,7 +129,7 @@
   },
   "reports": {
     "title": "Informes",
-    "hint": "Adónde fue el dinero, y cómo se movió, en el periodo que elijas.",
+    "hint": "Adónde fue el dinero, y cómo se movió, en el periodo que elijas",
     "meter": "Cuentakilómetros",
     "partial": "parcial",
     "unitDistance": "km",
@@ -231,8 +231,8 @@
         "incomeSoFar": "Recibido hasta ahora {{when}}"
       },
       "noTransfers": "sin las transferencias entre tus cuentas",
-      "more": "{{amount}} más",
-      "less": "{{amount}} menos",
+      "more": "Más que {{when}}",
+      "less": "Menos que {{when}}",
       "same": "Igual",
       "movers": "menos en {{less}}, más en {{more}}",
       "moreOn": "más en {{name}}",
@@ -297,7 +297,7 @@
   },
   "budget": {
     "title": "Presupuesto",
-    "hint": "Lo que pensabas gastar, junto a lo que has gastado de verdad.",
+    "hint": "Lo que pensabas gastar, junto a lo que has gastado de verdad",
     "add": "Añadir al presupuesto",
     "month": "Mes",
     "year": "Año",
@@ -596,7 +596,7 @@
     "untitled": "Programado",
     "confirmDeleteTitle": "¿Eliminar este movimiento programado?",
     "confirmDeleteBody": "Los movimientos que ya registró se quedan; no se programa nada más.",
-    "hint": "Recibos, ingresos y todo lo que se repite: este mes en un calendario, y los movimientos programados que hay detrás.",
+    "hint": "Recibos, ingresos y todo lo que se repite, mes a mes",
     "emptyHint": "El alquiler, una suscripción, la nómina: todo lo que se repite solo.",
     "view": {
       "calendar": "Calendario",
@@ -855,7 +855,7 @@
   },
   "goals": {
     "title": "Metas de ahorro",
-    "hint": "El dinero que vas reservando para algo, y si llegarás a tiempo.",
+    "hint": "El dinero que vas reservando para algo, y si llegarás a tiempo",
     "add": "Añadir meta",
     "saved": "Ahorrado",
     "savedOf_one": "de {{target}} en {{count}} meta",

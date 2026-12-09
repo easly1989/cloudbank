@@ -150,10 +150,11 @@ test("one strip on Scheduled, Budget, Goals and Reports", async ({ page }) => {
       expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
       expect(new Set(m.cells.map((c) => c.top)).size).toBe(1);
       m.cells.forEach((c, i) => {
-        expect(c.padding).toBe("18 20");
+        expect(c.padding).toBe("16 20");
         expect(c.ruleLeft).toBe(i === 0 ? 0 : 1);
         expect(c.label).toBe("12/500");
-        expect(c.value).toBe("26/600");
+        // The first figure leads; the rest sit beside it, smaller.
+        expect(c.value).toBe(i === 0 ? "28/600" : "22/500");
         expect(c.mono).toBe(true);
         expect(c.text).not.toMatch(/[-−]\d/);
       });
@@ -168,8 +169,9 @@ test("on a tablet, smaller cells still in one row", async ({ page }) => {
   const m = await measure(page);
   expect(m.cells).toHaveLength(3);
   expect(new Set(m.cells.map((c) => c.top)).size).toBe(1);
-  expect(m.cells[0].padding).toBe("14 16");
-  expect(m.cells[0].value).toBe("20/600");
+  expect(m.cells[0].padding).toBe("12 16");
+  expect(m.cells[0].value).toBe("22/600");
+  expect(m.cells[1].value).toBe("18/500");
 });
 
 test("on a phone, two to a row and an odd last one across", async ({
@@ -184,6 +186,7 @@ test("on a phone, two to a row and an odd last one across", async ({
   expect(m.cells[0].top).toBe(m.cells[1].top);
   expect(m.cells[2].top).toBeGreaterThan(m.cells[0].top);
   expect(m.cells[2].width).toBeGreaterThan(m.width - 4);
-  expect(m.cells[0].padding).toBe("14 16");
-  expect(m.cells[0].value).toBe("20/600");
+  expect(m.cells[0].padding).toBe("12 16");
+  expect(m.cells[0].value).toBe("22/600");
+  expect(m.cells[1].value).toBe("18/500");
 });

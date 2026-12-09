@@ -15,18 +15,19 @@
 .cell {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 18px 20px;
+  padding: 16px 20px;
   border-left: 1px solid var(--cb-ledger-border);
 }
 .cell:first-child {
   border-left: 0;
 }
+/* The label a step stronger than the context line under the figure. */
 .label {
   font-size: 12px;
   font-weight: 500;
-  color: var(--mantine-color-dimmed);
+  color: var(--cb-nav-item);
 }
 .value,
 .sub {
@@ -34,13 +35,19 @@
 }
 .value {
   font-family: var(--mantine-font-family-monospace);
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: 22px;
+  font-weight: 500;
+  /* One line height for the lead and the rest, so the lines under them align. */
+  line-height: 35px;
   font-variant-numeric: tabular-nums;
   /* A figure in words ("120,00 € more") or past a million goes on two lines
      rather than out of its cell. */
   overflow-wrap: break-word;
+}
+/* The first cell leads: the figure that answers the page's question. */
+.cell:first-child .value {
+  font-size: 28px;
+  font-weight: 600;
 }
 .sub {
   font-size: 12px;
@@ -50,10 +57,14 @@
 /* A narrow card, a tablet beside the sidebar: smaller cells, still in a row. */
 @container (max-width: 719px) {
   .cell {
-    padding: 14px 16px;
+    padding: 12px 16px;
   }
   .value {
-    font-size: 20px;
+    font-size: 18px;
+    line-height: 28px;
+  }
+  .cell:first-child .value {
+    font-size: 22px;
   }
 }
 

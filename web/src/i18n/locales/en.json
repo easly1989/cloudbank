@@ -129,7 +129,7 @@
   },
   "reports": {
     "title": "Reports",
-    "hint": "Where the money went, and how it moved, over the span you pick.",
+    "hint": "Where the money went, and how it moved, over the span you pick",
     "meter": "Odometer",
     "partial": "partial",
     "unitDistance": "km",
@@ -231,8 +231,8 @@
         "incomeSoFar": "Received so far {{when}}"
       },
       "noTransfers": "excluding transfers between your accounts",
-      "more": "{{amount}} more",
-      "less": "{{amount}} less",
+      "more": "More than {{when}}",
+      "less": "Less than {{when}}",
       "same": "The same",
       "movers": "less on {{less}}, more on {{more}}",
       "moreOn": "more on {{name}}",
@@ -297,7 +297,7 @@
   },
   "budget": {
     "title": "Budget",
-    "hint": "What you planned to spend, next to what you actually spent.",
+    "hint": "What you planned to spend, next to what you actually spent",
     "add": "Add to budget",
     "month": "Month",
     "year": "Year",
@@ -596,7 +596,7 @@
     "untitled": "Scheduled",
     "confirmDeleteTitle": "Delete this schedule?",
     "confirmDeleteBody": "Transactions it has already posted stay; nothing further is scheduled.",
-    "hint": "Bills, income and everything else that comes round: this month on a calendar, and the schedules behind it.",
+    "hint": "Bills, income and everything else that comes round, month by month",
     "emptyHint": "Rent, a subscription, a salary — anything that comes round on its own.",
     "view": {
       "calendar": "Calendar",
@@ -855,7 +855,7 @@
   },
   "goals": {
     "title": "Savings goals",
-    "hint": "Money you are putting aside for something, and whether you will get there in time.",
+    "hint": "Money you are putting aside for something, and whether you will get there in time",
     "add": "Add goal",
     "saved": "Saved",
     "savedOf_one": "of {{target}} in {{count}} goal",

@@ -248,7 +248,7 @@ export function Figures({
         <Kpi
           label={t("budget.overCell")}
           value={over}
-          color={over > 0 ? "var(--cb-attention)" : undefined}
+          color={over > 0 ? "var(--cb-attention)" : "var(--mantine-color-dimmed)"}
           testId="budget-over"
           sensitive={false}
           sub={t("budget.overOf", { count: view.spending.length })}

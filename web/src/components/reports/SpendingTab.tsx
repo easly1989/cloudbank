@@ -147,15 +147,19 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
         {prev && prevTotal !== undefined && (
           <Kpi
             testId="spending-compare"
-            label={periodPhrase(prev, t, i18n.language, "vs")}
-            value={
+            label={
               total === prevTotal
-                ? t("reports.spending.same")
+                ? periodPhrase(prev, t, i18n.language, "vs")
                 : t(total > prevTotal ? "reports.spending.more" : "reports.spending.less", {
-                    amount: formatMinor(Math.abs(total - prevTotal), fmt),
+                    when: periodPhrase(prev, t, i18n.language, "in"),
                   })
             }
-            sub={movers(rows, prevQuery.data?.groups ?? [], t, labelOf)}
+            value={formatMinor(Math.abs(total - prevTotal), fmt)}
+            sub={
+              total === prevTotal
+                ? t("reports.spending.same")
+                : movers(rows, prevQuery.data?.groups ?? [], t, labelOf)
+            }
           />
         )}
       </KpiStrip>

@@ -9,9 +9,11 @@ import classes from "./KpiStrip.module.css";
  *
  * Each cell is a label saying what the number is, the number in the money
  * face, and a line of context under it; a description list, so a screen
- * reader hears each figure with its name. Where the card is narrow the cells
- * get smaller; on a phone they go two to a row, an odd last one across the
- * whole row, and on the narrowest phones one to a row.
+ * reader hears each figure with its name. The first cell leads: its figure,
+ * the one that answers the page's question, is larger than the others.
+ * Where the card is narrow the cells get smaller; on a phone they go two to
+ * a row, an odd last one across the whole row, and on the narrowest phones
+ * one to a row.
  */
 export function KpiStrip({ children, tour }: { children: ReactNode; tour?: string }) {
   return (

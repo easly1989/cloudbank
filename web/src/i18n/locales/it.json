@@ -129,7 +129,7 @@
   },
   "reports": {
     "title": "Report",
-    "hint": "Dove sono andati i soldi, e come si sono mossi, nel periodo che scegli.",
+    "hint": "Dove sono andati i soldi, e come si sono mossi, nel periodo che scegli",
     "meter": "Contachilometri",
     "partial": "parziale",
     "unitDistance": "km",
@@ -231,8 +231,8 @@
         "incomeSoFar": "Entrato finora {{when}}"
       },
       "noTransfers": "esclusi i giroconti tra i tuoi conti",
-      "more": "{{amount}} in più",
-      "less": "{{amount}} in meno",
+      "more": "Più che {{when}}",
+      "less": "Meno che {{when}}",
       "same": "Uguale",
       "movers": "meno per {{less}}, più per {{more}}",
       "moreOn": "più per {{name}}",
@@ -297,7 +297,7 @@
   },
   "budget": {
     "title": "Budget",
-    "hint": "Quanto avevi previsto di spendere, accanto a quanto hai speso davvero.",
+    "hint": "Quanto avevi previsto di spendere, accanto a quanto hai speso davvero",
     "add": "Aggiungi al budget",
     "month": "Mese",
     "year": "Anno",
@@ -596,7 +596,7 @@
     "untitled": "Programmata",
     "confirmDeleteTitle": "Eliminare questa programmata?",
     "confirmDeleteBody": "Le transazioni già registrate restano; non ne verranno registrate altre.",
-    "hint": "Bollette, entrate e tutto ciò che torna: il mese su un calendario, e le programmate che lo compongono.",
+    "hint": "Bollette, entrate e tutto ciò che torna, mese per mese",
     "emptyHint": "Affitto, abbonamenti, stipendio — tutto ciò che torna da solo.",
     "view": {
       "calendar": "Calendario",
@@ -855,7 +855,7 @@
   },
   "goals": {
     "title": "Obiettivi di risparmio",
-    "hint": "I soldi che metti da parte per qualcosa, e se ci arriverai in tempo.",
+    "hint": "I soldi che metti da parte per qualcosa, e se ci arriverai in tempo",
     "add": "Aggiungi obiettivo",
     "saved": "Messo da parte",
     "savedOf_one": "di {{target}} in {{count}} obiettivo",

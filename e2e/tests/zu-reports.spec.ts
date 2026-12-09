@@ -146,7 +146,11 @@ test("each report tab answers its question", async ({ page }) => {
     await expect(rows.nth(1)).toContainText("Food");
     // Food: 30,00 € against 10,00 € last month.
     await expect(rows.nth(1)).toContainText("+20");
-    await expect(page.getByTestId("spending-compare")).toContainText("more");
+    // The figure is the amount; the label says which way (#813).
+    await expect(page.getByText(/^More than in /)).toBeVisible();
+    await expect(page.getByTestId("spending-compare")).not.toContainText(
+      /more|[-−]\d/,
+    );
 
     // A row opens its transactions, and the way to the register.
     await rows.nth(1).click();

@@ -129,7 +129,7 @@
   },
   "reports": {
     "title": "Berichte",
-    "hint": "Wohin das Geld ging und wie es sich bewegt hat, im gewählten Zeitraum.",
+    "hint": "Wohin das Geld ging und wie es sich bewegt hat, im gewählten Zeitraum",
     "meter": "Kilometerstand",
     "partial": "teilweise",
     "unitDistance": "km",
@@ -231,8 +231,8 @@
         "incomeSoFar": "Bisher erhalten {{when}}"
       },
       "noTransfers": "ohne Umbuchungen zwischen deinen Konten",
-      "more": "{{amount}} mehr",
-      "less": "{{amount}} weniger",
+      "more": "Mehr als {{when}}",
+      "less": "Weniger als {{when}}",
       "same": "Gleich viel",
       "movers": "weniger für {{less}}, mehr für {{more}}",
       "moreOn": "mehr für {{name}}",
@@ -297,7 +297,7 @@
   },
   "budget": {
     "title": "Budget",
-    "hint": "Was du ausgeben wolltest, neben dem, was du tatsächlich ausgegeben hast.",
+    "hint": "Was du ausgeben wolltest, neben dem, was du tatsächlich ausgegeben hast",
     "add": "Zum Budget hinzufügen",
     "month": "Monat",
     "year": "Jahr",
@@ -596,7 +596,7 @@
     "untitled": "Wiederkehrend",
     "confirmDeleteTitle": "Diese wiederkehrende Buchung löschen?",
     "confirmDeleteBody": "Bereits erfasste Buchungen bleiben; es wird nichts mehr eingeplant.",
-    "hint": "Rechnungen, Einnahmen und alles, was regelmäßig wiederkommt: dieser Monat im Kalender und die wiederkehrenden Buchungen dahinter.",
+    "hint": "Rechnungen, Einnahmen und alles, was regelmäßig wiederkommt, Monat für Monat",
     "emptyHint": "Miete, ein Abo, ein Gehalt – alles, was von selbst wiederkommt.",
     "view": {
       "calendar": "Kalender",
@@ -855,7 +855,7 @@
   },
   "goals": {
     "title": "Sparziele",
-    "hint": "Geld, das du für etwas zurücklegst, und ob du es rechtzeitig schaffst.",
+    "hint": "Geld, das du für etwas zurücklegst, und ob du es rechtzeitig schaffst",
     "add": "Sparziel hinzufügen",
     "saved": "Gespart",
     "savedOf_one": "von {{target}} in {{count}} Sparziel",
