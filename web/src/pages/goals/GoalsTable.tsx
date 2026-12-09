@@ -65,6 +65,7 @@ export function Figures({
         label={t("goals.monthly")}
         value={money(view.need)}
         testId="goals-monthly"
+        subSensitive={dated}
         sub={
           dated ? (
             <>
