@@ -50,7 +50,6 @@ export function VehicleTab({ ctx }: { ctx: ReportContext }) {
   const fills = useMemo(() => report?.entries.filter((e) => e.consumption > 0) ?? [], [report]);
   const option: EChartsOption = useMemo(
     () => ({
-      animation: false,
       grid: { left: 8, right: 12, top: 22, bottom: 8, containLabel: true },
       tooltip: {
         trigger: "axis",

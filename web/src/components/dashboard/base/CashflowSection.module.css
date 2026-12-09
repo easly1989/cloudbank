@@ -1,40 +1,12 @@
 /* The cash flow section's chart and legend, to the E1 design numbers. */
 
-.chart {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
 /* The frame kept while the series loads, so the section does not jump. */
 .skeleton {
   width: 100%;
-  aspect-ratio: 760 / 220;
+  height: 220px;
   border-radius: 6px;
   background: var(--cb-track-bg);
   opacity: 0.5;
-}
-
-.grid {
-  stroke: var(--cb-ledger-border);
-  stroke-width: 1;
-}
-
-.ax {
-  fill: var(--mantine-color-dimmed);
-  font-size: 11px;
-}
-
-.in {
-  fill: var(--cb-positive);
-}
-
-.out {
-  fill: var(--cb-negative);
-}
-
-.partial {
-  fill-opacity: 0.45;
 }
 
 .legend {

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { getCashflowForecast, listAccounts } from "../../../api/client";
 import { formatMinor } from "../../../money";
+import { useChartColors } from "../../../chartPalette";
 import { Chart } from "../../Chart";
 import { attentionColor } from "../../../amountTone";
 
@@ -49,6 +50,7 @@ export function CashflowForecastCard({
   const ending = balances.length ? balances[balances.length - 1] : undefined;
   const breaches = balances.length > 0 && low < minimum;
 
+  const colors = useChartColors();
   const option: EChartsOption = useMemo(
     () => ({
       tooltip: {
@@ -66,22 +68,22 @@ export function CashflowForecastCard({
       series: [
         {
           type: "line",
-          smooth: true,
+          step: "end",
           symbol: "none",
           areaStyle: {},
-          color: breaches ? "#f03e3e" : "#1c7ed6",
+          color: breaches ? colors.out : colors.accent,
           data: balances,
           markLine:
             minimum !== 0
               ? {
                   symbol: "none",
-                  data: [{ yAxis: minimum, lineStyle: { type: "dashed", color: "#fa5252" } }],
+                  data: [{ yAxis: minimum, lineStyle: { type: "dashed", color: colors.out } }],
                 }
               : undefined,
         },
       ],
     }),
-    [dates, balances, base, minimum, breaches],
+    [dates, balances, base, minimum, breaches, colors],
   );
 
   return (

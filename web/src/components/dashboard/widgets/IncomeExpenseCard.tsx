@@ -20,6 +20,7 @@ import type { CurrencyInfo, MonthPoint } from "../../../api/client";
 import { dashboardFlowQuery } from "../dashboardQueries";
 import { formatAxisMinor, formatMinor } from "../../../money";
 import type { DatePreset } from "../../../pages/registerFilterModel";
+import { useChartColors } from "../../../chartPalette";
 import { Chart } from "../../Chart";
 import { FOLLOW_PAGE, IE_MONTHS, periodToMonths, type IEConfig, type IEStyle } from "./shared";
 
@@ -146,6 +147,7 @@ function IncomeExpenseChart({
   const expenseLabel = t("dashboard.expense");
   const netLabel = cumulative ? t("dashboard.netCumulative") : t("dashboard.net");
 
+  const colors = useChartColors();
   const option: EChartsOption = useMemo(() => {
     const seriesType = style === "lines" ? "line" : "bar";
     // Net per month = income − expense (both stored as positive magnitudes);
@@ -199,13 +201,13 @@ function IncomeExpenseChart({
         {
           name: incomeLabel,
           type: seriesType,
-          color: "#37b24d",
+          color: colors.in,
           data: points.map((p) => p.income),
         },
         {
           name: expenseLabel,
           type: seriesType,
-          color: "#f03e3e",
+          color: colors.out,
           data: points.map((p) => -p.expense),
         },
         ...(showNet
@@ -213,8 +215,7 @@ function IncomeExpenseChart({
               {
                 name: netLabel,
                 type: "line" as const,
-                color: "#1c7ed6",
-                smooth: true,
+                color: colors.accent,
                 symbolSize: 6,
                 z: 3,
                 data: net,
@@ -223,7 +224,7 @@ function IncomeExpenseChart({
           : []),
       ],
     };
-  }, [points, base, style, showNet, cumulative, incomeLabel, expenseLabel, netLabel]);
+  }, [points, base, style, showNet, cumulative, incomeLabel, expenseLabel, netLabel, colors]);
 
   const empty = points.every((p) => p.income === 0 && p.expense === 0);
   if (!base || empty) {

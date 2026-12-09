@@ -1,22 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
+import type { EChartsOption } from "echarts";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getCashflowForecast, listAccounts } from "../../../api/client";
 import { useAuth } from "../../../auth/AuthProvider";
+import { useChartColors } from "../../../chartPalette";
 import { formatMinor } from "../../../money";
+import { Chart } from "../../Chart";
+import { CHART_MOTION } from "../../chartStyle";
 import { pickDefaultAccount } from "../defaultAccount";
 import type { SectionProps } from "./BaseDashboard";
 import classes from "./ForecastSection.module.css";
 import { Section, SectionEmpty } from "./Section";
-import { civilLabel, stepLine } from "./sectionCharts";
+import { civilLabel } from "./sectionCharts";
 
 const DAYS = 30;
-// The chart's frame, in viewBox units.
-const W = 340;
-const H = 130;
-const PAD = 8;
-const TOP = 20;
-const BOTTOM = 100;
+// E1's frame: 130 px tall, 8 px in at the sides, the line between 20 px from
+// the top and the day labels.
+const HEIGHT = 130;
 
 /** The next 30 days (#814): the default account's balance with its scheduled transactions applied. */
 export function ForecastSection({ walletId, config }: SectionProps) {
@@ -41,6 +43,73 @@ export function ForecastSection({ walletId, config }: SectionProps) {
     enabled: walletId > 0 && !!account,
   });
 
+  const colors = useChartColors();
+  const dates = useMemo(() => q.data?.dates ?? [], [q.data]);
+  const balances = useMemo(() => q.data?.balances ?? [], [q.data]);
+  const currency = q.data?.currency;
+  const lowest = balances.indexOf(Math.min(...balances));
+  const last = balances.length - 1;
+  const day = (d: string) => civilLabel(d, lang, { day: "numeric", month: "short" });
+
+  const option = useMemo((): EChartsOption => {
+    const mid = Math.floor(last / 2);
+    return {
+      grid: { left: 8, right: 8, top: 20, bottom: 26 },
+      tooltip: {
+        trigger: "axis",
+        valueFormatter: (v) => (currency ? formatMinor(Number(v) || 0, currency) : String(v)),
+      },
+      xAxis: {
+        type: "category",
+        boundaryGap: false,
+        data: dates.map((d) => civilLabel(d, lang, { day: "numeric", month: "short" })),
+        axisTick: { show: false },
+        axisLabel: {
+          fontSize: 11,
+          interval: (i: number) => i === 0 || i === mid || i === last,
+          alignMinLabel: "left",
+          alignMaxLabel: "right",
+        },
+      },
+      // Room under the lowest day, so the line never sits on the axis.
+      yAxis: {
+        type: "value",
+        show: false,
+        scale: true,
+        min: (r) => r.min - (r.max - r.min) * 0.15,
+      },
+      series: [
+        {
+          name: account?.name ?? "",
+          type: "line",
+          step: "end",
+          symbol: "none",
+          data: balances,
+          lineStyle: { color: colors.accent, width: 2 },
+          itemStyle: { color: colors.accent },
+          areaStyle: { origin: "start" },
+        },
+        {
+          // The lowest day and the last, once the line is drawn.
+          type: "line",
+          symbol: "circle",
+          symbolSize: 7,
+          lineStyle: { width: 0 },
+          tooltip: { show: false },
+          silent: true,
+          animationDelay: CHART_MOTION.line,
+          data: balances.map((v, i) =>
+            i === lowest
+              ? { value: v, itemStyle: { color: colors.attention } }
+              : i === last
+                ? { value: v, itemStyle: { color: colors.accent } }
+                : null,
+          ),
+        },
+      ],
+    };
+  }, [dates, balances, currency, lowest, last, colors, lang, account?.name]);
+
   const title = t("dashboard.base.forecast.title");
   const testId = "base-forecast";
   if (accountsQ.isPending || (account && q.isPending)) {
@@ -50,9 +119,6 @@ export function ForecastSection({ walletId, config }: SectionProps) {
       </Section>
     );
   }
-  const dates = q.data?.dates ?? [];
-  const balances = q.data?.balances ?? [];
-  const currency = q.data?.currency;
   if (!account || !currency || balances.length === 0) {
     return (
       <Section title={title} testId={testId}>
@@ -61,10 +127,7 @@ export function ForecastSection({ walletId, config }: SectionProps) {
     );
   }
 
-  const line = stepLine(balances, W - 2 * PAD, TOP, BOTTOM);
-  const last = balances.length - 1;
-  const day = (d: string) => civilLabel(d, lang, { day: "numeric", month: "short" });
-  const lowDate = day(dates[line.lowest]);
+  const lowDate = day(dates[lowest]);
   const endDate = day(dates[last]);
 
   return (
@@ -73,38 +136,15 @@ export function ForecastSection({ walletId, config }: SectionProps) {
       hint={t("dashboard.base.forecast.hint", { account: account.name })}
       testId={testId}
     >
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className={classes.chart}
-        role="img"
-        aria-label={t("dashboard.base.forecast.chartLabel", {
+      <Chart
+        option={option}
+        height={HEIGHT}
+        label={t("dashboard.base.forecast.chartLabel", {
           account: account.name,
           from: day(dates[0]),
           to: endDate,
         })}
-        data-cb-sensitive
-      >
-        <line x1={PAD} x2={W - PAD} y1={106} y2={106} className={classes.grid} />
-        <g transform={`translate(${PAD} 0)`}>
-          <path d={line.path} className={classes.line} />
-          <circle
-            cx={line.xs[line.lowest]}
-            cy={line.ys[line.lowest]}
-            r={3.5}
-            className={classes.low}
-          />
-          <circle cx={line.xs[last]} cy={line.ys[last]} r={3.5} className={classes.end} />
-        </g>
-        <text x={PAD} y={124} textAnchor="start" className={classes.ax}>
-          {day(dates[0])}
-        </text>
-        <text x={W / 2} y={124} textAnchor="middle" className={classes.ax}>
-          {day(dates[Math.floor(last / 2)])}
-        </text>
-        <text x={W - PAD} y={124} textAnchor="end" className={classes.ax}>
-          {endDate}
-        </text>
-      </svg>
+      />
       <div className={classes.facts}>
         <Fact
           label={t("dashboard.base.forecast.today")}
@@ -112,7 +152,7 @@ export function ForecastSection({ walletId, config }: SectionProps) {
         />
         <Fact
           label={t("dashboard.base.forecast.lowest", { date: lowDate })}
-          value={formatMinor(balances[line.lowest], currency)}
+          value={formatMinor(balances[lowest], currency)}
         />
         <Fact
           label={t("dashboard.base.forecast.on", { date: endDate })}

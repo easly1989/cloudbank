@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { getBalanceReport } from "../../../api/client";
 import { formatMinor } from "../../../money";
+import { useChartColors } from "../../../chartPalette";
 import { Chart } from "../../Chart";
 import { trailingYearBounds } from "./shared";
 import { negativeOnlyColor } from "../../../amountTone";
@@ -32,6 +33,7 @@ export function NetWorthTrendCard({ walletId }: { walletId: number }) {
     [result, buckets],
   );
 
+  const colors = useChartColors();
   const option: EChartsOption = useMemo(
     () => ({
       tooltip: {
@@ -46,9 +48,9 @@ export function NetWorthTrendCard({ walletId }: { walletId: number }) {
         axisLabel: { rotate: buckets.length > 8 ? 45 : 0 },
       },
       yAxis: { type: "value" },
-      series: [{ type: "line", smooth: true, areaStyle: {}, color: "#1c7ed6", data: net }],
+      series: [{ type: "line", step: "end", areaStyle: {}, color: colors.accent, data: net }],
     }),
-    [buckets, net, base],
+    [buckets, net, base, colors],
   );
 
   const latest = net.length > 0 ? net[net.length - 1] : undefined;

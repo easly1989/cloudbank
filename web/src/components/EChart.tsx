@@ -13,9 +13,12 @@ import {
 import { init, use as registerEcharts, type ECharts } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 
+import { usePrefersReducedMotion } from "../motion";
 import { usePrivacy } from "../privacy";
 import { applyPrivacy } from "./chartPrivacy";
+import { applyChartStyle } from "./chartStyle";
 
 // Register only the chart types and components the app actually uses, so the
 // bundle doesn't pull in the whole ECharts library (saves ~400 KB of JS versus
@@ -101,10 +104,25 @@ export default forwardRef<ChartHandle, ChartProps>(function EChart(
   // chart text stays readable after a light/dark toggle.
   const scheme = useComputedColorScheme("light");
   const hidden = usePrivacy();
+  const reduced = usePrefersReducedMotion();
+  const { t, i18n } = useTranslation();
   const themed = useMemo(() => {
-    const t = applyChartTheme(option, scheme === "dark");
-    return hidden ? applyPrivacy(t, namesPrivate) : t;
-  }, [option, scheme, hidden, namesPrivate]);
+    const dark = scheme === "dark";
+    const styled = applyChartStyle(applyChartTheme(option, dark), {
+      reduced,
+      dark,
+      lang: i18n.language,
+      words: {
+        change: (change, label) => t("charts.change", { change, label }),
+        same: (label) => t("charts.same", { label }),
+      },
+    });
+    return hidden ? applyPrivacy(styled, namesPrivate) : styled;
+  }, [option, scheme, hidden, namesPrivate, reduced, t, i18n.language]);
+  // A new period or account moves the series it already drew (#815); a new
+  // scheme, privacy or motion setting, or other series, draws the chart afresh.
+  const drawn = useRef("");
+  const fit = useRef<() => void>(() => {});
 
   useImperativeHandle(ref, () => ({
     // The card's own ground: on white, the dark scheme's light text disappears.
@@ -117,9 +135,17 @@ export default forwardRef<ChartHandle, ChartProps>(function EChart(
 
   useEffect(() => {
     if (!el.current) return;
-    const instance = init(el.current);
+    const box = el.current;
+    const instance = init(box);
     chart.current = instance;
-    const onResize = () => instance.resize();
+    // resize() redraws with no animation, so a call at the same size would cut
+    // the entry short (#816): only a real change of size gets one.
+    const onResize = () => {
+      if (box.clientWidth !== instance.getWidth() || box.clientHeight !== instance.getHeight()) {
+        instance.resize();
+      }
+    };
+    fit.current = onResize;
     window.addEventListener("resize", onResize);
     // ECharts measures its container at init; if the container isn't laid out
     // yet (e.g. a chart inside a freshly-opened tab) it renders 0×0 and stays
@@ -127,22 +153,26 @@ export default forwardRef<ChartHandle, ChartProps>(function EChart(
     // the container's own size changes, so it appears as soon as it's visible.
     let ro: ResizeObserver | undefined;
     if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(() => instance.resize());
-      ro.observe(el.current);
+      ro = new ResizeObserver(onResize);
+      ro.observe(box);
     }
     return () => {
       window.removeEventListener("resize", onResize);
       ro?.disconnect();
       instance.dispose();
       chart.current = null;
+      fit.current = () => {};
     };
   }, []);
 
   useEffect(() => {
     const instance = chart.current;
     if (!instance) return;
-    instance.setOption(themed, true);
-    instance.resize();
+    const series = (themed.series ?? []) as { type?: string }[];
+    const shape = [scheme, hidden, reduced, ...series.map((s) => s.type)].join();
+    instance.setOption(themed, { notMerge: shape !== drawn.current, replaceMerge: ["series"] });
+    drawn.current = shape;
+    fit.current();
     instance.off("click");
     if (onSelect) {
       instance.on("click", (params: { data?: unknown }) => {
@@ -150,7 +180,7 @@ export default forwardRef<ChartHandle, ChartProps>(function EChart(
         if (d?.key != null) onSelect(d.key);
       });
     }
-  }, [themed, onSelect]);
+  }, [themed, onSelect, scheme, hidden, reduced]);
 
   return (
     <div

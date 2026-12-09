@@ -36,6 +36,8 @@ export interface ChartColors {
   /** Lines and marks that are neither: a total, the average, today. */
   ink: string;
   muted: string;
+  /** A line that is the one figure of its chart, like the forecast balance (#815). */
+  accent: string;
   /** The empty part of a bar's track, and the gridlines. */
   track: string;
   /** The card behind a chart, for a hollow marker. */
@@ -50,6 +52,7 @@ const LIGHT: ChartColors = {
   attention: "#9A6100",
   ink: "#12161D",
   muted: "#67707E",
+  accent: "#1C46AE",
   track: "#EEF1F5",
   surface: "#FFFFFF",
 };
@@ -62,6 +65,7 @@ const DARK: ChartColors = {
   attention: "#E0A43C",
   ink: "#E8EDF5",
   muted: "#A6B0BF",
+  accent: "#7AA2FF",
   track: "#1F2733",
   surface: "#161C25",
 };

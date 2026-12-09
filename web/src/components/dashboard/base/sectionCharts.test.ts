@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BudgetReport } from "../../../api/client";
-import { monthElapsed, niceTicks, splitMonths, stepLine, summariseBudget } from "./sectionCharts";
-
-describe("niceTicks", () => {
-  it("ends on a round number above the max", () => {
-    expect(niceTicks(250000)).toEqual({ ticks: [0, 100000, 200000, 300000], top: 300000 });
-    expect(niceTicks(260000).top).toBe(300000);
-    expect(niceTicks(0).ticks).toEqual([0]);
-  });
-});
+import { monthElapsed, splitMonths, summariseBudget } from "./sectionCharts";
 
 describe("splitMonths", () => {
   it("separates the running month", () => {
@@ -20,14 +12,6 @@ describe("splitMonths", () => {
     const r = splitMonths(pts, "2026-12-09");
     expect(r.complete).toHaveLength(1);
     expect(r.current?.expense).toBe(5);
-  });
-});
-
-describe("stepLine", () => {
-  it("holds each balance until the next day and finds the lowest", () => {
-    const l = stepLine([10, 4, 8], 100, 0, 10);
-    expect(l.lowest).toBe(1);
-    expect(l.path).toBe("M0.0,0.0 H50.0 V10.0 H100.0 V3.3");
   });
 });
 

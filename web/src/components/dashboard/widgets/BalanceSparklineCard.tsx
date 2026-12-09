@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { getBalanceReport, listAccounts } from "../../../api/client";
 import { formatMinor } from "../../../money";
+import { useChartColors } from "../../../chartPalette";
 import { Chart } from "../../Chart";
 import { trailingYearBounds } from "./shared";
 import { negativeOnlyColor } from "../../../amountTone";
@@ -44,6 +45,7 @@ export function BalanceSparklineCard({
   const values = useMemo(() => data?.series?.[0]?.values ?? [], [data]);
   const base = data?.currency ?? undefined;
 
+  const colors = useChartColors();
   const option: EChartsOption = useMemo(
     () => ({
       tooltip: {
@@ -57,15 +59,15 @@ export function BalanceSparklineCard({
       series: [
         {
           type: "line",
-          smooth: true,
+          step: "end",
           symbol: "none",
           areaStyle: {},
-          color: "#12b886",
+          color: colors.accent,
           data: values,
         },
       ],
     }),
-    [buckets, values, base],
+    [buckets, values, base, colors],
   );
 
   const latest = values.length > 0 ? values[values.length - 1] : undefined;

@@ -1,41 +1,11 @@
-/* The 30-day forecast: a step line and three facts, to the E1 design numbers. */
-
-.chart {
-  width: 100%;
-  height: auto;
-  display: block;
-}
+/* The 30-day forecast: a step line (ECharts) and three facts, to the E1 design numbers. */
 
 .skeleton {
   width: 100%;
-  aspect-ratio: 340 / 130;
+  height: 130px;
   border-radius: 6px;
   background: var(--cb-track-bg);
   opacity: 0.5;
-}
-
-.grid {
-  stroke: var(--cb-ledger-border);
-  stroke-width: 1;
-}
-
-.ax {
-  fill: var(--mantine-color-dimmed);
-  font-size: 11px;
-}
-
-.line {
-  fill: none;
-  stroke: var(--cb-accent-text);
-  stroke-width: 2;
-}
-
-.low {
-  fill: var(--cb-attention);
-}
-
-.end {
-  fill: var(--cb-accent-text);
 }
 
 /* Side by side while they fit, so the column is not much taller than the
