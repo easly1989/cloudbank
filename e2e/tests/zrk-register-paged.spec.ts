@@ -117,9 +117,7 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
   });
 
   await test.step("a sort is the server's, and starts at the top", async () => {
-    const byDate = page
-      .getByRole("button", { name: "Sort by this column" })
-      .filter({ hasText: "Date" });
+    const byDate = page.getByRole("button", { name: "Date", exact: true });
     const sorted = page.waitForRequest(
       (r) =>
         register(0)(new URL(r.url())) &&
@@ -170,7 +168,7 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     ledger
       .getByText(note)
       .locator("xpath=ancestor::div[.//input[@type='checkbox']][1]")
-      .getByRole("checkbox", { name: "Select row" });
+      .getByRole("checkbox", { name: /^Select / });
 
   await test.step("so does a Shift click on a checkbox", async () => {
     await ledger.focus();
@@ -251,7 +249,9 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
       page.getByText("321 newer transactions are hidden by this filter"),
     ).toBeVisible();
     // The server's count is the ledger's length: ten rows, none still loading.
-    await expect(ledger.getByRole("button", { name: "Edit" })).toHaveCount(10);
+    await expect(ledger.getByRole("button", { name: /^Edit / })).toHaveCount(
+      10,
+    );
     await expect(placeholders).toHaveCount(0);
     expect(new Set(offsets)).toEqual(new Set(["0"]));
   });
@@ -358,7 +358,7 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     const row = (memo: string) =>
       ledger.locator("[data-row-id]", { hasText: memo });
     await row("Paged row 450")
-      .getByRole("checkbox", { name: "Select row" })
+      .getByRole("checkbox", { name: /^Select / })
       .check();
     await expect(bar(1)).toBeVisible();
     await expect(bar(1).getByRole("button", { name: /Merge/ })).toHaveCount(0);
@@ -367,7 +367,7 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
     await page.keyboard.press("Escape");
 
     await row("Paged row 449")
-      .getByRole("checkbox", { name: "Select row" })
+      .getByRole("checkbox", { name: /^Select / })
       .check();
     await row("Paged row 449").click({ button: "right" });
     await page.getByRole("menuitem", { name: "Merge", exact: true }).click();

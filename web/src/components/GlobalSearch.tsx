@@ -110,7 +110,7 @@ export function GlobalSearch({
       {variant !== "icon" ? (
         <UnstyledButton
           onClick={open}
-          aria-label={t("search.open")}
+          aria-keyshortcuts="Control+K Meta+K"
           className={variant === "bar" ? "cb-search-row cb-search-bar" : "cb-search-row"}
         >
           <Group gap={6} wrap="nowrap">
@@ -118,7 +118,9 @@ export function GlobalSearch({
             <Text size="sm" c="dimmed" truncate style={{ flex: 1 }}>
               {t("search.short")}
             </Text>
-            <Kbd size="xs">{modKey}K</Kbd>
+            <Kbd size="xs" aria-hidden>
+              {modKey}K
+            </Kbd>
           </Group>
         </UnstyledButton>
       ) : (

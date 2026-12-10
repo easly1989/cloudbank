@@ -21,18 +21,37 @@ const stop = (fn: () => void) => (e: MouseEvent) => {
 };
 
 /** What is in, green once reached, grey once closed. */
-export function GoalBar({ l, small = false }: { l: GoalLine; small?: boolean }) {
+export function GoalBar({
+  l,
+  money,
+  small = false,
+}: {
+  l: GoalLine;
+  money: Money;
+  small?: boolean;
+}) {
+  const { t } = useTranslation();
   const w = l.targetAmount > 0 ? Math.min(100, (Math.max(l.saved, 0) / l.targetAmount) * 100) : 0;
   return (
     <span
       className={classes.bar}
       data-size={small ? "small" : undefined}
       data-state={l.closed ? "closed" : l.reached ? "reached" : undefined}
-      role="progressbar"
-      aria-label={l.name}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(w)}
+      // The small bar sits in a phone row that is itself a button and already
+      // says the saved figure and the target in words, so it only draws.
+      {...(small
+        ? { "aria-hidden": true }
+        : {
+            role: "progressbar",
+            "aria-label": l.name,
+            "aria-valuemin": 0,
+            "aria-valuemax": 100,
+            "aria-valuenow": Math.round(w),
+            "aria-valuetext": t("goals.barValue", {
+              saved: money(l.saved),
+              target: money(l.targetAmount),
+            }),
+          })}
     >
       <span style={{ width: `${w}%` }} />
     </span>
@@ -268,7 +287,7 @@ export function GoalsTable({
           {money(l.targetAmount)}
         </span>
         <span>
-          <GoalBar l={l} />
+          <GoalBar l={l} money={money} />
         </span>
         <span className={classes.status}>
           {/* What is still needed, and at what pace, are figures; "reached"
@@ -373,7 +392,7 @@ export function GoalsPhoneList({
         </b>
         <span className={`${classes.mono} ${l.closed ? classes.dim : ""}`}>{money(l.saved)}</span>
       </span>
-      <GoalBar l={l} small />
+      <GoalBar l={l} money={money} small />
       <span className={classes.prowMeta}>
         <span>{when(l)}</span>
         <span data-cb-sensitive={!l.reached || undefined}>{right(l)}</span>

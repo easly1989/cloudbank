@@ -147,7 +147,7 @@ try {
   // Register with a multi-selection so the bulk-action bar is visible.
   await page.getByRole("link", { name: "Transactions", exact: true }).click();
   await page.waitForLoadState("networkidle");
-  const boxes = page.getByRole("checkbox", { name: "Select row" });
+  const boxes = page.getByRole("checkbox", { name: /^Select / });
   await boxes.first().waitFor();
   for (let i = 0; i < 4; i++) await boxes.nth(i).click();
   await shoot(page, "register-bulk");

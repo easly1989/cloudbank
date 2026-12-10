@@ -131,9 +131,7 @@ test.describe("on a 320px phone", () => {
     await page.keyboard.press("Escape");
 
     // A tap on the row opens the account's register.
-    await row
-      .getByRole("button", { name: `Open the register of ${name}` })
-      .click();
+    await row.getByRole("button", { name: new RegExp(`^${name}`) }).click();
     await expect(page).toHaveURL(/\/transactions\?account=\d+/);
   });
 

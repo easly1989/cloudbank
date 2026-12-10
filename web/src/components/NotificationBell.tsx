@@ -321,18 +321,23 @@ export function NotificationBell({
     return (
       <>
         {button}
-        <Drawer
+        {/* The name goes on the dialog itself: on the closed root it named a
+            div with no role, which ARIA does not allow. */}
+        <Drawer.Root
           opened={opened}
           onClose={close}
           position="bottom"
           size="85%"
-          withCloseButton={false}
           padding={0}
           radius="md"
-          aria-label={t("notif.title")}
         >
-          <Panel phone onDone={close} />
-        </Drawer>
+          <Drawer.Overlay />
+          <Drawer.Content aria-label={t("notif.title")}>
+            <Drawer.Body>
+              <Panel phone onDone={close} />
+            </Drawer.Body>
+          </Drawer.Content>
+        </Drawer.Root>
       </>
     );
   }

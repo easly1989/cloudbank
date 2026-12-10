@@ -117,7 +117,7 @@ test("two rows merge into one, field by field, and Undo brings both back", async
   for (const memo of ["Humble Choice", "PP*HUMBLEBUNDL"]) {
     await ledger
       .locator("div")
-      .filter({ has: page.getByRole("checkbox", { name: "Select row" }) })
+      .filter({ has: page.getByRole("checkbox", { name: /^Select / }) })
       .filter({ hasText: memo })
       .last()
       .locator(".cb-row-select")

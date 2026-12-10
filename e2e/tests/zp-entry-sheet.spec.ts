@@ -324,9 +324,9 @@ test("picking a payee fills its category and offers what it cost last time", asy
   // Nothing fills the amount until Use is pressed; Use keeps the sign.
   const amount = sheet.getByLabel("Amount", { exact: true });
   await expect(amount).toHaveValue("");
-  await expect(sheet.getByText(/^Last time 65,00/)).toBeVisible();
-  await sheet.getByRole("button", { name: /^Use 65,00/ }).click();
-  await expect(amount).toHaveValue("65,00");
+  await expect(sheet.getByText(/^Last time 65[.,]00/)).toBeVisible();
+  await sheet.getByRole("button", { name: /^Use 65[.,]00/ }).click();
+  await expect(amount).toHaveValue(/^65[.,]00$/);
   await expect(
     sheet.getByRole("button", { name: "Expense — switch to income" }),
   ).toBeVisible();

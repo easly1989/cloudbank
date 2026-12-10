@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Menu, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Button, Menu, UnstyledButton, VisuallyHidden } from "@mantine/core";
 import { IconAlertCircle, IconCalendarEvent, IconDots } from "@tabler/icons-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -82,16 +82,16 @@ export function MonthCalendar({
                   data-paid={isPaid(o) || undefined}
                   data-outside={outside || undefined}
                   onClick={() => onOpen(o)}
-                  aria-label={`${o.name}, ${format(o.amount, o.accountId)}, ${label(o)}`}
                   title={`${o.name}, ${format(o.amount, o.accountId)}`}
                 >
-                  <OccurrenceIcon o={o} />
+                  <OccurrenceIcon o={o} decorative />
                   <span className={classes.chipName} data-truncate-ok>
                     {o.name}
                   </span>
                   <span className={classes.chipAmount} style={{ color: amountColor(o.amount) }}>
                     {format(o.amount, o.accountId)}
                   </span>
+                  <VisuallyHidden>{label(o)}</VisuallyHidden>
                 </UnstyledButton>
               ))}
             </div>
