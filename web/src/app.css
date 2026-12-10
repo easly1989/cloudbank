@@ -1282,7 +1282,7 @@ body {
   background: var(--mantine-color-default);
   border: 1px solid var(--cb-shell-card-border);
   border-radius: var(--mantine-radius-md);
-  padding: 2px 8px 2px 12px;
+  padding: 0 8px 0 12px;
   min-height: 46px;
   display: flex;
   flex-direction: column;
