@@ -2714,6 +2714,34 @@ paths:
         "204": { description: Merged. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/wallets/{walletId}/payees/{payeeId}/last:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: payeeId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getPayeeLastTransaction
+      summary: The payee's latest transaction on or before a day, voided ones left out (#819)
+      parameters:
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: "the reader's today" }
+      responses:
+        "200":
+          description: The latest transaction, or null when the payee has none.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  last:
+                    type: object
+                    nullable: true
+                    properties:
+                      date: { type: string, format: date }
+                      amount: { type: integer, format: int64, description: "minor units of the account's currency, signed" }
+                      currencyCode: { type: string }
+                    required: [date, amount, currencyCode]
+                required: [last]
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/tags:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }

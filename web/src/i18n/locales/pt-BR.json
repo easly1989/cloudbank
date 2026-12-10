@@ -110,6 +110,22 @@
       "close": "Fechar o texto compartilhado",
       "all": "Mostrar tudo",
       "less": "Mostrar menos"
+    },
+    "fromPayee": "do favorecido",
+    "lastTime": "Da última vez {{amount}} em {{date}}",
+    "useAmount": "Usar {{amount}}",
+    "moreList": {
+      "payee": "favorecido",
+      "category": "categoria",
+      "date": "data",
+      "account": "conta",
+      "status": "status",
+      "memo": "nota",
+      "paymentMode": "pagamento",
+      "info": "info",
+      "vehicle": "veículo",
+      "tags": "tags",
+      "split": "divisão"
     }
   },
   "transfers": {

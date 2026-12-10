@@ -50,9 +50,7 @@ const STATES = [
       const sheet = page.getByRole("dialog").first();
       await sheet.waitFor();
       await page.waitForTimeout(400);
-      await sheet
-        .getByLabel("Memo", { exact: true })
-        .fill("changed for the audit");
+      await sheet.getByLabel("Amount", { exact: true }).fill("12");
       await page.keyboard.press("Escape");
       await page.getByText("Discard your changes?").waitFor();
     },

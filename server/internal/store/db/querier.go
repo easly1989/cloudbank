@@ -288,6 +288,9 @@ type Querier interface {
 	// top three.
 	LargestExpenses(ctx context.Context, arg LargestExpensesParams) ([]LargestExpensesRow, error)
 	LastIgnoredAIProposal(ctx context.Context, arg LastIgnoredAIProposalParams) (string, error)
+	// The payee's latest transaction on or before to_date, voided ones left out,
+	// with its account's currency: the entry sheet's "Last time" line (#819).
+	LatestPayeeTransaction(ctx context.Context, arg LatestPayeeTransactionParams) (LatestPayeeTransactionRow, error)
 	// The most recent valuation (by date, then id) for each asset account in a wallet;
 	// used to fold recorded values into net-worth totals.
 	LatestValuationsForWallet(ctx context.Context, walletID int64) ([]LatestValuationsForWalletRow, error)

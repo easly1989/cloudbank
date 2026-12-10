@@ -93,17 +93,21 @@ arrive already sorted.
 
 Open **Transactions**: it shows one account's register. Choose **Add
 transaction**, or press **N**, and the entry sheet opens with the cursor in the
-amount.
+payee.
 
+- **Payee.** Who you paid, or who paid you. Picking one fills an empty category
+  with the payee's usual one, marked "from the payee". Under the amount the sheet
+  shows what the payee cost last time; **Use** copies that figure.
 - **Amount.** Type the amount. It is an expense unless you type a `+` in front
   of it, or flip the **−** switch beside it.
-- **Date.** Today, unless you change it.
-- **Account.** The account whose register you are in.
-- **Memo.** What it was, in your own words.
-- **Category.** Pick one from the list.
-- **More details.** Payee, a reference number, tags, and **Split across
-  categories** for one payment that covers several things, such as a
-  supermarket receipt with food and household items.
+- **Category** and **Date.** Pick a category from the list. The date is
+  today unless you change it.
+- **Account** and **Status.** The account whose register you are in, and
+  whether the bank has cleared it yet.
+- **More details.** The memo, the payment mode, a reference number, tags, and
+  **Split across categories** for one payment that covers several things, such
+  as a supermarket receipt with food and household items. Settings →
+  Personalization moves any field in or out of view.
 - **Saving.** **Enter** saves. **Shift+Enter** saves and opens a new entry,
   keeping the date, for when you are working through a pile of receipts.
 

@@ -280,6 +280,18 @@ export const deletePayee = (walletId: number, id: number) =>
 export const mergePayee = (walletId: number, id: number, targetId: number) =>
   api.post<void>(`/api/v1/wallets/${walletId}/payees/${id}/merge`, { targetId });
 
+/** A payee's latest transaction on or before `to`, voided ones left out (#819). */
+export interface PayeeLast {
+  date: string;
+  amount: number;
+  currencyCode: string;
+}
+
+export const getPayeeLast = (walletId: number, id: number, to: string) =>
+  api.get<{ last: PayeeLast | null }>(
+    `/api/v1/wallets/${walletId}/payees/${id}/last?to=${encodeURIComponent(to)}`,
+  );
+
 /** One clean name for some payees (#708); rule, when set, adds a "payee contains" rule. */
 export interface PayeeCleanupGroup {
   name: string;

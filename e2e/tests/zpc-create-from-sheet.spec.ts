@@ -76,6 +76,8 @@ test("the entry sheet creates a category and a payee, and saves with them", asyn
   await page.getByRole("button", { name: "Add transaction" }).click();
   await sheet.getByLabel("Amount", { exact: true }).fill("3.50");
   await sheet.getByLabel("Date", { exact: true }).fill("2026-03-12");
+  // The memo waits under More details since #819; the payee is in view.
+  await sheet.getByRole("button", { name: /^More details/ }).click();
   await sheet
     .getByLabel("Memo", { exact: true })
     .fill("Espresso at the corner");
@@ -88,7 +90,6 @@ test("the entry sheet creates a category and a payee, and saves with them", asyn
   });
 
   await test.step("a new payee likewise, and its other case is not offered again", async () => {
-    await sheet.getByRole("button", { name: "More details" }).click();
     const payee = sheet.getByRole("combobox", { name: "Payee" });
     await payee.fill("Corner bar probe");
     await page.getByRole("option", { name: "Add “Corner bar probe”" }).click();
