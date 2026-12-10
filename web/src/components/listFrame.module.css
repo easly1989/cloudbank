@@ -1,0 +1,101 @@
+/* The frame the five list pages share (#817, C1): Payees, Tags, Categories,
+   Templates and Rules. The toolbar row, the register's card, its band and its
+   rows; each page's module composes the card and row classes and adds only its
+   own columns. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.search {
+  width: 280px;
+}
+/* 36px, the height of Categories' switch beside it; a touch screen keeps the
+   app's 44. */
+@media (pointer: fine) {
+  .search :global(.mantine-Input-wrapper) {
+    --input-height-sm: 36px;
+  }
+}
+.search.phone {
+  width: 100%;
+}
+.chip {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--cb-shell-card-border);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--mantine-color-text);
+}
+.chip:hover {
+  background: var(--mantine-color-default-hover);
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+}
+.chip em {
+  font-style: normal;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+.period {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+.card {
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 12px;
+  background: var(--cb-ledger-surface);
+  overflow: hidden;
+}
+.card > :first-child {
+  border-top: 0;
+}
+.none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 18px 16px;
+  font-size: 14px;
+  color: var(--mantine-color-dimmed);
+}
+.clear {
+  min-height: 24px;
+}
+@media (pointer: coarse) {
+  .clear {
+    min-height: 44px;
+  }
+}
+.tr {
+  display: grid;
+  gap: 14px;
+  align-items: center;
+  padding: 0 16px;
+  min-height: 46px;
+  border-top: 1px solid var(--cb-ledger-border);
+  font-size: 14px;
+}
+.tr[data-row] {
+  cursor: pointer;
+}
+.tr[data-row]:hover {
+  background: var(--mantine-color-default-hover);
+}
+.head {
+  border-top: 0;
+  min-height: 38px;
+  background: var(--cb-band-header);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}

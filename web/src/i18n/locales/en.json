@@ -410,6 +410,9 @@
     }
   },
   "assignments": {
+    "lineSearch": "The search shows only some rules, so the order cannot change: clear it to drag or move a rule.",
+    "find": "Find a rule",
+    "noMatch": "No rule matches.",
     "addTitle": "New rule",
     "editTitle": "Edit rule",
     "matchAccount": "Only in account",
@@ -1531,6 +1534,9 @@
     "count": "Attachments"
   },
   "templates": {
+    "find": "Find a template",
+    "noMatch": "No template matches.",
+    "period": "Figures cover the last 12 months",
     "apply": "Use a template",
     "applyPlaceholder": "Pick a template to pre-fill…",
     "saveAs": "Save as template",
@@ -3329,6 +3335,7 @@
     "unusualAction": "Check them"
   },
   "common": {
+    "clearSearch": "Clear search",
     "cancel": "Cancel",
     "close": "Close",
     "confirm": "Confirm",

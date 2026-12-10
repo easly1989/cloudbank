@@ -14,57 +14,11 @@
   color: var(--mantine-color-dimmed);
 }
 
-/* The toolbar. */
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.search {
-  width: 280px;
-}
-/* The mockup draws the search at the segmented control's 36px; a touch
-   screen keeps the app's 44. */
-@media (pointer: fine) {
-  .page .search :global(.mantine-Input-wrapper) {
-    --input-height-sm: 36px;
-  }
-}
 .segCount {
   font-family: var(--mantine-font-family-monospace);
   font-size: 12px;
   opacity: 0.8;
   margin-left: 6px;
-}
-.chip {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--cb-shell-card-border);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--mantine-color-text);
-}
-.chip:hover {
-  background: var(--mantine-color-default-hover);
-}
-.chip[aria-pressed="true"] {
-  border-color: var(--mantine-primary-color-filled);
-  background: var(--mantine-primary-color-light);
-}
-.chip em {
-  font-style: normal;
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 12px;
-  color: var(--mantine-color-dimmed);
-}
-.period {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--mantine-color-dimmed);
 }
 .viewLabel {
   display: inline-flex;
@@ -73,41 +27,16 @@
 }
 
 .card {
-  border: 1px solid var(--cb-ledger-border);
-  border-radius: 12px;
-  background: var(--cb-ledger-surface);
-  overflow: hidden;
-}
-.none {
-  padding: 18px 16px;
-  font-size: 14px;
-  color: var(--mantine-color-dimmed);
+  composes: card from "../../components/listFrame.module.css";
 }
 
 /* A: rows. */
 .tr {
-  display: grid;
+  composes: tr from "../../components/listFrame.module.css";
   grid-template-columns: minmax(220px, 1fr) 280px 110px 190px 40px;
-  gap: 14px;
-  align-items: center;
-  padding: 0 16px;
-  min-height: 46px;
-  border-top: 1px solid var(--cb-ledger-border);
-  font-size: 14px;
-}
-.tr[data-row] {
-  cursor: pointer;
-}
-.tr[data-row]:hover {
-  background: var(--mantine-color-default-hover);
 }
 .head {
-  border-top: 0;
-  min-height: 38px;
-  background: var(--cb-band-header);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--mantine-color-dimmed);
+  composes: head from "../../components/listFrame.module.css";
 }
 .section {
   min-height: 40px;
@@ -362,9 +291,6 @@ span.chev {
 }
 
 /* The phone: a card per section, a band per group, a row per subcategory. */
-.phone .search {
-  width: 100%;
-}
 .prow {
   display: flex;
   align-items: center;
@@ -375,9 +301,6 @@ span.chev {
   font-size: 15px;
   text-align: start;
   color: var(--mantine-color-text);
-}
-.card > .prow:first-child {
-  border-top: 0;
 }
 .prow[data-group] {
   background: var(--cb-band-divider);

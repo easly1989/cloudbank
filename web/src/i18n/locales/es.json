@@ -410,6 +410,9 @@
     }
   },
   "assignments": {
+    "lineSearch": "La búsqueda muestra solo algunas reglas, así que el orden no se puede cambiar: váciala para arrastrar o mover una regla.",
+    "find": "Buscar una regla",
+    "noMatch": "Ninguna regla coincide.",
     "addTitle": "Nueva regla",
     "editTitle": "Editar regla",
     "matchAccount": "Solo en la cuenta",
@@ -1531,6 +1534,9 @@
     "count": "Adjuntos"
   },
   "templates": {
+    "find": "Buscar una plantilla",
+    "noMatch": "Ninguna plantilla coincide.",
+    "period": "Las cifras cubren los últimos 12 meses",
     "apply": "Usar una plantilla",
     "applyPlaceholder": "Elige una plantilla para rellenar…",
     "saveAs": "Guardar como plantilla",
@@ -3329,6 +3335,7 @@
     "unusualAction": "Revisarlos"
   },
   "common": {
+    "clearSearch": "Borrar la búsqueda",
     "cancel": "Cancelar",
     "close": "Cerrar",
     "confirm": "Confirmar",

@@ -1,12 +1,6 @@
-import { Button, SegmentedControl, Stack, TextInput, UnstyledButton } from "@mantine/core";
+import { Button, SegmentedControl, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import {
-  IconListTree,
-  IconLayoutColumns,
-  IconLayoutList,
-  IconPlus,
-  IconSearch,
-} from "@tabler/icons-react";
+import { IconListTree, IconLayoutColumns, IconLayoutList, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +15,7 @@ import {
 import { savePreferences } from "../api/preferences";
 import { useAuth } from "../auth/AuthProvider";
 import { EmptyState } from "../components/EmptyState";
+import { FilterChip, ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
@@ -216,23 +211,11 @@ export function CategoriesPage() {
     />
   );
   const unusedChip = unusedCount > 0 && (
-    <UnstyledButton
-      className={classes.chip}
-      aria-pressed={unusedOnly}
-      onClick={() => setUnusedOnly((v) => !v)}
-    >
-      {phone ? t("categories.filter.unusedShort") : t("categories.filter.unused")}
-      <em>{unusedCount}</em>
-    </UnstyledButton>
-  );
-  const searchBox = (
-    <TextInput
-      className={classes.search}
-      leftSection={<IconSearch size={16} />}
-      placeholder={t("categories.find")}
-      aria-label={t("categories.find")}
-      value={search}
-      onChange={(e) => setSearch(e.currentTarget.value)}
+    <FilterChip
+      on={unusedOnly}
+      onToggle={() => setUnusedOnly((v) => !v)}
+      label={phone ? t("categories.filter.unusedShort") : t("categories.filter.unused")}
+      count={unusedCount}
     />
   );
   const views = (
@@ -266,9 +249,9 @@ export function CategoriesPage() {
   const viewProps = { sections: shown, format, since, actions };
   const list =
     shown.length === 0 ? (
-      <div className={classes.card}>
-        <div className={classes.none}>{t("categories.noMatch")}</div>
-      </div>
+      <NoMatch onClear={search ? () => setSearch("") : undefined}>
+        {t("categories.noMatch")}
+      </NoMatch>
     ) : phone ? (
       <CategoryPhoneList {...viewProps} />
     ) : view === "index" ? (
@@ -283,7 +266,7 @@ export function CategoriesPage() {
     );
 
   return (
-    <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
+    <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("categories.title")}
         hint={t("categories.hint")}
@@ -301,23 +284,20 @@ export function CategoriesPage() {
 
       {categories.length > 0 && (
         <>
-          {phone ? (
-            <>
-              {searchBox}
-              <div className={classes.bar}>
+          <ListToolbar
+            find={t("categories.find")}
+            query={search}
+            onQuery={setSearch}
+            filters={
+              <>
                 {kinds}
                 {unusedChip}
-              </div>
-            </>
-          ) : (
-            <div className={classes.bar}>
-              {searchBox}
-              {kinds}
-              {unusedChip}
-              <span className={classes.period}>{t("categories.period")}</span>
-              {views}
-            </div>
-          )}
+              </>
+            }
+            period={t("categories.period")}
+            end={views}
+            phone={phone}
+          />
           {list}
         </>
       )}

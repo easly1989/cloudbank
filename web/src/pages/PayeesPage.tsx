@@ -1,7 +1,7 @@
-import { Button, Stack, TextInput, UnstyledButton } from "@mantine/core";
+import { Button, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconPlus, IconSearch, IconSparkles, IconUsers } from "@tabler/icons-react";
+import { IconPlus, IconSparkles, IconUsers } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +23,7 @@ import {
 import { useAskPastLimit } from "../components/aiLimit";
 import { useConfirm } from "../components/confirmContext";
 import { EmptyState } from "../components/EmptyState";
+import { FilterChip, ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { aiFeatureOn } from "../components/proposalData";
 import { formatMinor, type MoneyFormat } from "../money";
@@ -210,38 +211,24 @@ export function PayeesPage() {
       {t("payees.add")}
     </Button>
   );
-  const chip = (on: boolean, toggle: () => void, label: string, n: number) => (
-    <UnstyledButton className={classes.chip} aria-pressed={on} onClick={toggle}>
-      {label}
-      <em>{n}</em>
-    </UnstyledButton>
-  );
-  const searchBox = (
-    <TextInput
-      className={classes.search}
-      leftSection={<IconSearch size={16} />}
-      placeholder={t("payees.find")}
-      aria-label={t("payees.find")}
-      value={search}
-      onChange={(e) => setSearch(e.currentTarget.value)}
-    />
-  );
-  const chips = (
+  const chips = (noDefaultCount > 0 || unusedCount > 0) && (
     <>
-      {noDefaultCount > 0 &&
-        chip(
-          noDefault,
-          () => setNoDefault((v) => !v),
-          t("payees.filter.noDefault"),
-          noDefaultCount,
-        )}
-      {unusedCount > 0 &&
-        chip(
-          unusedOnly,
-          () => setUnusedOnly((v) => !v),
-          phone ? t("payees.filter.unusedShort") : t("payees.filter.unused"),
-          unusedCount,
-        )}
+      {noDefaultCount > 0 && (
+        <FilterChip
+          on={noDefault}
+          onToggle={() => setNoDefault((v) => !v)}
+          label={t("payees.filter.noDefault")}
+          count={noDefaultCount}
+        />
+      )}
+      {unusedCount > 0 && (
+        <FilterChip
+          on={unusedOnly}
+          onToggle={() => setUnusedOnly((v) => !v)}
+          label={phone ? t("payees.filter.unusedShort") : t("payees.filter.unused")}
+          count={unusedCount}
+        />
+      )}
     </>
   );
 
@@ -249,7 +236,7 @@ export function PayeesPage() {
   const editingRow = editing ? (rows.find((r) => r.payee.id === editing.id) ?? null) : null;
 
   return (
-    <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
+    <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("payees.title")}
         hint={t("payees.hint")}
@@ -298,24 +285,18 @@ export function PayeesPage() {
 
       {payees.length > 0 && (
         <>
-          {phone ? (
-            <>
-              {searchBox}
-              {(noDefaultCount > 0 || unusedCount > 0) && (
-                <div className={classes.bar}>{chips}</div>
-              )}
-            </>
-          ) : (
-            <div className={classes.bar}>
-              {searchBox}
-              {chips}
-              <span className={classes.period}>{t("payees.period")}</span>
-            </div>
-          )}
+          <ListToolbar
+            find={t("payees.find")}
+            query={search}
+            onQuery={setSearch}
+            filters={chips}
+            period={t("payees.period")}
+            phone={phone}
+          />
           {shown.length === 0 ? (
-            <div className={classes.card}>
-              <div className={classes.none}>{t("payees.noMatch")}</div>
-            </div>
+            <NoMatch onClear={search ? () => setSearch("") : undefined}>
+              {t("payees.noMatch")}
+            </NoMatch>
           ) : phone ? (
             <PayeePhoneList {...tableProps} />
           ) : (

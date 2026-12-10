@@ -133,11 +133,14 @@ function RuleMenuItems({
   index,
   count,
   actions,
+  locked,
 }: {
   r: Assignment;
   index: number;
   count: number;
   actions: RuleActions;
+  /** A search shows only some rules, so a move among them has no place to go. */
+  locked?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -154,14 +157,14 @@ function RuleMenuItems({
       </Menu.Item>
       <Menu.Item
         leftSection={<IconArrowUp size={16} />}
-        disabled={index === 0}
+        disabled={locked || index === 0}
         onClick={() => actions.onMove(r, -1)}
       >
         {t("assignments.menu.up")}
       </Menu.Item>
       <Menu.Item
         leftSection={<IconArrowDown size={16} />}
-        disabled={index === count - 1}
+        disabled={locked || index === count - 1}
         onClick={() => actions.onMove(r, 1)}
       >
         {t("assignments.menu.down")}
@@ -183,12 +186,14 @@ function RuleMenu({
   index,
   count,
   actions,
+  locked,
   size = 30,
 }: {
   r: Assignment;
   index: number;
   count: number;
   actions: RuleActions;
+  locked?: boolean;
   size?: number;
 }) {
   const { t } = useTranslation();
@@ -206,7 +211,7 @@ function RuleMenu({
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-        <RuleMenuItems r={r} index={index} count={count} actions={actions} />
+        <RuleMenuItems r={r} index={index} count={count} actions={actions} locked={locked} />
       </Menu.Dropdown>
     </Menu>
   );
@@ -230,16 +235,20 @@ const Count = ({ r }: { r: Assignment }) => {
  * Every rule in the register's card (#566), in the order they are tried: the
  * sentence, the account it is limited to, when it runs and how many of the
  * wallet's transactions it decides. Drag by the grip, or Move up / down from
- * ⋯ or a right click; ▶ applies the rule to its transactions.
+ * ⋯ or a right click; ▶ applies the rule to its transactions. Under a search
+ * only the rules it finds show, numbered as in the whole list, and none moves.
  */
 export function RuleTable({
   rules,
   lookups,
   actions,
+  keep,
 }: {
   rules: Assignment[];
   lookups: Lookups;
   actions: RuleActions;
+  /** The search: which rules to show. */
+  keep?: (r: Assignment) => boolean;
 }) {
   const { t } = useTranslation();
   const [dragId, setDragId] = useState<number | null>(null);
@@ -262,66 +271,72 @@ export function RuleTable({
         <span />
         <span />
       </div>
-      {rules.map((r, i) => (
-        <div
-          key={r.id}
-          className={`${classes.tr} ${r.matches ? "" : classes.zero}`}
-          data-row
-          data-testid={`rule-row-${r.id}`}
-          data-dragging={dragId === r.id || undefined}
-          data-drop={(overId === r.id && dragId !== r.id) || undefined}
-          draggable
-          onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = "move";
-            setDragId(r.id);
-          }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOverId(r.id);
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (dragId != null) actions.onDrop(dragId, r.id);
-            end();
-          }}
-          onDragEnd={end}
-          onClick={() => actions.onEdit(r)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            setMenu({ x: e.clientX, y: e.clientY, r, i });
-          }}
-        >
-          <span className={classes.grip} title={t("assignments.drag")}>
-            <IconGripVertical size={16} />
-          </span>
-          <Sentence rule={r} lookups={lookups} />
-          <span className={r.matchAccountId ? undefined : classes.dim}>
-            {accountName(r.matchAccountId) ?? t("assignments.anyAccount")}
-          </span>
-          <span className={classes.dim}>{t(`assignments.usedOn.${usedOn(r)}`)}</span>
-          <span className={classes.r}>
-            <Count r={r} />
-          </span>
-          <span>
-            <Tooltip label={t("assignments.menu.apply")} withinPortal>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size={30}
-                className={classes.play}
-                aria-label={t("assignments.applyRule", { n: i + 1 })}
-                disabled={!r.matches}
-                onClick={stop(() => actions.onApply(r))}
-              >
-                <IconPlayerPlay size={16} />
-              </ActionIcon>
-            </Tooltip>
-          </span>
-          <span>
-            <RuleMenu r={r} index={i} count={rules.length} actions={actions} />
-          </span>
-        </div>
-      ))}
+      {rules.map((r, i) =>
+        keep && !keep(r) ? null : (
+          <div
+            key={r.id}
+            className={`${classes.tr} ${r.matches ? "" : classes.zero}`}
+            data-row
+            data-testid={`rule-row-${r.id}`}
+            data-dragging={dragId === r.id || undefined}
+            data-drop={(overId === r.id && dragId !== r.id) || undefined}
+            draggable={!keep}
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              setDragId(r.id);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOverId(r.id);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragId != null) actions.onDrop(dragId, r.id);
+              end();
+            }}
+            onDragEnd={end}
+            onClick={() => actions.onEdit(r)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenu({ x: e.clientX, y: e.clientY, r, i });
+            }}
+          >
+            {keep ? (
+              <span />
+            ) : (
+              <span className={classes.grip} title={t("assignments.drag")}>
+                <IconGripVertical size={16} />
+              </span>
+            )}
+            <Sentence rule={r} lookups={lookups} />
+            <span className={r.matchAccountId ? undefined : classes.dim}>
+              {accountName(r.matchAccountId) ?? t("assignments.anyAccount")}
+            </span>
+            <span className={classes.dim}>{t(`assignments.usedOn.${usedOn(r)}`)}</span>
+            <span className={classes.r}>
+              <Count r={r} />
+            </span>
+            <span>
+              <Tooltip label={t("assignments.menu.apply")} withinPortal>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size={30}
+                  className={classes.play}
+                  aria-label={t("assignments.applyRule", { n: i + 1 })}
+                  disabled={!r.matches}
+                  onClick={stop(() => actions.onApply(r))}
+                >
+                  <IconPlayerPlay size={16} />
+                </ActionIcon>
+              </Tooltip>
+            </span>
+            <span>
+              <RuleMenu r={r} index={i} count={rules.length} actions={actions} locked={!!keep} />
+            </span>
+          </div>
+        ),
+      )}
 
       {/* The right-click menu, at the pointer. */}
       <Menu
@@ -345,7 +360,13 @@ export function RuleTable({
         </Menu.Target>
         <Menu.Dropdown>
           {menu && (
-            <RuleMenuItems r={menu.r} index={menu.i} count={rules.length} actions={actions} />
+            <RuleMenuItems
+              r={menu.r}
+              index={menu.i}
+              count={rules.length}
+              actions={actions}
+              locked={!!keep}
+            />
           )}
         </Menu.Dropdown>
       </Menu>
@@ -358,26 +379,37 @@ export function RulePhoneList({
   rules,
   lookups,
   actions,
+  keep,
 }: {
   rules: Assignment[];
   lookups: Lookups;
   actions: RuleActions;
+  keep?: (r: Assignment) => boolean;
 }) {
   return (
     <div className={classes.card} data-testid="rules-table">
-      {rules.map((r, i) => (
-        <div
-          key={r.id}
-          className={`${classes.prow} ${r.matches ? "" : classes.zero}`}
-          data-testid="rule-row"
-        >
-          <UnstyledButton className={classes.pmain} onClick={() => actions.onEdit(r)}>
-            <Sentence rule={r} lookups={lookups} />
-            <Count r={r} />
-          </UnstyledButton>
-          <RuleMenu r={r} index={i} count={rules.length} actions={actions} size={44} />
-        </div>
-      ))}
+      {rules.map((r, i) =>
+        keep && !keep(r) ? null : (
+          <div
+            key={r.id}
+            className={`${classes.prow} ${r.matches ? "" : classes.zero}`}
+            data-testid="rule-row"
+          >
+            <UnstyledButton className={classes.pmain} onClick={() => actions.onEdit(r)}>
+              <Sentence rule={r} lookups={lookups} />
+              <Count r={r} />
+            </UnstyledButton>
+            <RuleMenu
+              r={r}
+              index={i}
+              count={rules.length}
+              actions={actions}
+              locked={!!keep}
+              size={44}
+            />
+          </div>
+        ),
+      )}
     </div>
   );
 }

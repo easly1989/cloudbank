@@ -1,6 +1,6 @@
-import { Button, Stack, TextInput, UnstyledButton } from "@mantine/core";
+import { Button, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconPlus, IconSearch, IconTags } from "@tabler/icons-react";
+import { IconPlus, IconTags } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ import {
 } from "../api/client";
 import { useConfirm } from "../components/confirmContext";
 import { EmptyState } from "../components/EmptyState";
+import { FilterChip, ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
@@ -140,33 +141,20 @@ export function TagsPage() {
       {t("tags.add")}
     </Button>
   );
-  const searchBox = (
-    <TextInput
-      className={classes.search}
-      leftSection={<IconSearch size={16} />}
-      placeholder={t("tags.find")}
-      aria-label={t("tags.find")}
-      value={search}
-      onChange={(e) => setSearch(e.currentTarget.value)}
+  const chip = unusedCount > 0 && (
+    <FilterChip
+      on={unusedOnly}
+      onToggle={() => setUnusedOnly((v) => !v)}
+      label={phone ? t("tags.filter.unusedShort") : t("tags.filter.unused")}
+      count={unusedCount}
     />
   );
-  const chip =
-    unusedCount > 0 ? (
-      <UnstyledButton
-        className={classes.chip}
-        aria-pressed={unusedOnly}
-        onClick={() => setUnusedOnly((v) => !v)}
-      >
-        {phone ? t("tags.filter.unusedShort") : t("tags.filter.unused")}
-        <em>{unusedCount}</em>
-      </UnstyledButton>
-    ) : null;
 
   const tableProps = { rows: shown, format, day, actions };
   const editingRow = editing ? (rows.find((r) => r.tag.id === editing.id) ?? null) : null;
 
   return (
-    <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
+    <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("tags.title")}
         hint={t("tags.hint")}
@@ -184,22 +172,18 @@ export function TagsPage() {
 
       {tags.length > 0 && (
         <>
-          {phone ? (
-            <>
-              {searchBox}
-              {chip && <div className={classes.bar}>{chip}</div>}
-            </>
-          ) : (
-            <div className={classes.bar}>
-              {searchBox}
-              {chip}
-              <span className={classes.period}>{t("tags.period")}</span>
-            </div>
-          )}
+          <ListToolbar
+            find={t("tags.find")}
+            query={search}
+            onQuery={setSearch}
+            filters={chip}
+            period={t("tags.period")}
+            phone={phone}
+          />
           {shown.length === 0 ? (
-            <div className={classes.card}>
-              <div className={classes.none}>{t("tags.noMatch")}</div>
-            </div>
+            <NoMatch onClear={search ? () => setSearch("") : undefined}>
+              {t("tags.noMatch")}
+            </NoMatch>
           ) : phone ? (
             <TagPhoneList {...tableProps} />
           ) : (

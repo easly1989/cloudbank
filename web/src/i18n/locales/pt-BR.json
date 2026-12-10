@@ -410,6 +410,9 @@
     }
   },
   "assignments": {
+    "lineSearch": "A busca mostra só algumas regras, então a ordem não muda: limpe-a para arrastar ou mover uma regra.",
+    "find": "Procurar uma regra",
+    "noMatch": "Nenhuma regra corresponde.",
     "addTitle": "Nova regra",
     "editTitle": "Editar regra",
     "matchAccount": "Só na conta",
@@ -1531,6 +1534,9 @@
     "count": "Anexos"
   },
   "templates": {
+    "find": "Procurar um modelo",
+    "noMatch": "Nenhum modelo corresponde.",
+    "period": "Os números cobrem os últimos 12 meses",
     "apply": "Usar um modelo",
     "applyPlaceholder": "Escolha um modelo para preencher…",
     "saveAs": "Salvar como modelo",
@@ -3329,6 +3335,7 @@
     "unusualAction": "Verificar"
   },
   "common": {
+    "clearSearch": "Limpar a busca",
     "cancel": "Cancelar",
     "close": "Fechar",
     "confirm": "Confirmar",

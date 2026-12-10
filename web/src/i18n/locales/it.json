@@ -410,6 +410,9 @@
     }
   },
   "assignments": {
+    "lineSearch": "La ricerca mostra solo alcune regole, quindi l’ordine non si cambia: svuotala per trascinare o spostare una regola.",
+    "find": "Cerca una regola",
+    "noMatch": "Nessuna regola corrisponde.",
     "addTitle": "Nuova regola",
     "editTitle": "Modifica regola",
     "matchAccount": "Solo nel conto",
@@ -1531,6 +1534,9 @@
     "count": "Allegati"
   },
   "templates": {
+    "find": "Cerca un modello",
+    "noMatch": "Nessun modello corrisponde.",
+    "period": "Le cifre coprono gli ultimi 12 mesi",
     "apply": "Usa un modello",
     "applyPlaceholder": "Scegli un modello per precompilare…",
     "saveAs": "Salva come modello",
@@ -3329,6 +3335,7 @@
     "unusualAction": "Controllali"
   },
   "common": {
+    "clearSearch": "Cancella la ricerca",
     "cancel": "Annulla",
     "close": "Chiudi",
     "confirm": "Conferma",

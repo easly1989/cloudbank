@@ -410,6 +410,9 @@
     }
   },
   "assignments": {
+    "lineSearch": "Die Suche zeigt nur einige Regeln, daher lässt sich die Reihenfolge nicht ändern: Leere sie, um eine Regel zu ziehen oder zu verschieben.",
+    "find": "Regel suchen",
+    "noMatch": "Keine Regel passt.",
     "addTitle": "Neue Regel",
     "editTitle": "Regel bearbeiten",
     "matchAccount": "Nur auf Konto",
@@ -1531,6 +1534,9 @@
     "count": "Anhänge"
   },
   "templates": {
+    "find": "Vorlage suchen",
+    "noMatch": "Keine Vorlage passt.",
+    "period": "Die Zahlen gelten für die letzten 12 Monate",
     "apply": "Vorlage verwenden",
     "applyPlaceholder": "Vorlage zum Ausfüllen wählen…",
     "saveAs": "Als Vorlage speichern",
@@ -3329,6 +3335,7 @@
     "unusualAction": "Prüfen"
   },
   "common": {
+    "clearSearch": "Suche leeren",
     "cancel": "Abbrechen",
     "close": "Schließen",
     "confirm": "Bestätigen",

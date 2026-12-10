@@ -7,6 +7,7 @@ import {
   countUnused,
   filterSections,
   fold,
+  holds,
   lastTwelveMonths,
   share,
 } from "./categoryTree";
@@ -111,6 +112,12 @@ describe("filterSections", () => {
 
   it("ignores accents", () => {
     expect(fold("Caffè ")).toBe("caffe");
+  });
+
+  it("finds the query in any word, and keeps all for an empty one", () => {
+    expect(holds("CAFFE", ["Bar", "Caffè"])).toBe(true);
+    expect(holds("tea", ["Bar", null, "Caffè"])).toBe(false);
+    expect(holds("  ", [])).toBe(true);
   });
 
   it("keeps only the unused, under their group", () => {

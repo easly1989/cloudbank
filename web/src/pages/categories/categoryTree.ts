@@ -108,6 +108,12 @@ export function countUnused(sections: Section[]): number {
 /** A name folded for search: no case, no accents. */
 export const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
+/** Whether one of the words holds the query, folded; an empty query keeps everything. */
+export const holds = (query: string, words: (string | null | undefined)[]) => {
+  const q = fold(query);
+  return !q || words.some((w) => !!w && fold(w).includes(q));
+};
+
 export interface Filter {
   kind: KindFilter;
   query: string;

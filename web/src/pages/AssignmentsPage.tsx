@@ -23,11 +23,13 @@ import {
 } from "../api/client";
 import { actOnAIProposal, aiProposalsKey, type AIProposal, type AIProposalRow } from "../api/ai";
 import { useConfirm } from "../components/confirmContext";
+import { ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { useProposal } from "../components/proposalData";
 import { RuleProposal } from "../components/RuleProposal";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
+import { holds } from "./categories/categoryTree";
 import { useDayMonth } from "./categories/labels";
 import { moveBy, moveTo } from "./rules/ruleList";
 import classes from "./rules/rules.module.css";
@@ -103,6 +105,19 @@ export function AssignmentsPage() {
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Assignment | null>(null);
+
+  // The search finds a rule by what it looks for and what it sets.
+  const [search, setSearch] = useState("");
+  const keep = search.trim()
+    ? (r: Assignment) =>
+        holds(search, [
+          r.pattern,
+          lookups.accounts.find((a) => a.id === r.matchAccountId)?.name,
+          lookups.categories.find((c) => c.id === r.setCategoryId)?.name,
+          lookups.payees.find((p) => p.id === r.setPayeeId)?.name,
+          ...r.setTags,
+        ])
+    : undefined;
 
   const remove = useMutation({
     mutationFn: (id: number) => deleteAssignment(walletId, id),
@@ -261,13 +276,28 @@ export function AssignmentsPage() {
 
       {order.length > 0 && (
         <>
+          {/* Into the page's tour once it has one (#821). */}
           <span className={classes.line}>
-            {phone ? t("assignments.linePhone") : t("assignments.line")}
+            {keep
+              ? t("assignments.lineSearch")
+              : phone
+                ? t("assignments.linePhone")
+                : t("assignments.line")}
           </span>
-          {phone ? (
-            <RulePhoneList rules={order} lookups={lookups} actions={actions} />
+          <ListToolbar
+            find={t("assignments.find")}
+            query={search}
+            onQuery={setSearch}
+            phone={phone}
+          />
+          {keep && !order.some(keep) ? (
+            <NoMatch onClear={search ? () => setSearch("") : undefined}>
+              {t("assignments.noMatch")}
+            </NoMatch>
+          ) : phone ? (
+            <RulePhoneList rules={order} lookups={lookups} actions={actions} keep={keep} />
           ) : (
-            <RuleTable rules={order} lookups={lookups} actions={actions} />
+            <RuleTable rules={order} lookups={lookups} actions={actions} keep={keep} />
           )}
         </>
       )}

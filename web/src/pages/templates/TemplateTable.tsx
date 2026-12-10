@@ -84,9 +84,10 @@ function RowMenu({ tpl, actions }: { tpl: Template; actions: TemplateActions }) 
 }
 
 /**
- * The templates in two cards (#560): the ones kept for quick entry, with how
- * often each was used, and the ones a schedule posts, with when it comes round.
- * A quick one opens in the sheet; a scheduled one opens its schedule.
+ * The templates in one card (#560, #817), a band each: the ones kept for quick
+ * entry, with how often each was used, and the ones a schedule posts, with
+ * when it comes round. A quick one opens in the sheet; a scheduled one opens
+ * its schedule.
  */
 export function TemplateTable(props: TemplateTableProps) {
   const { groups, names, format, actions } = props;
@@ -129,9 +130,9 @@ export function TemplateTable(props: TemplateTableProps) {
   );
 
   return (
-    <>
+    <div className={classes.card}>
       {groups.quick.length > 0 && (
-        <div className={classes.card} data-testid="templates-quick">
+        <div className={classes.band} data-testid="templates-quick">
           {head(t("templates.quick"), t("templates.col.used"))}
           {groups.quick.map((r) => (
             <div
@@ -159,7 +160,7 @@ export function TemplateTable(props: TemplateTableProps) {
         </div>
       )}
       {groups.scheduled.length > 0 && (
-        <div className={classes.card} data-testid="templates-scheduled">
+        <div className={classes.band} data-testid="templates-scheduled">
           {head(t("templates.scheduled"), t("templates.col.schedule"))}
           {groups.scheduled.map((r) => (
             <div
@@ -187,7 +188,7 @@ export function TemplateTable(props: TemplateTableProps) {
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
