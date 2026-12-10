@@ -57,7 +57,7 @@ test("full journey: setup → wallet → account → transaction → import → 
     await nav(page, "Transactions");
     // The way in is the first line of the register, where the transaction will
     // land; it opens the entry sheet beside the rows.
-    await page.getByRole("button", { name: /New entry/ }).click();
+    await page.getByRole("button", { name: /start typing, or press N/ }).click();
     const sheet = page.getByRole("dialog");
     await sheet.getByLabel("Date", { exact: true }).fill("2026-02-01");
     await sheet.getByLabel("Amount", { exact: true }).fill("12.50");
@@ -96,7 +96,7 @@ test("full journey: setup → wallet → account → transaction → import → 
   });
 
   await test.step("import a HomeBank .xhb file", async () => {
-    // Import lives under Settings → Wallet → Import
+    // Import lives under Settings › Wallet › Import
     // (it's wallet-scoped, so it's out of the main nav); deep-link straight to it.
     await page.goto("/settings/wallet/import");
     await page.setInputFiles('input[type="file"]', "fixtures/sample.xhb");
@@ -136,7 +136,7 @@ test("full journey: setup → wallet → account → transaction → import → 
   });
 
   await test.step("download a wallet backup", async () => {
-    // Backup lives under Settings → Wallet → Backup & integrity; deep-link
+    // Backup lives under Settings › Wallet › Backup & integrity; deep-link
     // straight to it.
     await page.goto("/settings/wallet/backup");
     const downloadPromise = page.waitForEvent("download");

@@ -71,6 +71,28 @@ describe when it is another one:
   badge. A balance stays masculine, after *saldo* ("Riconciliato" as one of an
   account's figures, "Saldo verificato").
 
+## One word for one action (#822)
+
+These hold in English and Italian; the other languages follow the same split
+with their own words.
+
+| en | it | Used for |
+|---|---|---|
+| Delete | Elimina | the data is gone: a transaction, an account, a history |
+| Remove | Rimuovi | it is only taken off: a filter, credentials, a passkey, from the budget |
+| Clear (a search) | Svuota | emptying a search field |
+| Quick entry | Inserimento rapido | the fast way in, from the dashboard, the phone or the AI |
+| Smart amounts | Importi smart | the amount field that reads 12.40 and 12,40 alike |
+| transaction form | modulo transazione | where a transaction is entered or edited |
+| mail | mail | one message |
+| mailbox, mail server | casella di posta, server di posta | where the messages live |
+| tab | scheda | a browser tab only; a Reports tab is a *report* |
+
+- **Quotation marks:** “” in English, «» in Italian.
+- **Paths:** Settings › Wallet › Backup, with › and never →.
+- **No dash as a colon:** "Consent expired: reconnect", not "Consent expired —
+  reconnect".
+
 ## Why, where there was a choice
 
 - **Wallet.**

@@ -539,7 +539,6 @@ export function SchedulesPage() {
       <PageHeader
         tour="schedules"
         title={t("schedules.title")}
-        hint={t("schedules.hint")}
         main={schedules.length > 0 ? addButton : undefined}
       />
 

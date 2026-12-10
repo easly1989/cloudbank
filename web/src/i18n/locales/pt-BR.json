@@ -145,7 +145,6 @@
   },
   "reports": {
     "title": "Relatórios",
-    "hint": "Para onde foi o dinheiro, e como ele se moveu, no período que você escolher",
     "meter": "Hodômetro",
     "partial": "parcial",
     "unitDistance": "km",
@@ -313,7 +312,6 @@
   },
   "budget": {
     "title": "Orçamento",
-    "hint": "O que você planejou gastar, ao lado do que realmente gastou",
     "add": "Adicionar ao orçamento",
     "month": "Mês",
     "year": "Ano",
@@ -613,7 +611,6 @@
     "untitled": "Agendado",
     "confirmDeleteTitle": "Excluir este agendamento?",
     "confirmDeleteBody": "Os lançamentos que ele já registrou ficam; nada mais é agendado.",
-    "hint": "Contas, receitas e tudo o que se repete, mês a mês",
     "emptyHint": "Aluguel, uma assinatura, um salário — tudo o que se repete sozinho.",
     "view": {
       "calendar": "Calendário",
@@ -872,7 +869,6 @@
   },
   "goals": {
     "title": "Metas de economia",
-    "hint": "Dinheiro que você está guardando para alguma coisa, e se vai chegar lá a tempo",
     "add": "Adicionar meta",
     "saved": "Guardado",
     "savedOf_one": "de {{target}} em {{count}} meta",
@@ -2646,7 +2642,6 @@
   },
   "currencies": {
     "title": "Moedas",
-    "hint": "As moedas que esta carteira pode usar, e as cotações com que ela as converte.",
     "add": "Adicionar moeda",
     "addTitle": "Nova moeda",
     "addButton": "Adicionar",

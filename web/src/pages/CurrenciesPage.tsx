@@ -160,12 +160,7 @@ export function CurrenciesPage() {
 
   return (
     <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
-      <PageHeader
-        title={t("currencies.title")}
-        hint={t("currencies.hint")}
-        actions={refreshButton}
-        main={addButton}
-      />
+      <PageHeader title={t("currencies.title")} actions={refreshButton} main={addButton} />
 
       {providerError && (
         <Alert

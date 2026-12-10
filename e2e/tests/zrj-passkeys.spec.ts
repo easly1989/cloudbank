@@ -107,7 +107,7 @@ test("a passkey added in Settings signs in on its own", async ({
   await expect(dialog.getByText(/used today/)).toBeVisible();
   await dialog.getByRole("button", { name: "Remove E2E key" }).click();
   await page
-    .getByRole("dialog", { name: 'Remove "E2E key"?' })
+    .getByRole("dialog", { name: "Remove “E2E key”?" })
     .getByRole("button", { name: "Remove" })
     .click();
   await expect(dialog.getByText("E2E key")).toBeHidden();

@@ -295,7 +295,6 @@ export function GoalsPage() {
       <PageHeader
         tour="goals"
         title={t("goals.title")}
-        hint={t("goals.hint")}
         main={
           !empty && (
             <Button

@@ -278,3 +278,25 @@ es / fr / de / pt-EU). Dominant retail-banking UI labels fill the gaps: *Umsätz
 *opérations* (fr register), *movimientos* (es register), *extrato* (pt-BR register). Five
 ambiguities remain open (see above) and should be resolved with native speakers or a
 localisation review before the translation files are started.
+
+## Italian and English wording (#822)
+
+The #775 review read every en and it string and found one idea named several
+ways: *transazione*, *movimento* and *voce* for a transaction; *Elimina*,
+*Rimuovi*, *Togli* and *Cancella* for taking something away; *Aggiungi veloce*
+and *Inserimento rapido* for the same feature; *scheda* for the entry form, a
+Reports tab, a row's details and a browser tab. Carlo picked on 2026-12-10:
+
+- *Transazione* everywhere, as the glossary already said. A goal keeps its own
+  *movimento*, because money put into a goal is not a transaction.
+- *Elimina* when the data is gone, *Rimuovi* when it is only taken off. The
+  difference is what the user needs to know before pressing it.
+- *Inserimento rapido* / *Quick entry*: the name the AI feature already had.
+- *Importi smart* / *Smart amounts*: shorter than *Inserimento importi smart*,
+  and *smart* is common in Italian interfaces.
+- *mail* for one message, *posta* for the mailbox and its server, which is how
+  Italian mail clients split them.
+- *Scheda* only for a browser tab, the meaning every Italian browser uses. The
+  entry form is *modulo transazione*, a Reports tab is a *report*.
+
+The words are in [docs/i18n/glossary.md](../i18n/glossary.md).

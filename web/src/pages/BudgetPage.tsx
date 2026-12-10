@@ -278,7 +278,6 @@ export function BudgetPage() {
       <PageHeader
         tour="budget"
         title={t("budget.title")}
-        hint={t("budget.hint")}
         main={
           !noBudgets && (
             <Button

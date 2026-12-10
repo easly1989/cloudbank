@@ -145,7 +145,6 @@
   },
   "reports": {
     "title": "Berichte",
-    "hint": "Wohin das Geld ging und wie es sich bewegt hat, im gewählten Zeitraum",
     "meter": "Kilometerstand",
     "partial": "teilweise",
     "unitDistance": "km",
@@ -313,7 +312,6 @@
   },
   "budget": {
     "title": "Budget",
-    "hint": "Was du ausgeben wolltest, neben dem, was du tatsächlich ausgegeben hast",
     "add": "Zum Budget hinzufügen",
     "month": "Monat",
     "year": "Jahr",
@@ -613,7 +611,6 @@
     "untitled": "Wiederkehrend",
     "confirmDeleteTitle": "Diese wiederkehrende Buchung löschen?",
     "confirmDeleteBody": "Bereits erfasste Buchungen bleiben; es wird nichts mehr eingeplant.",
-    "hint": "Rechnungen, Einnahmen und alles, was regelmäßig wiederkommt, Monat für Monat",
     "emptyHint": "Miete, ein Abo, ein Gehalt – alles, was von selbst wiederkommt.",
     "view": {
       "calendar": "Kalender",
@@ -872,7 +869,6 @@
   },
   "goals": {
     "title": "Sparziele",
-    "hint": "Geld, das du für etwas zurücklegst, und ob du es rechtzeitig schaffst",
     "add": "Sparziel hinzufügen",
     "saved": "Gespart",
     "savedOf_one": "von {{target}} in {{count}} Sparziel",
@@ -2646,7 +2642,6 @@
   },
   "currencies": {
     "title": "Währungen",
-    "hint": "Die Währungen, die dieses Haushaltsbuch verwenden kann, und die Kurse, zu denen es sie umrechnet.",
     "add": "Währung hinzufügen",
     "addTitle": "Neue Währung",
     "addButton": "Hinzufügen",
