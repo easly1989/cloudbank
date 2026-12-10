@@ -163,8 +163,10 @@ export function ScheduleList({
     );
   }
 
-  // A Mode column where every row says the same thing tells nothing (#823).
-  const oneMode = schedules.every((s) => s.autoPost === schedules[0]?.autoPost);
+  // A Mode column where every row says the same thing tells nothing (#823);
+  // a lone schedule keeps it, or nothing would say how it registers.
+  const oneMode =
+    schedules.length > 1 && schedules.every((s) => s.autoPost === schedules[0].autoPost);
   const row = oneMode ? `${classes.row} ${classes.rowNoMode}` : classes.row;
 
   return (

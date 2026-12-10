@@ -9,11 +9,10 @@ export interface VehicleActions {
   onDelete: (l: VehicleLine) => void;
 }
 
-/** How the page writes money, numbers and days. */
+/** How the page writes money and numbers. */
 export interface VehicleFormat {
   money: (minor: number) => string;
   num: (value: number, digits?: number) => string;
-  day: (date: string) => string;
   today: string;
 }
 

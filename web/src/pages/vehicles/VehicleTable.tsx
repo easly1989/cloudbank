@@ -95,7 +95,9 @@ export function VehicleTable({ lines, format, actions }: ListProps) {
         <span className={classes.r}>{t("vehicles.col.fuel")}</span>
         <span className={classes.r}>{t("vehicles.col.distance")}</span>
         <span className={classes.r}>{t("vehicles.col.perKm")}</span>
-        <span className={classes.r}>{t("vehicles.col.per100")}</span>
+        <span className={classes.r} data-tour="vehicles-memo">
+          {t("vehicles.col.per100")}
+        </span>
         <span className={classes.last}>{t("vehicles.col.lastFill")}</span>
         <span className={classes.report} />
         <span />
@@ -207,11 +209,14 @@ export function VehicleTable({ lines, format, actions }: ListProps) {
   );
 }
 
-/** The line under the list: the period. The vehicles tour explains the memo. */
-export function VehiclesLine() {
+/**
+ * The line under the list: the period. The vehicles tour explains the memo,
+ * pointing at the Consumption column, or at this line on the phone.
+ */
+export function VehiclesLine({ tour = false }: { tour?: boolean }) {
   const { t } = useTranslation();
   return (
-    <span className={classes.line} data-tour="vehicles-memo">
+    <span className={classes.line} data-tour={tour ? "vehicles-memo" : undefined}>
       {t("vehicles.line")}
     </span>
   );

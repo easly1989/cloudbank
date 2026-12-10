@@ -14,7 +14,6 @@ import { formatMinor, formatNumber } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
 import { lastTwelveMonths } from "./categories/categoryTree";
-import { useDayMonth } from "./categories/labels";
 import { lineOf, reportLink, type VehicleLine } from "./vehicles/vehicleList";
 import classes from "./vehicles/vehicles.module.css";
 import { VehicleSheet } from "./vehicles/VehicleSheet";
@@ -42,7 +41,6 @@ export function VehiclesPage() {
   const walletId = currentWallet?.id ?? 0;
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const today = useToday();
-  const day = useDayMonth(today);
   const year = lastTwelveMonths(today);
 
   const currencies = useQuery({
@@ -54,7 +52,6 @@ export function VehiclesPage() {
   const format: VehicleFormat = {
     money: (minor) => formatMinor(minor, fmt),
     num: (value, digits = 1) => formatNumber(value, digits, fmt),
-    day,
     today,
   };
 
@@ -152,7 +149,7 @@ export function VehiclesPage() {
         (phone ? (
           <>
             <VehiclePhoneList {...listProps} />
-            <VehiclesLine />
+            <VehiclesLine tour />
           </>
         ) : (
           <>
