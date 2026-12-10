@@ -162,8 +162,9 @@ const load = (lng) =>
 
 // The terms table: one row per term, one column per language.
 const md = readFileSync(glossary, "utf8");
-const rows = md
-  .slice(md.indexOf("## Terms"))
+const terms = md.slice(md.indexOf("## Terms"));
+const rows = terms
+  .slice(0, terms.indexOf("\n## ", 1) + 1 || undefined)
   .split("\n")
   .filter((l) => l.startsWith("|") && !/^\|\s*-/.test(l))
   .map((l) =>
