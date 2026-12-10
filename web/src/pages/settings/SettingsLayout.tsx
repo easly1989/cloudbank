@@ -17,7 +17,6 @@ import { PageErrorBoundary } from "../../components/PageErrorBoundary";
 import { DemoChrome } from "../../demo/DemoChrome";
 import { loadFallbackLanguage } from "../../i18n";
 import { TourButton } from "../../onboarding/TourButton";
-import { usePageTour } from "../../onboarding/tourContext";
 import type { TourId } from "../../onboarding/tours";
 import { useWallet } from "../../wallet/WalletProvider";
 import { HINT_VALUES, useRowContext } from "./rowContext";
@@ -86,7 +85,6 @@ export function SettingsLayout() {
   const current = sections.find((s) => path === s.id || path.startsWith(`${s.id}/`));
   const sub = current && path !== current.id ? SETTING_ROWS.find((r) => r.to === path) : undefined;
   const tour = PAGE_TOURS[path];
-  usePageTour(tour);
 
   // A new page closes the phone's menu and the search.
   const [seenPath, setSeenPath] = useState(pathname);
@@ -221,7 +219,7 @@ export function SettingsLayout() {
       <main className={classes.main}>
         <div className={classes.inner}>
           {__DEMO__ && (
-            <div style={{ marginBottom: 16 }}>
+            <div className="cb-demo-inline">
               <DemoChrome />
             </div>
           )}

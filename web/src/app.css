@@ -1014,24 +1014,6 @@ body {
   width: var(--button-height);
   padding: 0;
 }
-/* The first-visit tour offer (#421): a card in the corner, above the page and
-   below any dialog (Mantine's modals sit at 200), so it never covers a
-   decision the reader is in the middle of. */
-.cb-tour-offer {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  width: 320px;
-  z-index: 190;
-}
-@media (max-width: 47.99em) {
-  .cb-tour-offer {
-    left: 16px;
-    right: 16px;
-    bottom: 16px;
-    width: auto;
-  }
-}
 /* A button's own shortcut, drawn inside it after its label: an outline in the
    label's colour, so it reads on the filled Save and the outlined one alike. */
 .cb-keys {
@@ -1293,25 +1275,54 @@ body {
   }
 }
 
-/* The demo build's band (#420): the data is made up and goes away. A neutral
-   band with a hairline, so the page keeps one accent; only the "Demo" label
-   keeps the yellow of the notes on the design's canvas. */
+/* The demo build's band (#420), one line since #821: the data is made up. A
+   strip the width of the page under the top bar, with a hairline below it and
+   no colour of its own, so the page keeps one accent. */
 .cb-demo-banner {
+  --cb-demo-pad: var(--app-shell-padding, var(--mantine-spacing-md));
   background: var(--mantine-color-default);
-  border: 1px solid var(--cb-shell-card-border);
-  border-radius: var(--mantine-radius-md);
-  padding: 10px 16px;
-  margin-bottom: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--cb-shell-card-border);
+  margin: calc(-1 * var(--cb-demo-pad)) calc(-1 * var(--cb-demo-pad)) var(--mantine-spacing-md);
+  padding: 0 4px 0 var(--cb-demo-pad);
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 .cb-demo-banner-label {
-  background: var(--mantine-color-yellow-light);
-  border-radius: 999px;
-  padding: 1px 8px;
+  flex: none;
+}
+@media (min-width: 48em) {
+  .cb-demo-banner {
+    padding-right: var(--cb-demo-pad);
+  }
+}
+/* Settings has its own frame and a narrower column: the band stays inside the
+   column there, a line with its hairline. */
+.cb-demo-inline .cb-demo-banner {
+  margin: 0 0 var(--mantine-spacing-md);
+  padding-inline: 0;
+}
+
+/* The tour's spotlight slides to the next step's element; its size changes
+   at once. */
+.cb-tour-spot {
+  transition: transform 150ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-tour-spot {
+    transition: none;
+  }
+}
+.cb-tour-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The band's text colour, underlined, reads as a link in both schemes; the
    accent blue fell to 3:1 on the old dark band. */
 .cb-demo-banner-link {
+  flex: none;
   color: var(--mantine-color-text);
   text-decoration: underline;
 }

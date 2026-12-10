@@ -443,8 +443,6 @@
     "title": "Regeln",
     "subtitle": "Kategorie und Zahlungspartner aus dem ausfüllen, was die Bank schreibt.",
     "add": "Neue Regel",
-    "line": "Von oben nach unten geprüft: Die erste passende Regel füllt die Buchung aus. Die Zahl gibt an, auf wie viele deiner Buchungen jede Regel heute passt. Ziehen ändert die Reihenfolge.",
-    "linePhone": "Von oben nach unten geprüft. Die Zahl gibt an, auf wie viele deiner Buchungen jede Regel passt.",
     "position": "Regel {{n}} von {{count}}",
     "positionFirst": "Regel 1 von {{count}}, wird zuerst geprüft",
     "col": {
@@ -1597,8 +1595,6 @@
       "yearN": "Alle {{n}} Jahre"
     },
     "everyNext": "{{every}} · nächste am {{date}}",
-    "line": "Wähle eine Vorlage im ⋯-Menü des Eingabeformulars, und sie füllt die Buchung aus.",
-    "lineScheduled": "Wähle eine Vorlage im ⋯-Menü des Eingabeformulars, und sie füllt die Buchung aus. Die Vorlagen hinter einer wiederkehrenden Buchung sind das, was diese erfasst: Sie öffnen sich unter Wiederkehrend.",
     "sheet": {
       "usedTimes_one": "Einmal verwendet, am {{date}}",
       "usedTimes_other": "{{count}}-mal verwendet, zuletzt am {{date}}",
@@ -3254,10 +3250,6 @@
     "sidebarAccountsHint": "Standardmäßig aus. Wähle bis zu {{max}} – es soll ein kurzer Blick bleiben, keine zweite Kontenliste.",
     "balances": "Salden in der Übersicht und über den Buchungen",
     "balancesHint": "Drei Werte stehen zur Wahl. Zeig die, mit denen du tatsächlich abgleichst.",
-    "tourOffers": "Rundgang jeder Seite anbieten",
-    "tourOffersHint": "Wenn du eine Seite zum ersten Mal öffnest, bietet eine Karte in der Ecke einen kurzen Rundgang an.",
-    "resetTours": "Rundgänge zurücksetzen",
-    "toursReset": "Jede Seite bietet ihren Rundgang wieder an.",
     "dashboard": "Übersicht",
     "dashboardHint": "Base ist für alle gleich. Angepasst beginnt als Base: Bereiche mit Bereiche bearbeiten in der Übersicht ausblenden, verschieben und einrichten.",
     "dashboardBase": "Base",
@@ -3402,23 +3394,8 @@
     "reset": "Standard wiederherstellen"
   },
   "tours": {
-    "offerBody_one": "{{count}} Schritt. Das ? im Seitenkopf zeigt ihn jederzeit erneut.",
-    "offerBody_other": "{{count}} Schritte, unter einer Minute. Das ? im Seitenkopf zeigt ihn jederzeit erneut.",
-    "accept_one": "Zeig es mir",
-    "accept_other": "Zeig es mir · {{count}} Schritte",
-    "decline": "Nein, danke",
     "replay": "Rundgang dieser Seite",
-    "skipAsk": {
-      "title": "Auch die Rundgänge der anderen Seiten überspringen?",
-      "body": "Das ? oben auf jeder Seite zeigt ihren Rundgang weiterhin jederzeit. Die Angebote kannst du unter Einstellungen › Konto wieder einschalten.",
-      "onlyThis": "Nur diesen",
-      "all": "Alle überspringen"
-    },
-    "dashboard": {
-      "offer": "Neu hier? Mach einen kurzen Rundgang"
-    },
     "register": {
-      "offer": "Neu hier? Mach den Rundgang durch die Buchungen",
       "account": {
         "title": "Ein Konto nach dem anderen",
         "body": "Die Buchungsliste zeigt die Buchungen und den Saldo eines Kontos. Klick auf seinen Namen, um zu einem anderen Konto zu wechseln."
@@ -3437,7 +3414,6 @@
       }
     },
     "accounts": {
-      "offer": "Neu hier? Mach den Rundgang durch die Konten",
       "add": {
         "title": "Jedes Konto, das du verfolgst",
         "body": "Füge jedes Konto hinzu, das du im Blick behalten willst: ein Girokonto, Bargeld, eine Karte, Ersparnisse. Jedes hat seine eigenen Buchungen und seinen eigenen Saldo."
@@ -3448,7 +3424,6 @@
       }
     },
     "budget": {
-      "offer": "Neu hier? Mach den Rundgang durch das Budget",
       "figures": {
         "title": "Die Antwort zuerst",
         "body": "Wie viel vom Plan verbraucht ist, wie viel übrig bleibt und wie viele Tage der Zeitraum noch hat. Eine Kategorie über ihrem Plan erscheint in Bernstein."
@@ -3463,7 +3438,6 @@
       }
     },
     "reports": {
-      "offer": "Neu hier? Mach den Rundgang durch die Berichte",
       "period": {
         "title": "Ein Zeitraum für alle Reiter",
         "body": "Wähle einen Monat, ein Quartal, ein Jahr oder den gesamten Zeitraum und geh mit den Pfeilen vor und zurück. Filter grenzen alle Reiter auf einmal ein."
@@ -3478,7 +3452,6 @@
       }
     },
     "schedules": {
-      "offer": "Neu hier? Mach den Rundgang durch die wiederkehrenden Buchungen",
       "views": {
         "title": "Der Monat oder die Liste",
         "body": "Der Kalender zeigt den Monat: was erfasst, bestätigt oder abgeglichen ist und was noch zu erfassen ist. Die Liste zeigt die wiederkehrenden Buchungen selbst."
@@ -3493,7 +3466,6 @@
       }
     },
     "goals": {
-      "offer": "Neu hier? Mach den Rundgang durch die Sparziele",
       "figures": {
         "title": "Wo du stehst",
         "body": "Was zurückgelegt ist, was im Monat jedes Sparziel bis zu seinem Termin ans Ziel bringt und was frei verfügbar bleibt. Nichts hier ändert den Saldo eines Kontos."
@@ -3508,7 +3480,6 @@
       }
     },
     "vehicles": {
-      "offer": "Neu hier? Mach den Rundgang durch die Fahrzeuge",
       "table": {
         "title": "Eine Zeile pro Fahrzeug",
         "body": "Was sein Kraftstoff in den letzten 12 Monaten gekostet hat, die Kilometer, die Kosten pro Kilometer und die Liter pro 100 km. Klick auf eine Zeile, um es zu bearbeiten und seine letzten Tankvorgänge zu sehen."
@@ -3523,7 +3494,6 @@
       }
     },
     "bankSync": {
-      "offer": "Neu hier? Mach den Rundgang durch die Bankanbindung",
       "providers": {
         "title": "Bank verbinden",
         "body": "Wähle einen Anbieter. Deine Zugangsdaten bleiben auf dem Server, und CloudBank sieht nie dein Bank-Login."
@@ -3534,7 +3504,6 @@
       }
     },
     "review": {
-      "offer": "Neu hier? Mach den Rundgang durch die Prüfung",
       "categories": {
         "title": "Gib ihnen eine Kategorie",
         "body": "Importierte Buchungen ohne Kategorie landen hier. Wähle eine, und die Zeile ist erledigt."
@@ -3549,7 +3518,6 @@
       }
     },
     "settings": {
-      "offer": "Neu hier? Mach einen Rundgang durch die Einstellungen",
       "sections": {
         "title": "Alles an einem Ort",
         "body": "Die Bereiche reichen von dem, was jeder am ersten Tag ändert, bis zu dem, was die meisten nie anfassen. Jeder ist ein eigener Link."
@@ -3564,7 +3532,6 @@
       }
     },
     "data": {
-      "offer": "Neu hier? Mach einen Rundgang durch deine Daten",
       "import": {
         "title": "Kontoauszüge hereinholen",
         "body": "Importiere Kontoauszüge deiner Bank; die Regeln darunter ordnen jede Zeile ihrer Kategorie zu."
@@ -3575,7 +3542,6 @@
       }
     },
     "mail": {
-      "offer": "Neu hier? Mach den Rundgang durch die Bank-E-Mails",
       "mailbox": {
         "title": "Dein Postfach",
         "body": "CloudBank bleibt verbunden und liest jede neue E-Mail, sobald sie ankommt. Jetzt prüfen liest sofort; pausieren oder trennen kannst du es unter Mehr."
@@ -3594,7 +3560,6 @@
       }
     },
     "patternEditor": {
-      "offer": "Erstes Muster? Mach den Rundgang durch den Editor",
       "mail": {
         "title": "Die Beispiel-E-Mail",
         "body": "Eine echte E-Mail deiner Bank. Markiere ein Stück ihres Textes mit der Maus oder dem Finger."
@@ -3623,6 +3588,76 @@
         "title": "Erweitert",
         "body": "Der Ausdruck, den die Markierungen bilden, für Fälle, die Markierungen nicht ausdrücken können."
       }
+    },
+    "payees": {
+      "find": {
+        "title": "Zahlungspartner suchen",
+        "body": "Tippe einen Teil des Namens, um die Liste einzugrenzen. Die Zahlen neben jedem Zahlungspartner gelten für die letzten 12 Monate."
+      },
+      "category": {
+        "title": "Eine Standardkategorie",
+        "body": "Gib einem Zahlungspartner eine Kategorie, und seine neuen Buchungen kommen schon mit ihr an. Das Menü einer Zeile bearbeitet, vereint oder löscht den Zahlungspartner."
+      },
+      "add": {
+        "title": "Zahlungspartner hinzufügen",
+        "body": "Zahlungspartner entstehen auch, wenn du bei einer Buchung einen neuen Namen tippst oder eine Datei importierst."
+      }
+    },
+    "categories": {
+      "find": {
+        "title": "Kategorie suchen",
+        "body": "Tippe einen Teil des Namens, um die Liste einzugrenzen."
+      },
+      "groups": {
+        "title": "Gruppen und Unterkategorien",
+        "body": "Eine Kategorie kann Unterkategorien haben, etwa Lebensmittel › Supermarkt. Berichte und Budgets bauen darauf auf. Das Menü einer Zeile bearbeitet, vereint oder löscht eine Kategorie."
+      },
+      "add": {
+        "title": "Kategorie hinzufügen",
+        "body": "Eine neue Kategorie oder eine Unterkategorie unter einer bestehenden."
+      }
+    },
+    "tags": {
+      "find": {
+        "title": "Tag suchen",
+        "body": "Tippe einen Teil des Namens, um die Liste einzugrenzen. Die Zahlen gelten für die letzten 12 Monate."
+      },
+      "use": {
+        "title": "Quer zu den Kategorien",
+        "body": "Ein Tag verfolgt etwas, das quer zu den Kategorien liegt: das Auto, eine Reise, Arbeitsessen zum Abrechnen. Eine Buchung kann mehrere tragen."
+      },
+      "add": {
+        "title": "Tag hinzufügen",
+        "body": "Tags entstehen auch, während du sie bei einer Buchung tippst."
+      }
+    },
+    "templates": {
+      "find": {
+        "title": "Vorlage suchen",
+        "body": "Tippe einen Teil des Namens, um die Liste einzugrenzen. Die Zahlen gelten für die letzten 12 Monate."
+      },
+      "use": {
+        "title": "Eine Vorlage verwenden",
+        "body": "Wähle eine Vorlage im ⋯-Menü des Eingabeformulars, und sie füllt die Buchung aus. Die Vorlagen hinter einer wiederkehrenden Buchung sind das, was diese erfasst: Sie öffnen sich unter Wiederkehrend."
+      },
+      "add": {
+        "title": "Vorlage hinzufügen",
+        "body": "Der Wocheneinkauf, die Monatsüberweisung: einmal ausfüllen, dann wiederverwenden."
+      }
+    },
+    "assignments": {
+      "order": {
+        "title": "Die erste passende gewinnt",
+        "body": "Von oben nach unten geprüft: Die erste passende Regel füllt die Buchung aus. Die Zahl gibt an, auf wie viele deiner Buchungen jede Regel heute passt. Ziehen ändert die Reihenfolge."
+      },
+      "find": {
+        "title": "Regel suchen",
+        "body": "Tippe einen Teil dessen, wonach eine Regel sucht. Solange eine Suche aktiv ist, lässt sich die Reihenfolge nicht ändern."
+      },
+      "add": {
+        "title": "Regel hinzufügen",
+        "body": "Gib an, was die Bank schreibt und was dann ausgefüllt wird. Vor dem Speichern zählt die Vorschau die Buchungen, die passen würden."
+      }
     }
   },
   "demo": {
@@ -3633,18 +3668,18 @@
     "full": "Die Demo ist gerade voll. Versuch es in ein paar Minuten noch einmal.",
     "tooMany": "Von hier aus wurden in der letzten Stunde schon mehrere Demos gestartet. Versuch es später noch einmal.",
     "failed": "Die Demo konnte nicht starten. Versuch es noch einmal.",
-    "noticeTitle": "Willkommen in der CloudBank-Demo",
+    "noticeTitle": "Über diese Demo",
     "noticeFakeLead": "Nichts hier ist echt.",
     "noticeFake": "Die Konten, Buchungen und Budgets sind ausgedacht.",
     "noticeYoursLead": "Ändere, was du willst.",
     "noticeYours": "Dieses Konto gehört nur dir, für diese Sitzung.",
     "noticeResetLead": "Alles verschwindet",
-    "noticeReset": "nach 2 Stunden ohne Nutzung, jede Nacht um 03:00 UTC und bei jedem Update der Demo. Ein Update kann zu jeder Tageszeit kommen.",
+    "noticeReset": "nach <mono>2 Stunden</mono> ohne Nutzung, jede Nacht um <mono>03:00 UTC</mono> und bei jedem Update der Demo. Ein Update kann zu jeder Tageszeit kommen.",
     "noticeOffLead": "Einiges ist abgeschaltet:",
     "noticeOff": "Anhänge, KI, Benachrichtigungen, API-Tokens, Zwei-Faktor-Authentifizierung und das Wiederherstellen von Sicherungen. Die Bankverbindung ist eine Spielbank.",
     "gotIt": "Verstanden",
     "bannerLabel": "Demo",
-    "banner": "Ausgedachte Daten. Sie werden nach 2 Stunden ohne Nutzung, jede Nacht und bei jedem Update der Demo zurückgesetzt.",
+    "banner": "Erfundene Daten. Nichts bleibt.",
     "whatsDifferent": "Was ist hier anders?",
     "limit": "Mehr erlaubt die Demo nicht. Lösche etwas, um Platz zu schaffen.",
     "tooLarge": "So große Dateien nimmt die Demo nicht an: höchstens 1 MB.",

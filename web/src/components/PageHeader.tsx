@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { TourButton } from "../onboarding/TourButton";
-import { usePageTour } from "../onboarding/tourContext";
 import type { TourId } from "../onboarding/tours";
 import { PrivacyButton } from "./PrivacyButton";
 import { TopBarMore } from "./TopBar";
@@ -44,14 +43,12 @@ export function PageHeader({
   /** The page's main action, after the rule: a filled button with an icon, which
       is all a phone shows of it. */
   main?: ReactNode;
-  /** The page's tour: offered the first time the page is opened, and replayed
-      from the bar's "?" (#421). */
+  /** The page's tour, run from the bar's "?" (#421). */
   tour?: TourId;
   /** Beside the title, in the bar: a desktop only slot, for a fact about what
       the title names (the register's bank line, #535). */
   beside?: ReactNode;
 }) {
-  usePageTour(tour);
   const slots = useTopBarSlots();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   // A bar under 700px (a tablet beside the sidebar) is laid out as a phone's:

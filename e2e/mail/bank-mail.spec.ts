@@ -226,37 +226,23 @@ test("the bell says the mails were not recognised, and opens the mailbox", async
   ).toBeVisible();
 });
 
-test("the first pattern offers the editor's tour, once, and Escape leaves the draft", async ({
+test("the pattern editor's tour runs from its ?, and Escape leaves the draft", async ({
   page,
 }) => {
-  // #678: offered at the top of the sheet, since the page's corner card sits
-  // below dialogs. The page's own tour counts as seen, so it offers nothing.
+  // #678; since #821 the sheet offers nothing, and its ? runs the tour.
   await signIn(page);
-  const prefs = (tourOffers: boolean) =>
-    page.request.patch("/api/v1/auth/me", {
-      headers: H,
-      data: {
-        preferences: {
-          tutorialSeen: true,
-          tourOffers,
-          tourSkipAsked: true,
-          toursSeen: ["mail"],
-        },
-      },
-    });
-  await prefs(true);
   const create = history(page)
     .getByRole("button", { name: "Create a pattern from this mail" })
     .first();
   const sheet = page.getByTestId("pattern-sheet");
-  const offer = sheet.locator("[data-tour-offer]");
   const card = page.locator("[data-tour-step]");
 
   await page.goto("/settings/connections/mail");
   await showMails(history(page));
   await create.click();
-  await offer.getByRole("button", { name: /Show me/ }).click();
-  await expect(offer).toHaveCount(0);
+  await expect(page.getByTestId("pattern-sample")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await sheet.locator('[data-tour-replay="patternEditor"]').click();
   // No step left out for want of its element, none centred for want of size.
   await expect(card).toHaveAttribute("data-tour-skipped", "0");
   for (let i = 1; i <= 7; i++) {
@@ -283,15 +269,6 @@ test("the first pattern offers the editor's tour, once, and Escape leaves the dr
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "Cancel" }).click();
   await expect(sheet).toHaveCount(0);
-
-  // Offered once: the next pattern starts without it.
-  await page.reload();
-  await showMails(history(page));
-  await create.click();
-  await expect(page.getByTestId("pattern-sample")).toBeVisible();
-  await expect(offer).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Cancel" }).click();
-  await prefs(false);
 });
 
 test("a pattern made from one mail writes the transactions of all its kind", async ({

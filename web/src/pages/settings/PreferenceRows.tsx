@@ -1,6 +1,5 @@
 import {
   Anchor,
-  Button,
   Chip,
   ColorSwatch,
   Group,
@@ -11,7 +10,6 @@ import {
   Text,
   useMantineColorScheme,
 } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
 import { IconCheck, IconExternalLink } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -29,7 +27,6 @@ import {
 } from "../../components/dashboard/overviewFigureModel";
 import { correctionUrl, languageOf, orderedLanguages } from "../../i18n/languages";
 import { notifyError } from "../../notifyError";
-import { useTour } from "../../onboarding/tourContext";
 import { ACCENT_COLORS } from "../../theme";
 import { useWallet } from "../../wallet/WalletProvider";
 import { TIP_DELAYS, tipPrefs, type TipKind } from "../RegisterTip";
@@ -71,10 +68,8 @@ const SELECT_W = 200;
 export function AccountPreferenceRows() {
   const { t, i18n } = useTranslation();
   const { user, prefs, save } = usePreferences();
-  const { resetAll } = useTour();
   const locale = user?.locale ?? "en";
   const lang = languageOf(locale);
-  const tourOffers = prefs.tourOffers ?? true;
 
   return (
     <>
@@ -158,29 +153,6 @@ export function AccountPreferenceRows() {
           />
         }
       />
-      <SettingRow
-        id="tours"
-        control={
-          <Switch
-            aria-label={t("preferences.tourOffers")}
-            checked={tourOffers}
-            onChange={(e) => save({ preferences: { tourOffers: e.currentTarget.checked } })}
-          />
-        }
-      >
-        {/* Forgetting which tours were offered is its own action: it is undone
-            by nothing but opening the pages again. */}
-        <Button
-          variant="default"
-          onClick={() => {
-            resetAll();
-            if (!tourOffers) save({ preferences: { tourOffers: true } });
-            notifications.show({ color: "teal", message: t("preferences.toursReset") });
-          }}
-        >
-          {t("preferences.resetTours")}
-        </Button>
-      </SettingRow>
       <SettingRow
         id="smart-amount"
         control={

@@ -159,6 +159,7 @@ export function TemplatesPage() {
   const addButton = (
     <Button
       leftSection={<IconPlus size={16} />}
+      data-tour="list-add"
       onClick={() => {
         setEditing(null);
         setSheetOpen(true);
@@ -173,6 +174,7 @@ export function TemplatesPage() {
     <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("templates.title")}
+        tour="templates"
         hint={t("templates.hint")}
         main={templates.length > 0 ? addButton : undefined}
       />
@@ -188,10 +190,6 @@ export function TemplatesPage() {
 
       {templates.length > 0 && (
         <>
-          {/* Into the page's tour once it has one (#821). */}
-          <span className={classes.line}>
-            {t(groups.scheduled.length > 0 ? "templates.lineScheduled" : "templates.line")}
-          </span>
           <ListToolbar
             find={t("templates.find")}
             query={search}

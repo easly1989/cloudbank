@@ -203,6 +203,7 @@ export function PayeesPage() {
   const addButton = (
     <Button
       leftSection={<IconPlus size={16} />}
+      data-tour="list-add"
       onClick={() => {
         setEditing(null);
         setSheetOpen(true);
@@ -239,6 +240,7 @@ export function PayeesPage() {
     <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("payees.title")}
+        tour="payees"
         hint={t("payees.hint")}
         actions={
           payees.length > 0 && cleanupOn ? (

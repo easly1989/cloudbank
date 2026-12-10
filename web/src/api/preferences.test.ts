@@ -67,11 +67,11 @@ describe("saveMe", () => {
   beforeEach(() => {
     mockedUpdateMe.mockReset();
     qc = new QueryClient();
-    qc.setQueryData(["me"], user({ tutorialSeen: true }));
+    qc.setQueryData(["me"], user({ smartAmountInput: true }));
   });
 
   it("keeps both of two saves made at the same moment", async () => {
-    const srv = server({ tutorialSeen: true });
+    const srv = server({ smartAmountInput: true });
     const a = savePreferences(qc, { sidebarCollapsed: true });
     const b = savePreferences(qc, { dashboardPeriod: "ytd" });
     await settle();
@@ -83,7 +83,7 @@ describe("saveMe", () => {
     await srv.answer();
     await Promise.all([a, b]);
     expect(srv.stored()).toEqual({
-      tutorialSeen: true,
+      smartAmountInput: true,
       sidebarCollapsed: true,
       dashboardPeriod: "ytd",
     });
@@ -91,27 +91,31 @@ describe("saveMe", () => {
   });
 
   it("builds a write from the latest copy, not the one the page rendered with", async () => {
-    const srv = server({ tutorialSeen: true });
+    const srv = server({ smartAmountInput: true });
     // A change made elsewhere since the page rendered.
-    qc.setQueryData(["me"], user({ tutorialSeen: true, showFooter: false }));
+    qc.setQueryData(["me"], user({ smartAmountInput: true, showFooter: false }));
     const done = savePreferences(qc, { sidebarCollapsed: true });
     await settle();
     await srv.answer();
     await done;
-    expect(srv.stored()).toEqual({ tutorialSeen: true, showFooter: false, sidebarCollapsed: true });
+    expect(srv.stored()).toEqual({
+      smartAmountInput: true,
+      showFooter: false,
+      sidebarCollapsed: true,
+    });
   });
 
   it("removes a key set to undefined", async () => {
-    const srv = server({ tutorialSeen: true });
-    const done = savePreferences(qc, { tutorialSeen: undefined, toursSeen: [] });
+    const srv = server({ smartAmountInput: true });
+    const done = savePreferences(qc, { smartAmountInput: undefined, reportViews: [] });
     await settle();
     await srv.answer();
     await done;
-    expect(srv.stored()).toEqual({ toursSeen: [] });
+    expect(srv.stored()).toEqual({ reportViews: [] });
   });
 
   it("rejects a failed write to its caller, and still runs the next", async () => {
-    const srv = server({ tutorialSeen: true });
+    const srv = server({ smartAmountInput: true });
     const bad = savePreferences(qc, { fail: true } as never);
     const good = savePreferences(qc, { sidebarCollapsed: true });
     await settle();
@@ -120,26 +124,26 @@ describe("saveMe", () => {
     await settle();
     await srv.answer();
     await good;
-    expect(srv.stored()).toEqual({ tutorialSeen: true, sidebarCollapsed: true });
+    expect(srv.stored()).toEqual({ smartAmountInput: true, sidebarCollapsed: true });
   });
 
   it("sends account fields alone without touching the preferences", async () => {
-    const srv = server({ tutorialSeen: true });
+    const srv = server({ smartAmountInput: true });
     const done = saveMe(qc, { theme: "dark" });
     await settle();
     expect(mockedUpdateMe).toHaveBeenCalledWith({ theme: "dark" });
     await srv.answer();
     await done;
-    expect(srv.stored()).toEqual({ tutorialSeen: true });
+    expect(srv.stored()).toEqual({ smartAmountInput: true });
   });
 
   it("sends the revision it started from", async () => {
-    const srv = server({ tutorialSeen: true }, 4);
-    qc.setQueryData(["me"], user({ tutorialSeen: true }, 4));
+    const srv = server({ smartAmountInput: true }, 4);
+    qc.setQueryData(["me"], user({ smartAmountInput: true }, 4));
     const done = savePreferences(qc, { sidebarCollapsed: true });
     await settle();
     expect(mockedUpdateMe).toHaveBeenCalledWith({
-      preferences: { tutorialSeen: true, sidebarCollapsed: true },
+      preferences: { smartAmountInput: true, sidebarCollapsed: true },
       preferencesRevision: 4,
     });
     await srv.answer();
@@ -148,17 +152,21 @@ describe("saveMe", () => {
   });
 
   it("makes the change again over a save made on another device", async () => {
-    const srv = server({ tutorialSeen: true }, 4);
-    qc.setQueryData(["me"], user({ tutorialSeen: true }, 4));
+    const srv = server({ smartAmountInput: true }, 4);
+    qc.setQueryData(["me"], user({ smartAmountInput: true }, 4));
     // The other device hid the footer after this tab read the settings.
-    srv.elsewhere({ tutorialSeen: true, showFooter: false });
+    srv.elsewhere({ smartAmountInput: true, showFooter: false });
     const done = savePreferences(qc, { sidebarCollapsed: true });
     await settle();
     await srv.answer(); // refused: started from revision 4, the server is at 5
     await settle();
     await srv.answer(); // made again from what is stored
     const saved = await done;
-    expect(srv.stored()).toEqual({ tutorialSeen: true, showFooter: false, sidebarCollapsed: true });
+    expect(srv.stored()).toEqual({
+      smartAmountInput: true,
+      showFooter: false,
+      sidebarCollapsed: true,
+    });
     expect(saved.preferencesRevision).toBe(6);
     expect(qc.getQueryData<User>(["me"])?.preferences).toEqual(srv.stored());
   });
@@ -182,11 +190,11 @@ describe("saveMe", () => {
   });
 
   it("shows a change before the server answers", async () => {
-    const srv = server({ tutorialSeen: true });
+    const srv = server({ smartAmountInput: true });
     const done = savePreferences(qc, { registerColumnWidths: { memo: 240 } });
     // The page reads its own change at once, not after the round trip.
     expect(qc.getQueryData<User>(["me"])?.preferences).toEqual({
-      tutorialSeen: true,
+      smartAmountInput: true,
       registerColumnWidths: { memo: 240 },
     });
     // A second change made before the answer starts from the first.
@@ -203,28 +211,28 @@ describe("saveMe", () => {
     await srv.answer();
     await Promise.all([done, next]);
     expect(srv.stored()).toEqual({
-      tutorialSeen: true,
+      smartAmountInput: true,
       registerColumnWidths: { memo: 240 },
       registerColumnOrder: ["payee", "date"],
     });
   });
 
   it("puts the stored settings back when a write fails", async () => {
-    const srv = server({ tutorialSeen: true });
+    const srv = server({ smartAmountInput: true });
     const bad = savePreferences(qc, { fail: true, sidebarCollapsed: true } as never);
     expect(qc.getQueryData<User>(["me"])?.preferences).toMatchObject({ sidebarCollapsed: true });
     await settle();
     await srv.answer();
     await expect(bad).rejects.toThrow("refused");
     await settle();
-    expect(qc.getQueryData<User>(["me"])?.preferences).toEqual({ tutorialSeen: true });
+    expect(qc.getQueryData<User>(["me"])?.preferences).toEqual({ smartAmountInput: true });
   });
 
   it("gives up after a few refusals in a row", async () => {
-    const srv = server({ tutorialSeen: true }, 1);
-    qc.setQueryData(["me"], user({ tutorialSeen: true }, 0));
+    const srv = server({ smartAmountInput: true }, 1);
+    qc.setQueryData(["me"], user({ smartAmountInput: true }, 0));
     // Each re-read finds a revision that has moved on again by the time it is sent.
-    mockedGetMe.mockImplementation(async () => user({ tutorialSeen: true }, -1));
+    mockedGetMe.mockImplementation(async () => user({ smartAmountInput: true }, -1));
     const done = savePreferences(qc, { sidebarCollapsed: true });
     for (let i = 0; i < 4; i++) {
       await settle();

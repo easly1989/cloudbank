@@ -187,13 +187,6 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   row("account", "start-screen", IconHome, "preferences.startScreen", "settings.row.startHint"),
   row(
     "account",
-    "tours",
-    IconLayoutDashboard,
-    "preferences.tourOffers",
-    "preferences.tourOffersHint",
-  ),
-  row(
-    "account",
     "smart-amount",
     IconListNumbers,
     "preferences.smartAmount",

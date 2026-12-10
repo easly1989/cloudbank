@@ -36,31 +36,12 @@ test("full journey: setup → wallet → account → transaction → import → 
     );
   });
 
-  await test.step("the overview offers its tour, and it can be declined", async () => {
-    // The first page anyone sees offers its tour in a corner card (#421). The
-    // journey declines, then turns the offers off: every page after this one
-    // would make the same offer, and the journey is about something else.
-    const offer = page.locator("[data-tour-offer]");
-    await expect(offer).toContainText("New here? Take a quick tour");
-    await offer.getByRole("button", { name: "No thanks" }).click();
-    await expect(offer).toHaveCount(0);
-    await page.evaluate(async () => {
-      const me = await (
-        await fetch("/api/v1/auth/me", { credentials: "same-origin" })
-      ).json();
-      await fetch("/api/v1/auth/me", {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-        },
-        body: JSON.stringify({
-          preferences: { ...me.preferences, tourOffers: false },
-        }),
-      });
-    });
-    await page.reload();
+  await test.step("the overview offers no tour of its own", async () => {
+    // A tour runs only from the page's ? (#821): nothing covers the first page.
+    await expect(
+      page.getByRole("button", { name: "Tour of this page" }),
+    ).toBeVisible();
+    await expect(page.locator("[data-tour-step]")).toHaveCount(0);
   });
 
   await test.step("create an account", async () => {

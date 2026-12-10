@@ -176,7 +176,7 @@ export function CategoriesPage() {
   const tops = categories.filter((c) => !c.parentId);
   // One button, shown in the header or in the empty state — never both.
   const addButton = (
-    <Button leftSection={<IconPlus size={16} />} onClick={openAdd}>
+    <Button leftSection={<IconPlus size={16} />} onClick={openAdd} data-tour="list-add">
       {t("categories.add")}
     </Button>
   );
@@ -269,6 +269,7 @@ export function CategoriesPage() {
     <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("categories.title")}
+        tour="categories"
         hint={t("categories.hint")}
         main={categories.length > 0 ? addButton : undefined}
       />

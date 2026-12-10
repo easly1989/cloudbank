@@ -443,8 +443,6 @@
     "title": "Reglas",
     "subtitle": "Rellena la categoría y el beneficiario a partir de lo que escribe el banco.",
     "add": "Nueva regla",
-    "line": "Se prueban de arriba abajo: la primera regla que coincide rellena el movimiento. El número indica cuántos de tus movimientos encuentra cada una hoy. Arrastra para cambiar el orden.",
-    "linePhone": "Se prueban de arriba abajo. El número indica cuántos de tus movimientos encuentra cada regla.",
     "position": "Regla {{n}} de {{count}}",
     "positionFirst": "Regla 1 de {{count}}, se prueba primero",
     "col": {
@@ -1597,8 +1595,6 @@
       "yearN": "Cada {{n}} años"
     },
     "everyNext": "{{every}} · próximo el {{date}}",
-    "line": "Elige una plantilla en el menú ⋯ del formulario y rellena el movimiento.",
-    "lineScheduled": "Elige una plantilla en el menú ⋯ del formulario y rellena el movimiento. Las que están detrás de un movimiento programado son lo que este registra: se abren en Programados.",
     "sheet": {
       "usedTimes_one": "Usada una vez, el {{date}}",
       "usedTimes_other": "Usada {{count}} veces, la última el {{date}}",
@@ -3254,10 +3250,6 @@
     "sidebarAccountsHint": "Desactivado por defecto. Elige hasta {{max}}: debe ser un vistazo, no una segunda lista de cuentas.",
     "balances": "Saldos en el resumen y sobre los movimientos",
     "balancesHint": "Hay tres cifras. Muestra las que de verdad usas para conciliar.",
-    "tourOffers": "Ofrecer el recorrido de cada página",
-    "tourOffersHint": "La primera vez que abres una página, una tarjeta en la esquina ofrece un recorrido breve.",
-    "resetTours": "Ver de nuevo los recorridos",
-    "toursReset": "Cada página volverá a ofrecer su recorrido.",
     "dashboard": "Panel",
     "dashboardHint": "Base es igual para todos. Personalizado empieza como Base: oculta, mueve y configura sus secciones con Editar secciones en el panel.",
     "dashboardBase": "Base",
@@ -3402,23 +3394,8 @@
     "reset": "Restaurar valores iniciales"
   },
   "tours": {
-    "offerBody_one": "{{count}} paso. El ? de la cabecera de la página lo vuelve a mostrar cuando quieras.",
-    "offerBody_other": "{{count}} pasos, menos de un minuto. El ? de la cabecera de la página lo vuelve a mostrar cuando quieras.",
-    "accept_one": "Ver",
-    "accept_other": "Ver · {{count}} pasos",
-    "decline": "No, gracias",
     "replay": "Recorrido de esta página",
-    "skipAsk": {
-      "title": "¿Omitir también los recorridos de las demás páginas?",
-      "body": "El ? de arriba de cada página sigue mostrando su recorrido cuando quieras. Puedes volver a activar las ofertas en Ajustes › Cuenta.",
-      "onlyThis": "Solo este",
-      "all": "Omitirlos todos"
-    },
-    "dashboard": {
-      "offer": "¿Eres nuevo? Haz un recorrido rápido"
-    },
     "register": {
-      "offer": "¿Eres nuevo? Haz el recorrido de los movimientos",
       "account": {
         "title": "Una cuenta cada vez",
         "body": "Los movimientos muestran los de una cuenta y su saldo. Pulsa su nombre para cambiar a otra cuenta."
@@ -3437,7 +3414,6 @@
       }
     },
     "accounts": {
-      "offer": "¿Eres nuevo? Haz el recorrido de las cuentas",
       "add": {
         "title": "Cada cuenta que sigues",
         "body": "Añade cada cuenta que quieras controlar: una cuenta corriente, el efectivo, una tarjeta, los ahorros. Cada una tiene sus movimientos y su saldo."
@@ -3448,7 +3424,6 @@
       }
     },
     "budget": {
-      "offer": "¿Eres nuevo? Haz el recorrido del presupuesto",
       "figures": {
         "title": "La respuesta primero",
         "body": "Cuánto del presupuesto se ha ido, cuánto queda, y cuántos días le quedan al periodo. Una categoría que supera su presupuesto se ve en ámbar."
@@ -3463,7 +3438,6 @@
       }
     },
     "reports": {
-      "offer": "¿Eres nuevo? Haz el recorrido de los informes",
       "period": {
         "title": "Un periodo para todas las pestañas",
         "body": "Elige un mes, un trimestre, un año o todo, y avanza o retrocede con las flechas. Los filtros acotan todas las pestañas a la vez."
@@ -3478,7 +3452,6 @@
       }
     },
     "schedules": {
-      "offer": "¿Eres nuevo? Haz el recorrido de los programados",
       "views": {
         "title": "El mes, o todos los movimientos programados",
         "body": "El calendario muestra el mes: lo registrado, verificado o conciliado, y lo que aún está por registrar. Lista muestra los movimientos programados en sí."
@@ -3493,7 +3466,6 @@
       }
     },
     "goals": {
-      "offer": "¿Eres nuevo? Haz el recorrido de las metas",
       "figures": {
         "title": "Dónde estás",
         "body": "Lo reservado, lo que hace falta al mes para que cada meta llegue a su fecha, y lo que queda disponible para gastar. Nada de aquí cambia el saldo de una cuenta."
@@ -3508,7 +3480,6 @@
       }
     },
     "vehicles": {
-      "offer": "¿Eres nuevo? Haz el recorrido de los vehículos",
       "table": {
         "title": "Una fila por vehículo",
         "body": "Lo que costó su combustible en los últimos 12 meses, los kilómetros, el coste de uno y los litros a los 100 km. Pulsa una fila para editarlo y ver sus últimos repostajes."
@@ -3523,7 +3494,6 @@
       }
     },
     "bankSync": {
-      "offer": "¿Eres nuevo? Haz el recorrido de la conexión bancaria",
       "providers": {
         "title": "Conecta un banco",
         "body": "Elige un proveedor. Tus credenciales se quedan en el servidor, y CloudBank nunca ve el acceso a tu banco."
@@ -3534,7 +3504,6 @@
       }
     },
     "review": {
-      "offer": "¿Eres nuevo? Haz el recorrido de la revisión",
       "categories": {
         "title": "Dales una categoría",
         "body": "Aquí llegan los movimientos importados sin categoría. Elige una y la fila queda lista."
@@ -3549,7 +3518,6 @@
       }
     },
     "settings": {
-      "offer": "¿Eres nuevo? Haz el recorrido de los ajustes",
       "sections": {
         "title": "Todo en un sitio",
         "body": "Las secciones van de lo que todo el mundo cambia el primer día a lo que casi nadie toca. Cada una es un enlace propio."
@@ -3564,7 +3532,6 @@
       }
     },
     "data": {
-      "offer": "¿Eres nuevo? Haz el recorrido de tus datos",
       "import": {
         "title": "Trae tus extractos",
         "body": "Importa los extractos de tu banco; las reglas de abajo clasifican cada fila en su categoría."
@@ -3575,7 +3542,6 @@
       }
     },
     "mail": {
-      "offer": "¿Eres nuevo? Haz el recorrido de los correos del banco",
       "mailbox": {
         "title": "Tu buzón",
         "body": "CloudBank sigue conectado y lee cada correo nuevo en cuanto llega. Comprobar ahora lo lee al momento; para pausarlo o desconectarlo, abre Más."
@@ -3594,7 +3560,6 @@
       }
     },
     "patternEditor": {
-      "offer": "¿Primer patrón? Haz el recorrido del editor",
       "mail": {
         "title": "El correo de ejemplo",
         "body": "Un correo real de tu banco. Selecciona un trozo de su texto con el ratón o con el dedo."
@@ -3623,6 +3588,76 @@
         "title": "Avanzado",
         "body": "La expresión que construyen las selecciones, para los casos que las selecciones no pueden expresar."
       }
+    },
+    "payees": {
+      "find": {
+        "title": "Buscar un beneficiario",
+        "body": "Escribe parte de un nombre para acotar la lista. Las cifras junto a cada beneficiario cubren los últimos 12 meses."
+      },
+      "category": {
+        "title": "Una categoría predeterminada",
+        "body": "Dale una categoría a un beneficiario y sus nuevos movimientos llegan ya con ella. El menú de una fila edita, combina o elimina el beneficiario."
+      },
+      "add": {
+        "title": "Añadir un beneficiario",
+        "body": "Los beneficiarios también aparecen al escribir un nombre nuevo en un movimiento y al importar un archivo."
+      }
+    },
+    "categories": {
+      "find": {
+        "title": "Buscar una categoría",
+        "body": "Escribe parte de un nombre para acotar la lista."
+      },
+      "groups": {
+        "title": "Grupos y subcategorías",
+        "body": "Una categoría puede tener subcategorías, como Alimentación › Supermercado. Los informes y los presupuestos parten de ellas. El menú de una fila edita, combina o elimina una categoría."
+      },
+      "add": {
+        "title": "Añadir una categoría",
+        "body": "Una categoría nueva, o una subcategoría dentro de una que ya tienes."
+      }
+    },
+    "tags": {
+      "find": {
+        "title": "Buscar una etiqueta",
+        "body": "Escribe parte de un nombre para acotar la lista. Las cifras cubren los últimos 12 meses."
+      },
+      "use": {
+        "title": "Por encima de las categorías",
+        "body": "Una etiqueta sigue algo que cruza categorías: el coche, un viaje, las comidas de trabajo que te reembolsan. Un movimiento puede llevar varias."
+      },
+      "add": {
+        "title": "Añadir una etiqueta",
+        "body": "Las etiquetas también se crean al escribirlas en un movimiento."
+      }
+    },
+    "templates": {
+      "find": {
+        "title": "Buscar una plantilla",
+        "body": "Escribe parte de un nombre para acotar la lista. Las cifras cubren los últimos 12 meses."
+      },
+      "use": {
+        "title": "Usar una plantilla",
+        "body": "Elige una plantilla en el menú ⋯ del formulario y rellena el movimiento. Las que están detrás de un movimiento programado son lo que este registra: se abren en Programados."
+      },
+      "add": {
+        "title": "Añadir una plantilla",
+        "body": "La compra semanal, la transferencia del mes: rellénala una vez y reutilízala."
+      }
+    },
+    "assignments": {
+      "order": {
+        "title": "Gana la primera que coincide",
+        "body": "Se prueban de arriba abajo: la primera regla que coincide rellena el movimiento. El número indica cuántos de tus movimientos encuentra cada una hoy. Arrastra para cambiar el orden."
+      },
+      "find": {
+        "title": "Buscar una regla",
+        "body": "Escribe parte de lo que busca una regla. Mientras haya una búsqueda, el orden no se puede cambiar."
+      },
+      "add": {
+        "title": "Añadir una regla",
+        "body": "Indica lo que escribe el banco y qué rellenar cuando aparece. Antes de guardar, la vista previa cuenta los movimientos que coincidirían."
+      }
     }
   },
   "demo": {
@@ -3633,18 +3668,18 @@
     "full": "La demo está llena ahora mismo. Vuelve a intentarlo en unos minutos.",
     "tooMany": "Desde aquí se han iniciado varias demos en la última hora. Vuelve a intentarlo más tarde.",
     "failed": "No se pudo iniciar la demo. Vuelve a intentarlo.",
-    "noticeTitle": "Te damos la bienvenida a la demo de CloudBank",
+    "noticeTitle": "Acerca de esta demo",
     "noticeFakeLead": "Nada de esto es real.",
     "noticeFake": "Las cuentas, los movimientos y los presupuestos son inventados.",
     "noticeYoursLead": "Cambia lo que quieras.",
     "noticeYours": "Esta cuenta es solo tuya, durante esta sesión.",
     "noticeResetLead": "Todo desaparece",
-    "noticeReset": "tras 2 horas sin uso, cada noche a las 03:00 UTC, y cada vez que se actualiza la demo. Una actualización puede llegar a cualquier hora.",
+    "noticeReset": "tras <mono>2 horas</mono> sin uso, cada noche a las <mono>03:00 UTC</mono>, y cada vez que se actualiza la demo. Una actualización puede llegar a cualquier hora.",
     "noticeOffLead": "Algunas cosas están desactivadas:",
     "noticeOff": "adjuntos, IA, notificaciones, tokens de API, autenticación en dos pasos y restaurar copias. La conexión bancaria es un banco ficticio.",
     "gotIt": "Entendido",
     "bannerLabel": "Demo",
-    "banner": "Datos inventados. Se restablecen tras 2 horas sin uso, cada noche, y cada vez que se actualiza la demo.",
+    "banner": "Datos inventados, se borran.",
     "whatsDifferent": "¿Qué cambia aquí?",
     "limit": "Es lo máximo que permite la demo. Elimina algo para hacer sitio.",
     "tooLarge": "La demo no acepta un archivo tan grande: 1 MB como máximo.",

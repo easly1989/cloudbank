@@ -1,5 +1,3 @@
-import type { Preferences } from "../api/client";
-
 // Every page's tour, by id. `target` is the value of a `data-tour` attribute the
 // page renders. A step without one is shown centred: that is a choice, made for
 // a step that explains rather than points.
@@ -68,6 +66,27 @@ export const TOURS = {
     step("vehicles", "memo", "vehicles-memo"),
     step("vehicles", "add", "vehicles-add"),
   ],
+  payees: [
+    step("payees", "find", "list-find"),
+    step("payees", "category"),
+    step("payees", "add", "list-add"),
+  ],
+  categories: [
+    step("categories", "find", "list-find"),
+    step("categories", "groups"),
+    step("categories", "add", "list-add"),
+  ],
+  tags: [step("tags", "find", "list-find"), step("tags", "use"), step("tags", "add", "list-add")],
+  templates: [
+    step("templates", "find", "list-find"),
+    step("templates", "use"),
+    step("templates", "add", "list-add"),
+  ],
+  assignments: [
+    step("assignments", "order"),
+    step("assignments", "find", "list-find"),
+    step("assignments", "add", "list-add"),
+  ],
   bankSync: [
     step("bankSync", "providers", "banksync-providers"),
     step("bankSync", "connections", "banksync-connections"),
@@ -112,14 +131,3 @@ export const TOURS = {
 } satisfies Record<string, TourStep[]>;
 
 export type TourId = keyof typeof TOURS;
-
-export const TOUR_IDS = Object.keys(TOURS) as TourId[];
-
-export const isTourId = (v: string): v is TourId => v in TOURS;
-
-/** The tours this reader has been offered. Before there were page tours there
- *  was one, and `tutorialSeen` said whether it had run: that was the overview's. */
-export function toursSeen(prefs: Preferences | undefined): TourId[] {
-  if (prefs?.toursSeen) return prefs.toursSeen.filter(isTourId);
-  return prefs?.tutorialSeen ? ["dashboard"] : [];
-}

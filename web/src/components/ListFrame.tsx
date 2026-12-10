@@ -38,6 +38,7 @@ export function ListToolbar({
       placeholder={find}
       aria-label={find}
       data-list-search
+      data-tour="list-find"
       value={query}
       onChange={(e) => onQuery(e.currentTarget.value)}
     />
