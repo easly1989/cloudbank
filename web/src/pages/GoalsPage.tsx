@@ -295,6 +295,15 @@ export function GoalsPage() {
       <PageHeader
         tour="goals"
         title={t("goals.title")}
+        bar={{
+          main: {
+            label: t("goals.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: () => openGoal(null),
+            tour: "goals-add",
+          },
+        }}
         main={
           !empty && (
             <Button

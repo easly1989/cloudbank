@@ -17,6 +17,7 @@ import { useConfirm } from "../components/confirmContext";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip, ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
+import { findInList } from "../components/phoneBarSpec";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
@@ -130,15 +131,12 @@ export function TagsPage() {
   if (!currentWallet) return null;
 
   // One button, shown in the header or in the empty state — never both.
+  const openAdd = () => {
+    setEditing(null);
+    setSheetOpen(true);
+  };
   const addButton = (
-    <Button
-      leftSection={<IconPlus size={16} />}
-      data-tour="list-add"
-      onClick={() => {
-        setEditing(null);
-        setSheetOpen(true);
-      }}
-    >
+    <Button leftSection={<IconPlus size={16} />} data-tour="list-add" onClick={openAdd}>
       {t("tags.add")}
     </Button>
   );
@@ -161,6 +159,16 @@ export function TagsPage() {
         tour="tags"
         hint={t("tags.hint")}
         main={tags.length > 0 ? addButton : undefined}
+        bar={{
+          main: {
+            label: t("tags.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: openAdd,
+            tour: "list-add",
+          },
+          search: tags.length > 0 ? findInList(t("tags.find"), t("phoneBar.find")) : undefined,
+        }}
       />
 
       {tags.length === 0 && tagsQuery.isSuccess && (

@@ -17,6 +17,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip, ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
+import { findInList } from "../components/phoneBarSpec";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
@@ -272,6 +273,19 @@ export function CategoriesPage() {
         tour="categories"
         hint={t("categories.hint")}
         main={categories.length > 0 ? addButton : undefined}
+        bar={{
+          main: {
+            label: t("categories.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: openAdd,
+            tour: "list-add",
+          },
+          search:
+            categories.length > 0
+              ? findInList(t("categories.find"), t("phoneBar.find"))
+              : undefined,
+        }}
       />
 
       {categories.length === 0 && query.isSuccess && (

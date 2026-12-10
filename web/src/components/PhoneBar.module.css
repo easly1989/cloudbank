@@ -1,0 +1,188 @@
+/* The phone's bottom bar (#825), to the #824 mockup's numbers: 64px over the
+   safe area, five equal columns, 52px buttons with a 22px icon over an 11px
+   label, and the main action a 52px disc raised half out of the bar. */
+.bar {
+  position: fixed;
+  z-index: 150;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--cb-phone-bar);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: end;
+  padding: 0 4px calc(6px + env(safe-area-inset-bottom));
+  background: var(--cb-ledger-surface);
+  border-top: 1px solid var(--cb-shell-border);
+}
+/* Never from the tablet up, whatever a stale media query says. */
+@media (min-width: 48em) {
+  .bar {
+    display: none;
+  }
+}
+
+.slot,
+.main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+  text-decoration: none;
+  border-radius: 8px;
+}
+.slot[data-open] {
+  color: var(--cb-accent-text);
+}
+.slot:disabled,
+.main:disabled {
+  opacity: 0.5;
+}
+.main {
+  color: var(--mantine-color-text);
+}
+.label {
+  max-width: 74px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.disc {
+  width: 52px;
+  height: 52px;
+  margin-top: -26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-color-white);
+  box-shadow:
+    0 0 0 4px var(--cb-ledger-surface),
+    0 0 0 5px var(--cb-shell-border);
+}
+.count {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-color-white);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.dot {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 8px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cb-attention);
+  box-shadow: 0 0 0 2px var(--cb-ledger-surface);
+}
+
+/* Menu and More: sheets from the bottom that stop at the bar. */
+.above.above {
+  bottom: var(--cb-phone-bar);
+}
+/* As tall as what it holds, up to 92% of the room above the bar. */
+.sheet.sheet {
+  height: auto;
+  max-height: 92%;
+  border-radius: 14px 14px 0 0;
+  border-top: 1px solid var(--cb-shell-border);
+  background: var(--cb-ledger-surface);
+}
+.sheet::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 2px;
+  border-radius: 2px;
+  background: var(--cb-shell-border);
+}
+.sheetHead {
+  min-height: 48px;
+  padding: 0 4px 0 16px;
+  background: var(--cb-ledger-surface);
+}
+.sheetHead :global(.mantine-CloseButton-root) {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.sheetTitle {
+  font-size: 17px;
+  font-weight: 700;
+}
+.sheetBody {
+  padding: 0 0 12px;
+}
+.sheetBody:global(.cb-sidebar) {
+  padding: 4px 12px 12px;
+  background: transparent;
+  border: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 16px;
+  text-align: start;
+  color: var(--mantine-color-text);
+  text-decoration: none;
+}
+.row > svg {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+.row:disabled {
+  opacity: 0.5;
+}
+.row[aria-pressed="true"] > svg {
+  color: var(--cb-accent-text);
+}
+.rowText {
+  flex: 1;
+  min-width: 0;
+}
+.rowText b {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+}
+.rowText span {
+  display: block;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+.rule {
+  height: 1px;
+  margin: 6px 16px;
+  background: var(--cb-shell-border);
+}
+
+@media (hover: hover) {
+  .slot:hover:not(:disabled),
+  .row:hover:not(:disabled) {
+    background: var(--cb-track-bg);
+  }
+}

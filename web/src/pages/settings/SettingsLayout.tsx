@@ -1,4 +1,5 @@
 import {
+  Box,
   Group,
   Loader,
   TextInput,
@@ -14,6 +15,8 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthProvider";
 import { NotificationBell } from "../../components/NotificationBell";
 import { PageErrorBoundary } from "../../components/PageErrorBoundary";
+import { SettingsPhoneBar } from "../../components/PhoneBar";
+import { focusField } from "../../components/phoneBarSpec";
 import { DemoChrome } from "../../demo/DemoChrome";
 import { loadFallbackLanguage } from "../../i18n";
 import { TourButton } from "../../onboarding/TourButton";
@@ -43,6 +46,7 @@ const PAGE_TOURS: Partial<Record<string, TourId>> = {
 };
 
 const SECTIONS_ID = "settings-sections";
+const FIND_ID = "settings-find";
 
 /**
  * Settings is its own screen, not a page inside the app (#800, after Windows
@@ -153,6 +157,7 @@ export function SettingsLayout() {
           </div>
         </div>
         <TextInput
+          id={FIND_ID}
           className={classes.search}
           classNames={{ input: classes.searchInput }}
           type="search"
@@ -241,7 +246,12 @@ export function SettingsLayout() {
             {/* Settings has its own header, so the bell is here too (#685). */}
             <Group gap="xs" wrap="nowrap">
               <NotificationBell size={40} />
-              {tour && !searching && <TourButton id={tour} size={40} />}
+              {/* On a phone the tour is in the bottom bar's More (#825). */}
+              {tour && !searching && (
+                <Box visibleFrom="sm">
+                  <TourButton id={tour} size={40} />
+                </Box>
+              )}
             </Group>
           </div>
           {/* Said aloud as the results change; the list itself is not. */}
@@ -262,6 +272,17 @@ export function SettingsLayout() {
           )}
         </div>
       </main>
+      <SettingsPhoneBar
+        base={{
+          search: {
+            label: t("settings.search"),
+            short: t("phoneBar.find"),
+            icon: IconSearch,
+            onClick: () => focusField(`#${FIND_ID}`),
+          },
+          tour: searching ? undefined : tour,
+        }}
+      />
     </div>
   );
 }

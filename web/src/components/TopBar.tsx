@@ -16,14 +16,12 @@ import { InTopBarMore } from "./topBarSlots";
 // brand and the wallet at its head. A page fills the bar through PageHeader,
 // which renders into these three places (AppLayout provides them).
 
-/** The bar's content. `start` is the phone's menu button. */
+/** The bar's content. On a phone it is the title and the bell (#825). */
 export function TopBar({
-  start,
   setTitle,
   setTools,
   setMain,
 }: {
-  start?: ReactNode;
   /** Ref setters for the three places PageHeader fills (AppLayout holds them). */
   setTitle: (el: HTMLElement | null) => void;
   setTools: (el: HTMLElement | null) => void;
@@ -33,10 +31,9 @@ export function TopBar({
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   return (
     <div className="cb-topbar">
-      {start}
       <div className="cb-topbar-title" ref={setTitle} />
       {/* The search moved here from the head of the sidebar (#810): without
-          it, the whole menu fits at 900px. On a phone it stays in the menu. */}
+          it, the whole menu fits at 900px. On a phone it is the bottom bar's. */}
       {!phone && currentWallet && <GlobalSearch walletId={currentWallet.id} variant="bar" />}
       <NotificationBell size={40} variant={phone ? "subtle" : undefined} />
       <div className="cb-topbar-tools" ref={setTools} />
@@ -47,13 +44,13 @@ export function TopBar({
 
 /**
  * A "⋯" holding what the bar has no room for: the page's other buttons when
- * the bar is too narrow for them beside the title, and on a phone the privacy
- * eye and the "?" too. `quiet` is the phone's borderless look, like the bell
- * beside it. Focus moves in when it opens and back to the "⋯" when it closes.
+ * the bar is too narrow for them beside the title, and on a bar under 700px
+ * the privacy eye and the "?" too. Focus moves in when it opens and back to
+ * the "⋯" when it closes.
  * A click on a button inside closes it; one that opens a menu or a dialog of
  * its own does not, and neither does a click inside that menu or dialog.
  */
-export function TopBarMore({ children, quiet = false }: { children: ReactNode; quiet?: boolean }) {
+export function TopBarMore({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const target = useRef<HTMLButtonElement>(null);
@@ -87,8 +84,7 @@ export function TopBarMore({ children, quiet = false }: { children: ReactNode; q
       <Popover.Target>
         <ActionIcon
           ref={target}
-          variant={quiet ? "subtle" : "default"}
-          color={quiet ? "gray" : undefined}
+          variant="default"
           size={40}
           aria-label={t("topbar.more")}
           aria-expanded={opened}

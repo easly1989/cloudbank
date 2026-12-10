@@ -20,6 +20,7 @@ import { useConfirm } from "../components/confirmContext";
 import { EmptyState } from "../components/EmptyState";
 import { ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
+import { findInList } from "../components/phoneBarSpec";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
 import { holds, lastTwelveMonths } from "./categories/categoryTree";
@@ -156,15 +157,12 @@ export function TemplatesPage() {
   };
 
   // One button, shown in the header or in the empty state — never both.
+  const openAdd = () => {
+    setEditing(null);
+    setSheetOpen(true);
+  };
   const addButton = (
-    <Button
-      leftSection={<IconPlus size={16} />}
-      data-tour="list-add"
-      onClick={() => {
-        setEditing(null);
-        setSheetOpen(true);
-      }}
-    >
+    <Button leftSection={<IconPlus size={16} />} data-tour="list-add" onClick={openAdd}>
       {t("templates.add")}
     </Button>
   );
@@ -177,6 +175,17 @@ export function TemplatesPage() {
         tour="templates"
         hint={t("templates.hint")}
         main={templates.length > 0 ? addButton : undefined}
+        bar={{
+          main: {
+            label: t("templates.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: openAdd,
+            tour: "list-add",
+          },
+          search:
+            templates.length > 0 ? findInList(t("templates.find"), t("phoneBar.find")) : undefined,
+        }}
       />
 
       {templates.length === 0 && templatesQuery.isSuccess && (

@@ -143,14 +143,12 @@ export function CurrenciesPage() {
       {phone ? t("currencies.refreshShort") : t("currencies.refresh")}
     </Button>
   );
+  const openAdd = () => {
+    setEditing(null);
+    setSheetOpen(true);
+  };
   const addButton = (
-    <Button
-      leftSection={<IconPlus size={16} />}
-      onClick={() => {
-        setEditing(null);
-        setSheetOpen(true);
-      }}
-    >
+    <Button leftSection={<IconPlus size={16} />} onClick={openAdd}>
       {t("currencies.add")}
     </Button>
   );
@@ -160,7 +158,26 @@ export function CurrenciesPage() {
 
   return (
     <Stack className={`${classes.page} ${phone ? classes.phone : ""}`} gap="md">
-      <PageHeader title={t("currencies.title")} actions={refreshButton} main={addButton} />
+      <PageHeader
+        title={t("currencies.title")}
+        actions={refreshButton}
+        main={addButton}
+        bar={{
+          main: {
+            label: t("currencies.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: openAdd,
+          },
+          filters: {
+            label: t("currencies.refresh"),
+            short: t("currencies.refreshShort"),
+            icon: IconRefresh,
+            onClick: () => refresh.mutate(),
+            disabled: refresh.isPending || currencies.length < 2,
+          },
+        }}
+      />
 
       {providerError && (
         <Alert

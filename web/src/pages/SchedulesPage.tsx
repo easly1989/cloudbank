@@ -544,6 +544,15 @@ export function SchedulesPage() {
         tour="schedules"
         title={t("schedules.title")}
         main={schedules.length > 0 ? addButton : undefined}
+        bar={{
+          main: {
+            label: t("schedules.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: () => openSchedule(null),
+            tour: "schedules-add",
+          },
+        }}
       />
 
       {withoutPayee.length > 0 && (

@@ -132,6 +132,15 @@ export function VehiclesPage() {
         tour="vehicles"
         title={t("vehicles.title")}
         hint={t("vehicles.hint")}
+        bar={{
+          main: {
+            label: t("vehicles.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: openNew,
+            tour: "vehicles-add",
+          },
+        }}
         main={
           !empty && (
             <Button leftSection={<IconPlus size={16} />} onClick={openNew} data-tour="vehicles-add">

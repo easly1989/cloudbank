@@ -278,6 +278,15 @@ export function BudgetPage() {
       <PageHeader
         tour="budget"
         title={t("budget.title")}
+        bar={{
+          main: {
+            label: t("budget.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: () => open(null),
+            tour: "budget-add",
+          },
+        }}
         main={
           !noBudgets && (
             <Button

@@ -47,18 +47,28 @@ function accountFormat(a?: Account): MoneyFormat | undefined {
 // The "sidebar" and "bar" variants are a row rather than an icon: a lone
 // magnifying glass would be an unlabelled control, and a keyboard shortcut
 // nobody is told about is not a feature. The row sits in the bar over the
-// content (#811), and at the head of the menu on a phone.
+// content (#811). On a phone the bottom bar's Search opens it (#825): given
+// `opened`, it draws no button of its own and the bar holds it open.
 export function GlobalSearch({
   walletId,
   variant = "icon",
+  opened: held,
+  onOpen,
+  onClose,
 }: {
   walletId: number;
   variant?: "icon" | "sidebar" | "bar";
+  opened?: boolean;
+  onOpen?: () => void;
+  onClose?: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const fmtDate = useDateFormat();
-  const [opened, { open, close }] = useDisclosure(false);
+  const [own, ownHandlers] = useDisclosure(false);
+  const opened = held ?? own;
+  const open = onOpen ?? ownHandlers.open;
+  const close = onClose ?? ownHandlers.close;
   const [text, setText] = useState("");
   const [debounced] = useDebouncedValue(text, 250);
   const q = debounced.trim();
@@ -107,7 +117,7 @@ export function GlobalSearch({
 
   return (
     <>
-      {variant !== "icon" ? (
+      {held !== undefined ? null : variant !== "icon" ? (
         <UnstyledButton
           onClick={open}
           aria-keyshortcuts="Control+K Meta+K"

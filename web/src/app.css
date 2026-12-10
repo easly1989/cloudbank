@@ -285,35 +285,28 @@ body {
   }
 }
 @media (max-width: 47.99em) {
+  /* The title and the bell (#825): the menu and the page's actions are in
+     the bottom bar. */
   .cb-topbar {
     gap: 2px;
-    padding: 0 8px 0 4px;
+    padding: 0 4px 0 16px;
   }
   :root .cb-topbar-h1 {
-    margin-left: 4px;
     font-size: 17px;
   }
-  .cb-topbar-main:not(:empty)::before {
-    display: none;
+}
+
+/* The phone's bottom bar (#825): 64px over the safe area. The content ends
+   above it, and what else sits at the bottom of the screen moves up. */
+:root {
+  --cb-phone-bar: calc(64px + env(safe-area-inset-bottom));
+}
+@media (max-width: 47.99em) {
+  :root .mantine-AppShell-main {
+    padding-bottom: calc(var(--app-shell-padding) + var(--cb-phone-bar));
   }
-  .cb-topbar-main {
-    margin-left: 4px;
-  }
-  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) {
-    width: 40px;
-    padding: 0;
-  }
-  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) .mantine-Button-section {
-    margin: 0;
-  }
-  /* The label stays for the screen reader; the icon is what shows. */
-  .cb-topbar-main .mantine-Button-root:has(.mantine-Button-section) .mantine-Button-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  :root:has([data-phone-bar]) .mantine-Notifications-root[data-position^="bottom"] {
+    bottom: calc(16px + var(--cb-phone-bar));
   }
 }
 

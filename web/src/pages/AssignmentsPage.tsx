@@ -1,5 +1,5 @@
 import { Button, Stack } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { IconPlus, IconWand } from "@tabler/icons-react";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,6 +25,7 @@ import { actOnAIProposal, aiProposalsKey, type AIProposal, type AIProposalRow } 
 import { useConfirm } from "../components/confirmContext";
 import { ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
+import { findInList } from "../components/phoneBarSpec";
 import { useProposal } from "../components/proposalData";
 import { RuleProposal } from "../components/RuleProposal";
 import { useWallet } from "../wallet/WalletProvider";
@@ -228,6 +229,14 @@ export function AssignmentsPage() {
 
   if (!currentWallet) return null;
 
+  const applyToExisting = async () => {
+    const ok = await confirm({
+      title: t("assignments.confirmApplyTitle"),
+      body: t("assignments.confirmApplyBody"),
+      confirmLabel: t("assignments.applyToExisting"),
+    });
+    if (ok) apply.mutate(null);
+  };
   const openNew = () => {
     setEditing(null);
     setDraft(undefined);
@@ -241,18 +250,30 @@ export function AssignmentsPage() {
         title={t("assignments.title")}
         tour="assignments"
         hint={t("assignments.subtitle")}
+        bar={{
+          main: {
+            label: t("assignments.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: openNew,
+            tour: "list-add",
+          },
+          search:
+            order.length > 0 ? findInList(t("assignments.find"), t("phoneBar.find")) : undefined,
+          more: [
+            order.length > 0 && {
+              label: t("assignments.applyToExisting"),
+              icon: IconWand,
+              onClick: () => void applyToExisting(),
+              disabled: apply.isPending,
+            },
+          ],
+        }}
         actions={
           order.length > 0 && (
             <Button
               variant="default"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: t("assignments.confirmApplyTitle"),
-                  body: t("assignments.confirmApplyBody"),
-                  confirmLabel: t("assignments.applyToExisting"),
-                });
-                if (ok) apply.mutate(null);
-              }}
+              onClick={() => void applyToExisting()}
               loading={apply.isPending}
             >
               {t("assignments.applyToExisting")}
