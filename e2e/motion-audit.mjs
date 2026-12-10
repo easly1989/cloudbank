@@ -48,9 +48,7 @@ const INTERACTIONS = [
       const sheet = page.getByRole("dialog").first();
       await sheet.waitFor();
       await page.waitForTimeout(600); // let the sheet itself finish opening
-      await sheet
-        .getByLabel("Memo", { exact: true })
-        .fill("changed for the audit");
+      await sheet.getByLabel("Amount", { exact: true }).fill("12");
       await page.evaluate(() => (window.__cbMark = true));
       await page.keyboard.press("Escape");
     },

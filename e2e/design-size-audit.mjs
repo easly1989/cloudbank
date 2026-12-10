@@ -66,8 +66,8 @@ const STATES = {
     await page
       .getByRole("dialog")
       .first()
-      .getByLabel("Memo", { exact: true })
-      .fill("changed");
+      .getByLabel("Amount", { exact: true })
+      .fill("12");
     await page.keyboard.press("Escape");
     await page.getByText("Discard your changes?").waitFor();
     await page.waitForTimeout(400);
@@ -364,7 +364,9 @@ const CHECKS = [
     "sheet: field",
     "/transactions",
     "sheet",
-    sheetField("Memo"),
+    // The full-width field the board draws is the memo; since #819 the
+    // payee holds that place, and the memo waits under More details.
+    sheetField("Payee"),
     { board: "entering-and-deciding", tag: "input", size: [355, 44] },
     true,
   ],

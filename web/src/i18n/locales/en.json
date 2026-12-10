@@ -110,6 +110,22 @@
       "close": "Close the shared text",
       "all": "Show all",
       "less": "Show less"
+    },
+    "fromPayee": "from the payee",
+    "lastTime": "Last time {{amount}} on {{date}}",
+    "useAmount": "Use {{amount}}",
+    "moreList": {
+      "payee": "payee",
+      "category": "category",
+      "date": "date",
+      "account": "account",
+      "status": "status",
+      "memo": "memo",
+      "paymentMode": "payment",
+      "info": "info",
+      "vehicle": "vehicle",
+      "tags": "tags",
+      "split": "split"
     }
   },
   "transfers": {

@@ -966,7 +966,7 @@ body {
 }
 .cb-entry .mantine-InputWrapper-label {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 14px;
   margin-bottom: 6px;
 }
@@ -1037,31 +1037,47 @@ body {
   font-weight: 500;
   line-height: 1;
 }
+/* "From the payee" beside the category's label, while the category is the one
+   a picked payee filled in (#819). */
+.cb-from-payee {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--cb-nav-active-bg);
+  color: var(--cb-accent-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* Closed, More details names what is under it, cut to its one line. */
+.cb-more-list {
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The "Use" button under the amount is a link's size, so it keeps a target of
+   24px, and 44 on a touch screen. */
+.cb-more-chevron {
+  transition: transform 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-more-chevron {
+    transition: none;
+  }
+}
+.cb-use-last {
+  min-height: 24px;
+  vertical-align: middle;
+}
+@media (pointer: coarse) {
+  .cb-use-last {
+    min-height: 44px;
+  }
+}
 /* A touch screen has no Enter to press, and the foot needs the room. */
 @media (pointer: coarse) {
   .cb-keys {
     display: none;
-  }
-}
-/* The status picker stands where a field would, so it is a field's height. */
-.cb-entry .cb-status-picker {
-  height: 44px;
-}
-.cb-status-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-/* A choice's label is a flex row: in a segment wider than its icon, the icon
-   would sit against the left padding. */
-.cb-status-picker .mantine-SegmentedControl-label {
-  justify-content: center;
-}
-/* Five icons at a choice's padding want 240px; a 320px phone gives the
-   settings card 224. Tighter padding lets them share what there is. */
-@media (max-width: 30em) {
-  .cb-status-picker .mantine-SegmentedControl-label {
-    padding-inline: 8px;
   }
 }
 

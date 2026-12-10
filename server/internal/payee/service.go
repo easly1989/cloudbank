@@ -120,6 +120,28 @@ func (s *Service) Get(ctx context.Context, id int64) (Payee, error) {
 	return toPayee(p), nil
 }
 
+// LastTransaction is a payee's latest transaction, as the entry sheet shows it.
+type LastTransaction struct {
+	Date         string `json:"date"`
+	Amount       int64  `json:"amount"`
+	CurrencyCode string `json:"currencyCode"`
+}
+
+// Last returns the payee's latest transaction on or before toDate, leaving
+// voided ones out; nil when it has none (#819).
+func (s *Service) Last(ctx context.Context, walletID, payeeID int64, toDate string) (*LastTransaction, error) {
+	r, err := s.rq.LatestPayeeTransaction(ctx, db.LatestPayeeTransactionParams{
+		WalletID: walletID, PayeeID: sql.NullInt64{Int64: payeeID, Valid: true}, ToDate: toDate,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &LastTransaction{Date: r.Date, Amount: r.Amount, CurrencyCode: r.CurrencyCode}, nil
+}
+
 // Create adds a payee.
 func (s *Service) Create(ctx context.Context, walletID int64, name string, defaultCategoryID, defaultPaymentMode *int64) (Payee, error) {
 	name = strings.TrimSpace(name)

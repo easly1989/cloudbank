@@ -1,11 +1,11 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Button,
   Collapse,
   Drawer,
   Group,
-  Input,
   Menu,
   NumberFormatter,
   Select,
@@ -29,7 +29,7 @@ import {
   IconSquareCheck,
   IconTrash,
 } from "@tabler/icons-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Fragment,
   useEffect,
@@ -47,6 +47,7 @@ import { useAskPastLimit } from "./aiLimit";
 import { useConfirm } from "./confirmContext";
 import { CreatableSelect } from "./CreatableSelect";
 import {
+  ENTRY_FIELDS,
   type EntryField,
   type Placement,
   lastEntryDate,
@@ -70,6 +71,7 @@ import {
   createTemplate,
   createTransaction,
   findDuplicateTransactions,
+  getPayeeLast,
   AI_SETTINGS_KEY,
   getAISettings,
   listAccounts,
@@ -83,7 +85,9 @@ import {
   updateTransaction,
   uploadAttachment,
 } from "../api/client";
-import { minorToInput, parseMinor } from "../money";
+import { formatMinor, minorToInput, parseMinor } from "../money";
+import { useDateFormat } from "../dates";
+import { accountFormat } from "../pages/accounts/accountList";
 import { sameName } from "../sameName";
 import { PAYMENT_MODES } from "../transactionEnums";
 import { useAmountParser } from "../useAmountParser";
@@ -138,6 +142,8 @@ export function TransactionForm({
   const navigate = useNavigate();
   const parseAmount = useAmountParser();
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const formatDate = useDateFormat();
   // Which fields sit in the base and which under More details, and what a new
   // entry starts from: the reader's own choices, from Settings.
   const place = placements(user?.preferences?.entryFields);
@@ -213,6 +219,9 @@ export function TransactionForm({
   // time the sheet opens: it is for a run of similar entries, not a setting.
   const [keepFields, setKeepFields] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // The category a picked payee filled in, while it is still the one shown:
+  // the label says where it came from, and another payee may replace it.
+  const [fromPayee, setFromPayee] = useState<string | null>(null);
 
   // Opt-in AI category suggestion, shown only when the user has enabled and
   // keyed a provider and switched suggestions on. It fills the category from
@@ -279,6 +288,14 @@ export function TransactionForm({
     if (e.categoryId != null) setCategoryId(String(e.categoryId));
     if (e.payeeId != null) setPayeeId(String(e.payeeId));
     if (e.tags && e.tags.length > 0) setTags(e.tags);
+    // What the AI filled under a closed More details is shown, not hidden.
+    if (
+      (e.memo && place.memo === "more") ||
+      (e.tags?.length && place.tags === "more") ||
+      (e.payeeId != null && place.payee === "more") ||
+      (e.categoryId != null && place.category === "more")
+    )
+      setMoreOpen(true);
     return true;
   };
   // A receipt's photo (#707), shrunk; attached on Save only when asked.
@@ -307,6 +324,9 @@ export function TransactionForm({
   const modeRef = useRef<SaveMode>("close");
   const [savingMode, setSavingMode] = useState<SaveMode | null>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const payeeRef = useRef<HTMLInputElement>(null);
+  // The payee leads the sheet and takes the focus while it is in view (#819).
+  const payeeFirst = place.payee === "base";
   const [savedMsg, setSavedMsg] = useState("");
   // Snapshot of the form as opened, to detect unsaved edits (dirty) for the
   // discard guard on Cancel / ✕ / Escape. State, not a ref: `dirty` is read
@@ -355,6 +375,7 @@ export function TransactionForm({
     setTags(v.tags);
     setIsSplit(v.isSplit);
     setSplits(v.splits);
+    setFromPayee(null);
   };
 
   // Seed the fields when the drawer opens, during render rather than in an
@@ -448,6 +469,7 @@ export function TransactionForm({
     },
     onSuccess: (saved) => {
       onSaved(saved?.id);
+      void qc.invalidateQueries({ queryKey: ["payeeLast", walletId] });
       setReceipt(null);
       setAttachReceipt(false);
       if (attachFailed.current) {
@@ -488,8 +510,12 @@ export function TransactionForm({
         autoClose: 1400,
       });
       setSavedMsg(t(keepFields ? "transactions.savedKeepOpen" : "transactions.savedNew"));
-      amountRef.current?.focus();
-      amountRef.current?.select();
+      // A kept payee is usually paid again, so the amount is next; a cleared
+      // sheet starts again from its first field.
+      if (keepFields || !payeeFirst) {
+        amountRef.current?.focus();
+        amountRef.current?.select();
+      } else payeeRef.current?.focus();
     },
     onError: (err: unknown) =>
       notifications.show({
@@ -664,19 +690,46 @@ export function TransactionForm({
   // any empty payee/category/payment-mode fields and adds its tags (the user
   // can still override). A rule can read the tags too, so a tag just added
   // asks again: withTags is the list as it is about to be.
-  const runSuggest = async (withTags: string[] = tags) => {
+  //
+  // A payee just picked asks too (#819): with the memo under More details, it
+  // is the field a new entry fills. The picked payee and the category it filled
+  // are passed in, as this render's state does not hold them yet.
+  const runSuggest = async (
+    now: { tags?: string[]; payee?: string | null; category?: string | null } = {},
+  ) => {
     if (editing) return;
-    const name = (payeesQuery.data ?? []).find((p) => String(p.id) === payeeId)?.name ?? "";
+    const withTags = now.tags ?? tags;
+    const pid = now.payee !== undefined ? now.payee : payeeId;
+    const cat = now.category !== undefined ? now.category : categoryId;
+    const name = (payeesQuery.data ?? []).find((p) => String(p.id) === pid)?.name ?? "";
     if (!memo.trim() && !name && withTags.length === 0) return;
     try {
       const res = await suggestAssignment(walletId, memo, name, current.id, withTags);
       if (!res.matched) return;
-      if (!payeeId && res.payeeId != null) setPayeeId(String(res.payeeId));
-      if (!isSplit && !categoryId && res.categoryId != null) setCategoryId(String(res.categoryId));
-      if (paymentMode === "0" && res.paymentMode != null) setPaymentMode(String(res.paymentMode));
-      if (!info && res.info != null) setInfo(res.info);
+      const filled: EntryField[] = [];
+      if (!pid && res.payeeId != null) {
+        setPayeeId(String(res.payeeId));
+        filled.push("payee");
+      }
+      if (!isSplit && !cat && res.categoryId != null) {
+        setCategoryId(String(res.categoryId));
+        filled.push("category");
+      }
+      if (paymentMode === "0" && res.paymentMode != null) {
+        setPaymentMode(String(res.paymentMode));
+        filled.push("paymentMode");
+      }
+      if (!info && res.info != null) {
+        setInfo(res.info);
+        filled.push("info");
+      }
       const add = (res.tags ?? []).filter((tg) => !withTags.includes(tg));
-      if (add.length > 0) setTags([...withTags, ...add]);
+      if (add.length > 0) {
+        setTags([...withTags, ...add]);
+        filled.push("tags");
+      }
+      // What a rule filled under a closed More details is shown, not hidden.
+      if (filled.some((f) => place[f] === "more")) setMoreOpen(true);
     } catch {
       // suggestion is best-effort; ignore failures
     }
@@ -703,6 +756,45 @@ export function TransactionForm({
     if (!e.shiftKey) submit("close");
     else if (!editing) submit("new");
   };
+
+  // Picking a payee fills an empty category with the payee's default, and
+  // replaces one that the previous payee filled and nobody changed since.
+  const pickPayee = (v: string | null) => {
+    setPayeeId(v);
+    if (!v) setFromPayee(null);
+    if (!v || v === payeeId) return;
+    let cat = categoryId;
+    if (!isSplit && (categoryId === null || categoryId === fromPayee)) {
+      const p = payeesQuery.data?.find((x) => String(x.id) === v);
+      const def = p?.defaultCategoryId != null ? String(p.defaultCategoryId) : null;
+      if (def !== null || categoryId !== null) {
+        cat = def;
+        setCategoryId(def);
+        setFromPayee(def);
+      }
+    }
+    void runSuggest({ payee: v, category: cat });
+  };
+
+  // What the payee cost last time, on a new entry: a figure to reuse, never
+  // filled in by itself. Hidden when the latest is in another currency.
+  const today = todayCivil();
+  const lastQuery = useQuery({
+    queryKey: ["payeeLast", walletId, payeeId, today],
+    queryFn: () => getPayeeLast(walletId, Number(payeeId), today),
+    enabled: opened && !editing && !!payeeId,
+  });
+  const last = lastQuery.data?.last;
+  const lastShown = !editing && !!payeeId && last && last.currencyCode === current.currencyCode;
+  const lastFigure = last ? formatMinor(Math.abs(last.amount), accountFormat(current)) : "";
+
+  // Closed, More details names what is under it for this reader (#819).
+  const moreList = [
+    ...ENTRY_FIELDS.filter(
+      (f) => place[f.id] === "more" && (f.id !== "vehicle" || vehicleOptions.length > 0),
+    ).map((f) => t(`transactions.moreList.${f.id}`)),
+    t("transactions.moreList.split"),
+  ].join(", ");
 
   const signLabel = t(
     direction === "expense" ? "transactions.signExpense" : "transactions.signIncome",
@@ -752,14 +844,27 @@ export function TransactionForm({
     category: (
       <div>
         <CreatableSelect
-          label={t("transactions.category")}
+          label={
+            fromPayee !== null && categoryId === fromPayee && !isSplit ? (
+              <>
+                {t("transactions.category")}
+                <span className="cb-from-payee">{t("transactions.fromPayee")}</span>
+              </>
+            ) : (
+              t("transactions.category")
+            )
+          }
           data={categoryOptions}
           names={categoryNames}
           createLabel={(name) => t("transactions.createCategory", { name })}
           onCreate={addCategory}
           loading={categoriesQuery.isPending}
           value={isSplit ? null : categoryId}
-          onChange={setCategoryId}
+          onChange={(v) => {
+            setCategoryId(v);
+            // Picked by hand, it no longer comes from the payee.
+            setFromPayee(null);
+          }}
           placeholder={isSplit ? t("transactions.split") : undefined}
           disabled={isSplit}
           clearable
@@ -779,13 +884,14 @@ export function TransactionForm({
         )}
       </div>
     ),
-    status: (
-      <Input.Wrapper label={t("transactions.status")} labelElement="div">
-        <StatusPicker value={status} onChange={setStatus} />
-      </Input.Wrapper>
-    ),
+    status: <StatusPicker label={t("transactions.status")} value={status} onChange={setStatus} />,
     payee: (
       <CreatableSelect
+        ref={payeeRef}
+        data-autofocus={payeeFirst || undefined}
+        // It takes the focus as the sheet opens: the list opens on typing or a
+        // click, so Escape still closes the sheet at once.
+        openOnFocus={false}
         label={t("transactions.payee")}
         data={payeeOptions}
         names={payeeNames}
@@ -793,7 +899,7 @@ export function TransactionForm({
         onCreate={addPayee}
         loading={payeesQuery.isPending}
         value={payeeId}
-        onChange={setPayeeId}
+        onChange={pickPayee}
         clearable
       />
     ),
@@ -816,14 +922,16 @@ export function TransactionForm({
         value={tags}
         onChange={(v) => {
           setTags(v);
-          if (v.length > tags.length) void runSuggest(v);
+          if (v.length > tags.length) void runSuggest({ tags: v });
         }}
       />
     ),
   };
   const fieldRows = (p: Placement) =>
     packRows(
-      (Object.keys(fieldEl) as EntryField[]).filter((id) => place[id] === p && fieldEl[id]),
+      (Object.keys(fieldEl) as EntryField[]).filter(
+        (id) => place[id] === p && fieldEl[id] && !(id === "payee" && payeeFirst),
+      ),
     ).map((row) =>
       row.length === 1 ? (
         <Fragment key={row[0]}>{fieldEl[row[0]]}</Fragment>
@@ -845,11 +953,11 @@ export function TransactionForm({
     // same sheet comes up from the bottom, as the board's note says, with no
     // other change.
     //
-    // Built to the Entering and deciding board (#469): 396px, the amount first
-    // and large, the fields below it, and a foot with two actions. Which fields
-    // sit in the base and which under "More details" is the reader's choice; by
-    // default the base is what a transaction needs (Date · Account, Memo,
-    // Payment · Category, Status), which is where it departs from the board.
+    // Built to the Entering and deciding board (#469): 396px, the amount large,
+    // the fields around it, and a foot with two actions. Which fields sit in
+    // the base and which under "More details" is the reader's choice; by
+    // default the base is F1 of #817: Payee, the amount, Category · Date,
+    // Account · Status, which is where it departs from the board.
     <Drawer.Root
       opened={opened}
       onClose={requestClose}
@@ -961,15 +1069,40 @@ export function TransactionForm({
               <SharedText text={sharedText} onClose={() => setSharedText("")} />
             )}
 
-            {/* The amount comes first and large: it is the one field every
-                transaction has, and the one a reader checks before saving.
-                Its sign is a switch inside it rather than a field of its own —
-                typing + or − in front of the figure flips it too. */}
+            {payeeFirst && fieldEl.payee}
+
+            {/* The amount is large: it is the one field every transaction has,
+                and the one a reader checks before saving. Its sign is a switch
+                inside it rather than a field of its own — typing + or − in
+                front of the figure flips it too. Under it, what the payee cost
+                last time, with a button to reuse that figure. */}
             <TextInput
               ref={amountRef}
               className="cb-amount"
-              data-autofocus
+              data-autofocus={!payeeFirst || undefined}
               label={t("transactions.amount")}
+              inputWrapperOrder={["label", "input", "description", "error"]}
+              description={
+                lastShown && last ? (
+                  <>
+                    {t("transactions.lastTime", {
+                      amount: lastFigure,
+                      date: formatDate(last.date),
+                    })}
+                    {" · "}
+                    <Anchor
+                      component="button"
+                      type="button"
+                      className="cb-use-last"
+                      fz="inherit"
+                      fw={500}
+                      onClick={() => setAmount(minorToInput(Math.abs(last.amount), fd, dc))}
+                    >
+                      {t("transactions.useAmount", { amount: lastFigure })}
+                    </Anchor>
+                  </>
+                ) : undefined
+              }
               value={amount}
               onChange={(e) => onAmount(e.currentTarget.value)}
               inputMode="decimal"
@@ -1010,12 +1143,18 @@ export function TransactionForm({
               rightSection={
                 <IconChevronDown
                   size={16}
+                  className="cb-more-chevron"
                   style={{ transform: moreOpen ? "rotate(180deg)" : undefined }}
                 />
               }
               onClick={() => setMoreOpen((v) => !v)}
             >
               {t("transactions.moreDetails")}
+              {!moreOpen && (
+                <Text component="span" className="cb-more-list" c="dimmed" fz="sm" fw={400}>
+                  {moreList}
+                </Text>
+              )}
             </Button>
             <Collapse expanded={moreOpen}>
               <Stack gap={ENTRY_SHEET.gap}>

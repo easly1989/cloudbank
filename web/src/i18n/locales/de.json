@@ -110,6 +110,22 @@
       "close": "Geteilten Text schließen",
       "all": "Alles anzeigen",
       "less": "Weniger anzeigen"
+    },
+    "fromPayee": "vom Empfänger",
+    "lastTime": "Zuletzt {{amount}} am {{date}}",
+    "useAmount": "{{amount}} übernehmen",
+    "moreList": {
+      "payee": "Empfänger",
+      "category": "Kategorie",
+      "date": "Datum",
+      "account": "Konto",
+      "status": "Status",
+      "memo": "Notiz",
+      "paymentMode": "Zahlungsart",
+      "info": "Info",
+      "vehicle": "Fahrzeug",
+      "tags": "Tags",
+      "split": "Aufteilung"
     }
   },
   "transfers": {

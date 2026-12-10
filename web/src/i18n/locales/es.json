@@ -110,6 +110,22 @@
       "close": "Cerrar el texto compartido",
       "all": "Mostrar todo",
       "less": "Mostrar menos"
+    },
+    "fromPayee": "del beneficiario",
+    "lastTime": "La última vez {{amount}} el {{date}}",
+    "useAmount": "Usar {{amount}}",
+    "moreList": {
+      "payee": "beneficiario",
+      "category": "categoría",
+      "date": "fecha",
+      "account": "cuenta",
+      "status": "estado",
+      "memo": "nota",
+      "paymentMode": "pago",
+      "info": "info",
+      "vehicle": "vehículo",
+      "tags": "etiquetas",
+      "split": "división"
     }
   },
   "transfers": {

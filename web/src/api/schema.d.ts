@@ -2648,6 +2648,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/payees/{payeeId}/last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                payeeId: number;
+            };
+            cookie?: never;
+        };
+        /** The payee's latest transaction on or before a day, voided ones left out (#819) */
+        get: operations["getPayeeLastTransaction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/tags": {
         parameters: {
             query?: never;
@@ -12179,6 +12199,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPayeeLastTransaction: {
+        parameters: {
+            query: {
+                /** @description the reader's today */
+                to: string;
+            };
+            header?: never;
+            path: {
+                walletId: number;
+                payeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest transaction, or null when the payee has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        last: {
+                            /** Format: date */
+                            date: string;
+                            /**
+                             * Format: int64
+                             * @description minor units of the account's currency, signed
+                             */
+                            amount: number;
+                            currencyCode: string;
+                        } | null;
+                    };
+                };
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];

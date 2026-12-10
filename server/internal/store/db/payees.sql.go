@@ -209,6 +209,40 @@ func (q *Queries) InsertPayeeWithID(ctx context.Context, arg InsertPayeeWithIDPa
 	return err
 }
 
+const latestPayeeTransaction = `-- name: LatestPayeeTransaction :one
+SELECT t.date, t.amount, c.iso_code AS currency_code
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+JOIN currencies c ON c.id = a.currency_id
+WHERE t.wallet_id = ?1
+  AND t.payee_id = ?2
+  AND t.date <= ?3
+  AND t.status <> 4
+ORDER BY t.date DESC, t.id DESC
+LIMIT 1
+`
+
+type LatestPayeeTransactionParams struct {
+	WalletID int64
+	PayeeID  sql.NullInt64
+	ToDate   string
+}
+
+type LatestPayeeTransactionRow struct {
+	Date         string
+	Amount       int64
+	CurrencyCode string
+}
+
+// The payee's latest transaction on or before to_date, voided ones left out,
+// with its account's currency: the entry sheet's "Last time" line (#819).
+func (q *Queries) LatestPayeeTransaction(ctx context.Context, arg LatestPayeeTransactionParams) (LatestPayeeTransactionRow, error) {
+	row := q.db.QueryRowContext(ctx, latestPayeeTransaction, arg.WalletID, arg.PayeeID, arg.ToDate)
+	var i LatestPayeeTransactionRow
+	err := row.Scan(&i.Date, &i.Amount, &i.CurrencyCode)
+	return i, err
+}
+
 const listAssignmentIDsSettingPayee = `-- name: ListAssignmentIDsSettingPayee :many
 SELECT id FROM assignments WHERE set_payee_id = ? ORDER BY id
 `

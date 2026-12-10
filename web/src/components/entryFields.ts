@@ -1,14 +1,16 @@
 // Which of the entry sheet's fields sit in its base and which under "More
 // details", and how the base packs into rows.
 //
-// The base is what the app needs to record a transaction — the account, the
-// date, the amount, how it was paid, its status, a memo — plus the category,
-// which budgets and reports are built from. Everything else is detail. A reader
-// can move any field either way in Settings; nothing is ever hidden outright, so
-// every field stays one click away.
+// The base is what a reader fills in for almost every transaction: who was
+// paid, the category, the date, the account and its status (#819). The payee
+// comes first: picking it fills an empty category from the payee's default and
+// shows what it cost last time, so most of the sheet follows from it. The memo,
+// the payment mode and the rest are detail. A reader can move any field either
+// way in Settings; nothing is ever hidden outright, so every field stays one
+// click away.
 //
 // The amount is not in this list: it is the one field every transaction has, so
-// it is always first and always visible.
+// it is always visible, right after the payee when the payee is in view.
 
 export type EntryField =
   | "date"
@@ -37,16 +39,16 @@ export const ENTRY_FIELDS: {
   wide?: boolean;
   required?: boolean;
 }[] = [
+  { id: "payee", labelKey: "transactions.payee", def: "base", wide: true },
+  { id: "category", labelKey: "transactions.category", def: "base" },
   { id: "date", labelKey: "transactions.date", def: "base", required: true },
   { id: "account", labelKey: "transactions.account", def: "base", required: true },
-  { id: "memo", labelKey: "transactions.memo", def: "base", wide: true },
-  { id: "paymentMode", labelKey: "transactions.paymentMode", def: "base" },
-  { id: "category", labelKey: "transactions.category", def: "base" },
-  { id: "status", labelKey: "transactions.status", def: "base", wide: true },
-  { id: "payee", labelKey: "transactions.payee", def: "more" },
+  { id: "status", labelKey: "transactions.status", def: "base" },
+  { id: "memo", labelKey: "transactions.memo", def: "more", wide: true },
+  { id: "paymentMode", labelKey: "transactions.paymentMode", def: "more" },
   { id: "info", labelKey: "transactions.info", def: "more" },
   { id: "vehicle", labelKey: "transactions.vehicle", def: "more" },
-  { id: "tags", labelKey: "transactions.tags", def: "more", wide: true },
+  { id: "tags", labelKey: "transactions.tags", def: "more" },
 ];
 
 /** Where each field goes: the saved choice, or the default for any not saved. */

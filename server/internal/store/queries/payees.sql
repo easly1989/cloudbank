@@ -127,3 +127,17 @@ SELECT * FROM payee_cleanups WHERE wallet_id = ?;
 
 -- name: DeletePayeeCleanup :exec
 DELETE FROM payee_cleanups WHERE wallet_id = ?;
+
+-- name: LatestPayeeTransaction :one
+-- The payee's latest transaction on or before to_date, voided ones left out,
+-- with its account's currency: the entry sheet's "Last time" line (#819).
+SELECT t.date, t.amount, c.iso_code AS currency_code
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+JOIN currencies c ON c.id = a.currency_id
+WHERE t.wallet_id = sqlc.arg(wallet_id)
+  AND t.payee_id = sqlc.arg(payee_id)
+  AND t.date <= sqlc.arg(to_date)
+  AND t.status <> 4
+ORDER BY t.date DESC, t.id DESC
+LIMIT 1;

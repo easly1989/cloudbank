@@ -43,6 +43,7 @@ func (h *payeeHandlers) walletRoutes(r chi.Router) {
 	r.Post("/payees/cleanup", h.cleanup)
 	r.Delete("/payees/cleanup", h.undoCleanup)
 	r.Route("/payees/{payeeId}", func(r chi.Router) {
+		r.Get("/last", h.last)
 		r.Patch("/", h.update)
 		r.Delete("/", h.delete)
 		r.Post("/merge", h.merge)
@@ -122,6 +123,26 @@ func (h *payeeHandlers) activity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// last is the payee's latest transaction on or before to, for the entry
+// sheet's "Last time" line (#819); null when it has none.
+func (h *payeeHandlers) last(w http.ResponseWriter, r *http.Request) {
+	p, ok := h.payeeFromPath(w, r)
+	if !ok {
+		return
+	}
+	to := r.URL.Query().Get("to")
+	if !isCivilDate(to) {
+		writeError(w, http.StatusBadRequest, "invalid_date", "to must be a date (YYYY-MM-DD)")
+		return
+	}
+	last, err := h.svc.Last(r.Context(), p.WalletID, p.ID, to)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not load the payee's last transaction")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"last": last})
 }
 
 func (h *payeeHandlers) delete(w http.ResponseWriter, r *http.Request) {
