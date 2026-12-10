@@ -13,7 +13,9 @@ import { useTranslation } from "react-i18next";
  */
 export function DemoChrome() {
   const { t } = useTranslation();
-  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  const phone = useMediaQuery("(max-width: 47.99em)", false, {
+    getInitialValueInEffect: false,
+  });
   const [opened, setOpened] = useState(false);
 
   return (
@@ -30,7 +32,7 @@ export function DemoChrome() {
             <ActionIcon
               variant="subtle"
               color="gray"
-              size={40}
+              size={44}
               aria-label={t("demo.whatsDifferent")}
               className="cb-demo-banner-link"
               onClick={() => setOpened(true)}
