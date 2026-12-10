@@ -97,7 +97,7 @@ test("the entry sheet saves on Enter, signs by switch, and adds another", async 
     await page.keyboard.type("+20");
     await expect(amount).toHaveValue("20");
     await expect(
-      sheet.getByRole("button", { name: "Income — switch to expense" }),
+      sheet.getByRole("button", { name: "Income: switch to expense" }),
     ).toBeVisible();
     await date.fill("2026-03-10");
     await memo.fill("Sheet income");
@@ -328,6 +328,6 @@ test("picking a payee fills its category and offers what it cost last time", asy
   await sheet.getByRole("button", { name: /^Use 65[.,]00/ }).click();
   await expect(amount).toHaveValue(/^65[.,]00$/);
   await expect(
-    sheet.getByRole("button", { name: "Expense — switch to income" }),
+    sheet.getByRole("button", { name: "Expense: switch to income" }),
   ).toBeVisible();
 });

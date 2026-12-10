@@ -83,10 +83,10 @@
     "memo": "Memo",
     "cancel": "Cancel",
     "save": "Save",
-    "savedKeepOpen": "Transaction saved — the form stays open for the next one.",
-    "savedNew": "Transaction saved — the form is cleared for a new one.",
+    "savedKeepOpen": "Transaction saved. The form stays open for the next one.",
+    "savedNew": "Transaction saved. The form is empty for a new one.",
     "saved": "Transaction saved",
-    "duplicateWarning": "Found {{count}} similar transaction(s) — possible duplicate.",
+    "duplicateWarning": "Found {{count}} similar transaction(s): possible duplicate.",
     "duplicate": "Duplicate",
     "confirmDeleteTitle": "Delete this transaction?",
     "confirmDeleteBody": "It is gone for good, and the running balance of every later row changes.",
@@ -101,8 +101,8 @@
     "keepFields": "Keep the fields for the next one",
     "moreDetails": "More details",
     "customiseFields": "Customise fields…",
-    "signExpense": "Expense — switch to income",
-    "signIncome": "Income — switch to expense",
+    "signExpense": "Expense: switch to income",
+    "signIncome": "Income: switch to expense",
     "savedTo": "Saved to {{account}}",
     "removeSplit": "Remove this split line",
     "shared": {
@@ -138,14 +138,13 @@
     "fromAmount": "Amount sent",
     "toAmount": "Amount received",
     "sameAccount": "Source and destination accounts must differ.",
-    "confirmDelete": "Delete this transfer? Both legs will be removed.",
+    "confirmDelete": "Delete this transfer? Both of its transactions are deleted.",
     "confirmDeleteTitle": "Delete this transfer?",
-    "confirmDeleteBody": "A transfer is two entries, one in each account. Both are removed.",
+    "confirmDeleteBody": "A transfer is two transactions, one in each account. Both are deleted.",
     "confirmDeleteAction": "Delete both"
   },
   "reports": {
     "title": "Reports",
-    "hint": "Where the money went, and how it moved, over the span you pick",
     "meter": "Odometer",
     "partial": "partial",
     "unitDistance": "km",
@@ -227,7 +226,7 @@
       "name": "Save this view as",
       "namePlaceholder": "e.g. Food this year",
       "save": "Save",
-      "empty": "No saved views yet. A view keeps the tab, the period and the filters as they are now.",
+      "empty": "No saved views yet. A view keeps the report, the period and the filters as they are now.",
       "delete": "Delete {{name}}"
     },
     "spending": {
@@ -313,7 +312,6 @@
   },
   "budget": {
     "title": "Budget",
-    "hint": "What you planned to spend, next to what you actually spent",
     "add": "Add to budget",
     "month": "Month",
     "year": "Year",
@@ -352,8 +350,8 @@
     "above": "{{amount}} above plan",
     "leftOf": "{{left}} left of {{plan}}",
     "monthByMonth": "month by month",
-    "lineMonth": "The line on each bar is where today falls in the month: a bar past it is spending ahead of plan. A budget on a category covers its subcategories without one of their own. Categories and accounts left out of the budget are not counted.",
-    "lineYear": "The line on each bar is where today falls in the year: a bar past it is spending ahead of plan. A budget on a category covers its subcategories without one of their own. Categories and accounts left out of the budget are not counted.",
+    "lineMonth": "The tick on each bar is today in the month: a bar past it is spending ahead of plan. A category's budget covers its subcategories that have none. Excluded categories and accounts don't count.",
+    "lineYear": "The tick on each bar is today in the year: a bar past it is spending ahead of plan. A category's budget covers its subcategories that have none. Excluded categories and accounts don't count.",
     "pace": {
       "label": {
         "month": "today, {{date}} · {{pace}}% of the month",
@@ -613,8 +611,7 @@
     "untitled": "Scheduled",
     "confirmDeleteTitle": "Delete this schedule?",
     "confirmDeleteBody": "Transactions it has already posted stay; nothing further is scheduled.",
-    "hint": "Bills, income and everything else that comes round, month by month",
-    "emptyHint": "Rent, a subscription, a salary — anything that comes round on its own.",
+    "emptyHint": "Rent, a subscription, a salary: anything that comes round on its own.",
     "view": {
       "calendar": "Calendar",
       "list": "All schedules"
@@ -774,7 +771,7 @@
     "empty": "No tags yet.",
     "emptyHint": "A tag is made as you type it on a transaction. You can also add one here, ready for when you need it.",
     "duplicate": "“{{name}}” already exists. To keep just one, use Merge on the list.",
-    "confirmDeleteTitle": "Delete \"{{name}}\"?",
+    "confirmDeleteTitle": "Delete “{{name}}”?",
     "confirmDeleteBody": "The tag is removed from every transaction that carries it. The transactions themselves stay.",
     "actionsFor": "Actions for {{name}}",
     "never": "Never",
@@ -853,7 +850,7 @@
       "subtitle_other": "{{count}} fuel payments in the last 12 months",
       "lastTwelve": "Last 12 months",
       "recent": "Recent fills",
-      "howTo": "Pick it in a fuel payment's Vehicle field, under More details in the entry sheet, and write the odometer and the litres in the memo: <code>d=41250 v=32.5</code>."
+      "howTo": "Pick it in a fuel payment's Vehicle field, under More details in the transaction form, and write the odometer and the litres in the memo: <code>d=41250 v=32.5</code>."
     },
     "empty": {
       "title": "See what a vehicle costs to run",
@@ -861,18 +858,17 @@
       "step1": "Add the vehicle",
       "step1Sub": "A name is enough; the plate and notes are for you.",
       "step2": "Pick it when you enter a fuel payment",
-      "step2Sub": "In the entry sheet, under More details → Vehicle.",
+      "step2Sub": "In the transaction form, under More details › Vehicle.",
       "step3": "Write the odometer and the litres in the memo",
       "step3Sub": "<code>d=41250 v=32.5</code>: kilometres and litres. Leave out <code>v=</code> when you did not fill the tank."
     },
-    "confirmDeleteTitle": "Delete \"{{name}}\"?",
+    "confirmDeleteTitle": "Delete “{{name}}”?",
     "confirmDeleteBody_one": "Its fuel payment stays in the register, no longer linked to a vehicle.",
     "confirmDeleteBody_other": "Its {{count}} fuel payments stay in the register, no longer linked to any vehicle.",
     "confirmDeleteNone": "No fuel payments are linked to it."
   },
   "goals": {
     "title": "Savings goals",
-    "hint": "Money you are putting aside for something, and whether you will get there in time",
     "add": "Add goal",
     "saved": "Saved",
     "savedOf_one": "of {{target}} in {{count}} goal",
@@ -914,7 +910,7 @@
     "history": "History",
     "historyCount_one": "{{count}} goal, closed",
     "historyCount_other": "{{count}} goals, closed",
-    "line": "A month's share is what is left divided by the months to the date. \"Lately\" is the last three months. Closed goals stay in the history and no longer count as set aside. Amounts are in your base currency; putting money in here does not move it between accounts.",
+    "line": "A month's share is what is left divided by the months to the date; “Lately” is the last three months. Amounts are in your base currency, and money put in here stays in its account.",
     "actionsFor": "Actions for {{name}}",
     "menu": {
       "putIn": "Put money in",
@@ -926,13 +922,13 @@
       "delete": "Delete goal"
     },
     "confirmCloseTitle": "Close {{name}}?",
-    "confirmCloseBody": "It reached {{saved}} of {{target}}. Closing moves it to the history, where it stops counting as money set aside. Nothing moves between accounts, and you can reopen it from the history.",
+    "confirmCloseBody": "It reached {{saved}} of {{target}}. Closing moves it to the history, where it no longer counts as set aside. You can reopen it from there.",
     "confirmClose": "Close goal",
     "confirmGiveUpTitle": "Give up on {{name}}?",
-    "confirmGiveUpBody": "{{saved}} of {{target}} put in, {{percent}}%. Giving up moves it to the history, where it stops counting as money set aside. Nothing moves between accounts, and you can reopen it from the history.",
+    "confirmGiveUpBody": "{{saved}} of {{target}} put in, {{percent}}%. Giving up moves it to the history, where it no longer counts as set aside. You can reopen it from there.",
     "confirmGiveUp": "Give up",
     "confirmDeleteTitle": "Delete {{name}}?",
-    "confirmDeleteBody": "The goal and the money recorded in and out of it are removed. Your transactions stay.",
+    "confirmDeleteBody": "The goal and the money recorded in and out of it are deleted. Your transactions stay.",
     "confirmDeleteMoveTitle": "Delete this movement?",
     "confirmDeleteMoveBody": "{{amount}} on {{date}} comes off the goal. Your transactions stay.",
     "confirmDeleteMove": "Delete",
@@ -943,7 +939,7 @@
       "by": "By",
       "keptIn": "Kept in",
       "noAccount": "No account",
-      "keptInNote": "Which account holds the money, for reference: nothing moves between accounts.",
+      "keptInNote": "Which account holds the money, for reference only.",
       "note": "Note",
       "moves": "Money in and out",
       "noMoves": "Nothing put in yet.",
@@ -1037,7 +1033,7 @@
     "fromMail": "From a mail",
     "unconfirmed": "Not confirmed by the bank ({{count}})",
     "unconfirmedTitle": "Not confirmed by the bank",
-    "unconfirmedHint": "Read from a mail, and after 5 days the bank has still not confirmed them. The real charge is often different: a fuel pump that holds €100 and charges €40, a hotel, a payment in another currency. <b>Merge</b> keeps the bank's amount, date and reference, and the mail's memo, category and tags.",
+    "unconfirmedHint": "Read from a mail, and still not confirmed by the bank after 5 days. The real charge often differs: a fuel pump holds €100 and charges €40. <b>Merge</b> keeps the bank's amount, date and reference, and the mail's memo, category and tags.",
     "mailAge_one": "from a mail, {{count}} day ago",
     "mailAge_other": "from a mail, {{count}} days ago",
     "bankRows": "Bank rows nearby",
@@ -1097,12 +1093,12 @@
     "lastSync": "Last sync: {{when}}",
     "syncNow": "Sync now",
     "synced": "Imported {{imported}}, reconciled {{reconciled}}.",
-    "syncedPartial": "Imported {{imported}}, reconciled {{reconciled}}. Some accounts could not be synced — {{warnings}}",
+    "syncedPartial": "Imported {{imported}}, reconciled {{reconciled}}. Some accounts could not be synced: {{warnings}}",
     "remove": "Remove",
     "remoteError": "Could not reach the bank provider.",
     "accounts": "Accounts",
     "noRemote": "No accounts found for this connection.",
-    "noRemoteHintEb": "A personal (restricted) Enable Banking app can only sync accounts you've linked to it. Open your application in the Enable Banking Control Panel, use \"Link accounts\" to authorize your account(s), then click Reconnect here.",
+    "noRemoteHintEb": "A personal Enable Banking app syncs only the accounts linked to it. In the Enable Banking Control Panel, open your application and use “Link accounts”, then press Reconnect here.",
     "linked": "Linked",
     "notLinked": "Not linked",
     "linkTo": "Link to account…",
@@ -1129,7 +1125,7 @@
     "connectedTitle": "Connected banks",
     "eb": {
       "title": "Enable Banking (EU)",
-      "hint": "EU/UK banks via PSD2 open banking. Bring your own Enable Banking application — a free sandbox to test, your own production app for real accounts.",
+      "hint": "EU/UK banks via PSD2 open banking, with your own Enable Banking application: the free sandbox to test, your own production app for real accounts.",
       "configure": "Configure",
       "configTitle": "Enable Banking credentials",
       "configHint": "Register your own application in the Enable Banking Control Panel, then paste its Application ID and RSA private key. The private key is stored server-side and never leaves CloudBank.",
@@ -1150,7 +1146,7 @@
       "pickBank": "Pick a bank…",
       "loadingBanks": "Loading banks…",
       "noBanks": "No banks found.",
-      "banksError": "Could not load banks — check your credentials.",
+      "banksError": "Could not load banks: check your credentials.",
       "continue": "Continue to bank",
       "callback": {
         "connecting": "Finishing the bank connection…",
@@ -1160,7 +1156,7 @@
       },
       "privateKeyKeep": "Leave blank to keep the current key",
       "reconnect": "Reconnect",
-      "consentExpired": "Consent expired — reconnect",
+      "consentExpired": "Consent expired: reconnect",
       "consentExpiresSoon": "Consent expires in {{days}}d",
       "consentValid": "Consent valid {{days}}d",
       "confirmRemoveConfigTitle": "Remove the Enable Banking credentials?",
@@ -1219,14 +1215,14 @@
         "partial": "Partial",
         "error": "Error"
       },
-      "confirmClearTitle": "Clear the sync history?",
+      "confirmClearTitle": "Delete the sync history?",
       "confirmClearBody": "The record of past runs is deleted. The transactions they imported are untouched."
     },
     "section": {
       "autoSync": "Automatic sync",
       "accounts": "Accounts"
     },
-    "confirmRemoveTitle": "Remove \"{{name}}\"?",
+    "confirmRemoveTitle": "Remove “{{name}}”?",
     "confirmRemoveBody": "Transactions already imported are kept. Nothing further is fetched from this bank.",
     "emptyHint": "Pick a provider above to connect one."
   },
@@ -1239,7 +1235,7 @@
     "imapTitle": "Other mailbox",
     "imapHint": "Gmail, Libero, Virgilio, iCloud, Yahoo, Fastmail, Aruba: with an app password, never your account's own.",
     "imapConnect": "Connect with IMAP",
-    "warning": "Whoever gets this access can read <b>all</b> of the mailbox, not only the folders you choose: no provider lets it be narrowed. CloudBank reads only those folders and changes nothing, but for the strongest isolation use a mailbox that only receives your bank's mails. If you think the access was stolen, revoke it from your account.",
+    "warning": "Whoever gets this access can read the <b>whole</b> mailbox: no provider lets it be limited to some folders. CloudBank reads only the folders you choose and changes nothing. For the strongest isolation, use a mailbox that only receives your bank's mails. If you think the access was stolen, revoke it from your account.",
     "unavailable": "Reading bank mails needs CB_SECRET_KEY on the server, so the mailbox credential is stored encrypted. Ask whoever runs this CloudBank to set it.",
     "today": "today {{time}}",
     "yesterday": "yesterday {{time}}",
@@ -1535,9 +1531,9 @@
     "placeholder": "Search memo, payee, category, tags…",
     "hint": "Type at least {{n}} characters to search the whole wallet.",
     "error": "Search failed.",
-    "empty": "No transactions match \"{{q}}\".",
+    "empty": "No transactions match “{{q}}”.",
     "count": "{{count}} result(s)",
-    "more": "+{{count}} more — refine your search to narrow it down.",
+    "more": "+{{count}} more. Narrow the search to see them.",
     "untitled": "(no description)",
     "short": "Search"
   },
@@ -1565,7 +1561,7 @@
     "delete": "Delete template",
     "create": "New template",
     "complexNote": "This template has splits or is a transfer; edit its details from a transaction. You can still rename it here.",
-    "confirmDeleteTitle": "Delete \"{{name}}\"?",
+    "confirmDeleteTitle": "Delete “{{name}}”?",
     "confirmDeleteBody": "Transactions already created from it are unaffected.",
     "hint": "Transactions you enter more than once: fill one in, then reuse it.",
     "emptyHint": "The weekly shop, the monthly transfer: the transactions you would otherwise retype.",
@@ -1606,7 +1602,7 @@
     "in": "In",
     "addTag": "Add a tag",
     "changeNote": "Changing it changes what it fills in from now on; the transactions already made from it stay as they are.",
-    "newNote": "You can also save one from the entry sheet: ⋯ → Save as template."
+    "newNote": "You can also save one from the transaction form: ⋯ › Save as template."
   },
   "register": {
     "sync": "Sync",
@@ -1615,9 +1611,9 @@
     "bank": "Reconciled",
     "today": "Today",
     "future": "Future",
-    "bankHelp": "In the bank today — reconciled transactions only",
-    "todayHelp": "In the bank today — including transactions not yet reconciled",
-    "futureHelp": "Projected balance — including future and not-yet-reconciled transactions",
+    "bankHelp": "In the bank today: reconciled transactions only",
+    "todayHelp": "In the bank today, including transactions not yet reconciled",
+    "futureHelp": "Projected balance, including future and not-yet-reconciled transactions",
     "balance": "Balance",
     "balances": "Balances",
     "ledger": "Account ledger",
@@ -1631,7 +1627,7 @@
     "hiddenNewer": {
       "title_one": "{{count}} newer transaction is hidden by this filter",
       "title_other": "{{count}} newer transactions are hidden by this filter",
-      "body": "The top line below is not the account's latest movement. Today's balance still counts the hidden ones.",
+      "body": "The top line below is not the account's latest transaction. Today's balance still counts the hidden ones.",
       "action": "Clear the filter"
     },
     "sortBy": "Sort by this column",
@@ -1652,7 +1648,7 @@
     "growHiddenNone": "{{name}} hidden: no column takes the free width now. Showing it does not widen it.",
     "growDraggedNone": "{{name}} dragged: it is fixed now, and no column takes the free width.",
     "growShownAgain": "{{name}} is visible again, but fixed: turn ↔ back on to widen it.",
-    "newEntry": "New entry — start typing, or press N",
+    "newEntry": "New transaction: start typing, or press N",
     "needsCategory": "Needs a category",
     "reconciledRun_one": "{{count}} reconciled",
     "reconciledRun_other": "{{count}} reconciled",
@@ -1805,7 +1801,7 @@
     "close": "Close"
   },
   "valuations": {
-    "title": "Valuations — {{name}}",
+    "title": "Valuations of {{name}}",
     "hint": "Record this asset's value over time. The most recent valuation is used for net worth.",
     "manage": "Manage valuations",
     "recorded": "recorded value",
@@ -1831,7 +1827,7 @@
     "invalidCode": "That code is not valid",
     "or": "or",
     "ssoSignIn": "Sign in with {{provider}}",
-    "ssoFailed": "Single sign-on failed. Please try again or use your username and password.",
+    "ssoFailed": "Single sign-on failed. Try again, or use your username and password.",
     "ssoFailedOnly": "Signing in with {{provider}} did not work.",
     "ssoUnavailable": "{{provider}} is not answering right now.",
     "recoveryPrompt": "Can't sign in?",
@@ -1869,7 +1865,7 @@
     "done": "Done",
     "disableHint": "Enter your password to turn off two-factor authentication.",
     "disabled": "Two-factor authentication disabled",
-    "setupError": "Could not start setup. Please try again."
+    "setupError": "Could not start the setup. Try again."
   },
   "sso": {
     "title": "Single sign-on",
@@ -1947,7 +1943,7 @@
   "notif": {
     "title": "Notifications",
     "hint": "Get the events ticked for push below on this device too.",
-    "denied": "Notifications are blocked — allow them in your browser to turn this on.",
+    "denied": "Notifications are blocked: allow them in your browser to turn this on.",
     "blocked": "Blocked in your browser settings.",
     "unsupported": "This browser doesn't support push notifications.",
     "bellLabel_one": "Notifications, {{count}} unread",
@@ -1999,7 +1995,7 @@
       "new_device": "A browser or system your account has not used before.",
       "two_factor_off": "Your account signs in with the password alone from then on.",
       "new_api_token": "Someone created a token that reads or changes your data.",
-      "bank_sync_failed": "A scheduled sync of a bank connection did not go through.",
+      "bank_sync_failed": "An automatic sync of a bank connection did not go through.",
       "consent_expiring": "A bank's consent ends within a week and needs renewing.",
       "mail_stopped": "CloudBank can no longer sign in to it and it needs connecting again.",
       "mail_unrecognized": "Mails arrive that no pattern can read.",
@@ -2014,7 +2010,7 @@
       "summary_monthly": "On the 1st: money in and out and what took most last month, per wallet.",
       "ai_report": "When a scheduled report is written, or skipped at the month's limit. Two lines, never the amounts.",
       "ai_proposal": "When the AI proposes budgets, or finds subscriptions, savings or goals to look at, once a month each. Two lines, never the amounts.",
-      "unusual_transaction": "An expense out of scale for its payee, a new payee with a large amount, or a double charge, found by the AI in what came from the bank, a mail, a schedule, an import or another member."
+      "unusual_transaction": "A charge out of scale for its payee, a new payee with a large amount, or a double charge, found by the AI among the transactions you did not enter yourself."
     },
     "securityAlways": "Always in the bell, so a sign-in you didn't make cannot go unnoticed.",
     "emailUnavailable": "Not available: the administrator has not set up a mail server (CB_SMTP_HOST).",
@@ -2370,7 +2366,7 @@
   "wallet": {
     "firstTitle": "Create your first wallet",
     "createTitle": "New wallet",
-    "subtitle": "A wallet holds your accounts, categories and transactions — like a HomeBank file.",
+    "subtitle": "A wallet holds your accounts, categories and transactions, like a HomeBank file.",
     "title": "Wallet name",
     "ownerName": "Owner name",
     "ownerNamePlaceholder": "Your name",
@@ -2385,8 +2381,8 @@
     "switch": "Switch wallet",
     "settings": "Wallet settings",
     "dangerZone": "Danger zone",
-    "deleteWarning": "Deleting a wallet permanently removes all of its data. This cannot be undone.",
-    "deleteConfirmLabel": "Type \"{{title}}\" to confirm deletion.",
+    "deleteWarning": "Deleting a wallet deletes all of its data. This cannot be undone.",
+    "deleteConfirmLabel": "Type “{{title}}” to confirm deletion.",
     "delete": "Delete wallet",
     "billsCategory": "Bills category",
     "billsCategoryHint": "Which schedules count as bills, in the Bills widget and reminders.",
@@ -2431,10 +2427,10 @@
       "asset": "Asset",
       "investment": "Investment"
     },
-    "confirmDeleteTitle": "Delete \"{{name}}\"?",
+    "confirmDeleteTitle": "Delete “{{name}}”?",
     "confirmDeleteBody": "Every transaction in the account goes with it. This cannot be undone.",
     "confirmDeleteAction": "Delete account",
-    "emptyHint": "An account is where transactions live — a bank account, the cash in your pocket, a credit card.",
+    "emptyHint": "An account is where transactions live: a bank account, the cash in your pocket, a credit card.",
     "line": "Reconciled is what the bank has confirmed; Today adds what you entered since; Future adds what is dated ahead. A click opens the account's register.",
     "lineConverted": "Totals are in {{code}}, at the latest rates.",
     "col": {
@@ -2483,8 +2479,8 @@
     "empty": "No categories yet.",
     "reassignTo": "Reassign subcategories to",
     "reassignHint": "This category has subcategories. Choose where to move them.",
-    "deleteHint": "Delete \"{{name}}\"?",
-    "mergeHint": "Move everything from \"{{name}}\" into:",
+    "deleteHint": "Delete “{{name}}”?",
+    "mergeHint": "Move everything from “{{name}}” into:",
     "hint": "How your spending is grouped. Categories are what every report is built from.",
     "emptyHint": "Group your spending the way you think about it, not the way the bank does.",
     "subcategory": "Subcategory",
@@ -2564,7 +2560,7 @@
     "name": "Name",
     "defaultCategory": "Default category",
     "empty": "No payees yet.",
-    "confirmDeleteTitle": "Delete \"{{name}}\"?",
+    "confirmDeleteTitle": "Delete “{{name}}”?",
     "confirmDeleteBody": "Transactions that used this payee stay, but they are left without one.",
     "hint": "Who you pay and who pays you. Give one a default category and its transactions arrive sorted.",
     "emptyHint": "Payees are added as you enter transactions, by typing a new name in the Payee field, and when you import a file. You can also add the ones you already know here.",
@@ -2646,7 +2642,6 @@
   },
   "currencies": {
     "title": "Currencies",
-    "hint": "The currencies this wallet can use, and the rates it converts them at.",
     "add": "Add currency",
     "addTitle": "New currency",
     "addButton": "Add",
@@ -2756,21 +2751,21 @@
     "tabUpcoming": "Upcoming",
     "tabScheduled": "Scheduled",
     "tabReminders": "Reminders",
-    "tabRecurring": "Recurring",
+    "tabRecurring": "Schedules",
     "tabFuture": "Future",
     "noUpcoming": "No upcoming scheduled transactions.",
     "noScheduled": "No scheduled transactions.",
     "noReminders": "No reminders.",
-    "noRecurring": "Nothing due — recurring transactions are auto-posted as they come due.",
+    "noRecurring": "Nothing due: schedules post themselves when they come due.",
     "noFuture": "No upcoming scheduled transactions.",
     "addTransaction": "Add transaction",
-    "quickAdd": "Quick add",
+    "quickAdd": "Quick entry",
     "customize": "Customize",
     "layoutDone": "Done",
     "addWidget": "Add widget",
     "tidyLayout": "Tidy",
     "resetLayout": "Reset",
-    "editHint": "Drag a widget to move it; use its S/M/L buttons or drag a left/right edge to resize. Tidy re-packs everything with no gaps; Reset restores the default layout. Changes save automatically.",
+    "editHint": "Drag a widget to move it; resize it with S/M/L or by dragging a side. Tidy closes the gaps, Reset brings back the default layout. Changes save by themselves.",
     "size": {
       "small": "S",
       "medium": "M",
@@ -3026,7 +3021,7 @@
     "willImport_other": "{{count}} rows will be imported",
     "duplicate": "Duplicate",
     "merge": "Merge",
-    "ambiguous": "Possible match — new",
+    "ambiguous": "Possible match: new",
     "mergeInto": "Merge into…",
     "keepNew": "Keep as new",
     "alreadyImported": "Already imported",
@@ -3093,7 +3088,7 @@
       "hide": "Hide",
       "deleteGroup": "Delete group",
       "deleteBlocked": "Move or hide its items first",
-      "emptyGroup": "Empty — drag items here",
+      "emptyGroup": "Empty: drag items here",
       "addSeparator": "Add separator",
       "separator": "Separator",
       "confirmResetTitle": "Reset the navigation menu?",
@@ -3132,7 +3127,7 @@
     "download": "Download",
     "open": "Open",
     "dataGroup": "Data",
-    "layoutGroup": "Menu and transaction sheet",
+    "layoutGroup": "Menu and transaction form",
     "connectionsGroup": "How transactions come in",
     "notifRules": "Thresholds and timing",
     "adminAccess": "Who signs in",
@@ -3179,10 +3174,10 @@
       "startHint": "The page that opens when you sign in.",
       "themeHint": "Light, dark, or as your device is set.",
       "accentHint": "The colour of buttons, links and the current page.",
-      "entryHint": "Which fields the transaction sheet shows up front, and what a new entry starts with.",
+      "entryHint": "Which fields the transaction form shows up front, and what a new transaction starts with.",
       "codesHint": "The way in while the single sign-on provider is down.",
       "walletName": "Name and owner",
-      "defaultAccountHint": "The account offered in every new entry.",
+      "defaultAccountHint": "The account offered in every new transaction.",
       "import": "Import",
       "export": "Export",
       "exportHint": "A CSV of one account or of the whole wallet.",
@@ -3205,7 +3200,7 @@
     "registerGroup": "Register"
   },
   "apiTokens": {
-    "hint": "Access the API from scripts and integrations without a browser, using an Authorization: Bearer <token> header. A read token can only read; a read-write token can also make changes. Tokens act as you — keep them secret.",
+    "hint": "Use the API from scripts and integrations, with an Authorization: Bearer <token> header. A read token can only read; a read-write token can also change data. A token acts as you, so keep it secret.",
     "create": "Create token",
     "cancel": "Cancel",
     "revoke": "Revoke",
@@ -3225,10 +3220,10 @@
     "expires": "Expires",
     "empty": "No API tokens yet.",
     "revealTitle": "Copy your new token now",
-    "revealWarning": "This is the only time the token is shown. Store it somewhere safe — you won't be able to see it again.",
+    "revealWarning": "This is the only time the token is shown. Store it somewhere safe: you won't see it again.",
     "copy": "Copy",
     "copied": "Copied",
-    "confirmRevokeTitle": "Revoke \"{{name}}\"?",
+    "confirmRevokeTitle": "Revoke “{{name}}”?",
     "confirmRevokeBody": "Anything using this token stops working immediately."
   },
   "preferences": {
@@ -3244,10 +3239,10 @@
     "startScreen": "Start screen",
     "defaultAccount": "Default account",
     "noDefaultAccount": "None",
-    "smartAmount": "Smart amount entry",
-    "smartAmountHint": "Type 12.40 or 12,40 — both are read as decimals (HomeBank style)",
+    "smartAmount": "Smart amounts",
+    "smartAmountHint": "Type 12.40 or 12,40: both are read as decimals, as in HomeBank",
     "sidebarAccounts": "Account balances in the sidebar",
-    "sidebarAccountsHint": "Off by default. Pick up to {{max}} — it should stay a glance, not a second account list.",
+    "sidebarAccountsHint": "Off by default. Pick up to {{max}}, for a glance at them.",
     "balances": "Balances on the overview and above the register",
     "balancesHint": "Three figures are available. Show the ones you actually reconcile against.",
     "dashboard": "Dashboard",
@@ -3261,7 +3256,7 @@
     "registerTipHint": "What the register shows when you rest on a row",
     "tipNone": "None",
     "tipText": "Full text",
-    "tipRow": "Row card",
+    "tipRow": "Row details",
     "registerTipWait": "Wait before it shows",
     "registerTipWaitHint": "Longer means fewer tips while the mouse crosses the rows",
     "waitShort": "Short (0.25 s)",
@@ -3277,7 +3272,7 @@
     "finish": "Done",
     "welcome": {
       "title": "Welcome to CloudBank",
-      "body": "A quick tour of the essentials — it takes less than a minute. You can skip it anytime."
+      "body": "A quick tour of the essentials, in under a minute. You can skip it anytime."
     },
     "nav": {
       "title": "Navigation",
@@ -3288,7 +3283,7 @@
       "body": "Each wallet is a separate set of books. Switch between them or create a new one here."
     },
     "quickAdd": {
-      "title": "Add transactions fast",
+      "title": "Quick entry",
       "body": "Record an expense or income straight from the dashboard, without opening the register."
     },
     "figures": {
@@ -3381,16 +3376,16 @@
     "customise": "Customise"
   },
   "entryFields": {
-    "title": "Transaction sheet",
-    "hint": "Which fields the sheet shows up front, and which wait under More details. Nothing is ever hidden: every field stays one click away.",
+    "title": "Transaction form",
+    "hint": "Which fields the form shows up front, and which wait under More details. Nothing is ever hidden: every field stays one click away.",
     "inView": "In view",
-    "startsAs": "A new entry starts with",
+    "startsAs": "A new transaction starts with",
     "dateToday": "Today",
     "dateLast": "The last date saved",
     "accountDefault": "The register it's opened from",
     "paymentDefault": "The account's default payment",
     "statusDefault": "Starting status",
-    "requiredMoved": "{{field}} is needed to save. Out of view, a new entry takes: {{value}}.",
+    "requiredMoved": "{{field}} is needed to save. Out of view, a new transaction takes: {{value}}.",
     "reset": "Restore the defaults"
   },
   "tours": {
@@ -3406,7 +3401,7 @@
       },
       "newEntry": {
         "title": "Add it where it lands",
-        "body": "Click the first line, or press N, to add a transaction. In the sheet, Enter saves and closes; Shift+Enter saves and starts the next one."
+        "body": "Click the first line, or press N, to add a transaction. In the form, Enter saves and closes; Shift+Enter saves and starts the next one."
       },
       "more": {
         "title": "Reconcile and transfer",
@@ -3420,7 +3415,7 @@
       },
       "figures": {
         "title": "Reconciled, today, future",
-        "body": "Each account's balance three ways: what the bank has confirmed, what you have entered up to today, and with what is dated ahead. A click opens its register, ⋯ edits it. A closed account leaves the list but keeps its history: the Closed filter brings it back."
+        "body": "Each account's balance three ways: confirmed by the bank, entered up to today, and with what is dated ahead. A click opens its register, ⋯ edits it. A closed account leaves the list; the Closed filter brings it back."
       }
     },
     "budget": {
@@ -3434,13 +3429,13 @@
       },
       "table": {
         "title": "A line per budget",
-        "body": "Planned, spent and left for each category with a budget. The tick on the bar is today; the lighter part is entered but dated later. A click opens its plan; spending with no budget is listed apart, not as over."
+        "body": "Planned, spent and left for each category with a budget. The tick on the bar is today; the lighter part is entered but dated later. A click opens its plan; spending with no budget is listed apart."
       }
     },
     "reports": {
       "period": {
-        "title": "One period for every tab",
-        "body": "Pick a month, a quarter, a year or all time, and step back and forth with the arrows. Filters narrow every tab at once."
+        "title": "One period for every report",
+        "body": "Pick a month, a quarter, a year or all time, and step back and forth with the arrows. Filters narrow every report at once."
       },
       "tabs": {
         "title": "Four questions",
@@ -3523,8 +3518,8 @@
         "body": "The sections run from what everyone changes on day one to what most people never touch. Each one is a link of its own."
       },
       "entry": {
-        "title": "Your transaction sheet",
-        "body": "Choose which fields the sheet shows up front, and what a new transaction starts with."
+        "title": "Your transaction form",
+        "body": "Choose which fields the form shows up front, and what a new transaction starts with."
       },
       "back": {
         "title": "The way out",
@@ -3638,7 +3633,7 @@
       },
       "use": {
         "title": "Using a template",
-        "body": "Pick a template from the entry sheet's ⋯ menu and it fills the transaction in. The ones behind a schedule are what the schedule posts: they open in Schedules."
+        "body": "Pick a template from the transaction form's ⋯ menu and it fills the transaction in. The ones behind a schedule are what the schedule posts: they open in Schedules."
       },
       "add": {
         "title": "Add a template",
@@ -3739,7 +3734,7 @@
     "howTitle": "Update CloudBank to {{version}}",
     "howIntro": "CloudBank runs in Docker, so the update happens on the server: pull the new image and restart the container. Your data stays in its volume, and CloudBank brings it up to date when it starts.",
     "howBackup": "1. Make a backup",
-    "howBackupBody": "In <a>Settings → Wallet → Backup & integrity</a>, download a backup. Nothing should go wrong; this is in case it does.",
+    "howBackupBody": "In <a>Settings › Wallet › Backup & integrity</a>, download a backup. Nothing should go wrong; this is in case it does.",
     "howCompose": "2. With Docker Compose, in the folder of your compose file",
     "howRun": "Or with docker run",
     "howRunAfter": "Then stop and remove the old container, and start it again with the same options.",
@@ -3938,7 +3933,7 @@
         "paid": "Last payments",
         "last": "Last payment",
         "yearly": "A year",
-        "note": "CloudBank found these in your schedules and transactions: the last 2 payments at least 5% over the amount saved, a second schedule to the same payee or of the same amount just as often, a schedule registered by hand not paid for two periods. The model only wrote the text. Model: {{model}}."
+        "note": "CloudBank picked these from your schedules and transactions: the last 2 payments at least 5% over the saved amount, a second schedule with the same payee or the same amount and cadence, a schedule registered by hand and unpaid for two periods. {{model}} only wrote the text."
       }
     },
     "save": {
@@ -3951,7 +3946,7 @@
       "why": {
         "before": "9 months before",
         "recent": "Last 3 months",
-        "note": "CloudBank worked out the numbers: each category's average a month in the last 3 complete months against the 9 before, and the earlier level rounded to 5. The model only wrote the text. Model: {{model}}."
+        "note": "CloudBank did the maths: each category's monthly average over the last 3 complete months against the 9 before, and the earlier level rounded to 5. {{model}} only wrote the text."
       }
     },
     "goal": {
@@ -3977,7 +3972,7 @@
         "need": "Needs a month",
         "pace": "Lately a month",
         "eta": "Gets there",
-        "note": "CloudBank worked out the numbers: each goal's pace over the last 3 complete months, the monthly share its date needs, and what the wallet kept a month in them ({{kept}}). The model only wrote the text. Model: {{model}}."
+        "note": "CloudBank did the maths: each goal's pace over the last 3 complete months, the monthly share its date needs, and what the wallet kept a month in them ({{kept}}). {{model}} only wrote the text."
       }
     },
     "rule": {
@@ -4022,7 +4017,7 @@
       "amount": "Amount",
       "usual": "Usually",
       "payments": "Payments in a year",
-      "note": "CloudBank found these: an amount at least twice the payee's median and 20 above it, a new payee above 95% of the year's expenses, the same amount to the same payee twice within 3 days. The model only wrote the text. Model: {{model}}."
+      "note": "CloudBank picked these: an amount at least twice the payee's median and 20 above it, a new payee above 95% of the year's expenses, the same amount to the same payee twice within 3 days. {{model}} only wrote the text."
     }
   },
   "merge": {
@@ -4072,7 +4067,7 @@
     "metaUnused": "Added {{added}} · never used",
     "renameOne": "Rename {{name}}",
     "removeOne": "Remove {{name}}",
-    "removeTitle": "Remove \"{{name}}\"?",
+    "removeTitle": "Remove “{{name}}”?",
     "removeBody": "That device will no longer sign in with the passkey. The passkey stays on the device but is of no use: you can delete it from the password manager.",
     "remove": "Remove",
     "reauthTitle": "Sign in again to add a passkey",

@@ -167,7 +167,7 @@ export function ReportsPage() {
 
   return (
     <Stack className={classes.page}>
-      <PageHeader tour="reports" title={t("reports.title")} hint={t("reports.hint")} />
+      <PageHeader tour="reports" title={t("reports.title")} />
 
       <div className={classes.bar} data-tour="reports-period">
         <SegmentedControl

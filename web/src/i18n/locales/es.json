@@ -145,7 +145,6 @@
   },
   "reports": {
     "title": "Informes",
-    "hint": "Adónde fue el dinero, y cómo se movió, en el periodo que elijas",
     "meter": "Cuentakilómetros",
     "partial": "parcial",
     "unitDistance": "km",
@@ -313,7 +312,6 @@
   },
   "budget": {
     "title": "Presupuesto",
-    "hint": "Lo que pensabas gastar, junto a lo que has gastado de verdad",
     "add": "Añadir al presupuesto",
     "month": "Mes",
     "year": "Año",
@@ -613,7 +611,6 @@
     "untitled": "Programado",
     "confirmDeleteTitle": "¿Eliminar este movimiento programado?",
     "confirmDeleteBody": "Los movimientos que ya registró se quedan; no se programa nada más.",
-    "hint": "Recibos, ingresos y todo lo que se repite, mes a mes",
     "emptyHint": "El alquiler, una suscripción, la nómina: todo lo que se repite solo.",
     "view": {
       "calendar": "Calendario",
@@ -872,7 +869,6 @@
   },
   "goals": {
     "title": "Metas de ahorro",
-    "hint": "El dinero que vas reservando para algo, y si llegarás a tiempo",
     "add": "Añadir meta",
     "saved": "Ahorrado",
     "savedOf_one": "de {{target}} en {{count}} meta",
@@ -2646,7 +2642,6 @@
   },
   "currencies": {
     "title": "Monedas",
-    "hint": "Las monedas que puede usar esta cartera, y los tipos de cambio con que las convierte.",
     "add": "Añadir moneda",
     "addTitle": "Nueva moneda",
     "addButton": "Añadir",

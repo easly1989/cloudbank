@@ -104,7 +104,7 @@ test("a shortcut opens the sheet on the default account with the sign set", asyn
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   await expect(
-    sheet.getByRole("button", { name: "Income — switch to expense" }),
+    sheet.getByRole("button", { name: "Income: switch to expense" }),
   ).toBeVisible();
   await expect(
     sheet.getByRole("combobox", { name: "Account", exact: true }),

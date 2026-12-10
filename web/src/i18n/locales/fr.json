@@ -145,7 +145,6 @@
   },
   "reports": {
     "title": "Rapports",
-    "hint": "Où est allé l’argent, et comment il a circulé, sur la période choisie",
     "meter": "Compteur",
     "partial": "partiel",
     "unitDistance": "km",
@@ -313,7 +312,6 @@
   },
   "budget": {
     "title": "Budget",
-    "hint": "Ce que vous aviez prévu de dépenser, à côté de ce que vous avez vraiment dépensé",
     "add": "Ajouter au budget",
     "month": "Mois",
     "year": "Année",
@@ -613,7 +611,6 @@
     "untitled": "Récurrente",
     "confirmDeleteTitle": "Supprimer cette opération récurrente ?",
     "confirmDeleteBody": "Les opérations déjà saisies restent ; plus rien n’est prévu ensuite.",
-    "hint": "Factures, revenus et tout ce qui revient, mois par mois",
     "emptyHint": "Un loyer, un abonnement, un salaire — tout ce qui revient tout seul.",
     "view": {
       "calendar": "Calendrier",
@@ -872,7 +869,6 @@
   },
   "goals": {
     "title": "Objectifs d’épargne",
-    "hint": "L’argent que vous mettez de côté pour quelque chose, et si vous y arriverez à temps",
     "add": "Ajouter un objectif",
     "saved": "Épargné",
     "savedOf_one": "sur {{target}} pour {{count}} objectif",
@@ -2646,7 +2642,6 @@
   },
   "currencies": {
     "title": "Devises",
-    "hint": "Les devises que ce classeur peut utiliser, et les taux auxquels il les convertit.",
     "add": "Ajouter une devise",
     "addTitle": "Nouvelle devise",
     "addButton": "Ajouter",
