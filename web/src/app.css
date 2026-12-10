@@ -229,8 +229,11 @@ body {
     justify-content: center;
     padding: 0;
   }
-  /* Out of sight, not out of the page: the words still name the button. */
-  .cb-search-bar :is(.mantine-Text-root, .mantine-Kbd-root) {
+  .cb-search-bar .mantine-Kbd-root {
+    display: none;
+  }
+  /* Out of sight but still in the page: the word names the button. */
+  .cb-search-bar .mantine-Text-root {
     position: absolute;
     width: 1px;
     height: 1px;
