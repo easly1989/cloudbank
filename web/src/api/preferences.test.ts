@@ -98,7 +98,11 @@ describe("saveMe", () => {
     await settle();
     await srv.answer();
     await done;
-    expect(srv.stored()).toEqual({ smartAmountInput: true, showFooter: false, sidebarCollapsed: true });
+    expect(srv.stored()).toEqual({
+      smartAmountInput: true,
+      showFooter: false,
+      sidebarCollapsed: true,
+    });
   });
 
   it("removes a key set to undefined", async () => {
@@ -158,7 +162,11 @@ describe("saveMe", () => {
     await settle();
     await srv.answer(); // made again from what is stored
     const saved = await done;
-    expect(srv.stored()).toEqual({ smartAmountInput: true, showFooter: false, sidebarCollapsed: true });
+    expect(srv.stored()).toEqual({
+      smartAmountInput: true,
+      showFooter: false,
+      sidebarCollapsed: true,
+    });
     expect(saved.preferencesRevision).toBe(6);
     expect(qc.getQueryData<User>(["me"])?.preferences).toEqual(srv.stored());
   });

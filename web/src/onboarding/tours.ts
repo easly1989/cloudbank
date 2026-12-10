@@ -76,11 +76,7 @@ export const TOURS = {
     step("categories", "groups"),
     step("categories", "add", "list-add"),
   ],
-  tags: [
-    step("tags", "find", "list-find"),
-    step("tags", "use"),
-    step("tags", "add", "list-add"),
-  ],
+  tags: [step("tags", "find", "list-find"), step("tags", "use"), step("tags", "add", "list-add")],
   templates: [
     step("templates", "find", "list-find"),
     step("templates", "use"),
