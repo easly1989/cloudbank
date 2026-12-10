@@ -1095,7 +1095,7 @@ export function TransactionForm({
                       type="button"
                       className="cb-use-last"
                       fz="inherit"
-                      fw={600}
+                      fw={500}
                       onClick={() => setAmount(minorToInput(Math.abs(last.amount), fd, dc))}
                     >
                       {t("transactions.useAmount", { amount: lastFigure })}
@@ -1143,6 +1143,7 @@ export function TransactionForm({
               rightSection={
                 <IconChevronDown
                   size={16}
+                  className="cb-more-chevron"
                   style={{ transform: moreOpen ? "rotate(180deg)" : undefined }}
                 />
               }

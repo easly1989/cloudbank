@@ -966,7 +966,7 @@ body {
 }
 .cb-entry .mantine-InputWrapper-label {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 14px;
   margin-bottom: 6px;
 }
@@ -1057,6 +1057,14 @@ body {
 }
 /* The "Use" button under the amount is a link's size, so it keeps a target of
    24px, and 44 on a touch screen. */
+.cb-more-chevron {
+  transition: transform 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-more-chevron {
+    transition: none;
+  }
+}
 .cb-use-last {
   min-height: 24px;
   vertical-align: middle;
