@@ -12,43 +12,35 @@ async function startDemo(page: Page) {
   // One button, no form: nothing to sign up for.
   await expect(page.getByLabel("Username")).toHaveCount(0);
   await page.getByRole("button", { name: "Start the demo" }).click();
-}
-
-// The tours would offer themselves on every page; these tests are not about them.
-async function noTourOffers(page: Page) {
-  const res = await page.request.get("/api/v1/auth/me");
-  const me = await res.json();
-  await page.request.patch("/api/v1/auth/me", {
-    headers: { "X-Requested-With": "XMLHttpRequest" },
-    data: { preferences: { ...me.preferences, tourOffers: false } },
-  });
+  await expect(page.locator("[data-demo-banner]")).toBeVisible();
 }
 
 test("one button makes an account, and the demo says what it is", async ({
   page,
 }) => {
   await startDemo(page);
+  await expect(
+    page.getByText("Everything you see or change is thrown away"),
+  ).toHaveCount(0);
 
-  const notice = page.getByRole("dialog", {
-    name: "Welcome to the CloudBank demo",
-  });
-  await expect(notice).toBeVisible();
+  // One line saying what the data is; the notice opens only from it (#821).
+  const band = page.locator("[data-demo-banner]");
+  await expect(band).toContainText("Made-up data.");
+  const notice = page.getByRole("dialog", { name: "About this demo" });
+  await expect(notice).toHaveCount(0);
+  await band.getByRole("button", { name: "What's different here?" }).click();
   await expect(notice).toContainText("An update can come at any time of day.");
   await expect(notice).toContainText("The bank connection is a pretend bank.");
   await notice.getByRole("button", { name: "Got it" }).click();
   await expect(notice).toBeHidden();
 
-  const band = page.locator("[data-demo-banner]");
-  await expect(band).toContainText("whenever the demo is updated");
-  await band.getByRole("button", { name: "What's different here?" }).click();
-  await expect(notice).toBeVisible();
-  await notice.getByRole("button", { name: "Got it" }).click();
-
-  // Read once, the notice does not come back by itself.
-  await noTourOffers(page);
-  await page.reload();
-  await expect(band).toBeVisible();
-  await expect(notice).toHaveCount(0);
+  // On a phone the band stays one line, its link an icon with the same name.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    band.getByRole("button", { name: "What's different here?" }),
+  ).toBeVisible();
+  expect((await band.boundingBox())!.height).toBeLessThan(50);
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // A year of made-up money is there to look at.
   await page.goto("/transactions");
@@ -57,11 +49,6 @@ test("one button makes an account, and the demo says what it is", async ({
 
 test("what the demo switched off is not offered", async ({ page }) => {
   await startDemo(page);
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Got it" })
-    .click();
-  await noTourOffers(page);
 
   await page.goto("/settings/account");
   const rail = page.getByRole("navigation", { name: "Settings" });
@@ -92,11 +79,6 @@ test("what the demo switched off is not offered", async ({ page }) => {
 
 test("the pretend bank syncs", async ({ page }) => {
   await startDemo(page);
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Got it" })
-    .click();
-  await noTourOffers(page);
 
   await page.goto("/settings/connections/bank-sync");
   await expect(page.getByText("Pretend bank").first()).toBeVisible();
@@ -114,11 +96,6 @@ test("no page asks for the AI settings", async ({ page }) => {
       asked.push(r.url());
   });
   await startDemo(page);
-  await page
-    .getByRole("dialog", { name: "Welcome to the CloudBank demo" })
-    .getByRole("button", { name: "Got it" })
-    .click();
-  await noTourOffers(page);
   for (const path of ["/", "/transactions", "/payees", "/review", "/reports"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

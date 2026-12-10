@@ -443,8 +443,6 @@
     "title": "Rules",
     "subtitle": "Fill in the category and payee from what the bank writes.",
     "add": "New rule",
-    "line": "Tried top to bottom: the first rule that matches fills in the transaction. The count is how many of your transactions each one matches today. Drag to change the order.",
-    "linePhone": "Tried top to bottom. The count is how many of your transactions each rule matches.",
     "position": "Rule {{n}} of {{count}}",
     "positionFirst": "Rule 1 of {{count}}, tried first",
     "col": {
@@ -1597,8 +1595,6 @@
       "yearN": "Every {{n}} years"
     },
     "everyNext": "{{every}} · next {{date}}",
-    "line": "Pick a template from the entry sheet's ⋯ menu and it fills the transaction in.",
-    "lineScheduled": "Pick a template from the entry sheet's ⋯ menu and it fills the transaction in. The ones behind a schedule are what the schedule posts: they open in Schedules.",
     "sheet": {
       "usedTimes_one": "Used once, on {{date}}",
       "usedTimes_other": "Used {{count}} times, the last on {{date}}",
@@ -3254,10 +3250,6 @@
     "sidebarAccountsHint": "Off by default. Pick up to {{max}} — it should stay a glance, not a second account list.",
     "balances": "Balances on the overview and above the register",
     "balancesHint": "Three figures are available. Show the ones you actually reconcile against.",
-    "tourOffers": "Offer each page's tour",
-    "tourOffersHint": "The first time you open a page, a card in the corner offers a short tour.",
-    "resetTours": "Show all tours again",
-    "toursReset": "Each page will offer its tour again.",
     "dashboard": "Dashboard",
     "dashboardHint": "Base is the same for everyone. Custom starts as Base: hide, move and set up its sections with Edit sections on the dashboard.",
     "dashboardBase": "Base",
@@ -3402,23 +3394,9 @@
     "reset": "Restore the defaults"
   },
   "tours": {
-    "offerBody_one": "{{count}} step. The ? in the page header shows it again whenever you like.",
-    "offerBody_other": "{{count}} steps, under a minute. The ? in the page header shows it again whenever you like.",
-    "accept_one": "Show me",
-    "accept_other": "Show me · {{count}} steps",
-    "decline": "No thanks",
     "replay": "Tour of this page",
-    "skipAsk": {
-      "title": "Skip the other pages' tours too?",
-      "body": "The ? at the top of each page still shows its tour whenever you like. You can turn the offers back on in Settings › Account.",
-      "onlyThis": "Just this one",
-      "all": "Skip them all"
-    },
-    "dashboard": {
-      "offer": "New here? Take a quick tour"
-    },
+    "dashboard": {},
     "register": {
-      "offer": "New here? Take the register's tour",
       "account": {
         "title": "One account at a time",
         "body": "The register shows one account's transactions and balance. Click its name to switch to another account."
@@ -3437,7 +3415,6 @@
       }
     },
     "accounts": {
-      "offer": "New here? Take the accounts tour",
       "add": {
         "title": "Every account you follow",
         "body": "Add each account you want to keep track of: a current account, cash, a card, savings. Each one has its own register and balance."
@@ -3448,7 +3425,6 @@
       }
     },
     "budget": {
-      "offer": "New here? Take the budget tour",
       "figures": {
         "title": "The answer first",
         "body": "How much of the plan has gone, how much is left, and how many days the period still has. A category past its plan shows in amber."
@@ -3463,7 +3439,6 @@
       }
     },
     "reports": {
-      "offer": "New here? Take the reports tour",
       "period": {
         "title": "One period for every tab",
         "body": "Pick a month, a quarter, a year or all time, and step back and forth with the arrows. Filters narrow every tab at once."
@@ -3478,7 +3453,6 @@
       }
     },
     "schedules": {
-      "offer": "New here? Take the schedules tour",
       "views": {
         "title": "The month, or every schedule",
         "body": "The calendar shows the month: what is registered, cleared or reconciled, and what is still to register. All schedules lists the schedules themselves."
@@ -3493,7 +3467,6 @@
       }
     },
     "goals": {
-      "offer": "New here? Take the goals tour",
       "figures": {
         "title": "Where you stand",
         "body": "What is set aside, what a month gets every goal there by its date, and what is left free to spend. Nothing here changes an account's balance."
@@ -3508,7 +3481,6 @@
       }
     },
     "vehicles": {
-      "offer": "New here? Take the vehicles tour",
       "table": {
         "title": "A row per vehicle",
         "body": "What its fuel cost over the last 12 months, the kilometres, the cost of one and the litres per 100 km. Click a row to edit it and see its latest fills."
@@ -3523,7 +3495,6 @@
       }
     },
     "bankSync": {
-      "offer": "New here? Take the bank sync tour",
       "providers": {
         "title": "Connect a bank",
         "body": "Pick a provider. Your credentials stay on the server, and CloudBank never sees your bank login."
@@ -3534,7 +3505,6 @@
       }
     },
     "review": {
-      "offer": "New here? Take the review tour",
       "categories": {
         "title": "Give them a category",
         "body": "Imported transactions without a category land here. Pick one and the row is done."
@@ -3549,7 +3519,6 @@
       }
     },
     "settings": {
-      "offer": "New here? Take a tour of Settings",
       "sections": {
         "title": "Everything in one place",
         "body": "The sections run from what everyone changes on day one to what most people never touch. Each one is a link of its own."
@@ -3564,7 +3533,6 @@
       }
     },
     "data": {
-      "offer": "New here? Take a tour of your data",
       "import": {
         "title": "Bring your statements in",
         "body": "Import statements from your bank; the rules below file each row into its category."
@@ -3575,7 +3543,6 @@
       }
     },
     "mail": {
-      "offer": "New here? Take the bank mails tour",
       "mailbox": {
         "title": "Your mailbox",
         "body": "CloudBank stays connected and reads each new mail as it arrives. Check now reads at once; pause or disconnect it under More."
@@ -3594,7 +3561,6 @@
       }
     },
     "patternEditor": {
-      "offer": "First pattern? Take the editor tour",
       "mail": {
         "title": "The example mail",
         "body": "A real mail from your bank. Select a piece of its text with the mouse or your finger."
@@ -3623,6 +3589,76 @@
         "title": "Advanced",
         "body": "The expression the selections build, for the cases selections cannot express."
       }
+    },
+    "payees": {
+      "find": {
+        "title": "Find a payee",
+        "body": "Type part of a name to narrow the list. The figures beside each payee cover the last 12 months."
+      },
+      "category": {
+        "title": "A default category",
+        "body": "Give a payee a category and its new transactions arrive with it filled in. A row's menu edits, merges or deletes the payee."
+      },
+      "add": {
+        "title": "Add a payee",
+        "body": "Payees also appear as you type new names on transactions, and when you import a file."
+      }
+    },
+    "categories": {
+      "find": {
+        "title": "Find a category",
+        "body": "Type part of a name to narrow the list."
+      },
+      "groups": {
+        "title": "Groups and subcategories",
+        "body": "A category can hold subcategories, like Groceries › Supermarket. Reports and budgets are built from them. A row's menu edits, merges or deletes a category."
+      },
+      "add": {
+        "title": "Add a category",
+        "body": "A new category, or a subcategory under one you have."
+      }
+    },
+    "tags": {
+      "find": {
+        "title": "Find a tag",
+        "body": "Type part of a name to narrow the list. The figures cover the last 12 months."
+      },
+      "use": {
+        "title": "Across categories",
+        "body": "A tag follows something that crosses categories: the car, a trip, work lunches to claim back. One transaction can carry several."
+      },
+      "add": {
+        "title": "Add a tag",
+        "body": "Tags are also made as you type them on a transaction."
+      }
+    },
+    "templates": {
+      "find": {
+        "title": "Find a template",
+        "body": "Type part of a name to narrow the list. The figures cover the last 12 months."
+      },
+      "use": {
+        "title": "Using a template",
+        "body": "Pick a template from the entry sheet's ⋯ menu and it fills the transaction in. The ones behind a schedule are what the schedule posts: they open in Schedules."
+      },
+      "add": {
+        "title": "Add a template",
+        "body": "The weekly shop, the monthly transfer: fill one in once, then reuse it."
+      }
+    },
+    "assignments": {
+      "order": {
+        "title": "First match wins",
+        "body": "Tried top to bottom: the first rule that matches fills in the transaction. The count is how many of your transactions each one matches today. Drag to change the order."
+      },
+      "find": {
+        "title": "Find a rule",
+        "body": "Type part of what a rule looks for. While a search is on, the order cannot change."
+      },
+      "add": {
+        "title": "Add a rule",
+        "body": "Say what the bank writes and what to fill in when it shows up. Before you save, the preview counts the transactions it would match."
+      }
     }
   },
   "demo": {
@@ -3633,7 +3669,7 @@
     "full": "The demo is full right now. Try again in a few minutes.",
     "tooMany": "Several demos have been started from here in the last hour. Try again later.",
     "failed": "The demo could not start. Try again.",
-    "noticeTitle": "Welcome to the CloudBank demo",
+    "noticeTitle": "About this demo",
     "noticeFakeLead": "Nothing here is real.",
     "noticeFake": "The accounts, transactions and budgets are made up.",
     "noticeYoursLead": "Change anything you like.",
@@ -3644,7 +3680,7 @@
     "noticeOff": "attachments, AI, notifications, API tokens, two-factor and restoring backups. The bank connection is a pretend bank.",
     "gotIt": "Got it",
     "bannerLabel": "Demo",
-    "banner": "Made-up data. It resets after 2 hours without use, every night, and whenever the demo is updated.",
+    "banner": "Made-up data. Nothing is kept.",
     "whatsDifferent": "What's different here?",
     "limit": "That is as much as the demo allows. Delete something to make room.",
     "tooLarge": "The demo does not take a file this large: 1 MB at most.",

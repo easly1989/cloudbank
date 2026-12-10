@@ -60,9 +60,9 @@ Your account and everything in it are deleted:
   then in between, at any time of day.
 
 There is no way to keep a demo account, and no warning before one of these
-happens. It says so three times: on the front door, in a notice that opens by
-itself the first time you get in, and in a yellow band at the top of every
-page. The band's **What's different here?** link opens the notice again.
+happens. The front door says so before you get in. After that, a one-line band
+at the top of every page says the data is made up, and its **What's different
+here?** link (an **i** on a phone) opens a notice with all of the above.
 
 ## Next: run it for real
 

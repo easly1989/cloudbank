@@ -2,13 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The page tours (#421). What this guards:
 //
-//   - a page offers its tour the first time it is opened, and not the second;
+//   - a tour runs only from the page's ?: no page offers its own (#821);
 //   - every step of every tour points at something real. A step whose element
 //     was renamed away is skipped (or, if the element has no size, centred), and
-//     both look fine to anyone watching, so only a test sees them;
-//   - Settings brings all the offers back;
-//   - turning an offered tour down asks, once, whether to skip the others, and
-//     "Skip them all" stops every other page offering its own (#501).
+//     both look fine to anyone watching, so only a test sees them.
 //
 // Named "zq-" so it runs after the main journey, whose admin it reuses; it also
 // sets itself up when run alone.
@@ -18,10 +15,7 @@ const H = {
   "X-Requested-With": "XMLHttpRequest",
 };
 
-async function ready(
-  page: Page,
-  preferences: Record<string, unknown>,
-): Promise<number> {
+async function ready(page: Page): Promise<number> {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   return page.evaluate(
@@ -37,12 +31,6 @@ async function ready(
             ? { username: "admin", email: "a@b.com", password: "supersecret1" }
             : { username: "admin", password: "supersecret1" },
         ),
-      });
-      await fetch("/api/v1/auth/me", {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: H,
-        body: JSON.stringify({ preferences }),
       });
       let wallets = await (
         await fetch("/api/v1/wallets", { credentials: "same-origin" })
@@ -156,166 +144,68 @@ async function ready(
         });
       return acc.id as number;
     },
-    { H, preferences },
+    { H },
   );
 }
 
-test("a page offers its tour once, and the ? plays it again", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  // Everything seen but the budget's, so only the page under test speaks.
-  await ready(page, {
-    tutorialSeen: true,
-    toursSeen: [
-      "dashboard",
-      "register",
-      "accounts",
-      "reports",
-      "schedules",
-      "goals",
-      "vehicles",
-      "bankSync",
-      "review",
-      "settings",
-      "data",
-    ],
-  });
-  const offer = page.locator("[data-tour-offer]");
+test("no page offers its tour, and the ? plays it", async ({ page }) => {
+  test.setTimeout(60_000);
+  await ready(page);
   const card = page.locator("[data-tour-step]");
-  const ask = page.locator("[data-tour-skip-ask]");
 
-  await test.step("the first visit offers it", async () => {
-    await page.goto("/budget");
-    await expect(offer).toContainText("New here? Take the budget tour");
-    // The page stays usable under the offer: it is not a dialog.
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await offer.getByRole("button", { name: "Show me · 3 steps" }).click();
-    await expect(card).toContainText("The answer first");
-    await card.getByRole("button", { name: "Next" }).click();
-    await expect(card).toContainText("A month or a year");
-    await card.getByRole("button", { name: "Next" }).click();
-    await expect(card).toContainText("A line per budget");
-    await card.getByRole("button", { name: "Done" }).click();
-    await expect(card).toHaveCount(0);
-  });
+  await page.goto("/budget");
+  await expect(page.getByTestId("budget-table")).toBeVisible();
+  // Longer than a page used to settle before its tour was offered.
+  await page.waitForTimeout(2000);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator("[data-tour-offer]")).toHaveCount(0);
 
-  await test.step("the second does not", async () => {
-    await page.goto("/budget");
-    await expect(page.getByTestId("budget-table")).toBeVisible();
-    // Longer than the page is given to settle before an offer is made.
-    await page.waitForTimeout(2000);
-    await expect(offer).toHaveCount(0);
-  });
-
-  await test.step("the ? in the header plays it again", async () => {
-    await page.getByRole("button", { name: "Tour of this page" }).click();
-    await expect(card).toContainText("The answer first");
-    await page.keyboard.press("Escape");
-    await expect(card).toHaveCount(0);
-    // Left early, but the reader asked for it: no question about the others.
-    await expect(ask).toHaveCount(0);
-  });
-
-  await test.step("Settings brings every offer back", async () => {
-    // Under the tours row, which a link to it opens (#800).
-    await page.goto("/settings/account#tours");
-    await page.getByRole("button", { name: "Show all tours again" }).click();
-    await expect(
-      page.getByText("Each page will offer its tour again."),
-    ).toBeVisible();
-    await page.goto("/budget");
-    await expect(offer).toContainText("New here? Take the budget tour");
-    await offer.getByRole("button", { name: "No thanks" }).click();
-    await expect(offer).toHaveCount(0);
-    // Turned down, so it asks about the others; "Just this one" is an answer
-    // too, and the question is not asked again.
-    await expect(ask).toContainText("Skip the other pages' tours too?");
-    await ask.getByRole("button", { name: "Just this one" }).click();
-    await expect(ask).toHaveCount(0);
-  });
-});
-
-test("skipping an offered tour can skip them all", async ({ page }) => {
-  test.setTimeout(120_000);
-  // Only the budget's and the goals' tours still to offer, and not yet asked.
-  await ready(page, {
-    tutorialSeen: true,
-    tourOffers: true,
-    tourSkipAsked: false,
-    toursSeen: [
-      "dashboard",
-      "register",
-      "accounts",
-      "reports",
-      "schedules",
-      "vehicles",
-      "bankSync",
-      "review",
-      "settings",
-      "data",
-    ],
-  });
-  const offer = page.locator("[data-tour-offer]");
-  const card = page.locator("[data-tour-step]");
-  const ask = page.locator("[data-tour-skip-ask]");
-
-  await test.step("leaving an offered tour asks", async () => {
-    await page.goto("/budget");
-    await offer.getByRole("button", { name: "Show me · 3 steps" }).click();
-    await expect(card).toContainText("The answer first");
-    await card.getByRole("button", { name: "Skip" }).click();
-    await expect(card).toHaveCount(0);
-    await expect(ask).toContainText("Skip the other pages' tours too?");
-    await ask.getByRole("button", { name: "Skip them all" }).click();
-    await expect(ask).toHaveCount(0);
-  });
-
-  await test.step("no other page offers its tour", async () => {
-    await page.goto("/goals");
-    await page.waitForLoadState("networkidle");
-    // Longer than the page is given to settle before an offer is made.
-    await page.waitForTimeout(2000);
-    await expect(offer).toHaveCount(0);
-    const prefs = await page.evaluate(async () => {
-      const me = await (await fetch("/api/v1/auth/me")).json();
-      return me.preferences;
-    });
-    expect(prefs.tourOffers).toBe(false);
-    // The ? still plays it.
-    await page.getByRole("button", { name: "Tour of this page" }).click();
-    await expect(card).toBeVisible();
-    await page.keyboard.press("Escape");
-  });
-
-  await test.step("Settings brings the offers back", async () => {
-    // Under the tours row, which a link to it opens (#800).
-    await page.goto("/settings/account#tours");
-    await page.getByRole("button", { name: "Show all tours again" }).click();
-    await expect(
-      page.getByText("Each page will offer its tour again."),
-    ).toBeVisible();
-    await page.goto("/goals");
-    await expect(offer).toBeVisible();
-  });
+  await page.getByRole("button", { name: "Tour of this page" }).click();
+  await expect(card).toContainText("The answer first");
+  await card.getByRole("button", { name: "Next" }).click();
+  await expect(card).toContainText("A month or a year");
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
 });
 
 test("every step of every tour points at something on its page", async ({
   page,
 }) => {
   test.setTimeout(180_000);
-  const accountId = await ready(page, {
-    tutorialSeen: true,
-    tourOffers: false,
-  });
+  const accountId = await ready(page);
   // The schedules tour points at the calendar and at what needs the reader,
-  // which a wallet shows once it has a schedule (#546).
+  // which a wallet shows once it has a schedule (#546); the list pages' tours
+  // at their search, which shows once the list has a row (#821).
   await page.evaluate(
     async ({ H, accountId }) => {
       const wallets = await (
         await fetch("/api/v1/wallets", { credentials: "same-origin" })
       ).json();
       const base = `/api/v1/wallets/${wallets[0].id}`;
+      const tags = await (
+        await fetch(`${base}/tags/manage`, { credentials: "same-origin" })
+      ).json();
+      if (tags.length === 0)
+        await fetch(`${base}/tags`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: H,
+          body: JSON.stringify({ name: "tour" }),
+        });
+      const rules = await (
+        await fetch(`${base}/assignments`, { credentials: "same-origin" })
+      ).json();
+      if (rules.length === 0)
+        await fetch(`${base}/assignments`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: H,
+          body: JSON.stringify({
+            matchField: "memo",
+            matchType: "contains",
+            pattern: "Tour rule",
+          }),
+        });
       const existing = await (
         await fetch(`${base}/schedules`, { credentials: "same-origin" })
       ).json();
@@ -370,6 +260,11 @@ test("every step of every tour points at something on its page", async ({
     ["review", "/review"],
     ["settings", "/settings/personalization"],
     ["data", "/settings/wallet"],
+    ["payees", "/payees"],
+    ["categories", "/categories"],
+    ["tags", "/tags"],
+    ["templates", "/templates"],
+    ["assignments", "/assignments"],
   ];
   const card = page.locator("[data-tour-step]");
   for (const [tour, url] of pages) {

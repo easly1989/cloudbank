@@ -443,8 +443,6 @@
     "title": "Règles",
     "subtitle": "Remplir la catégorie et le tiers à partir de ce qu’écrit la banque.",
     "add": "Nouvelle règle",
-    "line": "Essayées de haut en bas : la première règle qui correspond remplit l’opération. Le nombre indique combien de vos opérations chacune trouve aujourd’hui. Faites glisser pour changer l’ordre.",
-    "linePhone": "Essayées de haut en bas. Le nombre indique combien de vos opérations chaque règle trouve.",
     "position": "Règle {{n}} sur {{count}}",
     "positionFirst": "Règle 1 sur {{count}}, essayée en premier",
     "col": {
@@ -1597,8 +1595,6 @@
       "yearN": "Tous les {{n}} ans"
     },
     "everyNext": "{{every}} · prochaine le {{date}}",
-    "line": "Choisissez un modèle dans le menu ⋯ du formulaire de saisie et il remplit l’opération.",
-    "lineScheduled": "Choisissez un modèle dans le menu ⋯ du formulaire de saisie et il remplit l’opération. Ceux qui sont derrière une opération récurrente sont ce qu’elle saisit : ils s’ouvrent dans l’Échéancier.",
     "sheet": {
       "usedTimes_one": "Utilisé {{count}} fois, le {{date}}",
       "usedTimes_other": "Utilisé {{count}} fois, la dernière le {{date}}",
@@ -3254,10 +3250,6 @@
     "sidebarAccountsHint": "Désactivé par défaut. Choisissez-en jusqu’à {{max}} — cela doit rester un coup d’œil, pas une seconde liste de comptes.",
     "balances": "Soldes sur la vue d’ensemble et au-dessus des opérations",
     "balancesHint": "Trois chiffres sont disponibles. Affichez ceux sur lesquels vous rapprochez vraiment.",
-    "tourOffers": "Proposer la visite de chaque page",
-    "tourOffersHint": "La première fois que vous ouvrez une page, une carte dans le coin propose une courte visite.",
-    "resetTours": "Revoir toutes les visites",
-    "toursReset": "Chaque page proposera de nouveau sa visite.",
     "dashboard": "Tableau de bord",
     "dashboardHint": "Base est le même pour tous. Personnalisé part de Base : masque, déplace et règle ses sections avec Modifier les sections sur le tableau de bord.",
     "dashboardBase": "Base",
@@ -3402,23 +3394,9 @@
     "reset": "Rétablir les valeurs par défaut"
   },
   "tours": {
-    "offerBody_one": "{{count}} étape. Le ? dans l’en-tête de la page la remontre quand vous voulez.",
-    "offerBody_other": "{{count}} étapes, moins d’une minute. Le ? dans l’en-tête de la page la remontre quand vous voulez.",
-    "accept_one": "Voir",
-    "accept_other": "Voir · {{count}} étapes",
-    "decline": "Non merci",
     "replay": "Visite de cette page",
-    "skipAsk": {
-      "title": "Passer aussi les visites des autres pages ?",
-      "body": "Le ? en haut de chaque page remontre sa visite quand vous voulez. Vous pouvez réactiver les propositions dans Paramètres › Compte.",
-      "onlyThis": "Celle-ci seulement",
-      "all": "Les passer toutes"
-    },
-    "dashboard": {
-      "offer": "Nouveau ici ? Faites une visite rapide"
-    },
+    "dashboard": {},
     "register": {
-      "offer": "Nouveau ici ? Visitez les opérations",
       "account": {
         "title": "Un compte à la fois",
         "body": "Les opérations montrent celles d’un compte et son solde. Cliquez sur son nom pour passer à un autre compte."
@@ -3437,7 +3415,6 @@
       }
     },
     "accounts": {
-      "offer": "Nouveau ici ? Visitez les comptes",
       "add": {
         "title": "Chaque compte que vous suivez",
         "body": "Ajoutez chaque compte que vous voulez suivre : un compte courant, des espèces, une carte, de l’épargne. Chacun a ses opérations et son solde."
@@ -3448,7 +3425,6 @@
       }
     },
     "budget": {
-      "offer": "Nouveau ici ? Visitez le budget",
       "figures": {
         "title": "La réponse d’abord",
         "body": "Ce qui est parti du budget, ce qui reste, et combien de jours compte encore la période. Une catégorie qui dépasse son budget s’affiche en ambre."
@@ -3463,7 +3439,6 @@
       }
     },
     "reports": {
-      "offer": "Nouveau ici ? Visitez les rapports",
       "period": {
         "title": "Une période pour tous les onglets",
         "body": "Choisissez un mois, un trimestre, une année ou tout, et reculez ou avancez avec les flèches. Les filtres restreignent tous les onglets à la fois."
@@ -3478,7 +3453,6 @@
       }
     },
     "schedules": {
-      "offer": "Nouveau ici ? Visitez l’échéancier",
       "views": {
         "title": "Le mois, ou toutes les opérations récurrentes",
         "body": "Le calendrier montre le mois : ce qui est saisi, pointé ou rapproché, et ce qui reste à saisir. Liste montre les opérations récurrentes elles-mêmes."
@@ -3493,7 +3467,6 @@
       }
     },
     "goals": {
-      "offer": "Nouveau ici ? Visitez les objectifs",
       "figures": {
         "title": "Où vous en êtes",
         "body": "Ce qui est mis de côté, ce qu’il faut par mois pour que chaque objectif arrive à sa date, et ce qui reste disponible. Rien ici ne change le solde d’un compte."
@@ -3508,7 +3481,6 @@
       }
     },
     "vehicles": {
-      "offer": "Nouveau ici ? Visitez les véhicules",
       "table": {
         "title": "Une ligne par véhicule",
         "body": "Ce qu’a coûté son carburant sur les 12 derniers mois, les kilomètres, le coût d’un kilomètre et les litres aux 100 km. Cliquez sur une ligne pour le modifier et voir ses derniers pleins."
@@ -3523,7 +3495,6 @@
       }
     },
     "bankSync": {
-      "offer": "Nouveau ici ? Visitez la connexion bancaire",
       "providers": {
         "title": "Connectez une banque",
         "body": "Choisissez un fournisseur. Vos identifiants restent sur le serveur, et CloudBank ne voit jamais vos codes d’accès bancaires."
@@ -3534,7 +3505,6 @@
       }
     },
     "review": {
-      "offer": "Nouveau ici ? Visitez la vérification",
       "categories": {
         "title": "Donnez-leur une catégorie",
         "body": "Les opérations importées sans catégorie arrivent ici. Choisissez-en une et la ligne est réglée."
@@ -3549,7 +3519,6 @@
       }
     },
     "settings": {
-      "offer": "Nouveau ici ? Visitez les paramètres",
       "sections": {
         "title": "Tout au même endroit",
         "body": "Les sections vont de ce que chacun change le premier jour à ce que la plupart ne touchent jamais. Chacune est un lien à part."
@@ -3564,7 +3533,6 @@
       }
     },
     "data": {
-      "offer": "Nouveau ici ? Visitez vos données",
       "import": {
         "title": "Importez vos relevés",
         "body": "Importez les relevés de votre banque ; les règles ci-dessous classent chaque ligne dans sa catégorie."
@@ -3575,7 +3543,6 @@
       }
     },
     "mail": {
-      "offer": "Nouveau ici ? Visitez les e-mails de la banque",
       "mailbox": {
         "title": "Votre boîte mail",
         "body": "CloudBank reste connecté et lit chaque nouvel e-mail dès son arrivée. Vérifier maintenant le lit tout de suite ; pour la mettre en pause ou la déconnecter, ouvrez Plus."
@@ -3594,7 +3561,6 @@
       }
     },
     "patternEditor": {
-      "offer": "Premier motif ? Visitez l’éditeur",
       "mail": {
         "title": "L’e-mail d’exemple",
         "body": "Un vrai e-mail de votre banque. Sélectionnez un morceau de son texte à la souris ou au doigt."
@@ -3623,6 +3589,76 @@
         "title": "Avancé",
         "body": "L’expression que construisent les sélections, pour les cas qu’elles ne savent pas exprimer."
       }
+    },
+    "payees": {
+      "find": {
+        "title": "Chercher un tiers",
+        "body": "Tapez une partie d'un nom pour réduire la liste. Les chiffres à côté de chaque tiers portent sur les 12 derniers mois."
+      },
+      "category": {
+        "title": "Une catégorie par défaut",
+        "body": "Donnez une catégorie à un tiers et ses nouvelles opérations arrivent déjà avec elle. Le menu d'une ligne modifie, fusionne ou supprime le tiers."
+      },
+      "add": {
+        "title": "Ajouter un tiers",
+        "body": "Les tiers apparaissent aussi quand vous tapez un nouveau nom sur une opération et quand vous importez un fichier."
+      }
+    },
+    "categories": {
+      "find": {
+        "title": "Chercher une catégorie",
+        "body": "Tapez une partie d'un nom pour réduire la liste."
+      },
+      "groups": {
+        "title": "Groupes et sous-catégories",
+        "body": "Une catégorie peut contenir des sous-catégories, comme Alimentation › Supermarché. Les rapports et les budgets en partent. Le menu d'une ligne modifie, fusionne ou supprime une catégorie."
+      },
+      "add": {
+        "title": "Ajouter une catégorie",
+        "body": "Une nouvelle catégorie, ou une sous-catégorie sous une catégorie existante."
+      }
+    },
+    "tags": {
+      "find": {
+        "title": "Chercher une étiquette",
+        "body": "Tapez une partie d'un nom pour réduire la liste. Les chiffres portent sur les 12 derniers mois."
+      },
+      "use": {
+        "title": "À travers les catégories",
+        "body": "Une étiquette suit ce qui traverse les catégories : la voiture, un voyage, les repas de travail à se faire rembourser. Une opération peut en porter plusieurs."
+      },
+      "add": {
+        "title": "Ajouter une étiquette",
+        "body": "Les étiquettes se créent aussi quand vous les tapez sur une opération."
+      }
+    },
+    "templates": {
+      "find": {
+        "title": "Chercher un modèle",
+        "body": "Tapez une partie d'un nom pour réduire la liste. Les chiffres portent sur les 12 derniers mois."
+      },
+      "use": {
+        "title": "Utiliser un modèle",
+        "body": "Choisissez un modèle dans le menu ⋯ du formulaire de saisie et il remplit l’opération. Ceux qui sont derrière une opération récurrente sont ce qu’elle saisit : ils s’ouvrent dans l’Échéancier."
+      },
+      "add": {
+        "title": "Ajouter un modèle",
+        "body": "Les courses de la semaine, le virement du mois : remplissez-le une fois, puis réutilisez-le."
+      }
+    },
+    "assignments": {
+      "order": {
+        "title": "La première qui correspond l'emporte",
+        "body": "Essayées de haut en bas : la première règle qui correspond remplit l’opération. Le nombre indique combien de vos opérations chacune trouve aujourd’hui. Faites glisser pour changer l’ordre."
+      },
+      "find": {
+        "title": "Chercher une règle",
+        "body": "Tapez une partie de ce qu'une règle recherche. Tant qu'une recherche est active, l'ordre ne peut pas changer."
+      },
+      "add": {
+        "title": "Ajouter une règle",
+        "body": "Indiquez ce que la banque écrit et ce qu'il faut remplir quand cela apparaît. Avant d'enregistrer, l'aperçu compte les opérations qui correspondraient."
+      }
     }
   },
   "demo": {
@@ -3633,7 +3669,7 @@
     "full": "La démo est complète pour le moment. Réessayez dans quelques minutes.",
     "tooMany": "Plusieurs démos ont été lancées d’ici au cours de la dernière heure. Réessayez plus tard.",
     "failed": "La démo n’a pas pu démarrer. Réessayez.",
-    "noticeTitle": "Bienvenue dans la démo de CloudBank",
+    "noticeTitle": "À propos de cette démo",
     "noticeFakeLead": "Rien ici n’est réel.",
     "noticeFake": "Les comptes, les opérations et les budgets sont inventés.",
     "noticeYoursLead": "Modifiez tout ce que vous voulez.",
@@ -3644,7 +3680,7 @@
     "noticeOff": "pièces jointes, IA, notifications, jetons d’API, double authentification et restauration de sauvegardes. La connexion bancaire est une banque fictive.",
     "gotIt": "Compris",
     "bannerLabel": "Démo",
-    "banner": "Données inventées. Elles sont réinitialisées après 2 heures sans utilisation, chaque nuit, et à chaque mise à jour de la démo.",
+    "banner": "Données fictives, effacées.",
     "whatsDifferent": "Qu’est-ce qui change ici ?",
     "limit": "C’est le maximum que permet la démo. Supprimez quelque chose pour faire de la place.",
     "tooLarge": "La démo n’accepte pas un fichier aussi gros : 1 Mo au maximum.",

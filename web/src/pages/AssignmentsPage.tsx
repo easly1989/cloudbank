@@ -242,6 +242,7 @@ export function AssignmentsPage() {
     <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("assignments.title")}
+        tour="assignments"
         hint={t("assignments.subtitle")}
         actions={
           order.length > 0 && (
@@ -263,7 +264,7 @@ export function AssignmentsPage() {
         }
         main={
           order.length > 0 && (
-            <Button leftSection={<IconPlus size={16} />} onClick={openNew}>
+            <Button leftSection={<IconPlus size={16} />} onClick={openNew} data-tour="list-add">
               {t("assignments.add")}
             </Button>
           )
@@ -276,14 +277,9 @@ export function AssignmentsPage() {
 
       {order.length > 0 && (
         <>
-          {/* Into the page's tour once it has one (#821). */}
-          <span className={classes.line}>
-            {keep
-              ? t("assignments.lineSearch")
-              : phone
-                ? t("assignments.linePhone")
-                : t("assignments.line")}
-          </span>
+          {/* How the order works is in the page's tour (#821); a search
+              that freezes it says so here, where the reader tried to drag. */}
+          {keep && <span className={classes.line}>{t("assignments.lineSearch")}</span>}
           <ListToolbar
             find={t("assignments.find")}
             query={search}

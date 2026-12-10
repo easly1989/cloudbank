@@ -133,6 +133,7 @@ export function TagsPage() {
   const addButton = (
     <Button
       leftSection={<IconPlus size={16} />}
+      data-tour="list-add"
       onClick={() => {
         setEditing(null);
         setSheetOpen(true);
@@ -157,6 +158,7 @@ export function TagsPage() {
     <Stack className={classes.page} gap="md">
       <PageHeader
         title={t("tags.title")}
+        tour="tags"
         hint={t("tags.hint")}
         main={tags.length > 0 ? addButton : undefined}
       />

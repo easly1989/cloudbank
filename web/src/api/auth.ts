@@ -100,24 +100,12 @@ export interface Preferences {
   dashboardMode?: "base" | "custom" | "classic";
   /** Personalizzata's sections, as the user arranged them; absent: Base (#814). */
   dashboardSections?: unknown;
-  /** Legacy: whether the one tour there used to be (the overview's) had run.
-      Read only while toursSeen is absent; see onboarding/TourProvider. */
-  tutorialSeen?: boolean;
-  /** The page tours already offered, by id (onboarding/tours.ts). */
-  toursSeen?: string[];
-  /** Whether a page offers its tour the first time it is opened. Default on. */
-  tourOffers?: boolean;
   /** The new version whose card an admin closed, and when (#582): a stable
       release stays hidden until the next one, a nightly for a week. */
   updateDismissed?: { version: string; at: string };
-  /** Whether the reader has been asked, after turning a tour down, if the
-      other pages should stop offering theirs (#501). Asked once. */
-  tourSkipAsked?: boolean;
   /** Whether the footer shows (#513). Default on; its contents are also in
       Settings › About, which the AGPL needs in reach when it is off. */
   showFooter?: boolean;
-  /** Demo build: whether the notice about the demo has been read. */
-  demoNoticeSeen?: boolean;
   /** Saved report configurations (Statistics/Trend), scoped per wallet + tab. */
   reportViews?: SavedReportView[];
   /** When a backup of each wallet was last downloaded from here, by wallet id

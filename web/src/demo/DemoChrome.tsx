@@ -1,64 +1,58 @@
-import { Anchor, Box, Button, Group, List, Modal, Stack, Text } from "@mantine/core";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ActionIcon, Anchor, Box, Button, Group, List, Modal, Stack, Text } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { IconInfoCircle } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { savePreferences } from "../api/client";
-import { useAuth } from "../auth/AuthProvider";
-
 /**
- * What the demo build shows on every screen: a band at the top saying the data
- * is made up and when it goes, and the notice that says it at length. The
- * notice opens by itself the first time; the band's link opens it again.
- *
- * The resets are said three times (the front door, the notice, the band)
- * because the one that surprises people, the redeploy, can come at any hour.
+ * What the demo build shows on every screen: a one-line band at the top saying
+ * the data is made up, and the notice that says what that means, opened from
+ * the band (#821). The resets are spelled out on the front door, before anyone
+ * gets in, and in the notice; the band only names the demo, so it costs one
+ * line of a phone's first screen.
  */
 export function DemoChrome() {
   const { t } = useTranslation();
-  const { user } = useAuth();
-  const qc = useQueryClient();
-  const [asked, setAsked] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-
-  const seen = useMutation({
-    mutationFn: () => savePreferences(qc, { demoNoticeSeen: true }),
-  });
-
-  const firstTime = !user?.preferences?.demoNoticeSeen && !dismissed;
-  const opened = asked || firstTime;
-  const close = () => {
-    setAsked(false);
-    if (firstTime) {
-      setDismissed(true);
-      seen.mutate();
-    }
-  };
+  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  const [opened, setOpened] = useState(false);
 
   return (
     <>
       <Box className="cb-demo-banner" role="note" data-demo-banner>
-        <Group gap="xs" wrap="wrap" justify="space-between">
-          <Text fz="sm" style={{ flex: "1 1 20rem", minWidth: 0 }}>
-            <Text span fw={600} mr="xs" className="cb-demo-banner-label">
-              {t("demo.bannerLabel")}
-            </Text>
+        <Group gap="xs" wrap="nowrap">
+          <Text span fz="sm" fw={600} className="cb-demo-banner-label">
+            {t("demo.bannerLabel")}
+          </Text>
+          <Text fz="sm" truncate style={{ flex: 1 }}>
             {t("demo.banner")}
           </Text>
-          <Anchor
-            component="button"
-            type="button"
-            fz="sm"
-            className="cb-demo-banner-link"
-            onClick={() => setAsked(true)}
-          >
-            {t("demo.whatsDifferent")}
-          </Anchor>
+          {phone ? (
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size={40}
+              aria-label={t("demo.whatsDifferent")}
+              className="cb-demo-banner-link"
+              onClick={() => setOpened(true)}
+            >
+              <IconInfoCircle size={18} aria-hidden />
+            </ActionIcon>
+          ) : (
+            <Anchor
+              component="button"
+              type="button"
+              fz="sm"
+              className="cb-demo-banner-link"
+              onClick={() => setOpened(true)}
+            >
+              {t("demo.whatsDifferent")}
+            </Anchor>
+          )}
         </Group>
       </Box>
       <Modal
         opened={opened}
-        onClose={close}
+        onClose={() => setOpened(false)}
         title={t("demo.noticeTitle")}
         size="lg"
         centered
@@ -76,7 +70,7 @@ export function DemoChrome() {
             ))}
           </List>
           <Group justify="flex-end">
-            <Button onClick={close} data-autofocus>
+            <Button onClick={() => setOpened(false)} data-autofocus>
               {t("demo.gotIt")}
             </Button>
           </Group>

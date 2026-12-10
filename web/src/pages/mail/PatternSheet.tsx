@@ -36,21 +36,16 @@ import {
   type MailPattern,
   type MailPatternInput,
   type MailSummary,
-  savePreferences,
   testMailPattern,
   updateMailPattern,
 } from "../../api/client";
 import { ApiError } from "../../api/core";
-import { useAuth } from "../../auth/AuthProvider";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { SideSheet } from "../../components/SideSheet";
 import { useDateFormat } from "../../dates";
 import { formatMinor } from "../../money";
 import { notifyError } from "../../notifyError";
 import { TourButton } from "../../onboarding/TourButton";
-import { useTour } from "../../onboarding/tourContext";
-import { TourOffer } from "../../onboarding/TourOffer";
-import { TOURS, toursSeen } from "../../onboarding/tours";
 import { PAYMENT_MODES } from "../../transactionEnums";
 import {
   buildPattern,
@@ -121,24 +116,6 @@ export function PatternSheet({
   const fmtDate = useDateFormat();
   const saved = useMemo(() => (pattern ? readEditorState(pattern.editor) : null), [pattern]);
   const source = { mailboxId, sourceId };
-
-  // The editor's tour is offered once, the first time a pattern is made, and
-  // being offered counts as seen, as a page's tour does (#678).
-  const { user } = useAuth();
-  const { start } = useTour();
-  const [offer, setOffer] = useState(
-    () =>
-      !pattern &&
-      (user?.preferences?.tourOffers ?? true) &&
-      !toursSeen(user?.preferences).includes("patternEditor"),
-  );
-  useEffect(() => {
-    if (!offer) return;
-    const seen = toursSeen(user?.preferences);
-    void savePreferences(qc, { toursSeen: [...seen, "patternEditor"], tutorialSeen: undefined });
-    // Once, as the sheet opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Left unset, a new pattern's name and sender come from its mail.
   const [nameSet, setName] = useState<string | null>(pattern ? pattern.name : null);
@@ -453,18 +430,6 @@ export function PatternSheet({
         </>
       }
     >
-      {offer && (
-        <TourOffer
-          inline
-          id="patternEditor"
-          steps={TOURS.patternEditor.length}
-          onAccept={() => {
-            setOffer(false);
-            start("patternEditor");
-          }}
-          onDecline={() => setOffer(false)}
-        />
-      )}
       {samples.length === 1 ? (
         <Select
           label={t("mail.editor.sample")}

@@ -1014,24 +1014,6 @@ body {
   width: var(--button-height);
   padding: 0;
 }
-/* The first-visit tour offer (#421): a card in the corner, above the page and
-   below any dialog (Mantine's modals sit at 200), so it never covers a
-   decision the reader is in the middle of. */
-.cb-tour-offer {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  width: 320px;
-  z-index: 190;
-}
-@media (max-width: 47.99em) {
-  .cb-tour-offer {
-    left: 16px;
-    right: 16px;
-    bottom: 16px;
-    width: auto;
-  }
-}
 /* A button's own shortcut, drawn inside it after its label: an outline in the
    label's colour, so it reads on the filled Save and the outlined one alike. */
 .cb-keys {
@@ -1293,17 +1275,22 @@ body {
   }
 }
 
-/* The demo build's band (#420): the data is made up and goes away. A neutral
-   band with a hairline, so the page keeps one accent; only the "Demo" label
-   keeps the yellow of the notes on the design's canvas. */
+/* The demo build's band (#420), one line since #821: the data is made up. A
+   neutral band with a hairline, so the page keeps one accent; only the "Demo"
+   label keeps the yellow of the notes on the design's canvas. */
 .cb-demo-banner {
   background: var(--mantine-color-default);
   border: 1px solid var(--cb-shell-card-border);
   border-radius: var(--mantine-radius-md);
-  padding: 10px 16px;
+  padding: 2px 8px 2px 12px;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   margin-bottom: var(--mantine-spacing-md);
 }
 .cb-demo-banner-label {
+  flex: none;
   background: var(--mantine-color-yellow-light);
   border-radius: 999px;
   padding: 1px 8px;
@@ -1312,6 +1299,7 @@ body {
 /* The band's text colour, underlined, reads as a link in both schemes; the
    accent blue fell to 3:1 on the old dark band. */
 .cb-demo-banner-link {
+  flex: none;
   color: var(--mantine-color-text);
   text-decoration: underline;
 }

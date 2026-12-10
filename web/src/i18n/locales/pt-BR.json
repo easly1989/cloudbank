@@ -443,8 +443,6 @@
     "title": "Regras",
     "subtitle": "Preencha a categoria e o beneficiário a partir do que o banco escreve.",
     "add": "Nova regra",
-    "line": "Testadas de cima para baixo: a primeira regra que corresponde preenche o lançamento. A contagem é quantos dos seus lançamentos cada uma corresponde hoje. Arraste para mudar a ordem.",
-    "linePhone": "Testadas de cima para baixo. A contagem é quantos dos seus lançamentos cada regra corresponde.",
     "position": "Regra {{n}} de {{count}}",
     "positionFirst": "Regra 1 de {{count}}, testada primeiro",
     "col": {
@@ -1597,8 +1595,6 @@
       "yearN": "A cada {{n}} anos"
     },
     "everyNext": "{{every}} · próximo {{date}}",
-    "line": "Escolha um modelo no menu ⋯ do formulário de lançamento e ele preenche o lançamento.",
-    "lineScheduled": "Escolha um modelo no menu ⋯ do formulário de lançamento e ele preenche o lançamento. Os que estão por trás de um agendamento são o que o agendamento lança: eles abrem em Agendamentos.",
     "sheet": {
       "usedTimes_one": "Usado {{count}} vez, em {{date}}",
       "usedTimes_other": "Usado {{count}} vezes, a última em {{date}}",
@@ -3254,10 +3250,6 @@
     "sidebarAccountsHint": "Desligado por padrão. Escolha até {{max}} — deve continuar sendo uma olhada, não uma segunda lista de contas.",
     "balances": "Saldos na visão geral e acima dos lançamentos",
     "balancesHint": "Há três números disponíveis. Mostre aqueles com que você realmente concilia.",
-    "tourOffers": "Oferecer o tour de cada página",
-    "tourOffersHint": "Na primeira vez que você abre uma página, um cartão no canto oferece um tour curto.",
-    "resetTours": "Mostrar todos os tours de novo",
-    "toursReset": "Cada página vai oferecer o tour de novo.",
     "dashboard": "Painel",
     "dashboardHint": "Base é igual para todos. Personalizado começa como Base: oculte, mova e configure as seções com Editar seções no painel.",
     "dashboardBase": "Base",
@@ -3402,23 +3394,9 @@
     "reset": "Restaurar o padrão"
   },
   "tours": {
-    "offerBody_one": "{{count}} passo. O ? no cabeçalho da página o mostra de novo quando você quiser.",
-    "offerBody_other": "{{count}} passos, menos de um minuto. O ? no cabeçalho da página o mostra de novo quando você quiser.",
-    "accept_one": "Mostrar",
-    "accept_other": "Mostrar · {{count}} passos",
-    "decline": "Não, obrigado",
     "replay": "Tour desta página",
-    "skipAsk": {
-      "title": "Pular também os tours das outras páginas?",
-      "body": "O ? no topo de cada página continua mostrando o tour dela quando você quiser. Você pode reativar as ofertas em Configurações › Conta.",
-      "onlyThis": "Só este",
-      "all": "Pular todos"
-    },
-    "dashboard": {
-      "offer": "Primeira vez aqui? Faça um tour rápido"
-    },
+    "dashboard": {},
     "register": {
-      "offer": "Primeira vez aqui? Faça o tour dos lançamentos",
       "account": {
         "title": "Uma conta por vez",
         "body": "Os lançamentos mostram as movimentações e o saldo de uma conta. Clique no nome dela para trocar de conta."
@@ -3437,7 +3415,6 @@
       }
     },
     "accounts": {
-      "offer": "Primeira vez aqui? Faça o tour das contas",
       "add": {
         "title": "Todas as contas que você acompanha",
         "body": "Adicione cada conta que quer acompanhar: uma conta corrente, dinheiro, um cartão, uma poupança. Cada uma tem os seus lançamentos e o seu saldo."
@@ -3448,7 +3425,6 @@
       }
     },
     "budget": {
-      "offer": "Primeira vez aqui? Faça o tour do orçamento",
       "figures": {
         "title": "A resposta primeiro",
         "body": "Quanto do plano já foi, quanto resta, e quantos dias o período ainda tem. Uma categoria que passou do plano aparece em âmbar."
@@ -3463,7 +3439,6 @@
       }
     },
     "reports": {
-      "offer": "Primeira vez aqui? Faça o tour dos relatórios",
       "period": {
         "title": "Um período para todas as abas",
         "body": "Escolha um mês, um trimestre, um ano ou todo o período, e volte e avance com as setas. Os filtros restringem todas as abas de uma vez."
@@ -3478,7 +3453,6 @@
       }
     },
     "schedules": {
-      "offer": "Primeira vez aqui? Faça o tour dos agendamentos",
       "views": {
         "title": "O mês, ou todos os agendamentos",
         "body": "O calendário mostra o mês: o que está registrado, conferido ou conciliado, e o que ainda falta registrar. Todos os agendamentos lista os próprios agendamentos."
@@ -3493,7 +3467,6 @@
       }
     },
     "goals": {
-      "offer": "Primeira vez aqui? Faça o tour das metas",
       "figures": {
         "title": "Onde você está",
         "body": "O que está guardado, quanto por mês leva cada meta até a data dela, e o que sobra livre para gastar. Nada aqui muda o saldo de uma conta."
@@ -3508,7 +3481,6 @@
       }
     },
     "vehicles": {
-      "offer": "Primeira vez aqui? Faça o tour dos veículos",
       "table": {
         "title": "Uma linha por veículo",
         "body": "Quanto custou o combustível nos últimos 12 meses, os quilômetros, o custo de cada um e os litros por 100 km. Clique numa linha para editá-la e ver os últimos abastecimentos."
@@ -3523,7 +3495,6 @@
       }
     },
     "bankSync": {
-      "offer": "Primeira vez aqui? Faça o tour da sincronização bancária",
       "providers": {
         "title": "Conecte um banco",
         "body": "Escolha um provedor. As suas credenciais ficam no servidor, e o CloudBank nunca vê o seu login do banco."
@@ -3534,7 +3505,6 @@
       }
     },
     "review": {
-      "offer": "Primeira vez aqui? Faça o tour da revisão",
       "categories": {
         "title": "Dê uma categoria a eles",
         "body": "Os lançamentos importados sem categoria chegam aqui. Escolha uma e a linha está resolvida."
@@ -3549,7 +3519,6 @@
       }
     },
     "settings": {
-      "offer": "Primeira vez aqui? Faça um tour pelas Configurações",
       "sections": {
         "title": "Tudo num só lugar",
         "body": "As seções vão do que todo mundo muda no primeiro dia ao que a maioria nunca toca. Cada uma tem o seu próprio link."
@@ -3564,7 +3533,6 @@
       }
     },
     "data": {
-      "offer": "Primeira vez aqui? Faça um tour pelos seus dados",
       "import": {
         "title": "Traga os seus extratos",
         "body": "Importe extratos do seu banco; as regras abaixo classificam cada linha na sua categoria."
@@ -3575,7 +3543,6 @@
       }
     },
     "mail": {
-      "offer": "Primeira vez aqui? Faça o tour dos e-mails do banco",
       "mailbox": {
         "title": "Sua caixa de e-mail",
         "body": "O CloudBank fica conectado e lê cada e-mail novo assim que chega. Verificar agora lê na hora; para pausar ou desconectar, abra Mais."
@@ -3594,7 +3561,6 @@
       }
     },
     "patternEditor": {
-      "offer": "Primeiro padrão? Faça o tour do editor",
       "mail": {
         "title": "O e-mail de exemplo",
         "body": "Um e-mail real do seu banco. Selecione um trecho do texto com o mouse ou com o dedo."
@@ -3623,6 +3589,76 @@
         "title": "Avançado",
         "body": "A expressão que as seleções constroem, para os casos que as seleções não conseguem expressar."
       }
+    },
+    "payees": {
+      "find": {
+        "title": "Procurar um beneficiário",
+        "body": "Digite parte de um nome para filtrar a lista. Os números ao lado de cada beneficiário cobrem os últimos 12 meses."
+      },
+      "category": {
+        "title": "Uma categoria padrão",
+        "body": "Dê uma categoria a um beneficiário e as novas transações dele já chegam com ela. O menu de uma linha edita, mescla ou exclui o beneficiário."
+      },
+      "add": {
+        "title": "Adicionar um beneficiário",
+        "body": "Os beneficiários também aparecem quando você digita um nome novo numa transação e quando importa um arquivo."
+      }
+    },
+    "categories": {
+      "find": {
+        "title": "Procurar uma categoria",
+        "body": "Digite parte de um nome para filtrar a lista."
+      },
+      "groups": {
+        "title": "Grupos e subcategorias",
+        "body": "Uma categoria pode ter subcategorias, como Alimentação › Supermercado. Relatórios e orçamentos partem delas. O menu de uma linha edita, mescla ou exclui uma categoria."
+      },
+      "add": {
+        "title": "Adicionar uma categoria",
+        "body": "Uma categoria nova, ou uma subcategoria dentro de uma que você já tem."
+      }
+    },
+    "tags": {
+      "find": {
+        "title": "Procurar uma tag",
+        "body": "Digite parte de um nome para filtrar a lista. Os números cobrem os últimos 12 meses."
+      },
+      "use": {
+        "title": "Além das categorias",
+        "body": "Uma tag acompanha algo que atravessa categorias: o carro, uma viagem, os almoços de trabalho a reembolsar. Uma transação pode ter várias."
+      },
+      "add": {
+        "title": "Adicionar uma tag",
+        "body": "As tags também são criadas quando você as digita numa transação."
+      }
+    },
+    "templates": {
+      "find": {
+        "title": "Procurar um modelo",
+        "body": "Digite parte de um nome para filtrar a lista. Os números cobrem os últimos 12 meses."
+      },
+      "use": {
+        "title": "Usar um modelo",
+        "body": "Escolha um modelo no menu ⋯ do formulário de lançamento e ele preenche o lançamento. Os que estão por trás de um agendamento são o que o agendamento lança: eles abrem em Agendamentos."
+      },
+      "add": {
+        "title": "Adicionar um modelo",
+        "body": "As compras da semana, a transferência do mês: preencha uma vez e use de novo."
+      }
+    },
+    "assignments": {
+      "order": {
+        "title": "Vale a primeira que corresponde",
+        "body": "Testadas de cima para baixo: a primeira regra que corresponde preenche o lançamento. A contagem é quantos dos seus lançamentos cada uma corresponde hoje. Arraste para mudar a ordem."
+      },
+      "find": {
+        "title": "Procurar uma regra",
+        "body": "Digite parte do que uma regra procura. Enquanto houver uma busca, a ordem não pode mudar."
+      },
+      "add": {
+        "title": "Adicionar uma regra",
+        "body": "Diga o que o banco escreve e o que preencher quando aparecer. Antes de salvar, a prévia conta as transações que corresponderiam."
+      }
     }
   },
   "demo": {
@@ -3633,7 +3669,7 @@
     "full": "A demo está lotada agora. Tente de novo em alguns minutos.",
     "tooMany": "Várias demos foram iniciadas daqui na última hora. Tente de novo mais tarde.",
     "failed": "A demo não conseguiu iniciar. Tente de novo.",
-    "noticeTitle": "Boas-vindas à demo do CloudBank",
+    "noticeTitle": "Sobre esta demo",
     "noticeFakeLead": "Nada aqui é real.",
     "noticeFake": "As contas, os lançamentos e os orçamentos são inventados.",
     "noticeYoursLead": "Mude o que quiser.",
@@ -3644,7 +3680,7 @@
     "noticeOff": "anexos, IA, notificações, tokens de API, autenticação em dois fatores e restauração de backups. A conexão bancária é com um banco de mentira.",
     "gotIt": "Entendi",
     "bannerLabel": "Demo",
-    "banner": "Dados inventados. Tudo é zerado depois de 2 horas sem uso, toda noite, e sempre que a demo é atualizada.",
+    "banner": "Dados fictícios, nada fica.",
     "whatsDifferent": "O que muda aqui?",
     "limit": "É o máximo que a demo permite. Exclua alguma coisa para abrir espaço.",
     "tooLarge": "A demo não aceita um arquivo tão grande: 1 MB no máximo.",
