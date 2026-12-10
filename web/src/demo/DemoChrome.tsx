@@ -1,8 +1,8 @@
-import { ActionIcon, Anchor, Box, Button, Group, List, Modal, Stack, Text } from "@mantine/core";
+import { ActionIcon, Anchor, Box, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconInfoCircle } from "@tabler/icons-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 /**
  * What the demo build shows on every screen: a one-line band at the top saying
@@ -22,7 +22,7 @@ export function DemoChrome() {
     <>
       <Box className="cb-demo-banner" role="note" data-demo-banner>
         <Group gap="xs" wrap="nowrap">
-          <Text span fz="sm" fw={600} className="cb-demo-banner-label">
+          <Text span fz="sm" fw={500} c="dimmed" className="cb-demo-banner-label">
             {t("demo.bannerLabel")}
           </Text>
           <Text fz="sm" truncate style={{ flex: 1 }}>
@@ -61,16 +61,17 @@ export function DemoChrome() {
         data-demo-notice
       >
         <Stack>
-          <List spacing="sm">
-            {(["Fake", "Yours", "Reset", "Off"] as const).map((k) => (
-              <List.Item key={k}>
-                <Text span fw={600}>
-                  {t(`demo.notice${k}Lead`)}
-                </Text>{" "}
-                {t(`demo.notice${k}`)}
-              </List.Item>
-            ))}
-          </List>
+          {(["Fake", "Yours", "Reset", "Off"] as const).map((k) => (
+            <div key={k}>
+              <Text fw={500}>{t(`demo.notice${k}Lead`)}</Text>
+              <Text size="sm" c="dimmed">
+                <Trans
+                  i18nKey={`demo.notice${k}`}
+                  components={{ mono: <Text span ff="monospace" fz="sm" /> }}
+                />
+              </Text>
+            </div>
+          ))}
           <Group justify="flex-end">
             <Button onClick={() => setOpened(false)} data-autofocus>
               {t("demo.gotIt")}

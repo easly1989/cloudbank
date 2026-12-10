@@ -1276,24 +1276,41 @@ body {
 }
 
 /* The demo build's band (#420), one line since #821: the data is made up. A
-   neutral band with a hairline, so the page keeps one accent; only the "Demo"
-   label keeps the yellow of the notes on the design's canvas. */
+   strip the width of the page under the top bar, with a hairline below it and
+   no colour of its own, so the page keeps one accent. */
 .cb-demo-banner {
+  --cb-demo-pad: var(--app-shell-padding, var(--mantine-spacing-md));
   background: var(--mantine-color-default);
-  border: 1px solid var(--cb-shell-card-border);
-  border-radius: var(--mantine-radius-md);
-  padding: 0 8px 0 12px;
-  min-height: 46px;
+  border-bottom: 1px solid var(--cb-shell-card-border);
+  margin: calc(-1 * var(--cb-demo-pad)) calc(-1 * var(--cb-demo-pad)) var(--mantine-spacing-md);
+  padding: 0 4px 0 var(--cb-demo-pad);
+  min-height: 48px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  margin-bottom: var(--mantine-spacing-md);
 }
 .cb-demo-banner-label {
   flex: none;
-  background: var(--mantine-color-yellow-light);
-  border-radius: 999px;
-  padding: 1px 8px;
+}
+@media (min-width: 48em) {
+  .cb-demo-banner {
+    padding-right: var(--cb-demo-pad);
+  }
+}
+
+/* The tour's spotlight slides to the next step's element; its size changes
+   at once. */
+.cb-tour-spot {
+  transition: transform 150ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-tour-spot {
+    transition: none;
+  }
+}
+.cb-tour-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The band's text colour, underlined, reads as a link in both schemes; the

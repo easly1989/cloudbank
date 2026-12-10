@@ -3674,7 +3674,7 @@
     "noticeYoursLead": "Ändere, was du willst.",
     "noticeYours": "Dieses Konto gehört nur dir, für diese Sitzung.",
     "noticeResetLead": "Alles verschwindet",
-    "noticeReset": "nach 2 Stunden ohne Nutzung, jede Nacht um 03:00 UTC und bei jedem Update der Demo. Ein Update kann zu jeder Tageszeit kommen.",
+    "noticeReset": "nach <mono>2 Stunden</mono> ohne Nutzung, jede Nacht um <mono>03:00 UTC</mono> und bei jedem Update der Demo. Ein Update kann zu jeder Tageszeit kommen.",
     "noticeOffLead": "Einiges ist abgeschaltet:",
     "noticeOff": "Anhänge, KI, Benachrichtigungen, API-Tokens, Zwei-Faktor-Authentifizierung und das Wiederherstellen von Sicherungen. Die Bankverbindung ist eine Spielbank.",
     "gotIt": "Verstanden",

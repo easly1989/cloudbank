@@ -3674,7 +3674,7 @@
     "noticeYoursLead": "Change anything you like.",
     "noticeYours": "This account is yours alone, for this session.",
     "noticeResetLead": "It all goes away",
-    "noticeReset": "after 2 hours without use, every night at 03:00 UTC, and whenever the demo is updated. An update can come at any time of day.",
+    "noticeReset": "after <mono>2 hours</mono> without use, every night at <mono>03:00 UTC</mono>, and whenever the demo is updated. An update can come at any time of day.",
     "noticeOffLead": "A few things are off:",
     "noticeOff": "attachments, AI, notifications, API tokens, two-factor and restoring backups. The bank connection is a pretend bank.",
     "gotIt": "Got it",

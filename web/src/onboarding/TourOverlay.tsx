@@ -1,4 +1,5 @@
-import { Box, Button, Group, Paper, Text } from "@mantine/core";
+import { ActionIcon, Box, Button, Group, Paper, Text } from "@mantine/core";
+import { IconChevronLeft } from "@tabler/icons-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -172,18 +173,20 @@ export default function TourOverlay({
       />
       {rect ? (
         <Box
+          data-tour-spot
+          className="cb-tour-spot"
           style={{
             position: "fixed",
-            top: rect.top - SPOTLIGHT_PAD,
-            left: rect.left - SPOTLIGHT_PAD,
+            top: 0,
+            left: 0,
+            transform: `translate(${rect.left - SPOTLIGHT_PAD}px, ${rect.top - SPOTLIGHT_PAD}px)`,
             width: rect.width + SPOTLIGHT_PAD * 2,
             height: rect.height + SPOTLIGHT_PAD * 2,
             borderRadius: 8,
-            boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.55)",
-            border: "2px solid var(--mantine-primary-color-filled)",
+            // A neutral ring and the dim; the page keeps the accent for itself.
+            boxShadow: "0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 0 9999px rgba(0, 0, 0, 0.55)",
             pointerEvents: "none",
             zIndex: 2000,
-            transition: "all 150ms ease",
           }}
         />
       ) : (
@@ -218,36 +221,43 @@ export default function TourOverlay({
           ...(pos ?? { top: 0, left: 0 }),
         }}
       >
-        <Text fw={700} mb={4}>
-          {t(current.titleKey)}
-        </Text>
+        <Group justify="space-between" align="baseline" wrap="nowrap" gap="sm" mb={4}>
+          <Text fw={500}>{t(current.titleKey)}</Text>
+          <Text size="xs" c="dimmed" ff="monospace" className="cb-tour-count">
+            {step + 1} / {steps.length}
+          </Text>
+        </Group>
         <Text size="sm" c="dimmed">
           {t(current.bodyKey)}
         </Text>
-        <Group justify="space-between" mt="md">
+        <Group justify="space-between" mt="md" wrap="nowrap">
           <Button
             variant="subtle"
             color="gray"
-            size="xs"
+            size="sm"
             onClick={onClose}
             data-mantine-stop-propagation
           >
             {t("tour.skip")}
           </Button>
-          <Group gap="xs">
+          <Group gap="xs" wrap="nowrap">
             {!isFirst && (
-              <Button variant="default" size="xs" onClick={back} data-mantine-stop-propagation>
-                {t("tour.back")}
-              </Button>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                aria-label={t("tour.back")}
+                onClick={back}
+                data-mantine-stop-propagation
+              >
+                <IconChevronLeft size={18} aria-hidden />
+              </ActionIcon>
             )}
-            <Button ref={nextRef} size="xs" onClick={next} data-mantine-stop-propagation>
+            <Button ref={nextRef} size="sm" onClick={next} data-mantine-stop-propagation>
               {isLast ? t("tour.finish") : t("tour.next")}
             </Button>
           </Group>
         </Group>
-        <Text size="xs" c="dimmed" ta="center" mt="xs">
-          {step + 1} / {steps.length}
-        </Text>
       </Paper>
     </>,
     document.body,

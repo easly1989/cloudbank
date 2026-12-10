@@ -3674,7 +3674,7 @@
     "noticeYoursLead": "Modifica tutto ciò che vuoi.",
     "noticeYours": "Questo account è solo tuo, per questa sessione.",
     "noticeResetLead": "Tutto viene cancellato",
-    "noticeReset": "dopo 2 ore di inattività, ogni notte alle 03:00 UTC e a ogni aggiornamento della demo. Un aggiornamento può arrivare a qualsiasi ora del giorno.",
+    "noticeReset": "dopo <mono>2 ore</mono> di inattività, ogni notte alle <mono>03:00 UTC</mono> e a ogni aggiornamento della demo. Un aggiornamento può arrivare a qualsiasi ora del giorno.",
     "noticeOffLead": "Alcune cose sono spente:",
     "noticeOff": "allegati, AI, notifiche, token API, autenticazione a due fattori e ripristino dei backup. Il collegamento bancario è una banca finta.",
     "gotIt": "Ho capito",

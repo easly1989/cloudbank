@@ -3674,7 +3674,7 @@
     "noticeYoursLead": "Modifiez tout ce que vous voulez.",
     "noticeYours": "Ce compte est à vous seul, pour cette session.",
     "noticeResetLead": "Tout disparaît",
-    "noticeReset": "après 2 heures sans utilisation, chaque nuit à 03:00 UTC, et à chaque mise à jour de la démo. Une mise à jour peut arriver à toute heure.",
+    "noticeReset": "après <mono>2 heures</mono> sans utilisation, chaque nuit à <mono>03:00 UTC</mono>, et à chaque mise à jour de la démo. Une mise à jour peut arriver à toute heure.",
     "noticeOffLead": "Quelques fonctions sont désactivées :",
     "noticeOff": "pièces jointes, IA, notifications, jetons d’API, double authentification et restauration de sauvegardes. La connexion bancaire est une banque fictive.",
     "gotIt": "Compris",

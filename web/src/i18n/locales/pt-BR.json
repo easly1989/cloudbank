@@ -3674,7 +3674,7 @@
     "noticeYoursLead": "Mude o que quiser.",
     "noticeYours": "Esta conta é só sua, durante esta sessão.",
     "noticeResetLead": "Tudo some",
-    "noticeReset": "depois de 2 horas sem uso, toda noite às 03:00 UTC, e sempre que a demo é atualizada. Uma atualização pode chegar a qualquer hora do dia.",
+    "noticeReset": "depois de <mono>2 horas</mono> sem uso, toda noite às <mono>03:00 UTC</mono>, e sempre que a demo é atualizada. Uma atualização pode chegar a qualquer hora do dia.",
     "noticeOffLead": "Algumas coisas estão desligadas:",
     "noticeOff": "anexos, IA, notificações, tokens de API, autenticação em dois fatores e restauração de backups. A conexão bancária é com um banco de mentira.",
     "gotIt": "Entendi",
