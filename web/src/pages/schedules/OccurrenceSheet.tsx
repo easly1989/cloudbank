@@ -186,12 +186,7 @@ export function OccurrenceSheet({
             />
             <TextInput label={t("transactions.account")} value={account?.name ?? ""} readOnly />
           </Group>
-          <Stack gap={6}>
-            <Text fz={12} fw={600} lh="14px">
-              {t("transactions.status")}
-            </Text>
-            <StatusPicker value={status} onChange={setStatus} />
-          </Stack>
+          <StatusPicker label={t("transactions.status")} value={status} onChange={setStatus} />
           {!canAct && (
             <Text size="sm" c="dimmed">
               {t("schedules.sheet.notNext")}

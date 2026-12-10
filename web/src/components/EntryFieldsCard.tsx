@@ -84,6 +84,7 @@ export function EntryFieldsCard() {
     status: (
       <div style={{ width: 240, maxWidth: "100%" }}>
         <StatusPicker
+          size="xs"
           ariaLabel={t("entryFields.statusDefault")}
           value={statusDefault}
           onChange={(v) => persist.mutate({ entryDefaults: { ...defaults, status: Number(v) } })}

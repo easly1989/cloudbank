@@ -228,7 +228,7 @@ test("the sheet draws its fields where Settings puts them", async ({
     await page.goto("/settings/personalization#entry-fields");
     const card = page.locator("#entry-fields");
     await card
-      .getByRole("radiogroup", { name: "Payee" })
+      .getByRole("radiogroup", { name: "Memo" })
       .getByText("In view")
       .click();
     await card
@@ -246,7 +246,8 @@ test("the sheet draws its fields where Settings puts them", async ({
     await expect(
       sheet.getByRole("button", { name: "More details" }),
     ).toHaveAttribute("aria-expanded", "false");
-    await expect(sheet.getByLabel("Payee", { exact: true })).toBeVisible();
+    await expect(sheet.getByLabel("Memo", { exact: true })).toBeVisible();
+    await expect(sheet.getByLabel("Date", { exact: true })).toBeHidden();
     const status = sheet.getByRole("combobox", { name: "Status", exact: true });
     await status.click();
     await page.getByRole("option", { name: "Cleared" }).click();

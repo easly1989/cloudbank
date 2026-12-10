@@ -706,12 +706,30 @@ export function TransactionForm({
     try {
       const res = await suggestAssignment(walletId, memo, name, current.id, withTags);
       if (!res.matched) return;
-      if (!pid && res.payeeId != null) setPayeeId(String(res.payeeId));
-      if (!isSplit && !cat && res.categoryId != null) setCategoryId(String(res.categoryId));
-      if (paymentMode === "0" && res.paymentMode != null) setPaymentMode(String(res.paymentMode));
-      if (!info && res.info != null) setInfo(res.info);
+      const filled: EntryField[] = [];
+      if (!pid && res.payeeId != null) {
+        setPayeeId(String(res.payeeId));
+        filled.push("payee");
+      }
+      if (!isSplit && !cat && res.categoryId != null) {
+        setCategoryId(String(res.categoryId));
+        filled.push("category");
+      }
+      if (paymentMode === "0" && res.paymentMode != null) {
+        setPaymentMode(String(res.paymentMode));
+        filled.push("paymentMode");
+      }
+      if (!info && res.info != null) {
+        setInfo(res.info);
+        filled.push("info");
+      }
       const add = (res.tags ?? []).filter((tg) => !withTags.includes(tg));
-      if (add.length > 0) setTags([...withTags, ...add]);
+      if (add.length > 0) {
+        setTags([...withTags, ...add]);
+        filled.push("tags");
+      }
+      // What a rule filled under a closed More details is shown, not hidden.
+      if (filled.some((f) => place[f] === "more")) setMoreOpen(true);
     } catch {
       // suggestion is best-effort; ignore failures
     }
@@ -842,7 +860,11 @@ export function TransactionForm({
           onCreate={addCategory}
           loading={categoriesQuery.isPending}
           value={isSplit ? null : categoryId}
-          onChange={setCategoryId}
+          onChange={(v) => {
+            setCategoryId(v);
+            // Picked by hand, it no longer comes from the payee.
+            setFromPayee(null);
+          }}
           placeholder={isSplit ? t("transactions.split") : undefined}
           disabled={isSplit}
           clearable

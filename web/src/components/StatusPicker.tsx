@@ -1,4 +1,4 @@
-import { Group, Select } from "@mantine/core";
+import { Group, Select, type MantineSize } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 
 import { STATUSES } from "../transactionEnums";
@@ -14,17 +14,20 @@ export function StatusPicker({
   onChange,
   label,
   ariaLabel,
+  size,
 }: {
   value: string;
   onChange: (v: string) => void;
   label?: string;
   ariaLabel?: string;
+  size?: MantineSize;
 }) {
   const { t } = useTranslation();
   const Current = STATUS_ICONS[Number(value)] ?? STATUS_ICONS[0];
   return (
     <Select
       label={label}
+      size={size}
       aria-label={label ? undefined : (ariaLabel ?? t("transactions.status"))}
       data={STATUSES.map((s) => ({ value: String(s), label: t(`status.${s}`) }))}
       value={value}
