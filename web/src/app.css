@@ -134,6 +134,29 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* From tablet width up, the page keeps the scrollbar's room whether it
+   scrolls or not, so the content does not move 15px between pages that do
+   and pages that do not (#823). A phone's scrollbar floats over the page,
+   and at 320px the room is worth more. */
+@media (min-width: 48em) {
+  html {
+    scrollbar-gutter: stable;
+  }
+  /* A dialog's scroll lock makes room for a scrollbar it has just hidden;
+     the gutter already keeps that room, so the page and the fixed top bar
+     would move 15px left. The lock's own rules use !important. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    --removed-body-scroll-bar-size: 0px;
+  }
+  html body[data-scroll-locked] .right-scroll-bar-position {
+    right: 0 !important;
+  }
+  html body[data-scroll-locked] .width-before-scroll-bar {
+    margin-right: 0 !important;
+  }
+}
+
 /* The transaction sheet can be taller than the viewport (More details, a split
    of several lines). It used to hide its scrollbar as too heavy, and then
    nothing said there was more below (#474); a thin one says it without the

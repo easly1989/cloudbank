@@ -13,6 +13,7 @@ import { reportLink, type VehicleLine } from "./vehicleList";
 import classes from "./vehicles.module.css";
 import { code, useFigures, type VehicleFormat } from "./vehicleWords";
 import { notifyError } from "../../notifyError";
+import { useDateFormat } from "../../dates";
 
 /**
  * A vehicle in the sheet beside the page (#574): new, or opened from the list.
@@ -45,6 +46,7 @@ export function VehicleSheet({
   onDelete: (l: VehicleLine) => void;
 }) {
   const { t } = useTranslation();
+  const cellDate = useDateFormat();
   const fig = useFigures(format);
   const [name, setName] = useState("");
   const [plate, setPlate] = useState("");
@@ -198,7 +200,7 @@ export function VehicleSheet({
           <div className={classes.fills} data-testid="vehicle-recent">
             {line.recent.map((e) => (
               <div key={e.transactionId} className={classes.fill}>
-                <span className={classes.dim}>{format.day(e.date)}</span>
+                <span className={classes.dim}>{cellDate(e.date)}</span>
                 <span>
                   {e.meter > 0 && `${format.num(e.meter, 0)} ${t("reports.unitDistance")}`}
                   <span className={classes.dim}>

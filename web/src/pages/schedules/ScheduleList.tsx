@@ -8,6 +8,7 @@ import { useOccurrenceLabel, useShortDate } from "./labels";
 import { OccurrenceIcon } from "./OccurrenceIcon";
 import { cadence, isPaid, missingPayee, perYear } from "./scheduleCalendar";
 import classes from "./schedules.module.css";
+import { useDateFormat } from "../../dates";
 
 export interface ScheduleActions {
   onEdit: (s: Schedule) => void;
@@ -40,6 +41,7 @@ export function ScheduleList({
   actions: ScheduleActions;
 }) {
   const { t, i18n } = useTranslation();
+  const cellDate = useDateFormat();
   const short = useShortDate();
   const label = useOccurrenceLabel();
 
@@ -161,14 +163,20 @@ export function ScheduleList({
     );
   }
 
+  // A Mode column where every row says the same thing tells nothing (#823);
+  // a lone schedule keeps it, or nothing would say how it registers.
+  const oneMode =
+    schedules.length > 1 && schedules.every((s) => s.autoPost === schedules[0].autoPost);
+  const row = oneMode ? `${classes.row} ${classes.rowNoMode}` : classes.row;
+
   return (
     <div className={`${classes.card} ${classes.scroll}`} data-testid="schedules-list">
-      <div className={`${classes.row} ${classes.rowHead}`} role="presentation">
+      <div className={`${row} ${classes.rowHead}`} role="presentation">
         <div>{t("schedules.list.schedule")}</div>
         <div style={{ textAlign: "end" }}>{t("transactions.amount")}</div>
         <div>{t("schedules.cadenceLabel")}</div>
         <div>{t("schedules.list.nextHead")}</div>
-        <div>{t("schedules.mode")}</div>
+        {!oneMode && <div>{t("schedules.mode")}</div>}
         <div>{t("schedules.list.thisMonth")}</div>
         <div />
       </div>
@@ -178,7 +186,7 @@ export function ScheduleList({
           // The whole row opens the schedule for a pointer; for the keyboard
           // and a screen reader, its name is the button, so the row's own ⋯
           // is not a control inside another.
-          <div key={s.id} className={classes.row} onClick={() => actions.onEdit(s)}>
+          <div key={s.id} className={row} onClick={() => actions.onEdit(s)}>
             <UnstyledButton
               onClick={(e) => {
                 e.stopPropagation();
@@ -203,14 +211,16 @@ export function ScheduleList({
             </div>
             <div>{repeats(s)}</div>
             <div>
-              <div style={{ color: late(s) ? attentionColor : undefined }}>{short(s.nextDue)}</div>
+              <div style={{ color: late(s) ? attentionColor : undefined }}>
+                {cellDate(s.nextDue)}
+              </div>
               {(ahead(s) || late(s)) && (
                 <div className={classes.rowSub}>
                   {ahead(s) ?? t("schedules.list.notRegistered")}
                 </div>
               )}
             </div>
-            <div>{mode(s)}</div>
+            {!oneMode && <div>{mode(s)}</div>}
             <div>{month(s)}</div>
             <div>{menu(s)}</div>
           </div>

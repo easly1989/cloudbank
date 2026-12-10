@@ -271,7 +271,6 @@
   white-space: nowrap;
 }
 .accNote {
-  font-family: var(--mantine-font-family-monospace);
   font-size: 12px;
   color: var(--mantine-color-dimmed);
   text-align: right;

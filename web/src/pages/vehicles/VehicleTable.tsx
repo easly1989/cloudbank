@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { daysBetween, lastFill, type VehicleLine } from "./vehicleList";
 import classes from "./vehicles.module.css";
 import { code, useFigures, type VehicleActions, type VehicleFormat } from "./vehicleWords";
+import { useDateFormat } from "../../dates";
 
 interface ListProps {
   lines: VehicleLine[];
@@ -79,6 +80,7 @@ function Plate({ plate }: { plate: string }) {
  */
 export function VehicleTable({ lines, format, actions }: ListProps) {
   const { t } = useTranslation();
+  const cellDate = useDateFormat();
   const fig = useFigures(format);
   const [menu, setMenu] = useState<{ x: number; y: number; l: VehicleLine } | null>(null);
   const ago = (date: string) => {
@@ -93,7 +95,9 @@ export function VehicleTable({ lines, format, actions }: ListProps) {
         <span className={classes.r}>{t("vehicles.col.fuel")}</span>
         <span className={classes.r}>{t("vehicles.col.distance")}</span>
         <span className={classes.r}>{t("vehicles.col.perKm")}</span>
-        <span className={classes.r}>{t("vehicles.col.per100")}</span>
+        <span className={classes.r} data-tour="vehicles-memo">
+          {t("vehicles.col.per100")}
+        </span>
         <span className={classes.last}>{t("vehicles.col.lastFill")}</span>
         <span className={classes.report} />
         <span />
@@ -146,7 +150,7 @@ export function VehicleTable({ lines, format, actions }: ListProps) {
             {last && (
               <span className={`${classes.two} ${classes.last}`}>
                 <span>
-                  {format.day(last.date)}
+                  {cellDate(last.date)}
                   <span className={classes.dim}> · {ago(last.date)}</span>
                 </span>
                 {last.meter > 0 && (
@@ -206,13 +210,14 @@ export function VehicleTable({ lines, format, actions }: ListProps) {
 }
 
 /**
- * The explanation under the list: the period, and what the memo carries. The
- * phone has room for the period only.
+ * The line under the list: the period. The vehicles tour explains the memo,
+ * pointing at the Consumption column, or at this line on the phone.
  */
-export function VehiclesLine({ short = false }: { short?: boolean }) {
+export function VehiclesLine({ tour = false }: { tour?: boolean }) {
+  const { t } = useTranslation();
   return (
-    <span className={classes.line} data-tour="vehicles-memo">
-      <Trans i18nKey={short ? "vehicles.phoneLine" : "vehicles.line"} components={{ code }} />
+    <span className={classes.line} data-tour={tour ? "vehicles-memo" : undefined}>
+      {t("vehicles.line")}
     </span>
   );
 }
@@ -220,6 +225,7 @@ export function VehiclesLine({ short = false }: { short?: boolean }) {
 /** The phone: a row per vehicle, its figures in one line under its name. */
 export function VehiclePhoneList({ lines, format, actions }: ListProps) {
   const { t } = useTranslation();
+  const cellDate = useDateFormat();
   const fig = useFigures(format);
   return (
     <div className={classes.card} data-testid="vehicles-table" data-tour="vehicles-table">
@@ -261,7 +267,7 @@ export function VehiclePhoneList({ lines, format, actions }: ListProps) {
                   {t(l.linked > 0 ? "vehicles.noneLately" : "vehicles.noFillsShort")}
                 </span>
               )}
-              {last && <span>{format.day(last.date)}</span>}
+              {last && <span>{cellDate(last.date)}</span>}
             </span>
           </UnstyledButton>
         );

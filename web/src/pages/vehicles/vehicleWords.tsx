@@ -9,11 +9,10 @@ export interface VehicleActions {
   onDelete: (l: VehicleLine) => void;
 }
 
-/** How the page writes money, numbers and days. */
+/** How the page writes money and numbers. */
 export interface VehicleFormat {
   money: (minor: number) => string;
   num: (value: number, digits?: number) => string;
-  day: (date: string) => string;
   today: string;
 }
 
@@ -27,6 +26,8 @@ export function useFigures({ money, num }: VehicleFormat) {
     distance: (l: VehicleLine) => `${num(l.distance, 0)} ${t("reports.unitDistance")}`,
     perKm: (l: VehicleLine) => (l.perKm == null ? "—" : money(l.perKm)),
     per100: (l: VehicleLine) =>
-      l.consumption > 0 ? `${num(l.consumption)} ${t("reports.unitVolume")}` : "—",
+      l.consumption > 0
+        ? `${num(l.consumption)} ${t("reports.unitVolume")}/100 ${t("reports.unitDistance")}`
+        : "—",
   };
 }

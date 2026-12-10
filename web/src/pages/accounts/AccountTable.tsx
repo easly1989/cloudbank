@@ -149,6 +149,8 @@ export function AccountTable({
   const { t } = useTranslation();
   const sub = useSubLine(day);
   const asideNote = useAsideNote(aside, baseFormat, baseCurrencyId);
+  const soleInBase = (accounts: Account[]) =>
+    accounts.length === 1 && accounts[0].currencyId === baseCurrencyId;
   const base = (n: number) => formatMinor(n, baseFormat);
   const sums = (f: Figures) => (
     <>
@@ -175,7 +177,8 @@ export function AccountTable({
             data-testid={`accounts-group-${g.type}`}
           >
             <span>{t(`accounts.types.${g.type}`)}</span>
-            {sums(g.subtotal)}
+            {/* One account in the base currency: its own row says these figures (#823). */}
+            {!soleInBase(g.accounts) && sums(g.subtotal)}
           </div>
           {g.accounts.map((a) => {
             const fmt = accountFormat(a);
@@ -248,6 +251,8 @@ export function AccountPhoneList({
   const { t } = useTranslation();
   const sub = useSubLine(day);
   const asideNote = useAsideNote(aside, baseFormat, baseCurrencyId);
+  const soleInBase = (accounts: Account[]) =>
+    accounts.length === 1 && accounts[0].currencyId === baseCurrencyId;
   const base = (n: number) => formatMinor(n, baseFormat);
   return (
     <div data-tour="accounts-table" className={classes.phoneList}>
@@ -255,7 +260,9 @@ export function AccountPhoneList({
         <section key={g.type} className={classes.phoneGroup}>
           <h3 className={classes.h3}>
             {t(`accounts.types.${g.type}`)}
-            <span className={classes.mono}>{base(g.subtotal.today)}</span>
+            {!soleInBase(g.accounts) && (
+              <span className={classes.mono}>{base(g.subtotal.today)}</span>
+            )}
           </h3>
           <div className={classes.card}>
             {g.accounts.map((a) => {

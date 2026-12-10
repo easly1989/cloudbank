@@ -27,10 +27,8 @@ import { ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { useProposal } from "../components/proposalData";
 import { RuleProposal } from "../components/RuleProposal";
-import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
 import { holds } from "./categories/categoryTree";
-import { useDayMonth } from "./categories/labels";
 import { moveBy, moveTo } from "./rules/ruleList";
 import classes from "./rules/rules.module.css";
 import { RuleSheet } from "./rules/RuleSheet";
@@ -56,7 +54,6 @@ export function AssignmentsPage() {
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
-  const day = useDayMonth(useToday());
 
   const query = useQuery({
     queryKey: ["assignments", walletId],
@@ -306,7 +303,6 @@ export function AssignmentsPage() {
         position={editing ? order.findIndex((r) => r.id === editing.id) + 1 : order.length + 1}
         count={order.length}
         lookups={lookups}
-        day={day}
         onSaved={saved}
         actions={actions}
         draft={draft}
