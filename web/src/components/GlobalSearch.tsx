@@ -110,7 +110,7 @@ export function GlobalSearch({
       {variant !== "icon" ? (
         <UnstyledButton
           onClick={open}
-          aria-label={t("search.open")}
+          aria-keyshortcuts="Control+K Meta+K"
           className={variant === "bar" ? "cb-search-row cb-search-bar" : "cb-search-row"}
         >
           <Group gap={6} wrap="nowrap">

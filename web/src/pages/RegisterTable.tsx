@@ -397,17 +397,24 @@ export function RegisterTable({
     (id?: number | null) => accounts.find((a) => a.id === id)?.name,
     [accounts],
   );
+  const who = (r: (typeof display)[number]) =>
+    r.transferId != null
+      ? (accountName(r.transferAccountId) ?? t("transfers.transfer"))
+      : r.payeeName;
   const tip = useRegisterTip({
     ledgerRef: parentRef,
     rows: display,
     cursorId,
     prefs: tipPrefs(user?.preferences),
     fmt,
-    who: (r) =>
-      r.transferId != null
-        ? (accountName(r.transferAccountId) ?? t("transfers.transfer"))
-        : r.payeeName,
+    who,
   });
+  // What a row's buttons are about, for a screen reader: "Edit Bar, 9 Dec
+  // 2026, -2.03 €" says which of a hundred Edit buttons this one is.
+  const rowName = (r: (typeof display)[number]) =>
+    [who(r) || r.memo || t("search.untitled"), fmtDate(r.date), formatMinor(r.amount, fmt)].join(
+      ", ",
+    );
   // The loaded rows are not the ledger (#846): every row is picked when every
   // loaded one is and, unless all are loaded, the header box picked this very
   // ledger and the selection still holds as many rows as it has.
@@ -1296,7 +1303,7 @@ export function RegisterTable({
                   onClick={onNew}
                   className="cb-new-entry"
                   data-tour="register-new"
-                  aria-label={t("register.newEntry")}
+                  aria-keyshortcuts="N"
                   style={{
                     display: "grid",
                     gridTemplateColumns: gridTemplate,
@@ -1313,7 +1320,13 @@ export function RegisterTable({
                   {/* The date is in the accent, because this line is an invitation
                   rather than a record: it is the only date on the page that has
                   not happened yet. */}
-                  <Text ff="monospace" c="var(--cb-accent-text)" fz={ROW_TYPE.date.fz} fw={500}>
+                  <Text
+                    ff="monospace"
+                    c="var(--cb-accent-text)"
+                    fz={ROW_TYPE.date.fz}
+                    fw={500}
+                    aria-hidden
+                  >
                     {fmtDate(todayCivil())}
                   </Text>
                   <Text
@@ -1468,7 +1481,7 @@ export function RegisterTable({
                       >
                         <Checkbox
                           size="xs"
-                          aria-label={t("register.selectRow")}
+                          aria-label={t("register.selectRow", { row: rowName(r) })}
                           checked={selected.has(r.id)}
                           onChange={() => onToggleSelect(r.id)}
                           onClick={(e) => {
@@ -1513,7 +1526,7 @@ export function RegisterTable({
                         <ActionIcon
                           variant="subtle"
                           size={ROW_ACTION.size}
-                          aria-label={t("transactions.edit")}
+                          aria-label={t("register.editRow", { row: rowName(r) })}
                           onClick={(e) => {
                             e.stopPropagation();
                             onEdit(r);
@@ -1525,7 +1538,7 @@ export function RegisterTable({
                           variant="subtle"
                           size={ROW_ACTION.size}
                           color="red"
-                          aria-label={t("transactions.delete")}
+                          aria-label={t("register.deleteRow", { row: rowName(r) })}
                           onClick={(e) => {
                             e.stopPropagation();
                             onDelete(r);
@@ -1709,6 +1722,8 @@ function ColumnHeader({
   const ref = useRef<HTMLDivElement>(null);
   const sortable = isSortable(id);
   const active = sort?.id === id;
+  // Figures sit at the right of their column, and so do their headings.
+  const numeric = id === "amount" || id === "runningBalance";
 
   const startResize = (e: ReactPointerEvent<HTMLSpanElement>) => {
     e.preventDefault();
@@ -1739,8 +1754,16 @@ function ColumnHeader({
         <UnstyledButton
           className="cb-sort"
           onClick={() => onSort(id)}
-          aria-label={t("register.sortBy")}
-          style={{ display: "flex", alignItems: "center", gap: 4, width: "100%", minWidth: 0 }}
+          // The heading names the button; what it does is said after.
+          aria-description={t("register.sortBy")}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: numeric ? "flex-end" : undefined,
+            gap: 4,
+            width: "100%",
+            minWidth: 0,
+          }}
         >
           {/* A heading longer than its column, a German compound most of all,
               hyphenates onto a second line (the page's lang picks the rules)

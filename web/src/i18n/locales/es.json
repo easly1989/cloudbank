@@ -987,7 +987,8 @@
       "bike": "Una bici nueva",
       "bikeSub": "{{amount}} para la primavera",
       "use": "Usar"
-    }
+    },
+    "barValue": "{{saved}} de {{target}}"
   },
   "bills": {
     "title": "Recibos",
@@ -1627,7 +1628,7 @@
     "quickAdd": "Añadir",
     "cycleStatus": "Pulsa para cambiar el estado",
     "selectAll": "Seleccionar todo",
-    "selectRow": "Seleccionar fila",
+    "selectRow": "Seleccionar {{row}}",
     "columns": "Columnas",
     "markCleared": "Marcar verificado",
     "markReconciled": "Marcar conciliado",
@@ -1672,7 +1673,9 @@
       "source": "Origen",
       "loading": "Cargando las líneas…",
       "edit": "Doble clic o Intro para editar"
-    }
+    },
+    "editRow": "Editar {{row}}",
+    "deleteRow": "Eliminar {{row}}"
   },
   "figureStrip": {
     "show": "Mostrar la cifra {{n}} de {{count}}"

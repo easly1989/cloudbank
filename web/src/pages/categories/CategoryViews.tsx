@@ -123,7 +123,7 @@ export function CategoryRows({
       {sections.map((sec) => {
         const scale = barScale(sec);
         return (
-          <div key={sec.kind} role="rowgroup" aria-label={sectionLabel(sec)}>
+          <div key={sec.kind} role="group" aria-label={sectionLabel(sec)}>
             <div className={`${classes.tr} ${classes.section}`}>
               <span>{sectionLabel(sec)}</span>
               <span />

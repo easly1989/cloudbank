@@ -987,7 +987,8 @@
       "bike": "Uma bicicleta nova",
       "bikeSub": "{{amount}} até a primavera",
       "use": "Usar"
-    }
+    },
+    "barValue": "{{saved}} de {{target}}"
   },
   "bills": {
     "title": "Contas",
@@ -1627,7 +1628,7 @@
     "quickAdd": "Adicionar",
     "cycleStatus": "Clique para mudar o status",
     "selectAll": "Selecionar tudo",
-    "selectRow": "Selecionar linha",
+    "selectRow": "Selecionar {{row}}",
     "columns": "Colunas",
     "markCleared": "Marcar como conferido",
     "markReconciled": "Marcar como conciliado",
@@ -1672,7 +1673,9 @@
       "source": "Origem",
       "loading": "Carregando as linhas…",
       "edit": "Clique duplo ou Enter para editar"
-    }
+    },
+    "editRow": "Editar {{row}}",
+    "deleteRow": "Excluir {{row}}"
   },
   "figureStrip": {
     "show": "Mostrar o número {{n}} de {{count}}"

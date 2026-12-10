@@ -79,7 +79,7 @@ export function SidebarHead({
         >
           <Menu.Target>
             <UnstyledButton
-              aria-label={t("wallet.switch")}
+              aria-description={t("wallet.switch")}
               className="cb-wallet-card"
               data-tour="wallet"
               h={WALLET_CARD.height}

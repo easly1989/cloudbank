@@ -71,7 +71,7 @@ test("the wallet's total names its accounts and opens them", async ({
   await page.waitForLoadState("networkidle");
 
   // The card: how many accounts, and how many are left out.
-  const card = page.getByRole("button", { name: "Switch wallet" });
+  const card = page.getByRole("button", { name: /^Wallet/ });
   await expect(card).toContainText("Wallet · 2 of 3 accounts");
   await card.click();
   const menu = page.getByRole("menu");

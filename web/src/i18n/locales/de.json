@@ -987,7 +987,8 @@
       "bike": "Ein neues Fahrrad",
       "bikeSub": "{{amount}} bis zum Frühling",
       "use": "Übernehmen"
-    }
+    },
+    "barValue": "{{saved}} von {{target}}"
   },
   "bills": {
     "title": "Rechnungen",
@@ -1627,7 +1628,7 @@
     "quickAdd": "Neu",
     "cycleStatus": "Klicken, um den Status zu ändern",
     "selectAll": "Alle auswählen",
-    "selectRow": "Zeile auswählen",
+    "selectRow": "{{row}} auswählen",
     "columns": "Spalten",
     "markCleared": "Als bestätigt markieren",
     "markReconciled": "Als abgeglichen markieren",
@@ -1672,7 +1673,9 @@
       "source": "Herkunft",
       "loading": "Zeilen werden geladen…",
       "edit": "Doppelklick oder Eingabe zum Bearbeiten"
-    }
+    },
+    "editRow": "{{row}} bearbeiten",
+    "deleteRow": "{{row}} löschen"
   },
   "figureStrip": {
     "show": "Kennzahl {{n}} von {{count}} anzeigen"

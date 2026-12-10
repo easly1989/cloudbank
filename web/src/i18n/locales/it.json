@@ -987,7 +987,8 @@
       "bike": "Una bici nuova",
       "bikeSub": "{{amount}} entro la primavera",
       "use": "Usa"
-    }
+    },
+    "barValue": "{{saved}} su {{target}}"
   },
   "bills": {
     "title": "Scadenze",
@@ -1627,7 +1628,7 @@
     "quickAdd": "Aggiungi",
     "cycleStatus": "Clicca per cambiare stato",
     "selectAll": "Seleziona tutto",
-    "selectRow": "Seleziona riga",
+    "selectRow": "Seleziona {{row}}",
     "columns": "Colonne",
     "markCleared": "Segna verificata",
     "markReconciled": "Segna riconciliata",
@@ -1672,7 +1673,9 @@
       "source": "Origine",
       "loading": "Carico le righe…",
       "edit": "Doppio clic o Invio per modificare"
-    }
+    },
+    "editRow": "Modifica {{row}}",
+    "deleteRow": "Elimina {{row}}"
   },
   "figureStrip": {
     "show": "Mostra il valore {{n}} di {{count}}"

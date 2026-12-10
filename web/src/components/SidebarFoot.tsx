@@ -91,14 +91,13 @@ export function SidebarFoot({
           <Menu.Target>
             <UnstyledButton
               className="cb-user-row"
-              aria-label={user?.username}
               h={FOOT.user.height}
               fz={FOOT.user.fz}
               px={FOOT.user.inset}
               style={{ minWidth: 0, flex: 1, borderRadius: FOOT.user.radius }}
             >
               <Group gap={FOOT.user.gap} wrap="nowrap">
-                <Avatar radius="xl" size={24} color="teal.9" variant="filled">
+                <Avatar radius="xl" size={24} color="teal.9" variant="filled" aria-hidden>
                   {initials}
                 </Avatar>
                 <Text fz={FOOT.user.fz} truncate>

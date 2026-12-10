@@ -987,7 +987,8 @@
       "bike": "A new bike",
       "bikeSub": "{{amount}} by spring",
       "use": "Use"
-    }
+    },
+    "barValue": "{{saved}} of {{target}}"
   },
   "bills": {
     "title": "Bills",
@@ -1627,7 +1628,7 @@
     "quickAdd": "Add",
     "cycleStatus": "Click to change status",
     "selectAll": "Select all",
-    "selectRow": "Select row",
+    "selectRow": "Select {{row}}",
     "columns": "Columns",
     "markCleared": "Mark cleared",
     "markReconciled": "Mark reconciled",
@@ -1672,7 +1673,9 @@
       "source": "Source",
       "loading": "Loading the lines…",
       "edit": "Double-click or Enter to edit"
-    }
+    },
+    "editRow": "Edit {{row}}",
+    "deleteRow": "Delete {{row}}"
   },
   "figureStrip": {
     "show": "Show figure {{n}} of {{count}}"

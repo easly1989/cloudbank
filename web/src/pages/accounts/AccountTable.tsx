@@ -268,7 +268,9 @@ export function AccountPhoneList({
                 >
                   <UnstyledButton
                     className={classes.pmain}
-                    aria-label={t("accounts.openRegisterOf", { name: a.name })}
+                    // Named by what it shows (the name, the kind, the balance);
+                    // what a tap does is said after.
+                    aria-description={t("accounts.openRegister")}
                     onClick={() => actions.onOpen(a)}
                   >
                     <span className={classes.pl}>

@@ -31,9 +31,9 @@ test("full journey: setup → wallet → account → transaction → import → 
     ).toBeVisible();
     await page.getByLabel("Wallet name").fill("Test Wallet");
     await page.getByRole("button", { name: "Create wallet" }).click();
-    await expect(
-      page.getByRole("button", { name: "Switch wallet" }),
-    ).toContainText("Test Wallet");
+    await expect(page.getByRole("button", { name: /^Wallet/ })).toContainText(
+      "Test Wallet",
+    );
   });
 
   await test.step("the overview offers its tour, and it can be declined", async () => {
@@ -128,9 +128,9 @@ test("full journey: setup → wallet → account → transaction → import → 
     // card is in the app's sidebar, and settings is its own screen without one,
     // so leave settings before looking for it.
     await page.goto("/");
-    await expect(
-      page.getByRole("button", { name: "Switch wallet" }),
-    ).toContainText("My Money");
+    await expect(page.getByRole("button", { name: /^Wallet/ })).toContainText(
+      "My Money",
+    );
   });
 
   await test.step("a report renders", async () => {

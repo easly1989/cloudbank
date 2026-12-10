@@ -64,7 +64,7 @@ test("the wallet you switched to is still current after a reload", async ({
   test.setTimeout(120_000);
   await signIn(page);
 
-  const switcher = page.getByRole("button", { name: "Switch wallet" });
+  const switcher = page.getByRole("button", { name: /^Wallet/ });
   await switcher.click();
   await page.getByRole("menuitem", { name: "Wallet two" }).click();
   await expect(switcher).toContainText("Wallet two");

@@ -987,7 +987,8 @@
       "bike": "Un nouveau vélo",
       "bikeSub": "{{amount}} pour le printemps",
       "use": "Utiliser"
-    }
+    },
+    "barValue": "{{saved}} sur {{target}}"
   },
   "bills": {
     "title": "Factures",
@@ -1627,7 +1628,7 @@
     "quickAdd": "Ajouter",
     "cycleStatus": "Cliquez pour changer le statut",
     "selectAll": "Tout sélectionner",
-    "selectRow": "Sélectionner la ligne",
+    "selectRow": "Sélectionner {{row}}",
     "columns": "Colonnes",
     "markCleared": "Marquer pointée",
     "markReconciled": "Marquer rapprochée",
@@ -1672,7 +1673,9 @@
       "source": "Origine",
       "loading": "Chargement des lignes…",
       "edit": "Double-clic ou Entrée pour modifier"
-    }
+    },
+    "editRow": "Modifier {{row}}",
+    "deleteRow": "Supprimer {{row}}"
   },
   "figureStrip": {
     "show": "Afficher le chiffre {{n}} sur {{count}}"

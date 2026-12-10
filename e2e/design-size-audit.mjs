@@ -227,7 +227,7 @@ const CHECKS = [
     "sidebar: wallet card",
     "/",
     null,
-    role("button", "Switch wallet"),
+    (p) => p.getByRole("button", { name: /^Wallet/ }).first(),
     { board: "overview", tag: "button", size: [236, 55] },
     true,
   ],
