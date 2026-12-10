@@ -156,7 +156,7 @@ function Bar({
         {spec.main ? <Main action={spec.main} /> : <span aria-hidden />}
         <Slot action={spec.filters} />
         <Slot
-          action={{ label: t("register.moreActions"), short: t("topbar.more"), icon: IconDots }}
+          action={{ label: t("topbar.more"), icon: IconDots }}
           open={sheet === "more"}
           onClick={() => toggle("more")}
         />
@@ -214,12 +214,13 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
 }
 
 /**
- * The word under the icon: the short one only where the whole name contains
- * it, so what is read out always includes what is seen (WCAG 2.5.3), in every
- * language.
+ * A button's name: the whole one, led by the word under the icon where the
+ * whole one does not contain it ("Neu, Konto hinzufügen"), so what is read
+ * out always includes what is seen (WCAG 2.5.3) in every language.
  */
-function word(a: BarAction) {
-  return a.short && a.label.toLowerCase().includes(a.short.toLowerCase()) ? a.short : a.label;
+function nameOf(a: BarAction) {
+  const seen = a.short ?? a.label;
+  return a.label.toLowerCase().includes(seen.toLowerCase()) ? a.label : `${seen}, ${a.label}`;
 }
 
 /** What a button shows of an action: the icon, a number on it, the word under it. */
@@ -233,7 +234,7 @@ function Face({ action, size }: { action: BarAction; size: number }) {
           {action.count}
         </span>
       )}
-      <span className={classes.label}>{word(action)}</span>
+      <span className={classes.label}>{action.short ?? action.label}</span>
     </>
   );
 }
@@ -253,8 +254,8 @@ function Slot({
   const { t } = useTranslation();
   if (!action) return <span aria-hidden />;
   const name = action.count
-    ? t("phoneBar.withCount", { label: action.label, n: action.count })
-    : action.label;
+    ? t("phoneBar.withCount", { label: nameOf(action), n: action.count })
+    : nameOf(action);
   return (
     <ActionButton
       action={action}
@@ -274,11 +275,11 @@ function Slot({
 function Main({ action }: { action: BarAction }) {
   const Icon = action.icon;
   return (
-    <ActionButton action={action} className={classes.main} aria-label={action.label}>
+    <ActionButton action={action} className={classes.main} aria-label={nameOf(action)}>
       <span className={classes.disc}>
         <Icon size={26} stroke={2} aria-hidden />
       </span>
-      <span className={classes.label}>{word(action)}</span>
+      <span className={classes.label}>{action.short ?? action.label}</span>
     </ActionButton>
   );
 }

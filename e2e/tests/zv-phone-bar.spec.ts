@@ -83,7 +83,7 @@ test("Menu, More and + work from the bottom bar on two pages", async ({
     await bar.getByRole("button", { name: "Menu" }).click();
     await expect(menu).toBeHidden();
 
-    await bar.getByRole("button", { name: "More actions" }).click();
+    await bar.getByRole("button", { name: "More" }).click();
     const more = page.getByRole("dialog", { name: "More" });
     for (const name of [
       "Import",
@@ -112,7 +112,7 @@ test("Menu, More and + work from the bottom bar on two pages", async ({
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
 
-    await bar.getByRole("button", { name: "More actions" }).click();
+    await bar.getByRole("button", { name: "More" }).click();
     const more = page.getByRole("dialog", { name: "More" });
     await expect(
       more.getByRole("button", { name: "Hide amounts" }),
@@ -122,7 +122,7 @@ test("Menu, More and + work from the bottom bar on two pages", async ({
     ).toBeVisible();
     await more.getByRole("button", { name: "Hide amounts" }).click();
     await expect(page.locator("html")).toHaveClass(/cb-private/);
-    await bar.getByRole("button", { name: "More actions" }).click();
+    await bar.getByRole("button", { name: "More" }).click();
     await more.getByRole("button", { name: "Show amounts" }).click();
     await expect(page.locator("html")).not.toHaveClass(/cb-private/);
 
