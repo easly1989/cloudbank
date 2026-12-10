@@ -1675,7 +1675,9 @@
       "edit": "Doppio clic o Invio per modificare"
     },
     "editRow": "Modifica {{row}}",
-    "deleteRow": "Elimina {{row}}"
+    "deleteRow": "Elimina {{row}}",
+    "sortedAsc": "Ordinata in modo crescente",
+    "sortedDesc": "Ordinata in modo decrescente"
   },
   "figureStrip": {
     "show": "Mostra il valore {{n}} di {{count}}"

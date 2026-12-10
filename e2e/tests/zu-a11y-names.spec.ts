@@ -110,6 +110,6 @@ test("controls are named for what they act on", async ({ page }) => {
     await page.goto("/goals");
     await expect(
       page.getByRole("progressbar", { name: "Names probe goal" }).first(),
-    ).toHaveAttribute("aria-valuetext", /0[.,]00.* of .*1[.,]?800[.,]00/);
+    ).toHaveAttribute("aria-valuetext", /0[.,]00.* of .*1\D?800[.,]00/);
   });
 });

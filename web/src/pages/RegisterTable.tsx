@@ -1347,7 +1347,9 @@ export function RegisterTable({
                     <span className="cb-pin" style={{ gridColumn: `${-2 - pinned.size} / -2` }} />
                   )}
                   <Group className="cb-pin" justify="flex-end" style={{ gridColumn: "-2 / -1" }}>
-                    <Kbd size="xs">N</Kbd>
+                    <Kbd size="xs" aria-hidden>
+                      N
+                    </Kbd>
                   </Group>
                 </UnstyledButton>
               )}
@@ -1755,7 +1757,11 @@ function ColumnHeader({
           className="cb-sort"
           onClick={() => onSort(id)}
           // The heading names the button; what it does is said after.
-          aria-description={t("register.sortBy")}
+          aria-description={
+            active
+              ? t(sort.desc ? "register.sortedDesc" : "register.sortedAsc")
+              : t("register.sortBy")
+          }
           style={{
             display: "flex",
             alignItems: "center",

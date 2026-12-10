@@ -1675,7 +1675,9 @@
       "edit": "Doppelklick oder Eingabe zum Bearbeiten"
     },
     "editRow": "{{row}} bearbeiten",
-    "deleteRow": "{{row}} löschen"
+    "deleteRow": "{{row}} löschen",
+    "sortedAsc": "Aufsteigend sortiert",
+    "sortedDesc": "Absteigend sortiert"
   },
   "figureStrip": {
     "show": "Kennzahl {{n}} von {{count}} anzeigen"

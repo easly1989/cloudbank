@@ -249,7 +249,9 @@ test("the paged register loads its pages as it scrolls", async ({ page }) => {
       page.getByText("321 newer transactions are hidden by this filter"),
     ).toBeVisible();
     // The server's count is the ledger's length: ten rows, none still loading.
-    await expect(ledger.getByRole("button", { name: "Edit" })).toHaveCount(10);
+    await expect(ledger.getByRole("button", { name: /^Edit / })).toHaveCount(
+      10,
+    );
     await expect(placeholders).toHaveCount(0);
     expect(new Set(offsets)).toEqual(new Set(["0"]));
   });

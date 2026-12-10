@@ -1675,7 +1675,9 @@
       "edit": "Doble clic o Intro para editar"
     },
     "editRow": "Editar {{row}}",
-    "deleteRow": "Eliminar {{row}}"
+    "deleteRow": "Eliminar {{row}}",
+    "sortedAsc": "Orden ascendente",
+    "sortedDesc": "Orden descendente"
   },
   "figureStrip": {
     "show": "Mostrar la cifra {{n}} de {{count}}"

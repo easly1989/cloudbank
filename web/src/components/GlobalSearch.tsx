@@ -118,7 +118,9 @@ export function GlobalSearch({
             <Text size="sm" c="dimmed" truncate style={{ flex: 1 }}>
               {t("search.short")}
             </Text>
-            <Kbd size="xs">{modKey}K</Kbd>
+            <Kbd size="xs" aria-hidden>
+              {modKey}K
+            </Kbd>
           </Group>
         </UnstyledButton>
       ) : (
