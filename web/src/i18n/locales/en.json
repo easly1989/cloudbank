@@ -3415,7 +3415,7 @@
       },
       "figures": {
         "title": "Reconciled, today, future",
-        "body": "Each account's balance three ways: confirmed by the bank, entered up to today, and with what is dated ahead. A click opens its register, ⋯ edits it. A closed account leaves the list; the Closed filter brings it back."
+        "body": "Each account's balance three ways: confirmed by the bank, entered up to today, and with what is dated ahead. A click opens its register, ⋯ edits it. A closed account leaves the list but keeps its history; the Closed filter brings it back."
       }
     },
     "budget": {
@@ -3933,7 +3933,7 @@
         "paid": "Last payments",
         "last": "Last payment",
         "yearly": "A year",
-        "note": "CloudBank picked these from your schedules and transactions: the last 2 payments at least 5% over the saved amount, a second schedule with the same payee or the same amount and cadence, a schedule registered by hand and unpaid for two periods. {{model}} only wrote the text."
+        "note": "CloudBank picked these from your schedules and transactions: the last 2 payments at least 5% over the saved amount, a second schedule with the same payee or the same amount and cadence, a schedule registered by hand and unpaid for two periods. The model ({{model}}) only wrote the text."
       }
     },
     "save": {
@@ -3946,7 +3946,7 @@
       "why": {
         "before": "9 months before",
         "recent": "Last 3 months",
-        "note": "CloudBank did the maths: each category's monthly average over the last 3 complete months against the 9 before, and the earlier level rounded to 5. {{model}} only wrote the text."
+        "note": "CloudBank did the maths: each category's monthly average over the last 3 complete months against the 9 before, and the earlier level rounded to 5. The model ({{model}}) only wrote the text."
       }
     },
     "goal": {
@@ -3972,7 +3972,7 @@
         "need": "Needs a month",
         "pace": "Lately a month",
         "eta": "Gets there",
-        "note": "CloudBank did the maths: each goal's pace over the last 3 complete months, the monthly share its date needs, and what the wallet kept a month in them ({{kept}}). {{model}} only wrote the text."
+        "note": "CloudBank did the maths: each goal's pace over the last 3 complete months, the monthly share its date needs, and what the wallet kept a month in them ({{kept}}). The model ({{model}}) only wrote the text."
       }
     },
     "rule": {
@@ -4017,7 +4017,7 @@
       "amount": "Amount",
       "usual": "Usually",
       "payments": "Payments in a year",
-      "note": "CloudBank picked these: an amount at least twice the payee's median and 20 above it, a new payee above 95% of the year's expenses, the same amount to the same payee twice within 3 days. {{model}} only wrote the text."
+      "note": "CloudBank picked these: an amount at least twice the payee's median and 20 above it, a new payee above 95% of the year's expenses, the same amount to the same payee twice within 3 days. The model ({{model}}) only wrote the text."
     }
   },
   "merge": {

@@ -1098,7 +1098,7 @@
     "remoteError": "Impossibile raggiungere il provider bancario.",
     "accounts": "Conti",
     "noRemote": "Nessun conto trovato per questa connessione.",
-    "noRemoteHintEb": "Un'app Enable Banking personale sincronizza solo i conti collegati a lei. Nel Control Panel di Enable Banking apri la tua applicazione e usa «Link accounts», poi premi Riconnetti qui.",
+    "noRemoteHintEb": "Un'app Enable Banking personale sincronizza solo i conti che le hai collegato. Nel Control Panel di Enable Banking apri la tua applicazione e usa «Link accounts», poi premi Riconnetti qui.",
     "linked": "Collegato",
     "notLinked": "Non collegato",
     "linkTo": "Collega a conto…",
@@ -3415,7 +3415,7 @@
       },
       "figures": {
         "title": "Riconciliato, oggi, futuro",
-        "body": "Il saldo di ogni conto in tre modi: confermato dalla banca, inserito fino a oggi, e con ciò che è datato più avanti. Un clic apre il registro, ⋯ lo modifica. Un conto chiuso esce dall'elenco; il filtro Chiusi lo riporta."
+        "body": "Il saldo di ogni conto in tre modi: confermato dalla banca, inserito fino a oggi, e con ciò che è datato più avanti. Un clic apre il registro, ⋯ lo modifica. Un conto chiuso esce dall'elenco ma conserva la sua storia; il filtro Chiusi lo riporta."
       }
     },
     "budget": {
@@ -3933,7 +3933,7 @@
         "paid": "Ultimi addebiti",
         "last": "Ultimo addebito",
         "yearly": "All'anno",
-        "note": "Le ha scelte CloudBank dalle tue programmate e transazioni: gli ultimi 2 addebiti almeno il 5% sopra l'importo salvato, una seconda programmata con lo stesso beneficiario o con importo e cadenza uguali, una programmata registrata a mano e non pagata da due periodi. {{model}} ha scritto solo il testo."
+        "note": "Queste proposte le ha scelte CloudBank dalle tue programmate e transazioni: gli ultimi 2 addebiti almeno il 5% sopra l'importo salvato, una seconda programmata con lo stesso beneficiario o con importo e cadenza uguali, una programmata registrata a mano e non pagata da due periodi. Il modello ({{model}}) ha scritto solo il testo."
       }
     },
     "save": {
@@ -3946,7 +3946,7 @@
       "why": {
         "before": "9 mesi prima",
         "recent": "Ultimi 3 mesi",
-        "note": "I conti li ha fatti CloudBank: la media mensile di ogni categoria negli ultimi 3 mesi completi contro i 9 prima, e il livello di prima arrotondato a 5. {{model}} ha scritto solo il testo."
+        "note": "I conti li ha fatti CloudBank: la media mensile di ogni categoria negli ultimi 3 mesi completi contro i 9 prima, e il livello di prima arrotondato a 5. Il modello ({{model}}) ha scritto solo il testo."
       }
     },
     "goal": {
@@ -3972,7 +3972,7 @@
         "need": "Servono al mese",
         "pace": "Al mese di recente",
         "eta": "Ci arrivi",
-        "note": "I conti li ha fatti CloudBank: il ritmo di ogni obiettivo negli ultimi 3 mesi completi, la quota mensile che serve per la sua data e quanto è avanzato al mese nel portafoglio ({{kept}}). {{model}} ha scritto solo il testo."
+        "note": "I conti li ha fatti CloudBank: il ritmo di ogni obiettivo negli ultimi 3 mesi completi, la quota mensile che serve per la sua data e quanto è avanzato al mese nel portafoglio ({{kept}}). Il modello ({{model}}) ha scritto solo il testo."
       }
     },
     "rule": {
@@ -4017,7 +4017,7 @@
       "amount": "Importo",
       "usual": "Di solito",
       "payments": "Pagamenti in un anno",
-      "note": "Le ha scelte CloudBank: un importo almeno doppio della mediana del beneficiario e 20 sopra, un beneficiario nuovo sopra il 95% delle uscite dell'anno, lo stesso importo allo stesso beneficiario due volte in 3 giorni. {{model}} ha scritto solo il testo."
+      "note": "CloudBank ha segnalato queste transazioni: un importo almeno doppio della mediana del beneficiario e 20 sopra, un beneficiario nuovo sopra il 95% delle uscite dell'anno, lo stesso importo allo stesso beneficiario due volte in 3 giorni. Il modello ({{model}}) ha scritto solo il testo."
     }
   },
   "merge": {
