@@ -36,6 +36,7 @@ import type { Lookups, RuleActions } from "./RuleTable";
 import classes from "./rules.module.css";
 import { notifyError } from "../../notifyError";
 import { WrapText } from "../../components/WrapText";
+import { useDateFormat } from "../../dates";
 
 const FIELDS: MatchField[] = ["memo", "payee", "both", "tag"];
 const TYPES: MatchType[] = ["contains", "exact", "regex"];
@@ -54,7 +55,6 @@ export function RuleSheet({
   position,
   count,
   lookups,
-  day,
   onSaved,
   actions,
   draft,
@@ -67,7 +67,6 @@ export function RuleSheet({
   position: number;
   count: number;
   lookups: Lookups;
-  day: (date: string) => string;
   /** With the rule saved and what the preview found it would fill in. */
   onSaved: (saved: Assignment, preview?: RuleTest) => void;
   actions: Pick<RuleActions, "onApply" | "onDelete">;
@@ -75,6 +74,7 @@ export function RuleSheet({
   draft?: Partial<AssignmentInput>;
 }) {
   const { t } = useTranslation();
+  const cellDate = useDateFormat();
   const { accounts, categories, payees } = lookups;
 
   const [matchField, setMatchField] = useState<MatchField>("memo");
@@ -351,7 +351,7 @@ export function RuleSheet({
             </span>
             {res.latest.map((m) => (
               <div key={m.id} className={classes.hit}>
-                <span className={classes.dim}>{day(m.date)}</span>
+                <span className={classes.dim}>{cellDate(m.date)}</span>
                 <span>
                   {m.payeeName || m.memo}
                   {m.payeeName && m.memo && <span className={classes.dim}> · {m.memo}</span>}

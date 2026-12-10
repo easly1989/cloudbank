@@ -134,6 +134,12 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* The page keeps the scrollbar's room whether it scrolls or not, so the top
+   bar's buttons do not move when a page grows past the window (#823). */
+html {
+  scrollbar-gutter: stable;
+}
+
 /* The transaction sheet can be taller than the viewport (More details, a split
    of several lines). It used to hide its scrollbar as too heavy, and then
    nothing said there was more below (#474); a thin one says it without the

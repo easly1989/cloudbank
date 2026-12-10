@@ -292,8 +292,8 @@
       "total": "Todas las cuentas",
       "scheduled": "Programados",
       "chartLabel": "Saldo total, {{period}}",
-      "change": "{{amount}} {{when}}",
-      "lowest": "mínimo {{amount}}",
+      "change": "<mono>{{amount}}</mono> {{when}}",
+      "lowest": "mínimo <mono>{{amount}}</mono>",
       "under": "Bajó de su mínimo de {{amount}} el {{date}}."
     },
     "fuel": {
@@ -627,6 +627,7 @@
     "fig": {
       "toPay": "Por pagar",
       "toPaySub": "de {{total}} que vencen en {{month}}",
+      "toPayAllSub": "vencen en {{month}}",
       "overdue": "Vencido",
       "overdueOne": "{{name}}, desde el {{date}}",
       "overdueMany": "{{count}} recibos",
@@ -823,7 +824,7 @@
       "fuel": "Combustible",
       "distance": "Distancia",
       "perKm": "Por km",
-      "per100": "A los 100 km",
+      "per100": "Consumo",
       "lastFill": "Último repostaje"
     },
     "fills_one": "{{count}} repostaje",
@@ -843,8 +844,7 @@
       "report": "Abrir el informe",
       "delete": "Eliminar vehículo"
     },
-    "line": "Los últimos 12 meses. La distancia y el consumo salen de la nota de cada pago asociado: <code>d=</code> el cuentakilómetros, <code>v=</code> los litros; un repostaje sin <code>v=</code> es parcial.",
-    "phoneLine": "Los últimos 12 meses.",
+    "line": "Los últimos 12 meses.",
     "sheet": {
       "subtitle_one": "{{count}} pago de combustible en los últimos 12 meses",
       "subtitle_other": "{{count}} pagos de combustible en los últimos 12 meses",

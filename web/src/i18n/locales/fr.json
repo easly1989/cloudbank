@@ -292,8 +292,8 @@
       "total": "Tous les comptes",
       "scheduled": "Récurrentes",
       "chartLabel": "Solde total, {{period}}",
-      "change": "{{amount}} {{when}}",
-      "lowest": "minimum {{amount}}",
+      "change": "<mono>{{amount}}</mono> {{when}}",
+      "lowest": "minimum <mono>{{amount}}</mono>",
       "under": "Passé sous son minimum de {{amount}} le {{date}}."
     },
     "fuel": {
@@ -627,6 +627,7 @@
     "fig": {
       "toPay": "Reste à payer",
       "toPaySub": "sur {{total}} dus en {{month}}",
+      "toPayAllSub": "dus en {{month}}",
       "overdue": "En retard",
       "overdueOne": "{{name}}, depuis le {{date}}",
       "overdueMany": "{{count}} factures",
@@ -823,7 +824,7 @@
       "fuel": "Carburant",
       "distance": "Distance",
       "perKm": "Au km",
-      "per100": "Aux 100 km",
+      "per100": "Consommation",
       "lastFill": "Dernier plein"
     },
     "fills_one": "{{count}} plein",
@@ -843,8 +844,7 @@
       "report": "Ouvrir le rapport",
       "delete": "Supprimer le véhicule"
     },
-    "line": "Les 12 derniers mois. La distance et la consommation viennent de la note de chaque paiement rattaché : <code>d=</code> le compteur, <code>v=</code> les litres ; un plein sans <code>v=</code> est partiel.",
-    "phoneLine": "Les 12 derniers mois.",
+    "line": "Les 12 derniers mois.",
     "sheet": {
       "subtitle_one": "{{count}} paiement de carburant sur les 12 derniers mois",
       "subtitle_other": "{{count}} paiements de carburant sur les 12 derniers mois",

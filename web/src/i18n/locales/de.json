@@ -292,8 +292,8 @@
       "total": "Alle Konten",
       "scheduled": "Geplant",
       "chartLabel": "Gesamtsaldo, {{period}}",
-      "change": "{{amount}} {{when}}",
-      "lowest": "Tiefststand {{amount}}",
+      "change": "<mono>{{amount}}</mono> {{when}}",
+      "lowest": "Tiefststand <mono>{{amount}}</mono>",
       "under": "Am {{date}} unter das Minimum von {{amount}} gefallen."
     },
     "fuel": {
@@ -627,6 +627,7 @@
     "fig": {
       "toPay": "Noch zu zahlen",
       "toPaySub": "von {{total}} fällig im {{month}}",
+      "toPayAllSub": "fällig im {{month}}",
       "overdue": "Überfällig",
       "overdueOne": "{{name}}, seit {{date}}",
       "overdueMany": "{{count}} Rechnungen",
@@ -823,7 +824,7 @@
       "fuel": "Kraftstoff",
       "distance": "Strecke",
       "perKm": "Pro km",
-      "per100": "Pro 100 km",
+      "per100": "Verbrauch",
       "lastFill": "Zuletzt getankt"
     },
     "fills_one": "{{count}} Tankvorgang",
@@ -843,8 +844,7 @@
       "report": "Bericht öffnen",
       "delete": "Fahrzeug löschen"
     },
-    "line": "Die letzten 12 Monate. Strecke und Verbrauch stammen aus der Notiz jeder verknüpften Zahlung: <code>d=</code> der Kilometerstand, <code>v=</code> die Liter; ein Tankvorgang ohne <code>v=</code> ist eine Teilbetankung.",
-    "phoneLine": "Die letzten 12 Monate.",
+    "line": "Die letzten 12 Monate.",
     "sheet": {
       "subtitle_one": "{{count}} Tankzahlung in den letzten 12 Monaten",
       "subtitle_other": "{{count}} Tankzahlungen in den letzten 12 Monaten",

@@ -152,7 +152,7 @@ export function VehiclesPage() {
         (phone ? (
           <>
             <VehiclePhoneList {...listProps} />
-            <VehiclesLine short />
+            <VehiclesLine />
           </>
         ) : (
           <>

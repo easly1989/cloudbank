@@ -327,6 +327,9 @@ button.item:hover {
   font-size: 14px;
   cursor: pointer;
 }
+.rowNoMode {
+  grid-template-columns: minmax(160px, 1fr) 130px 190px 150px 130px 44px;
+}
 .row:hover {
   background: var(--mantine-color-default-hover);
 }

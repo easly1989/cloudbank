@@ -292,8 +292,8 @@
       "total": "All accounts",
       "scheduled": "Scheduled",
       "chartLabel": "Total balance, {{period}}",
-      "change": "{{amount}} {{when}}",
-      "lowest": "lowest {{amount}}",
+      "change": "<mono>{{amount}}</mono> {{when}}",
+      "lowest": "lowest <mono>{{amount}}</mono>",
       "under": "Went under its {{amount}} minimum on {{date}}."
     },
     "fuel": {
@@ -627,6 +627,7 @@
     "fig": {
       "toPay": "Still to pay",
       "toPaySub": "of {{total}} due in {{month}}",
+      "toPayAllSub": "due in {{month}}",
       "overdue": "Overdue",
       "overdueOne": "{{name}}, since {{date}}",
       "overdueMany": "{{count}} bills",
@@ -823,7 +824,7 @@
       "fuel": "Fuel",
       "distance": "Distance",
       "perKm": "Per km",
-      "per100": "Per 100 km",
+      "per100": "Consumption",
       "lastFill": "Last fill"
     },
     "fills_one": "{{count}} fill",
@@ -843,8 +844,7 @@
       "report": "Open the report",
       "delete": "Delete vehicle"
     },
-    "line": "The last 12 months. Distance and consumption come from the memo of each linked payment: <code>d=</code> the odometer, <code>v=</code> the litres; a fill without <code>v=</code> is a partial one.",
-    "phoneLine": "The last 12 months.",
+    "line": "The last 12 months.",
     "sheet": {
       "subtitle_one": "{{count}} fuel payment in the last 12 months",
       "subtitle_other": "{{count}} fuel payments in the last 12 months",
@@ -3477,11 +3477,11 @@
     "vehicles": {
       "table": {
         "title": "A row per vehicle",
-        "body": "What its fuel cost over the last 12 months, the kilometres, the cost of one and the litres per 100 km. Click a row to edit it and see its latest fills."
+        "body": "What its fuel cost over the last 12 months, the kilometres, the cost per km and the consumption. Click a row to edit it and see its latest fills."
       },
       "memo": {
         "title": "The memo does the counting",
-        "body": "Link a fuel payment to the vehicle and write the odometer and the litres in its memo, like d=41250 v=32.5. Without them the page knows the cost, not the kilometres."
+        "body": "Link a fuel payment to the vehicle and write the odometer and the litres in its memo, like d=41250 v=32.5. Without them the page knows the cost, not the kilometres; a fill without v= counts as a partial one."
       },
       "add": {
         "title": "Add a vehicle",

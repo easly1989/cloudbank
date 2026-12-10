@@ -27,6 +27,8 @@ export function useFigures({ money, num }: VehicleFormat) {
     distance: (l: VehicleLine) => `${num(l.distance, 0)} ${t("reports.unitDistance")}`,
     perKm: (l: VehicleLine) => (l.perKm == null ? "—" : money(l.perKm)),
     per100: (l: VehicleLine) =>
-      l.consumption > 0 ? `${num(l.consumption)} ${t("reports.unitVolume")}` : "—",
+      l.consumption > 0
+        ? `${num(l.consumption)} ${t("reports.unitVolume")}/100 ${t("reports.unitDistance")}`
+        : "—",
   };
 }

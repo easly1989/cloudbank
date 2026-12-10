@@ -175,7 +175,8 @@ export function AccountTable({
             data-testid={`accounts-group-${g.type}`}
           >
             <span>{t(`accounts.types.${g.type}`)}</span>
-            {sums(g.subtotal)}
+            {/* One account: its own row already says these figures (#823). */}
+            {g.accounts.length > 1 && sums(g.subtotal)}
           </div>
           {g.accounts.map((a) => {
             const fmt = accountFormat(a);
@@ -255,7 +256,9 @@ export function AccountPhoneList({
         <section key={g.type} className={classes.phoneGroup}>
           <h3 className={classes.h3}>
             {t(`accounts.types.${g.type}`)}
-            <span className={classes.mono}>{base(g.subtotal.today)}</span>
+            {g.accounts.length > 1 && (
+              <span className={classes.mono}>{base(g.subtotal.today)}</span>
+            )}
           </h3>
           <div className={classes.card}>
             {g.accounts.map((a) => {

@@ -22,6 +22,7 @@ import { type GoalActions, type Money, useMonthName } from "./goalWords";
 import classes from "./goals.module.css";
 import { notifyError } from "../../notifyError";
 import { WrapText } from "../../components/WrapText";
+import { useDateFormat } from "../../dates";
 
 /**
  * A new goal's starting values, from one of the empty page's examples; on a
@@ -68,6 +69,7 @@ export function GoalSheet({
   actions: GoalActions;
 }) {
   const { t } = useTranslation();
+  const cellDate = useDateFormat();
   const confirm = useConfirm();
   const parseAmount = useAmountParser();
   const day = useDayMonth(today);
@@ -290,7 +292,7 @@ export function GoalSheet({
             ) : (
               (moves.data ?? []).map((c) => (
                 <div key={c.id} className={classes.move}>
-                  <span className={classes.dim}>{day(c.date)}</span>
+                  <span className={classes.dim}>{cellDate(c.date)}</span>
                   <span className={classes.dim}>{c.note}</span>
                   <span
                     className={classes.mono}

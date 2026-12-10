@@ -14,6 +14,7 @@ import {
   type SortKey,
 } from "./payeeList";
 import classes from "./payees.module.css";
+import { useDateFormat } from "../../dates";
 
 export interface PayeeActions {
   onOpen: (p: Payee) => void;
@@ -72,12 +73,12 @@ export function PayeeTable({
   rows,
   categories,
   format,
-  day,
   actions,
   sort,
   onSort,
 }: TableProps & { sort: Sort; onSort: (s: Sort) => void }) {
   const { t } = useTranslation();
+  const cellDate = useDateFormat();
 
   const head = (key: SortKey, label: string) => {
     const active = sort.key === key;
@@ -151,7 +152,7 @@ export function PayeeTable({
           </span>
           <span className={`${classes.r} ${classes.mono} ${classes.dim}`}>{r.count || ""}</span>
           <span className={`${classes.r} ${classes.dim} ${classes.last}`}>
-            {r.lastDate ? day(r.lastDate) : t("payees.never")}
+            {r.lastDate ? cellDate(r.lastDate) : t("payees.never")}
           </span>
           <span className={`${classes.r} ${classes.mono}`} style={{ color: amountColor(r.amount) }}>
             {r.count > 0 ? format(r.amount) : ""}

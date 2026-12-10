@@ -19,6 +19,7 @@ import { useToday } from "../useToday";
 import { AiBox } from "./AiBox";
 import { Money } from "./ProposalBox";
 import { pairAnchor, useUnusual } from "./unusualData";
+import { useDateFormat } from "../dates";
 
 // The AI's unusual transactions (#700): the expenses CloudBank flagged, each
 // with its own way to the register and "It's fine"; a double charge leads to
@@ -36,6 +37,7 @@ export function UnusualBox({
   short?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const cellDate = useDateFormat();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const day = useDayMonth(useToday());
@@ -106,7 +108,9 @@ export function UnusualBox({
             <Table.Tr key={r.id}>
               <Table.Td>
                 {r.payee},{" "}
-                {r.kind === "double" ? `${day(r.otherDate ?? "")}, ${day(r.date)}` : day(r.date)}
+                {r.kind === "double"
+                  ? `${cellDate(r.otherDate ?? "")}, ${cellDate(r.date)}`
+                  : cellDate(r.date)}
               </Table.Td>
               <Table.Td ta="right">
                 <Money>{amount(r)}</Money>
@@ -176,7 +180,7 @@ export function UnusualBox({
                       <Money>{amount(r)}</Money>
                     </Text>
                     <Text fz="xs" c="dimmed">
-                      {day(r.date)}
+                      {cellDate(r.date)}
                     </Text>
                   </Stack>
                   <Button

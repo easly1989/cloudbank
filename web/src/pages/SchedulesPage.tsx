@@ -441,7 +441,11 @@ export function SchedulesPage() {
       <Kpi
         label={t("schedules.fig.toPay")}
         value={fmt(figures.toPay)}
-        sub={t("schedules.fig.toPaySub", { total: fmt(figures.outTotal), month: monthTitle })}
+        sub={
+          figures.toPay === figures.outTotal
+            ? t("schedules.fig.toPayAllSub", { month: monthTitle })
+            : t("schedules.fig.toPaySub", { total: fmt(figures.outTotal), month: monthTitle })
+        }
         subSensitive
         testId="schedules-to-pay"
       />

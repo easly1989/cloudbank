@@ -2,7 +2,7 @@ import { MultiSelect, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import type { EChartsOption } from "echarts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   type BalanceSeries,
@@ -296,11 +296,21 @@ function AccountRow({
           {formatMinor(balance, fmt)}
         </span>
         <div className={classes.accNote}>
-          {t("reports.balances.change", { amount: signed, when })}
+          <Trans
+            i18nKey="reports.balances.change"
+            values={{ amount: signed, when }}
+            components={{ mono: <span className={classes.mono} /> }}
+          />
         </div>
       </span>
       <span className={`${classes.accNote} ${classes.accLow}`}>
-        {s.lowDate ? t("reports.balances.lowest", { amount: formatMinor(s.low, fmt) }) : ""}
+        {s.lowDate && (
+          <Trans
+            i18nKey="reports.balances.lowest"
+            values={{ amount: formatMinor(s.low, fmt) }}
+            components={{ mono: <span className={classes.mono} /> }}
+          />
+        )}
       </span>
       {s.underMinimumOn && (
         <span className={classes.accWarn}>

@@ -7,6 +7,7 @@ import type { TagInfo } from "../../api/client";
 import { amountColor } from "../../amountTone";
 import { firstDirection, isUnused, type Sort, type SortKey, type TagRow } from "./tagList";
 import classes from "./tags.module.css";
+import { useDateFormat } from "../../dates";
 
 export interface TagActions {
   onOpen: (t: TagInfo) => void;
@@ -61,12 +62,12 @@ function RowMenu({ tag, actions }: { tag: TagInfo; actions: TagActions }) {
 export function TagTable({
   rows,
   format,
-  day,
   actions,
   sort,
   onSort,
 }: TableProps & { sort: Sort; onSort: (s: Sort) => void }) {
   const { t } = useTranslation();
+  const cellDate = useDateFormat();
 
   const head = (key: SortKey, label: string) => {
     const active = sort.key === key;
@@ -122,7 +123,7 @@ export function TagTable({
           </span>
           <span className={`${classes.r} ${classes.mono} ${classes.dim}`}>{r.count || ""}</span>
           <span className={`${classes.r} ${classes.dim} ${classes.last}`}>
-            {r.lastDate ? day(r.lastDate) : t("tags.never")}
+            {r.lastDate ? cellDate(r.lastDate) : t("tags.never")}
           </span>
           <span className={`${classes.r} ${classes.mono}`} style={{ color: amountColor(r.amount) }}>
             {r.count > 0 ? format(r.amount) : ""}

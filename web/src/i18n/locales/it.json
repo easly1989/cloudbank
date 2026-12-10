@@ -292,8 +292,8 @@
       "total": "Tutti i conti",
       "scheduled": "Programmato",
       "chartLabel": "Saldo totale, {{period}}",
-      "change": "{{amount}} {{when}}",
-      "lowest": "minimo {{amount}}",
+      "change": "<mono>{{amount}}</mono> {{when}}",
+      "lowest": "minimo <mono>{{amount}}</mono>",
       "under": "È sceso sotto il minimo di {{amount}} il {{date}}."
     },
     "fuel": {
@@ -627,6 +627,7 @@
     "fig": {
       "toPay": "Da pagare",
       "toPaySub": "su {{total}} in scadenza a {{month}}",
+      "toPayAllSub": "in scadenza a {{month}}",
       "overdue": "In ritardo",
       "overdueOne": "{{name}}, dal {{date}}",
       "overdueMany": "{{count}} bollette",
@@ -823,7 +824,7 @@
       "fuel": "Carburante",
       "distance": "Distanza",
       "perKm": "Al km",
-      "per100": "Per 100 km",
+      "per100": "Consumi",
       "lastFill": "Ultimo rifornimento"
     },
     "fills_one": "{{count}} rifornimento",
@@ -843,8 +844,7 @@
       "report": "Apri il report",
       "delete": "Elimina veicolo"
     },
-    "line": "Gli ultimi 12 mesi. Distanza e consumo vengono dal memo di ogni pagamento collegato: <code>d=</code> i km sul contachilometri, <code>v=</code> i litri; un rifornimento senza <code>v=</code> è parziale.",
-    "phoneLine": "Gli ultimi 12 mesi.",
+    "line": "Gli ultimi 12 mesi.",
     "sheet": {
       "subtitle_one": "{{count}} pagamento di carburante negli ultimi 12 mesi",
       "subtitle_other": "{{count}} pagamenti di carburante negli ultimi 12 mesi",
@@ -3477,11 +3477,11 @@
     "vehicles": {
       "table": {
         "title": "Una riga per veicolo",
-        "body": "Quanto è costato il carburante negli ultimi 12 mesi, i chilometri, il costo di uno e i litri per 100 km. Clicca una riga per modificarla e vedere gli ultimi rifornimenti."
+        "body": "Quanto è costato il carburante negli ultimi 12 mesi, i chilometri, il costo al km e i consumi. Clicca una riga per modificarla e vedere gli ultimi rifornimenti."
       },
       "memo": {
         "title": "Il conto lo fa il memo",
-        "body": "Collega un pagamento di carburante al veicolo e scrivi nel memo i km e i litri, come d=41250 v=32.5. Senza, la pagina conosce il costo ma non i chilometri."
+        "body": "Collega un pagamento di carburante al veicolo e scrivi nel memo i km e i litri, come d=41250 v=32.5. Senza, la pagina conosce il costo ma non i chilometri; un rifornimento senza v= conta come parziale."
       },
       "add": {
         "title": "Aggiungi un veicolo",

@@ -292,8 +292,8 @@
       "total": "Todas as contas",
       "scheduled": "Agendado",
       "chartLabel": "Saldo total, {{period}}",
-      "change": "{{amount}} {{when}}",
-      "lowest": "mínimo {{amount}}",
+      "change": "<mono>{{amount}}</mono> {{when}}",
+      "lowest": "mínimo <mono>{{amount}}</mono>",
       "under": "Ficou abaixo do mínimo de {{amount}} em {{date}}."
     },
     "fuel": {
@@ -627,6 +627,7 @@
     "fig": {
       "toPay": "Ainda a pagar",
       "toPaySub": "de {{total}} que vencem em {{month}}",
+      "toPayAllSub": "vencem em {{month}}",
       "overdue": "Vencidos",
       "overdueOne": "{{name}}, desde {{date}}",
       "overdueMany": "{{count}} contas",
@@ -823,7 +824,7 @@
       "fuel": "Combustível",
       "distance": "Distância",
       "perKm": "Por km",
-      "per100": "Por 100 km",
+      "per100": "Consumo",
       "lastFill": "Último abastecimento"
     },
     "fills_one": "{{count}} abastecimento",
@@ -843,8 +844,7 @@
       "report": "Abrir o relatório",
       "delete": "Excluir veículo"
     },
-    "line": "Os últimos 12 meses. A distância e o consumo vêm da observação de cada pagamento vinculado: <code>d=</code> o hodômetro, <code>v=</code> os litros; um abastecimento sem <code>v=</code> é parcial.",
-    "phoneLine": "Os últimos 12 meses.",
+    "line": "Os últimos 12 meses.",
     "sheet": {
       "subtitle_one": "{{count}} abastecimento nos últimos 12 meses",
       "subtitle_other": "{{count}} abastecimentos nos últimos 12 meses",
