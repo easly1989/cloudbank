@@ -219,7 +219,7 @@ export function SettingsLayout() {
       <main className={classes.main}>
         <div className={classes.inner}>
           {__DEMO__ && (
-            <div style={{ marginBottom: 16 }}>
+            <div className="cb-demo-inline">
               <DemoChrome />
             </div>
           )}

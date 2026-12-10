@@ -1297,6 +1297,12 @@ body {
     padding-right: var(--cb-demo-pad);
   }
 }
+/* Settings has its own frame and a narrower column: the band stays inside the
+   column there, a line with its hairline. */
+.cb-demo-inline .cb-demo-banner {
+  margin: 0 0 var(--mantine-spacing-md);
+  padding-inline: 0;
+}
 
 /* The tour's spotlight slides to the next step's element; its size changes
    at once. */
