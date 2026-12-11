@@ -450,6 +450,7 @@ function ClassicDashboard() {
               label: editingLayout ? t("dashboard.layoutDone") : t("overview.customise"),
               icon: IconAdjustmentsHorizontal,
               onClick: () => setEditingLayout((v) => !v),
+              tour: "customize",
             },
             editingLayout && {
               label: t("dashboard.tidyLayout"),

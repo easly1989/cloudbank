@@ -79,6 +79,19 @@ test("Menu, More and + work from the bottom bar on two pages", async ({
       "aria-expanded",
       "true",
     );
+    await expect(bar.getByRole("button", { name: "Menu" })).toHaveAttribute(
+      "aria-haspopup",
+      "dialog",
+    );
+    // More over the open Menu swaps what the sheet holds; the focus goes into it.
+    await bar.getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => !!document.activeElement?.closest('[role="dialog"]'),
+      ),
+    ).toBe(true);
+    await bar.getByRole("button", { name: "Menu" }).click();
     // The open slot closes its sheet.
     await bar.getByRole("button", { name: "Menu" }).click();
     await expect(menu).toBeHidden();
@@ -97,6 +110,58 @@ test("Menu, More and + work from the bottom bar on two pages", async ({
       ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(more).toBeHidden();
+
+    // The raised disc stays whole over an open sheet.
+    await bar.getByRole("button", { name: "More" }).click();
+    await expect(more).toBeVisible();
+    expect(
+      await page.evaluate(() => {
+        const disc = document
+          .querySelector("[data-phone-bar] [class*=disc]")!
+          .getBoundingClientRect();
+        const el = document.elementFromPoint(
+          disc.left + disc.width / 2,
+          disc.top + 2,
+        );
+        return !!el?.closest("[data-phone-bar]");
+      }),
+    ).toBe(true);
+    // The tour's "more" step, the header's ⋯ on a wider screen, points at More.
+    await more.getByRole("button", { name: "Tour of this page" }).click();
+    const card = page.locator("[data-tour-step]");
+    await expect(card).toBeVisible();
+    for (let i = 0; i < 4; i++) {
+      if ((await card.getAttribute("data-tour-step")) === "register-more")
+        break;
+      await page.keyboard.press("ArrowRight");
+    }
+    await expect(card).toHaveAttribute("data-tour-step", "register-more");
+    await expect(card).not.toHaveAttribute("data-tour-centred", /.*/);
+    // The spotlight glides there: wait for it to land.
+    const moreBox = await bar
+      .getByRole("button", { name: "More" })
+      .boundingBox();
+    await expect
+      .poll(async () => {
+        const spot = await page.locator("[data-tour-spot]").boundingBox();
+        return Math.round(spot!.x + 6 - moreBox!.x);
+      })
+      .toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+
+    // Reconciling hides the register's toolbar, and with it Search and Filters.
+    const search = bar.getByRole("button", { name: "Search the register" });
+    const filters = bar.getByRole("button", { name: "Filters" });
+    await expect(search).toBeVisible();
+    await expect(filters).toBeVisible();
+    await bar.getByRole("button", { name: "More" }).click();
+    await more.getByRole("button", { name: "Reconcile" }).click();
+    await expect(search).toHaveCount(0);
+    await expect(filters).toHaveCount(0);
+    await bar.getByRole("button", { name: "More" }).click();
+    await more.getByRole("button", { name: "Reconcile" }).click();
+    await expect(search).toBeVisible();
 
     await bar.getByRole("button", { name: "Add transaction" }).click();
     await expect(page.locator(".txnFormContent").first()).toBeVisible();

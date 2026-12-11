@@ -11,7 +11,7 @@ import { pickDefaultAccount } from "./defaultAccount";
  * The entry sheet opened from the overview, without leaving it: by the header's
  * Add transaction (#624) and by the Add transaction widget. It starts on the
  * default account (Settings › General), or the first open one, and the sheet's
- * own Account field changes it. A save refreshes the overview's figures.
+ * own Account field changes it. A save refreshes the wallet's figures.
  */
 export function useQuickEntry(walletId: number) {
   const qc = useQueryClient();
@@ -47,11 +47,11 @@ export function useQuickEntry(walletId: number) {
   const account = accounts.find((a) => String(a.id) === accountId);
 
   // Refresh only — the form closes itself via onClose on a plain save, and stays
-  // open (with the fields kept) on "Save & keep".
+  // open (with the fields kept) on "Save & keep". The phone bar's + saves from
+  // every page (#825), so everything of the wallet ([root, walletId, ...]) is
+  // refreshed: the review counts, reports, budget, goals and schedules too.
   const onSaved = () => {
-    void qc.invalidateQueries({ queryKey: ["dashboard", walletId] });
-    void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
-    void qc.invalidateQueries({ queryKey: ["register", walletId] });
+    void qc.invalidateQueries({ predicate: (q) => q.queryKey[1] === walletId });
   };
 
   const form = account && (

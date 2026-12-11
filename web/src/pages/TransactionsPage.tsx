@@ -735,24 +735,35 @@ export function TransactionsPage() {
               disabled: !account,
               onClick: addTransaction,
             },
-            search: account
-              ? {
-                  label: t("register.search"),
-                  short: t("search.short"),
-                  icon: IconSearch,
-                  onClick: () => focusField(".cb-register-search input"),
-                }
-              : undefined,
-            filters: account
-              ? {
-                  label: t("filters.section"),
-                  icon: IconFilter,
-                  count: registerChips(filters, setFilters, t).length,
-                  onClick: () => togglePanel("filters"),
-                }
-              : null,
+            // The toolbar holding the search and the filters is not there while
+            // reconciling, so neither are its slots.
+            search: !account
+              ? undefined
+              : reconcile
+                ? null
+                : {
+                    label: t("register.search"),
+                    short: t("search.short"),
+                    icon: IconSearch,
+                    onClick: () => focusField(".cb-register-search input"),
+                  },
+            filters:
+              account && !reconcile
+                ? {
+                    label: t("filters.section"),
+                    icon: IconFilter,
+                    count: registerChips(filters, setFilters, t).length,
+                    onClick: () => togglePanel("filters"),
+                  }
+                : null,
             more: [
-              { label: t("register.import"), icon: IconUpload, to: "/settings/wallet/import" },
+              // The header's ⋯ these rows replace is the tour's "more" step.
+              {
+                label: t("register.import"),
+                icon: IconUpload,
+                to: "/settings/wallet/import",
+                tour: "register-more",
+              },
               {
                 label: t("reconcile.start"),
                 icon: IconChecklist,

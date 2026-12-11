@@ -49,6 +49,11 @@
 .main {
   color: var(--mantine-color-text);
 }
+/* The disc takes 26px of the button where an icon takes 22: 4px more under
+   its label keeps that label on the others' line. */
+.main .label {
+  margin-bottom: 4px;
+}
 .label {
   max-width: 74px;
   white-space: nowrap;
@@ -94,14 +99,17 @@
   box-shadow: 0 0 0 2px var(--cb-ledger-surface);
 }
 
-/* Menu and More: sheets from the bottom that stop at the bar. */
+/* Menu and More: sheets from the bottom that stop at the bar, under it, so
+   the raised disc stays whole over them. */
 .above.above {
   bottom: var(--cb-phone-bar);
 }
-/* As tall as what it holds, up to 92% of the room above the bar. */
+/* As tall as what it holds, up to 92% of the room above the bar; its end
+   clears the 23px the disc and its ring rise over the bar (measured). */
 .sheet.sheet {
   height: auto;
   max-height: 92%;
+  padding-bottom: 23px;
   border-radius: 14px 14px 0 0;
   border-top: 1px solid var(--cb-shell-border);
   background: var(--cb-ledger-surface);

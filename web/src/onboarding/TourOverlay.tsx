@@ -18,11 +18,26 @@ const SPOTLIGHT_PAD = 6;
 const GAP = 12; // distance between the target and the card
 const MARGIN = 12; // minimum distance from the viewport edge
 
+const hasBox = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return r.width >= 1 && r.height >= 1;
+};
+
+// The element a step points at. More than one can carry its name: an empty
+// page's own Add button and the phone bar's + (#825), whose More button also
+// carries the names of the rows it holds (`data-tour="a b"`). The bar's is the
+// one on a phone, then the first that is shown, then the first.
+function findTarget(target?: string): HTMLElement | null {
+  if (!target) return null;
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-tour~="${target}"]`)];
+  const shown = all.filter(hasBox);
+  return shown.find((el) => el.closest("[data-phone-bar]")) ?? shown[0] ?? all[0] ?? null;
+}
+
 // Locate the on-screen rectangle of a step's target, or null when it isn't
 // rendered or is hidden (e.g. the sidebar inside a closed mobile drawer).
 function findRect(target?: string): Rect | null {
-  if (!target) return null;
-  const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+  const el = findTarget(target);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   if (r.width < 1 || r.height < 1) return null;
@@ -89,9 +104,7 @@ export default function TourOverlay({
   // none of its elements (a register with no accounts) still says its piece,
   // centred, rather than showing nothing when asked.
   const [steps] = useState(() => {
-    const present = all.filter(
-      (s) => !s.target || document.querySelector(`[data-tour="${s.target}"]`),
-    );
+    const present = all.filter((s) => !s.target || findTarget(s.target));
     return present.length > 0 ? present : all;
   });
   const [step, setStep] = useState(0);
@@ -114,9 +127,7 @@ export default function TourOverlay({
   useLayoutEffect(() => {
     // Bring the target into view so both the spotlight and the card land in the
     // viewport (no-op for fixed header/sidebar targets already on screen).
-    const el = current.target
-      ? document.querySelector<HTMLElement>(`[data-tour="${current.target}"]`)
-      : null;
+    const el = findTarget(current.target);
     el?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
     const measure = () => {

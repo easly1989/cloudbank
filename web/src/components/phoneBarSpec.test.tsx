@@ -1,9 +1,16 @@
 import { IconPlus } from "@tabler/icons-react";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { useLayoutEffect } from "react";
 import { describe, expect, it } from "vitest";
 
-import { type PhoneBarSpec, mergeBar, usePhoneBar, usePhoneBarSpec } from "./phoneBarSpec";
+import {
+  type PhoneBarSpec,
+  clearPhoneBar,
+  mergeBar,
+  setPhoneBar,
+  usePhoneBar,
+  usePhoneBarSpec,
+} from "./phoneBarSpec";
 
 const add = { label: "Add account", icon: IconPlus };
 
@@ -46,19 +53,16 @@ describe("the phone bar's registration", () => {
   });
 
   it("keeps the next page's spec when the last one leaves after it arrived", () => {
-    const { rerender } = render(
-      <>
-        <Page key="a" spec={{ tour: "accounts" }} />
-        <Bar />
-      </>,
-    );
-    rerender(
-      <>
-        <Page key="b" spec={{ tour: "budget" }} />
-        <Bar />
-      </>,
-    );
+    render(<Bar />);
+    const last = {};
+    const next = {};
+    act(() => setPhoneBar(last, { tour: "accounts" }));
+    act(() => setPhoneBar(next, { tour: "budget" }));
+    // The page that left clears only its own spec.
+    act(() => clearPhoneBar(last));
     expect(seen).toEqual({ tour: "budget" });
+    act(() => clearPhoneBar(next));
+    expect(seen).toBeNull();
   });
 
   it("lets a page leave a slot to the frame, or empty it", () => {

@@ -56,6 +56,8 @@ function AppBar() {
       label: t("transactions.add"),
       short: t("transactions.addShort"),
       icon: IconPlus,
+      // The overview's tour points at its Add transaction.
+      tour: "quick-add",
       // With no account yet, the register says how to make one.
       ...(quick.account ? { onClick: quick.open } : { to: "/transactions" }),
     },
@@ -97,6 +99,11 @@ export function SettingsPhoneBar({ base }: { base: PhoneBarSpec }) {
 
 type Sheet = "menu" | "more" | null;
 
+const SHEET_ID = "phone-bar-sheet";
+// Under the bar (150) and over the app's header (100): the bar and its raised
+// disc stay whole over an open sheet, whose bottom edge is the bar's top.
+const SHEET_Z = 140;
+
 function Bar({
   base,
   privacy = false,
@@ -120,8 +127,14 @@ function Bar({
   // dialog it opens keeps the focus.
   const [pending, setPending] = useState<(() => void) | null>(null);
   const toggle = (s: Exclude<Sheet, null>) => {
+    // A row picked just before is dropped, not run when this sheet closes.
+    setPending(null);
     setShown(s);
     setSheet((o) => (o === s ? null : s));
+    // Menu to More or back swaps what the open sheet holds: the focus, which
+    // was in what has gone, goes to the sheet's close button.
+    if (sheet !== null && sheet !== s)
+      document.querySelector<HTMLElement>(`#${SHEET_ID} button`)?.focus();
   };
   const close = () => setSheet(null);
 
@@ -141,13 +154,17 @@ function Bar({
     ...end,
   ];
   const pageRows = (spec.more ?? []).filter(Boolean).length;
+  // A tour step that pointed at a header button now in More points at More.
+  const moreTours = more.flatMap((a) => (a.tour ? [a.tour] : [])).join(" ");
 
   return (
     <>
       <nav className={classes.bar} aria-label={t("phoneBar.label")} data-phone-bar>
         <Slot
-          action={{ label: t("phoneBar.menu"), icon: IconMenu2 }}
+          // The overview's tour points at the navigation: here, the Menu.
+          action={{ label: t("phoneBar.menu"), icon: IconMenu2, tour: "nav" }}
           open={sheet === "menu"}
+          controls={SHEET_ID}
           onClick={() => toggle("menu")}
           // A newer CloudBank is out: its card is in the menu (#582).
           dot={update.visible && sheet !== "menu"}
@@ -156,8 +173,9 @@ function Bar({
         {spec.main ? <Main action={spec.main} /> : <span aria-hidden />}
         <Slot action={spec.filters} />
         <Slot
-          action={{ label: t("topbar.more"), icon: IconDots }}
+          action={{ label: t("topbar.more"), icon: IconDots, tour: moreTours || undefined }}
           open={sheet === "more"}
+          controls={SHEET_ID}
           onClick={() => toggle("more")}
         />
       </nav>
@@ -166,6 +184,8 @@ function Bar({
         onClose={close}
         position="bottom"
         size="auto"
+        zIndex={SHEET_Z}
+        attributes={{ content: { id: SHEET_ID } }}
         title={shown === "menu" ? t("phoneBar.menu") : t("topbar.more")}
         closeButtonProps={{ "aria-label": t("common.close") }}
         classNames={{
@@ -243,11 +263,14 @@ function Face({ action, size }: { action: BarAction; size: number }) {
 function Slot({
   action,
   open,
+  controls,
   onClick,
   dot = false,
 }: {
   action: BarAction | null | undefined;
   open?: boolean;
+  /** The sheet it opens. */
+  controls?: string;
   onClick?: () => void;
   dot?: boolean;
 }) {
@@ -262,6 +285,8 @@ function Slot({
       className={classes.slot}
       aria-label={name}
       aria-expanded={open}
+      aria-haspopup={controls ? "dialog" : undefined}
+      aria-controls={controls}
       data-open={open || undefined}
       onClick={onClick}
     >
@@ -324,6 +349,8 @@ function ActionButton({
   className: string;
   "aria-label"?: string;
   "aria-expanded"?: boolean;
+  "aria-haspopup"?: "dialog";
+  "aria-controls"?: string;
   "aria-pressed"?: boolean;
   "data-open"?: boolean;
 }) {

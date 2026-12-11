@@ -155,10 +155,9 @@ test.describe("mobile navigation menu", () => {
 
   test("closes after selecting a destination", async ({ page }) => {
     await ensureReady(page);
-    // The sidebar stays off-screen on a phone: the bottom bar's Menu holds the
-    // navigation (#825).
-    const navbar = page.locator(".mantine-AppShell-navbar").first();
-    expect((await navbar.boundingBox())?.x ?? 0).toBeLessThan(0);
+    // The sidebar is not shown, nor reachable by Tab, on a phone: the bottom
+    // bar's Menu holds the navigation (#825).
+    await expect(page.locator(".mantine-AppShell-navbar").first()).toBeHidden();
 
     await page
       .getByRole("navigation", { name: "Page actions" })

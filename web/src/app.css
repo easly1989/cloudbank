@@ -308,6 +308,11 @@ body {
   :root:has([data-phone-bar]) .mantine-Notifications-root[data-position^="bottom"] {
     bottom: calc(16px + var(--cb-phone-bar));
   }
+  /* The sidebar, always folded away here (the Menu holds it), is out of the
+     reading order and the Tab order too. */
+  :root .mantine-AppShell-navbar {
+    display: none;
+  }
 }
 
 /* A group's name fills its toggle, so the count and the chevron sit at the
