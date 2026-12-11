@@ -75,16 +75,16 @@ test("a phone shows the filters' count, and their chips in the panel", async ({
 
   // Three filters on, one of which hides the only row.
   await page.goto(`/transactions?account=${accountId}&xf=none&hf=1&amin=-100`);
-  const toolbar = page.locator('[data-tour="register-toolbar"]');
-  const filters = toolbar.getByRole("button", {
-    name: /^Filters \(3\)$/,
-  });
+  const bar = page.getByRole("navigation", { name: "Page actions" });
+  const filters = bar.getByRole("button", { name: "Filters, 3" });
+  const chips = page.getByTestId("filter-chips");
 
-  await test.step("the toolbar keeps one line and the count", async () => {
+  await test.step("the bar keeps the count, the chips sit under the balances", async () => {
     await expect(filters).toBeVisible();
-    await expect(toolbar.getByTestId("filter-chips")).toHaveCount(0);
-    const box = (await toolbar.boundingBox())!;
-    expect(box.height).toBeLessThan(60);
+    await expect(chips).toContainText("No transfers");
+    // A phone has no toolbar (#921): search and filters are the bar's.
+    await expect(page.locator('[data-tour="register-toolbar"]')).toHaveCount(1);
+    await expect(page.locator(".cb-register-toolbar")).toHaveCount(0);
   });
 
   await test.step("an emptied ledger says the filters did it", async () => {
@@ -93,25 +93,23 @@ test("a phone shows the filters' count, and their chips in the panel", async ({
     ).toBeVisible();
   });
 
-  await test.step("the panel opens on screen, chips first", async () => {
-    await filters.click();
-    const sheet = page.getByRole("dialog", { name: "Filters" });
-    await expect(sheet).toBeVisible();
-    const box = (await sheet.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(844 + 1);
-    const chips = sheet.getByTestId("filter-chips");
-    await expect(chips).toContainText("No transfers");
+  await test.step("a chip removes its filter; the sheet shows the count", async () => {
     await chips
       .getByRole("button", { name: "Remove the Minimum amount filter" })
       .click();
+    await expect(bar.getByRole("button", { name: "Filters, 2" })).toBeVisible();
+    await bar.getByRole("button", { name: "Filters, 2" }).click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    await expect(sheet).toBeVisible();
+    // It stops at the bar, which stays in view with Filters marked.
+    const box = (await sheet.boundingBox())!;
+    const barBox = (await bar.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + 1);
     await expect(
-      sheet.getByRole("button", { name: "Show 1 transaction" }),
-    ).toBeVisible();
+      bar.getByRole("button", { name: "Filters, 2" }),
+    ).toHaveAttribute("aria-expanded", "true");
     await sheet.getByRole("button", { name: "Show 1 transaction" }).click();
     await expect(sheet).toHaveCount(0);
-    await expect(
-      toolbar.getByRole("button", { name: /^Filters \(2\)$/ }),
-    ).toBeVisible();
     await expect(page.getByText("Coffee")).toBeVisible();
   });
 });

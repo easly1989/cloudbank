@@ -1,8 +1,11 @@
-import { ActionIcon, Drawer, Group, Paper, ScrollArea, Stack, Text } from "@mantine/core";
+import { ActionIcon, Drawer, Group, Paper, ScrollArea, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconX } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+
+import { phoneSheetClassNames, SHEET_Z } from "../components/phoneSheet";
+import classes from "./RegisterPhone.module.css";
 
 // Filters and columns open beside the ledger, not above it.
 //
@@ -38,31 +41,37 @@ export function RegisterSidePanel({
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
 
   if (phone) {
+    // As Menu and More (#825): it stops at the bottom bar, which stays in view
+    // with the Filters slot marked (#921).
     return (
       <Drawer
         opened
         onClose={onClose}
         position="bottom"
         size="auto"
+        zIndex={SHEET_Z}
         title={title}
         closeButtonProps={{ "aria-label": t("actions.close") }}
+        classNames={phoneSheetClassNames}
         styles={{
-          content: { maxHeight: "88dvh", display: "flex", flexDirection: "column" },
-          body: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
+          content: { display: "flex", flexDirection: "column" },
+          body: {
+            flex: 1,
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+            padding: 0,
+          },
         }}
         data-testid="register-panel-sheet"
       >
-        <Stack gap="sm" style={{ flex: 1, minHeight: 0 }}>
-          {hint && (
-            <Text size="xs" c="dimmed">
-              {hint}
-            </Text>
-          )}
-          <ScrollArea.Autosize mah="calc(88dvh - 150px)" type="auto">
-            {children}
-          </ScrollArea.Autosize>
-          {footer}
-        </Stack>
+        {hint && (
+          <Text size="xs" c="dimmed" px={16} pb={8}>
+            {hint}
+          </Text>
+        )}
+        <div className={classes.sheetScroll}>{children}</div>
+        {footer && <div className={classes.sheetFoot}>{footer}</div>}
       </Drawer>
     );
   }

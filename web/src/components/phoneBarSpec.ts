@@ -26,6 +26,8 @@ export type BarAction = {
   hint?: string;
   /** The tour step that points at it. */
   tour?: string;
+  /** A slot whose sheet is open (the register's filters, #921): marked as Menu and More are. */
+  open?: boolean;
 };
 
 /**

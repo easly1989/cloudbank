@@ -14,7 +14,16 @@ import { asideByAccount } from "./goalList";
  * in amber. Goals are in the base currency, so the comparison is only made
  * for an account in it. Nothing renders when no open goal is kept here.
  */
-export function RegisterGoalsFigure({ walletId, account }: { walletId: number; account: Account }) {
+export function RegisterGoalsFigure({
+  walletId,
+  account,
+  className,
+}: {
+  walletId: number;
+  account: Account;
+  /** The phone's balance cell (#921). */
+  className?: string;
+}) {
   const { t } = useTranslation();
   const goals = useQuery({ ...goalsQuery(walletId), enabled: walletId > 0 });
   const currencies = useQuery({ ...currenciesQuery(walletId), enabled: walletId > 0 });
@@ -26,7 +35,7 @@ export function RegisterGoalsFigure({ walletId, account }: { walletId: number; a
   const free = account.balance - here.amount;
   const names = here.goals.map((g) => g.name).join(", ");
   return (
-    <Stack gap={2} data-testid="register-goals">
+    <Stack gap={2} data-testid="register-goals" className={className}>
       <Text size="xs" c="dimmed">
         {t("register.setAside")}
       </Text>

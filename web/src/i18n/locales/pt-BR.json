@@ -1669,7 +1669,16 @@
     "editRow": "Editar {{row}}",
     "deleteRow": "Excluir {{row}}",
     "sortedAsc": "Ordem crescente",
-    "sortedDesc": "Ordem decrescente"
+    "sortedDesc": "Ordem decrescente",
+    "dayToday": "Hoje · {{date}}",
+    "dayYesterday": "Ontem · {{date}}",
+    "noPayee": "Sem beneficiário",
+    "importHint": "Extratos: CSV, QIF, OFX, CAMT.053",
+    "reconcileHint": "Marque conforme o seu extrato",
+    "transferHint": "Entre duas das suas contas",
+    "columnsLine": "O que a segunda linha mostra",
+    "selectRows": "Selecionar linhas",
+    "selectRowsHint": "Marcar como conferido, editar ou excluir várias"
   },
   "figureStrip": {
     "show": "Mostrar o número {{n}} de {{count}}"

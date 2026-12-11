@@ -1,6 +1,7 @@
 import {
   Button,
   Card,
+  Checkbox,
   Group,
   Menu,
   Stack,
@@ -15,13 +16,18 @@ import {
   IconArrowUp,
   IconArrowsExchange,
   IconChecklist,
+  IconChevronDown,
+  IconColumns3,
   IconFilter,
   IconInfoCircle,
   IconPlus,
+  IconRefresh,
   IconSearch,
   IconSelector,
+  IconSquareCheck,
   IconUpload,
   IconWallet,
+  IconX,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -31,7 +37,6 @@ import { FigureStrip } from "../components/FigureStrip";
 import { ShortLabel } from "../components/ShortLabel";
 import { FilterChips } from "../components/FilterChips";
 import { PageHeader } from "../components/PageHeader";
-import { focusField } from "../components/phoneBarSpec";
 import { TopBarMenuButton } from "../components/TopBar";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -53,8 +58,10 @@ import {
   listTemplates,
   setTransactionStatus,
   undoTransactionMerge,
+  savePreferences,
   ApiError,
 } from "../api/client";
+import { sinceNow } from "../bankSyncNotice";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useAmountParser } from "../useAmountParser";
 import { useConfirm } from "../components/confirmContext";
@@ -66,7 +73,11 @@ import { useAuth } from "../auth/AuthProvider";
 import { RegisterGoalsFigure } from "./goals/RegisterGoalsFigure";
 import { RegisterBankRow } from "./RegisterBankRow";
 import { RegisterFilters } from "./RegisterFilters";
+import { RegisterPhoneList } from "./RegisterPhoneList";
+import { RegisterSidePanel } from "./RegisterSidePanel";
 import { RegisterTable } from "./RegisterTable";
+import phoneClasses from "./RegisterPhone.module.css";
+import { useBankLine } from "./useBankLine";
 import { MergeRowsModal } from "./MergeRowsModal";
 import { mergeBlock, type MergeRow } from "./mergeRows";
 import { clearedFacets, registerChips } from "./registerChips";
@@ -113,7 +124,7 @@ const BALANCE_HELP: Record<BalanceKey, string> = {
 };
 
 export function TransactionsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const confirm = useConfirm();
   const qc = useQueryClient();
   const { currentWallet } = useWallet();
@@ -148,6 +159,9 @@ export function TransactionsPage() {
   );
   if (startOn !== accountId) setAccountId(startOn);
   const account = accounts.find((a) => String(a.id) === accountId);
+  // Its bank and what it has to review: under the header on a desktop, in the
+  // header and More on a phone (#921).
+  const bank = useBankLine(walletId, account?.id ?? 0);
 
   const payeesQuery = useQuery({
     queryKey: ["payees", walletId],
@@ -287,7 +301,9 @@ export function TransactionsPage() {
   const onError = (err: unknown) => notifyError(err);
 
   const balances = pickBalances(user?.preferences?.registerBalances);
-  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  // Known on the first render, so a phone never mounts the desktop's ledger
+  // for a frame.
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   // The bank line fits beside the account in the bar from 1440px (#811);
   // narrower, it takes its own row under the bar, as on a phone.
   const bankBeside = useMediaQuery("(min-width: 90em)") ?? false;
@@ -296,6 +312,8 @@ export function TransactionsPage() {
   const [panels, setPanels] = useState<RegisterPanels>(noPanels);
   const togglePanel = (id: PanelId) =>
     setPanels((p) => (phone ? { ...noPanels, [id]: !p[id] } : { ...p, [id]: !p[id] }));
+  // The phone's Search opens the filters on their search field (#921).
+  const [findFirst, setFindFirst] = useState(false);
   // The filters hide every row: the server says so, and only once it has
   // answered these filters.
   const filteredOut = pages.answered && pages.total === 0 && isActive(filters);
@@ -354,6 +372,8 @@ export function TransactionsPage() {
   // Deliberately not a saved preference: hiding figures is something you turn on
   // for a moment to take a screenshot, not a mode to wake up in.
   const [reconcile, setReconcile] = useState(false);
+  // The phone's Select rows (#921): a tap picks a row rather than opening it.
+  const [selectMode, setSelectMode] = useState(false);
   // Switching account resets transient selection/reconcile state, during render:
   // a selection carried into another account's register is a selection of rows
   // that are no longer on screen.
@@ -363,6 +383,7 @@ export function TransactionsPage() {
     setSelected(new Set());
     setPicks(new Map());
     setReconcile(false);
+    setSelectMode(false);
   }
   // ?reconcile=1 opens the register reconciling: the accounts page's ⋯ →
   // Reconcile (#564). Once, when the account has loaded, after the reset above.
@@ -718,9 +739,55 @@ export function TransactionsPage() {
     transferForm.open();
   };
 
+  // The register's own order, by date: the phone groups its rows by day.
+  const sort = user?.preferences?.registerSort;
+  const byDate = !sort || sort.id === "date";
+  const chips = registerChips(filters, setFilters, t);
+  // Picking rows on a phone: Select rows, the reconcile, or rows already picked.
+  const selecting = reconcile || selectMode || selected.size > 0;
+  const shownColumn = (id: string) => user?.preferences?.registerColumns?.[id] ?? true;
+  const endSelecting = () => {
+    clearSelection();
+    setSelectMode(false);
+  };
+  const bulkBar = (
+    <BulkBar
+      count={selected.size}
+      total={selectionTotals.total}
+      fmt={fmt}
+      onEdit={() => setBulkEditOpen(true)}
+      onDelete={deleteSelected}
+      onClear={phone ? endSelecting : clearSelection}
+      onMerge={canMerge ? () => void openMerge() : undefined}
+      mergeLabel={t("merge.action")}
+      mergeWhy={
+        mergeWhy ? t(mergeWhy === "accounts" ? "merge.why.accounts" : "merge.why.kind") : undefined
+      }
+    />
+  );
+  const reconcilePanel = account && (
+    <ReconcilePanel
+      account={account}
+      selected={selected}
+      // The rows are a few pages (#846): the server's reconciled total
+      // plus the ticked rows not reconciled yet.
+      cleared={pagedCleared(picked, summary?.reconciled ?? account.initialBalance)}
+      fmt={fmt}
+      onFinish={() => {
+        const ids = [...selected];
+        if (ids.length > 0) bulk.mutate({ ids, field: "status", value: 2 });
+        setReconcile(false);
+      }}
+      onCancel={() => {
+        clearSelection();
+        setReconcile(false);
+      }}
+    />
+  );
+
   return (
-    <Stack>
-      <Stack ref={topRef} gap="md">
+    <Stack gap={phone ? 0 : undefined} className={phone ? phoneClasses.bleed : undefined}>
+      <Stack ref={topRef} gap={phone ? 0 : "md"}>
         {/* The account is the title. The register is about one account, so
             naming the page "Transactions" and putting the account in a control
             beside it says the wrong thing twice; switching stays one click,
@@ -734,6 +801,7 @@ export function TransactionsPage() {
               icon: IconPlus,
               disabled: !account,
               onClick: addTransaction,
+              tour: "register-new",
             },
             // The toolbar holding the search and the filters is not there while
             // reconciling, so neither are its slots.
@@ -745,7 +813,11 @@ export function TransactionsPage() {
                     label: t("register.search"),
                     short: t("search.short"),
                     icon: IconSearch,
-                    onClick: () => focusField(".cb-register-search input"),
+                    // The search field is the filters' own on a phone (#921).
+                    onClick: () => {
+                      setFindFirst(true);
+                      setPanels({ ...noPanels, filters: true });
+                    },
                   },
             filters:
               account && !reconcile
@@ -753,28 +825,61 @@ export function TransactionsPage() {
                     label: t("filters.section"),
                     icon: IconFilter,
                     count: registerChips(filters, setFilters, t).length,
-                    onClick: () => togglePanel("filters"),
+                    open: panels.filters,
+                    tour: "register-toolbar",
+                    onClick: () => {
+                      setFindFirst(false);
+                      togglePanel("filters");
+                    },
                   }
                 : null,
             more: [
               // The header's ⋯ these rows replace is the tour's "more" step.
               {
                 label: t("register.import"),
+                hint: t("register.importHint"),
                 icon: IconUpload,
                 to: "/settings/wallet/import",
                 tour: "register-more",
               },
+              bank.connection && {
+                label: t("banksync.syncNow"),
+                hint: `${bank.connection.name || t("banksync.unnamed")} · ${
+                  bank.connection.lastSyncedAt
+                    ? sinceNow(bank.connection.lastSyncedAt, i18n.language)
+                    : t("banksync.neverSynced")
+                }`,
+                icon: IconRefresh,
+                disabled: bank.sync.isPending,
+                onClick: () => bank.sync.mutate(),
+              },
               {
                 label: t("reconcile.start"),
+                hint: t("register.reconcileHint"),
                 icon: IconChecklist,
                 disabled: !account,
                 onClick: startReconcile,
               },
               {
                 label: t("transfers.add"),
+                hint: t("register.transferHint"),
                 icon: IconArrowsExchange,
                 disabled: accounts.length < 2,
                 onClick: addTransfer,
+              },
+              {
+                label: t("register.columns"),
+                hint: t("register.columnsLine"),
+                icon: IconColumns3,
+                disabled: !account,
+                onClick: () => togglePanel("columns"),
+              },
+              {
+                label: t("register.selectRows"),
+                hint: t("register.selectRowsHint"),
+                icon: IconSquareCheck,
+                disabled: !account || reconcile,
+                onClick: () => setSelectMode(true),
               },
             ],
           }}
@@ -782,7 +887,19 @@ export function TransactionsPage() {
           // the row it used to take under the header goes back to the ledger
           // (#535).
           beside={
-            account && bankBeside ? (
+            phone ? (
+              // On a phone what the account has to review sits in the bar,
+              // beside its name (#921).
+              account && bank.toReview > 0 ? (
+                <UnstyledButton
+                  component={Link}
+                  to={`/review?account=${account.id}&from=${account.id}`}
+                  className={phoneClasses.review}
+                >
+                  {t("register.toReview", { count: bank.toReview })}
+                </UnstyledButton>
+              ) : undefined
+            ) : account && bankBeside ? (
               <RegisterBankRow walletId={walletId} accountId={account.id} inline />
             ) : undefined
           }
@@ -790,15 +907,31 @@ export function TransactionsPage() {
             <Menu position="bottom-start" withinPortal>
               <Menu.Target>
                 <UnstyledButton
-                  className="cb-title-switch"
+                  className={phone ? `cb-title-switch ${phoneClasses.picker}` : "cb-title-switch"}
                   data-tour="register-account"
                   aria-label={`${t("transactions.account")}: ${account?.name ?? t("transactions.title")}`}
                   disabled={accounts.length < 2}
                 >
-                  <Group gap={6} wrap="nowrap">
-                    <Text inherit>{account?.name ?? t("transactions.title")}</Text>
-                    {accounts.length > 1 && <IconSelector size={20} opacity={0.5} />}
+                  <Group gap={phone ? 4 : 6} wrap="nowrap">
+                    <Text inherit truncate={phone}>
+                      {account?.name ?? t("transactions.title")}
+                    </Text>
+                    {accounts.length > 1 &&
+                      (phone ? (
+                        <IconChevronDown size={18} stroke={2} style={{ flexShrink: 0 }} />
+                      ) : (
+                        <IconSelector size={20} opacity={0.5} />
+                      ))}
                   </Group>
+                  {/* The account's bank under its name, as the mockup's bar. */}
+                  {phone && bank.connection && (
+                    <span className={phoneClasses.bankLine}>
+                      {bank.connection.name || t("banksync.unnamed")} ·{" "}
+                      {bank.connection.lastSyncedAt
+                        ? sinceNow(bank.connection.lastSyncedAt, i18n.language)
+                        : t("banksync.neverSynced")}
+                    </span>
+                  )}
                 </UnstyledButton>
               </Menu.Target>
               <Menu.Dropdown>
@@ -874,11 +1007,13 @@ export function TransactionsPage() {
             places, so it should not have two answers. */}
         {/* The account's bank and what it has to review, when it has
             either (#504, #505). */}
-        {account && !bankBeside && <RegisterBankRow walletId={walletId} accountId={account.id} />}
+        {account && !bankBeside && !phone && (
+          <RegisterBankRow walletId={walletId} accountId={account.id} />
+        )}
 
         {/* On one line whatever the screen: when the three do not fit a
             phone, they step through a strip one figure high (#503). */}
-        {account && summary && (
+        {account && summary && !phone && (
           <FigureStrip gap={32} align="flex-end" label={t("register.balances")}>
             {balances.map((key, i) => (
               <BalanceFigure
@@ -893,28 +1028,47 @@ export function TransactionsPage() {
             <RegisterGoalsFigure walletId={walletId} account={account} />
           </FigureStrip>
         )}
-
-        {account && reconcile && (
-          <ReconcilePanel
-            account={account}
-            selected={selected}
-            // The rows are a few pages (#846): the server's reconciled total
-            // plus the ticked rows not reconciled yet.
-            cleared={pagedCleared(picked, summary?.reconciled ?? account.initialBalance)}
-            fmt={fmt}
-            onFinish={() => {
-              const ids = [...selected];
-              if (ids.length > 0) bulk.mutate({ ids, field: "status", value: 2 });
-              setReconcile(false);
-            }}
-            onCancel={() => {
-              clearSelection();
-              setReconcile(false);
-            }}
-          />
+        {/* On a phone, equal thirds on a card, as the mockup's (#921); a
+            figure that does not fit still steps through the strip (#503). */}
+        {account && summary && phone && (
+          <div className={phoneClasses.balances}>
+            <FigureStrip gap={0} align="stretch" label={t("register.balances")}>
+              {balances.map((key) => (
+                <PhoneBalance
+                  key={key}
+                  label={t(BALANCE_LABEL[key])}
+                  value={summary[key]}
+                  fmt={fmt}
+                />
+              ))}
+              <RegisterGoalsFigure
+                walletId={walletId}
+                account={account}
+                className={phoneClasses.balance}
+              />
+            </FigureStrip>
+          </div>
+        )}
+        {/* The filters that are on, each removing itself. */}
+        {account && phone && chips.length > 0 && (
+          <div className={phoneClasses.chips} data-testid="filter-chips">
+            {chips.map((c) => (
+              <UnstyledButton
+                key={c.id}
+                className={phoneClasses.chip}
+                aria-label={t("filters.chip.remove", { name: c.label })}
+                onClick={c.onRemove}
+              >
+                {c.label}
+                <IconX size={14} stroke={2} aria-hidden />
+              </UnstyledButton>
+            ))}
+          </div>
         )}
 
-        {account && !reconcile && (
+        {reconcile && !phone && reconcilePanel}
+
+        {account && !reconcile && !phone && (
           <RegisterToolbar
             filters={filters}
             onFilters={setFilters}
@@ -931,7 +1085,7 @@ export function TransactionsPage() {
 
       {/* Rendered even when the account is empty: the first row of the ledger
           is how a transaction gets into it. */}
-      {account && (
+      {account && !phone && (
         <RegisterTable
           rows={rows}
           paged={pagedLedger}
@@ -950,7 +1104,7 @@ export function TransactionsPage() {
           onBulkDelete={deleteSelected}
           panels={panels}
           onTogglePanel={togglePanel}
-          empty={!phone && filteredOut ? noMatch : undefined}
+          empty={filteredOut ? noMatch : undefined}
           notice={
             hiddenNewer > 0 ? (
               <HiddenNotice count={hiddenNewer} onShow={() => setFilters(emptyFilters)} />
@@ -958,25 +1112,7 @@ export function TransactionsPage() {
           }
           arrivedId={arrived}
           landOnId={landOn}
-          bulkBar={
-            !reconcile && selected.size > 0 ? (
-              <BulkBar
-                count={selected.size}
-                total={selectionTotals.total}
-                fmt={fmt}
-                onEdit={() => setBulkEditOpen(true)}
-                onDelete={deleteSelected}
-                onClear={clearSelection}
-                onMerge={canMerge ? () => void openMerge() : undefined}
-                mergeLabel={t("merge.action")}
-                mergeWhy={
-                  mergeWhy
-                    ? t(mergeWhy === "accounts" ? "merge.why.accounts" : "merge.why.kind")
-                    : undefined
-                }
-              />
-            ) : undefined
-          }
+          bulkBar={!reconcile && selected.size > 0 ? bulkBar : undefined}
           onNew={
             reconcile
               ? undefined
@@ -995,7 +1131,7 @@ export function TransactionsPage() {
                 onClear={() => setFilters(clearedFacets(filters))}
               />
               <RegisterFilters
-                stacked={!phone}
+                stacked
                 filters={filters}
                 onChange={setFilters}
                 payees={payeesQuery.data ?? []}
@@ -1007,6 +1143,93 @@ export function TransactionsPage() {
           }
           fillRef={topRef}
         />
+      )}
+
+      {account && phone && (
+        <RegisterPhoneList
+          rows={rows}
+          paged={pagedLedger}
+          accounts={accounts}
+          fmt={fmt}
+          grouped={byDate}
+          aboveRef={topRef}
+          selecting={selecting}
+          selected={selected}
+          onToggleSelect={toggleSelect}
+          onEdit={editRow}
+          onDuplicate={duplicateRow}
+          onDelete={deleteRow}
+          onToggleStatus={(row, status) => toggleStatus.mutate({ id: row.id, status })}
+          onSaveTemplate={templateFromRow}
+          onBulkMerge={canMerge && !mergeWhy ? () => void openMerge() : undefined}
+          onBulkEdit={() => setBulkEditOpen(true)}
+          onBulkDelete={deleteSelected}
+          showCategory={shownColumn("category")}
+          showBalance={shownColumn("runningBalance")}
+          notice={
+            hiddenNewer > 0 ? (
+              <HiddenNotice count={hiddenNewer} onShow={() => setFilters(emptyFilters)} />
+            ) : undefined
+          }
+          arrivedId={arrived}
+          landOnId={landOn}
+        />
+      )}
+      {/* Picking rows or reconciling, what it comes to and what to do with it
+          stays above the bottom bar while the list scrolls (#921). */}
+      {account && phone && (reconcile || selecting) && (
+        <div className={phoneClasses.foot}>{reconcile ? reconcilePanel : bulkBar}</div>
+      )}
+      {account && phone && panels.filters && (
+        <RegisterSidePanel
+          title={t("filters.section")}
+          onClose={() => togglePanel("filters")}
+          footer={
+            <>
+              <Button variant="default" onClick={() => setFilters(clearedFacets(filters))}>
+                {t("filters.clearAll")}
+              </Button>
+              <Button onClick={() => togglePanel("filters")}>
+                {t("filters.showRows", { count: pages.total })}
+              </Button>
+            </>
+          }
+        >
+          <RegisterFilters
+            sheet
+            findFirst={findFirst}
+            filters={filters}
+            onChange={setFilters}
+            payees={payeesQuery.data ?? []}
+            categories={categoriesQuery.data ?? []}
+            tags={tagsQuery.data ?? []}
+            fmt={fmt}
+          />
+        </RegisterSidePanel>
+      )}
+      {account && phone && panels.columns && (
+        <RegisterSidePanel
+          title={t("register.columns")}
+          hint={t("register.columnsLine")}
+          onClose={() => togglePanel("columns")}
+        >
+          {/* What a card's second line shows: the order and widths of the
+              desktop's columns mean nothing to a card. */}
+          {(["category", "runningBalance"] as const).map((id) => (
+            <Checkbox
+              key={id}
+              className={phoneClasses.columnRow}
+              label={t(id === "category" ? "transactions.category" : "register.balance")}
+              checked={shownColumn(id)}
+              onChange={(e) => {
+                const on = e.currentTarget.checked;
+                void savePreferences(qc, {
+                  registerColumns: { ...user?.preferences?.registerColumns, [id]: on },
+                }).catch(notifyError);
+              }}
+            />
+          ))}
+        </RegisterSidePanel>
       )}
 
       {account && merging && (
@@ -1120,6 +1343,23 @@ function BalanceFigure({
   );
 }
 
+/** One of the three balances on a phone: a third of the card (#921). */
+function PhoneBalance({ label, value, fmt }: { label: string; value: number; fmt: MoneyFormat }) {
+  const shown = useCountUp(value);
+  return (
+    <div className={phoneClasses.balance}>
+      <div className={phoneClasses.balanceLabel}>{label}</div>
+      <div
+        className={phoneClasses.balanceValue}
+        data-cb-sensitive
+        style={{ color: negativeOnlyColor(value) }}
+      >
+        {formatMinor(shown, fmt)}
+      </div>
+    </div>
+  );
+}
+
 // Why an undo was refused, by the server's code.
 const UNDO_REFUSED: Record<string, string> = {
   undo_conflict: "merge.undoConflict",
@@ -1209,10 +1449,15 @@ function BulkBar({
             {mergeLabel}
           </Button>
         )}
-        <Button variant="default" onClick={onEdit}>
+        <Button variant="default" disabled={count === 0} onClick={onEdit}>
           {t("bulk.edit")}
         </Button>
-        <Button variant="default" c={errorColor} onClick={onDelete}>
+        <Button
+          variant="default"
+          c={count === 0 ? undefined : errorColor}
+          disabled={count === 0}
+          onClick={onDelete}
+        >
           {t("bulk.delete")}
         </Button>
         <Button variant="subtle" color="gray" onClick={onClear}>

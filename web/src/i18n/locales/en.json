@@ -1669,7 +1669,16 @@
     "editRow": "Edit {{row}}",
     "deleteRow": "Delete {{row}}",
     "sortedAsc": "Sorted ascending",
-    "sortedDesc": "Sorted descending"
+    "sortedDesc": "Sorted descending",
+    "dayToday": "Today · {{date}}",
+    "dayYesterday": "Yesterday · {{date}}",
+    "noPayee": "No payee",
+    "importHint": "Statements: CSV, QIF, OFX, CAMT.053",
+    "reconcileHint": "Tick against your statement",
+    "transferHint": "Between two of your accounts",
+    "columnsLine": "What the second line shows",
+    "selectRows": "Select rows",
+    "selectRowsHint": "Mark cleared, edit or delete several"
   },
   "figureStrip": {
     "show": "Show figure {{n}} of {{count}}"

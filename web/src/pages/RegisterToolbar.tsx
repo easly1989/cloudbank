@@ -1,5 +1,4 @@
 import { ActionIcon, Box, Indicator, TextInput, Tooltip } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
 import { IconColumns3, IconFilter, IconSearch, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 
@@ -31,7 +30,6 @@ export function RegisterToolbar({
   onTogglePanel: (id: PanelId) => void;
 }) {
   const { t } = useTranslation();
-  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const chips = registerChips(filters, onFilters, t);
   const filtersLabel =
     chips.length > 0 ? `${t("filters.section")} (${chips.length})` : t("filters.section");
@@ -80,9 +78,9 @@ export function RegisterToolbar({
               </ActionIcon>
             </Indicator>
           </Tooltip>
-          {/* A 18px target is fine for a mouse and too small for a finger: the
-              phone's sheet has its own "Clear filters". */}
-          {!phone && chips.length > 0 && (
+          {/* A 18px target is fine for a mouse; the phone has no toolbar, and
+              its sheet has its own "Clear all filters" (#921). */}
+          {chips.length > 0 && (
             <Tooltip label={t("filters.clearAll")}>
               <ActionIcon
                 className="cb-filters-clear-all"
