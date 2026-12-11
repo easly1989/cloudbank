@@ -614,7 +614,8 @@
     "emptyHint": "El alquiler, una suscripción, la nómina: todo lo que se repite solo.",
     "view": {
       "calendar": "Calendario",
-      "list": "Lista"
+      "list": "Lista",
+      "label": "Vista"
     },
     "flow": {
       "all": "Todo",
@@ -755,7 +756,10 @@
       "off": "Desactivar",
       "offTitle": "¿Desactivar la dirección?",
       "offBody": "Los calendarios suscritos dejan de recibir tus vencimientos."
-    }
+    },
+    "addShort": "Nuevo",
+    "emptyMonth": "Nada programado este mes",
+    "emptyFiltered": "Nada coincide con este filtro"
   },
   "tags": {
     "title": "Etiquetas",
@@ -1073,8 +1077,10 @@
       "none": "Sin propuestas: ninguno de estos movimientos nombra un beneficiario que ya tengas.",
       "include": "Incluir: {{memo}}",
       "done_one": "{{count}} movimiento clasificado",
-      "done_other": "{{count}} movimientos clasificados"
-    }
+      "done_other": "{{count}} movimientos clasificados",
+      "short": "Proponer"
+    },
+    "allAccountsOption": "Todas las cuentas"
   },
   "banksync": {
     "title": "Conexión bancaria",
@@ -2470,7 +2476,14 @@
     "notes": "Notas",
     "closedHint": "Cerrada: oculta en las listas, conservada con sus movimientos",
     "setAside": "{{amount}} reservados para metas",
-    "setAsideShort": "{{amount}} reservados para metas, más de lo que tiene"
+    "setAsideShort": "{{amount}} reservados para metas, más de lo que tiene",
+    "fig": {
+      "todaySub_one": "en 1 cuenta",
+      "todaySub_other": "en {{count}} cuentas",
+      "reconciledSub": "confirmado por el banco",
+      "futureSub": "con lo que tiene fecha posterior"
+    },
+    "phoneHint": "Al tocar una cuenta se abren sus movimientos; ⋯ la edita, la concilia o la elimina."
   },
   "categories": {
     "duplicate": "«{{name}}» ya existe en este nivel. Para quedarte con una sola, usa Fusionar en la lista.",

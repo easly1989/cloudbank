@@ -15,8 +15,11 @@ import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
   IconArrowLeft,
   IconArrowsLeftRight,
+  IconChecks,
+  IconFilter,
   IconGitMerge,
   IconPencil,
+  IconSparkles,
   IconTrash,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,11 +51,13 @@ import { useWallet } from "../wallet/WalletProvider";
 import { UnusualBox } from "../components/UnusualBox";
 import { pairAnchor, useUnusual } from "../components/unusualData";
 import { PageHeader } from "../components/PageHeader";
+import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { amountColor, errorColor } from "../amountTone";
 import { compareRows, type CompareField, type CompareRow, type Described } from "./reviewCompare";
 import { notifyError } from "../notifyError";
 import { ReviewUnconfirmed } from "./ReviewUnconfirmed";
 import { ReviewNeedsCategory } from "./ReviewNeedsCategory";
+import { useCategoryProposals } from "./reviewProposals";
 
 // The label each compared field goes by (#484).
 // Compared fields hidden in privacy mode (#626): who, and what was written.
@@ -191,7 +196,12 @@ export function ReviewPage() {
     };
   }, [categoriesQuery.data]);
   // Side by side on a desktop; on a phone the two stack.
-  const phone = useMediaQuery("(max-width: 47.99em)");
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
+  // Propose categories: the needs-category card's, and on a phone the bar's
+  // middle button (#923).
+  const proposals = useCategoryProposals(walletId, needs.length);
+  // A phone's Account filter, from the bar's Filters slot (#923).
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const [editTx, setEditTx] = useState<{ tx: Transaction; account: Account } | null>(null);
   const [formOpen, form] = useDisclosure(false);
@@ -237,6 +247,14 @@ export function ReviewPage() {
     },
     onError,
   });
+  const askDismissAll = async () => {
+    const ok = await confirm({
+      title: t("review.confirmDismissAllTitle", { count: dups.length }),
+      body: t("review.confirmDismissAllBody"),
+      confirmLabel: t("review.dismissAll"),
+    });
+    if (ok) dismissAll.mutate();
+  };
   const remove = useMutation({
     mutationFn: (id: number) => deleteTransaction(walletId, id),
     onSuccess: refresh,
@@ -451,6 +469,22 @@ export function ReviewPage() {
     );
   };
 
+  // Kept while only snoozed rows are left: they can be brought back.
+  const unconfirmedBlock = (unconfirmed.length > 0 ||
+    reversals.length > 0 ||
+    snoozed.length > 0) && (
+    <ReviewUnconfirmed
+      walletId={walletId}
+      unconfirmed={unconfirmed}
+      reversals={reversals}
+      snoozed={snoozed}
+      accountById={accountById}
+      fmtFor={fmtFor}
+      categoryName={categoryName}
+      onChanged={refresh}
+    />
+  );
+
   const done =
     review.isSuccess &&
     needs.length === 0 &&
@@ -471,13 +505,54 @@ export function ReviewPage() {
             c="dimmed"
             fz={13}
             data-testid="review-back"
-            style={{ display: "flex", alignItems: "center", gap: 6, width: "fit-content" }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              width: "fit-content",
+              // A thumb's target on a phone.
+              minHeight: phone ? 44 : undefined,
+            }}
           >
             <IconArrowLeft size={14} />
             {back.name}
           </Text>
         )}
-        <PageHeader tour="review" title={t("review.title")} hint={t("review.hint")} />
+        <PageHeader
+          tour="review"
+          title={t("review.title")}
+          hint={t("review.hint")}
+          bar={{
+            // With the AI off, nothing to file or proposals already on screen
+            // (as the desktop's button gives way to their summary), the
+            // frame's Add transaction.
+            main:
+              proposals.aiOn && needs.length > 0 && !proposals.proposing
+                ? {
+                    label: t("review.propose.button"),
+                    short: t("review.propose.short"),
+                    icon: IconSparkles,
+                    disabled: proposals.propose.isPending,
+                    onClick: () => proposals.propose.mutate(),
+                  }
+                : undefined,
+            filters: {
+              label: t("transactions.account"),
+              icon: IconFilter,
+              count: onlyAccount ? 1 : undefined,
+              open: accountOpen,
+              onClick: () => setAccountOpen((o) => !o),
+            },
+            more: [
+              dups.length > 0 && {
+                label: t("review.dismissAll"),
+                icon: IconChecks,
+                disabled: dismissAll.isPending,
+                onClick: () => void askDismissAll(),
+              },
+            ],
+          }}
+        />
       </Stack>
 
       {onlyAccount && (
@@ -488,6 +563,7 @@ export function ReviewPage() {
           <Button
             variant="subtle"
             size="compact-sm"
+            h={phone ? 44 : undefined}
             onClick={() => {
               params.delete("account");
               setParams(params, { replace: true });
@@ -534,19 +610,7 @@ export function ReviewPage() {
         </Box>
       )}
 
-      {/* Kept while only snoozed rows are left: they can be brought back. */}
-      {(unconfirmed.length > 0 || reversals.length > 0 || snoozed.length > 0) && (
-        <ReviewUnconfirmed
-          walletId={walletId}
-          unconfirmed={unconfirmed}
-          reversals={reversals}
-          snoozed={snoozed}
-          accountById={accountById}
-          fmtFor={fmtFor}
-          categoryName={categoryName}
-          onChanged={refresh}
-        />
-      )}
+      {!phone && unconfirmedBlock}
 
       {!done && (
         <ReviewNeedsCategory
@@ -557,8 +621,12 @@ export function ReviewPage() {
           categoryOptions={categoryOptions}
           payeeOptions={payeeOptions}
           onChanged={refresh}
+          proposals={proposals}
         />
       )}
+
+      {/* On a phone the rows that need a category come first (#923). */}
+      {phone && unconfirmedBlock}
 
       {!done && (
         <Card withBorder data-tour="review-duplicates">
@@ -566,20 +634,14 @@ export function ReviewPage() {
             {/* Wraps on a phone, where the title and the button do not fit one line. */}
             <Group justify="space-between" gap="xs">
               <Text fw={600}>{t("review.duplicates", { count: dups.length })}</Text>
-              {dups.length > 0 && (
+              {/* On a phone it is in More. */}
+              {dups.length > 0 && !phone && (
                 <Button
                   size="xs"
                   variant="light"
                   color="gray"
                   loading={dismissAll.isPending}
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: t("review.confirmDismissAllTitle", { count: dups.length }),
-                      body: t("review.confirmDismissAllBody"),
-                      confirmLabel: t("review.dismissAll"),
-                    });
-                    if (ok) dismissAll.mutate();
-                  }}
+                  onClick={() => void askDismissAll()}
                 >
                   {t("review.dismissAll")}
                 </Button>
@@ -616,6 +678,26 @@ export function ReviewPage() {
             )}
           </Stack>
         </Card>
+      )}
+
+      {phone && (
+        <PhoneChoiceSheet
+          opened={accountOpen}
+          onClose={() => setAccountOpen(false)}
+          title={t("transactions.account")}
+          options={[
+            { value: "", label: t("review.allAccountsOption") },
+            ...accounts
+              .filter((a) => !a.closed || a.id === onlyAccount)
+              .map((a) => ({ value: String(a.id), label: a.name })),
+          ]}
+          value={onlyAccount ? String(onlyAccount) : ""}
+          onChange={(v) => {
+            if (v) params.set("account", v);
+            else params.delete("account");
+            setParams(params, { replace: true });
+          }}
+        />
       )}
 
       {editTx && (

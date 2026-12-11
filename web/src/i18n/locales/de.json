@@ -614,7 +614,8 @@
     "emptyHint": "Miete, ein Abo, ein Gehalt – alles, was von selbst wiederkommt.",
     "view": {
       "calendar": "Kalender",
-      "list": "Liste"
+      "list": "Liste",
+      "label": "Ansicht"
     },
     "flow": {
       "all": "Alle",
@@ -755,7 +756,10 @@
       "off": "Ausschalten",
       "offTitle": "Adresse ausschalten?",
       "offBody": "Die abonnierten Kalender erhalten deine Fälligkeiten nicht mehr."
-    }
+    },
+    "addShort": "Neu",
+    "emptyMonth": "Nichts geplant in diesem Monat",
+    "emptyFiltered": "Nichts passt zu diesem Filter"
   },
   "tags": {
     "title": "Tags",
@@ -1073,8 +1077,10 @@
       "none": "Keine Vorschläge: keine dieser Buchungen nennt einen Zahlungspartner, den du schon hast.",
       "include": "Einbeziehen: {{memo}}",
       "done_one": "{{count}} Buchung eingeordnet",
-      "done_other": "{{count}} Buchungen eingeordnet"
-    }
+      "done_other": "{{count}} Buchungen eingeordnet",
+      "short": "Vorschlagen"
+    },
+    "allAccountsOption": "Alle Konten"
   },
   "banksync": {
     "title": "Bankanbindung",
@@ -2470,7 +2476,14 @@
     "notes": "Notizen",
     "closedHint": "Geschlossen: in den Listen ausgeblendet, mit seinen Buchungen aufbewahrt",
     "setAside": "{{amount}} für Sparziele zurückgelegt",
-    "setAsideShort": "{{amount}} für Sparziele zurückgelegt, mehr als darauf ist"
+    "setAsideShort": "{{amount}} für Sparziele zurückgelegt, mehr als darauf ist",
+    "fig": {
+      "todaySub_one": "über 1 Konto",
+      "todaySub_other": "über {{count}} Konten",
+      "reconciledSub": "von der Bank bestätigt",
+      "futureSub": "mit dem, was später datiert ist"
+    },
+    "phoneHint": "Ein Tippen auf ein Konto öffnet seine Buchungen; ⋯ bearbeitet, gleicht ab oder löscht es."
   },
   "categories": {
     "duplicate": "„{{name}}“ gibt es auf dieser Ebene schon. Um nur eine zu behalten, nutze „Zusammenführen“ in der Liste.",

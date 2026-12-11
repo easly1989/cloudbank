@@ -126,6 +126,11 @@
     grid-column: 1 / -1;
     border-left: 0;
   }
+  /* Three cells: the two after the lead pair up, whatever the narrow card's
+     "odd last one across" says. */
+  .lead .cell:last-child:nth-child(odd):not(:first-child) {
+    grid-column: auto;
+  }
   .lead .label {
     font-weight: 600;
     color: var(--mantine-color-text);

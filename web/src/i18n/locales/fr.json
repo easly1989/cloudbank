@@ -614,7 +614,8 @@
     "emptyHint": "Un loyer, un abonnement, un salaire — tout ce qui revient tout seul.",
     "view": {
       "calendar": "Calendrier",
-      "list": "Liste"
+      "list": "Liste",
+      "label": "Vue"
     },
     "flow": {
       "all": "Tout",
@@ -755,7 +756,10 @@
       "off": "Désactiver",
       "offTitle": "Désactiver l’adresse ?",
       "offBody": "Les calendriers abonnés ne reçoivent plus vos échéances."
-    }
+    },
+    "addShort": "Nouvelle",
+    "emptyMonth": "Rien de programmé ce mois-ci",
+    "emptyFiltered": "Rien ne correspond à ce filtre"
   },
   "tags": {
     "title": "Étiquettes",
@@ -1073,8 +1077,10 @@
       "none": "Aucune proposition : aucune de ces opérations ne nomme un tiers que vous avez déjà.",
       "include": "Inclure : {{memo}}",
       "done_one": "{{count}} opération classée",
-      "done_other": "{{count}} opérations classées"
-    }
+      "done_other": "{{count}} opérations classées",
+      "short": "Proposer"
+    },
+    "allAccountsOption": "Tous les comptes"
   },
   "banksync": {
     "title": "Connexion bancaire",
@@ -2470,7 +2476,14 @@
     "notes": "Notes",
     "closedHint": "Clos : masqué des listes, conservé avec ses opérations",
     "setAside": "{{amount}} mis de côté pour les objectifs",
-    "setAsideShort": "{{amount}} mis de côté pour les objectifs, plus que ce qu’il contient"
+    "setAsideShort": "{{amount}} mis de côté pour les objectifs, plus que ce qu’il contient",
+    "fig": {
+      "todaySub_one": "sur 1 compte",
+      "todaySub_other": "sur {{count}} comptes",
+      "reconciledSub": "confirmé par la banque",
+      "futureSub": "avec ce qui est daté plus tard"
+    },
+    "phoneHint": "Toucher un compte ouvre ses opérations ; ⋯ le modifie, le rapproche ou le supprime."
   },
   "categories": {
     "duplicate": "« {{name}} » existe déjà à ce niveau. Pour n’en garder qu’une, utilisez Fusionner dans la liste.",

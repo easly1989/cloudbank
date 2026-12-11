@@ -614,7 +614,8 @@
     "emptyHint": "Affitto, abbonamenti, stipendio: tutto ciò che torna da solo.",
     "view": {
       "calendar": "Calendario",
-      "list": "Tutte le programmate"
+      "list": "Tutte le programmate",
+      "label": "Vista"
     },
     "flow": {
       "all": "Tutte",
@@ -755,7 +756,10 @@
       "off": "Disattiva",
       "offTitle": "Disattivare l'indirizzo?",
       "offBody": "I calendari iscritti smettono di ricevere le tue scadenze."
-    }
+    },
+    "addShort": "Nuova",
+    "emptyMonth": "Niente di programmato in questo mese",
+    "emptyFiltered": "Niente corrisponde a questo filtro"
   },
   "tags": {
     "title": "Tag",
@@ -1073,8 +1077,10 @@
       "none": "Nessuna proposta: nessuna di queste transazioni nomina un beneficiario che hai già.",
       "include": "Includi: {{memo}}",
       "done_one": "{{count}} transazione sistemata",
-      "done_other": "{{count}} transazioni sistemate"
-    }
+      "done_other": "{{count}} transazioni sistemate",
+      "short": "Proponi"
+    },
+    "allAccountsOption": "Tutti i conti"
   },
   "banksync": {
     "title": "Sync bancario",
@@ -2470,7 +2476,14 @@
     "notes": "Note",
     "closedHint": "Chiuso: sparisce dagli elenchi, con le sue transazioni conservate",
     "setAside": "{{amount}} messi da parte per obiettivi",
-    "setAsideShort": "{{amount}} messi da parte per obiettivi, più di quanto contiene"
+    "setAsideShort": "{{amount}} messi da parte per obiettivi, più di quanto contiene",
+    "fig": {
+      "todaySub_one": "su 1 conto",
+      "todaySub_other": "su {{count}} conti",
+      "reconciledSub": "confermato dalla banca",
+      "futureSub": "con quanto è datato più avanti"
+    },
+    "phoneHint": "Un tocco su un conto apre il suo registro; ⋯ lo modifica, lo riconcilia o lo elimina."
   },
   "categories": {
     "duplicate": "«{{name}}» esiste già a questo livello. Per tenerne una sola, usa Unisci nell'elenco.",

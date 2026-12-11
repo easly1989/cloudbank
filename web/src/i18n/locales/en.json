@@ -614,7 +614,8 @@
     "emptyHint": "Rent, a subscription, a salary: anything that comes round on its own.",
     "view": {
       "calendar": "Calendar",
-      "list": "All schedules"
+      "list": "All schedules",
+      "label": "View"
     },
     "flow": {
       "all": "All",
@@ -755,7 +756,10 @@
       "off": "Turn off",
       "offTitle": "Turn the address off?",
       "offBody": "The calendars subscribed to it stop receiving your due dates."
-    }
+    },
+    "addShort": "New",
+    "emptyMonth": "Nothing scheduled in this month",
+    "emptyFiltered": "Nothing matches this filter"
   },
   "tags": {
     "title": "Tags",
@@ -1073,8 +1077,10 @@
       "none": "No proposals: none of these transactions names a payee you already have.",
       "include": "Include: {{memo}}",
       "done_one": "{{count}} transaction filed",
-      "done_other": "{{count}} transactions filed"
-    }
+      "done_other": "{{count}} transactions filed",
+      "short": "Propose"
+    },
+    "allAccountsOption": "All accounts"
   },
   "banksync": {
     "title": "Bank sync",
@@ -2470,7 +2476,14 @@
     "notes": "Notes",
     "closedHint": "Closed: hidden from the lists, kept with its transactions",
     "setAside": "{{amount}} set aside for goals",
-    "setAsideShort": "{{amount}} set aside for goals, more than it holds"
+    "setAsideShort": "{{amount}} set aside for goals, more than it holds",
+    "fig": {
+      "todaySub_one": "across 1 account",
+      "todaySub_other": "across {{count}} accounts",
+      "reconciledSub": "in the bank",
+      "futureSub": "with what is entered ahead"
+    },
+    "phoneHint": "A tap on an account opens its register; ⋯ edits, reconciles or deletes it."
   },
   "categories": {
     "duplicate": "“{{name}}” already exists at this level. To keep just one, use Merge on the list.",

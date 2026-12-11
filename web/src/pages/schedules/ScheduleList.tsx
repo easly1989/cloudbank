@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import type { Schedule, ScheduleOccurrence } from "../../api/client";
 import { amountColor, attentionColor } from "../../amountTone";
+import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
+import type { MoneyFormat } from "../../money";
 import { useOccurrenceLabel, useShortDate } from "./labels";
 import { OccurrenceIcon } from "./OccurrenceIcon";
 import { cadence, isPaid, missingPayee, perYear } from "./scheduleCalendar";
@@ -28,6 +30,7 @@ export function ScheduleList({
   today,
   accountOf,
   format,
+  currencyOf,
   phone,
   actions,
 }: {
@@ -37,6 +40,8 @@ export function ScheduleList({
   today: string;
   accountOf: (s: Schedule) => { id?: number; name: string };
   format: (amount: number, accountId?: number) => string;
+  /** An account's money format, for a phone's cards. */
+  currencyOf: (accountId?: number) => MoneyFormat;
   phone: boolean;
   actions: ScheduleActions;
 }) {
@@ -50,9 +55,9 @@ export function ScheduleList({
     return t(c.key, c.values);
   };
   // Registered ahead: the last posting is still to come.
-  const ahead = (s: Schedule) =>
+  const ahead = (s: Schedule, day = short) =>
     s.lastPosted && s.lastPosted > today
-      ? t("schedules.list.aheadTo", { date: short(s.lastPosted) })
+      ? t("schedules.list.aheadTo", { date: day(s.lastPosted) })
       : null;
   const late = (s: Schedule) => s.nextDue < today;
   // Who it pays, or the mark of a schedule still without a payee (#723).
@@ -70,8 +75,9 @@ export function ScheduleList({
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
         <ActionIcon
-          variant="default"
-          size={30}
+          variant={phone ? "subtle" : "default"}
+          color={phone ? "gray" : undefined}
+          size={phone ? 44 : 30}
           aria-label={t("schedules.more")}
           onClick={(e) => e.stopPropagation()}
         >
@@ -116,46 +122,42 @@ export function ScheduleList({
     );
   };
 
+  // The phone (#923, the #824 mockup's All schedules): two-line cards, who
+  // and the amount, then how often and the account, the next date on the
+  // right. A tap opens the schedule; ⋯ registers or skips without it.
   if (phone) {
     return (
-      <div className={classes.card} data-testid="schedules-list">
+      <div className={`${classes.rows} ${classes.listCard}`} data-testid="schedules-list">
         {schedules.map((s) => {
           const acc = accountOf(s);
           return (
-            <div key={s.id} className={classes.item}>
-              {s.autoPost ? (
-                <IconRepeat size={16} aria-hidden />
-              ) : (
-                <IconBell size={16} aria-hidden />
-              )}
-              <UnstyledButton onClick={() => actions.onEdit(s)} style={{ minWidth: 0 }}>
-                <div className={classes.itemName}>{s.templateName}</div>
-                {!s.templateIsTransfer && <div className={classes.itemMeta}>{payee(s)}</div>}
-                <div className={classes.itemMeta}>{repeats(s)}</div>
-                <div
-                  className={classes.itemMeta}
-                  style={{ color: late(s) ? attentionColor : undefined }}
-                >
-                  {t("schedules.list.next", { date: short(s.nextDue) })}
-                  {ahead(s) ? ` · ${ahead(s)}` : ""}
-                </div>
-              </UnstyledButton>
-              <div
-                style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}
+            <div key={s.id} className={classes.withMenu}>
+              <PhoneCard
+                onClick={() => actions.onEdit(s)}
+                who={s.payeeName || s.templateName}
+                amount={s.templateAmount}
+                currency={currencyOf(acc.id)}
+                aside={
+                  late(s) ? (
+                    <span style={{ color: attentionColor, fontWeight: 600 }}>
+                      {t("schedules.state.overdue")}
+                    </span>
+                  ) : (
+                    t("schedules.list.next", { date: cellDate(s.nextDue) })
+                  )
+                }
               >
-                <div
-                  className={classes.itemAmount}
-                  style={{ color: amountColor(s.templateAmount) }}
-                >
-                  {format(s.templateAmount, acc.id)}
-                </div>
-                {yearly(s, acc.id) && (
-                  <div className={classes.itemMeta} style={{ marginTop: -4 }} data-cb-sensitive>
-                    {yearly(s, acc.id)}
-                  </div>
+                {missingPayee(s) && (
+                  <>
+                    <span style={{ color: attentionColor, fontWeight: 600 }}>
+                      {t("schedules.list.noPayee")}
+                    </span>
+                    {" · "}
+                  </>
                 )}
-                {menu(s)}
-              </div>
+                {[repeats(s), acc.name, ahead(s, cellDate)].filter(Boolean).join(" · ")}
+              </PhoneCard>
+              {menu(s)}
             </div>
           );
         })}
