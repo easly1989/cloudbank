@@ -1,13 +1,10 @@
 import { Button, Group, Text, Tooltip } from "@mantine/core";
 import { IconBuildingBank, IconRefresh } from "@tabler/icons-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
-import { listBankConnections, syncBankConnection } from "../api/client";
-import { bankSyncPath, showSyncResult, sinceNow } from "../bankSyncNotice";
-import { notifyError } from "../notifyError";
-import { reviewQuery } from "./registerPaging";
+import { sinceNow } from "../bankSyncNotice";
+import { useBankLine } from "./useBankLine";
 
 /**
  * The account's line to its bank and to what wants reviewing, under the
@@ -33,41 +30,7 @@ export function RegisterBankRow({
   inline?: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-
-  const connections = useQuery({
-    queryKey: ["bankConnections", walletId],
-    queryFn: () => listBankConnections(walletId),
-    enabled: walletId > 0,
-  });
-  const review = useQuery({ ...reviewQuery(walletId), enabled: walletId > 0 });
-
-  const connection = (connections.data ?? []).find((c) =>
-    (c.linkedAccountIds ?? []).includes(accountId),
-  );
-  const toReview =
-    (review.data?.needsCategory ?? []).filter((r) => r.accountId === accountId).length +
-    (review.data?.duplicates ?? []).filter(
-      (p) => p.a.accountId === accountId || p.b.accountId === accountId,
-    ).length +
-    // Rows from bank mails the bank has not booked (#660).
-    (review.data?.unconfirmed ?? []).filter((r) => r.accountId === accountId).length +
-    (review.data?.reversals ?? []).filter((p) => p.payment.accountId === accountId).length;
-
-  const sync = useMutation({
-    mutationFn: () => syncBankConnection(walletId, connection!.id),
-    onSuccess: (res) => {
-      // Accounts that failed are linked again on the Bank sync page (#870).
-      const id = connection!.id;
-      showSyncResult(res, t, () => void navigate(bankSyncPath(id)));
-      void qc.invalidateQueries({ queryKey: ["register", walletId] });
-      void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
-      void qc.invalidateQueries({ queryKey: ["bankConnections", walletId] });
-      void qc.invalidateQueries({ queryKey: ["review", walletId] });
-    },
-    onError: (err: unknown) => notifyError(err),
-  });
+  const { connection, toReview, sync } = useBankLine(walletId, accountId);
 
   if (!connection && toReview === 0) return null;
 

@@ -439,6 +439,9 @@ body {
   --cb-band-new: #fafbfe;
   --cb-band-divider: #f6f7f9;
   --cb-band-bulk: #eaf0fe;
+  /* Between two rows of one day on the phone's register (#921): the #824
+     mockup's softer rule, where the day's own edges take the border. */
+  --cb-ledger-rule: #eef1f5;
 }
 :root[data-mantine-color-scheme="dark"] {
   --cb-ledger-surface: #161c25;
@@ -449,6 +452,7 @@ body {
   --cb-band-new: #1b2330;
   --cb-band-divider: #1a212b;
   --cb-band-bulk: #18243c;
+  --cb-ledger-rule: #1c232e;
 }
 
 /* Whatever the AI wrote (#696): a violet into teal that collides with none of

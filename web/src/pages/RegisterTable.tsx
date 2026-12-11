@@ -7,7 +7,6 @@ import {
   Checkbox,
   Group,
   Kbd,
-  Menu,
   Stack,
   Text,
   Tooltip,
@@ -16,23 +15,18 @@ import {
 } from "@mantine/core";
 import {
   IconArrowDown,
-  IconArrowMerge,
   IconArrowUp,
   IconChevronDown,
   IconChevronUp,
   IconArrowsExchange,
   IconArrowsHorizontal,
-  IconCircleCheck,
   IconClock,
-  IconCopy,
-  IconDeviceFloppy,
   IconLock,
   IconMail,
   IconPaperclip,
   IconPencil,
   IconTrash,
 } from "@tabler/icons-react";
-import { useMediaQuery } from "@mantine/hooks";
 import { flexRender } from "@tanstack/react-table";
 import {
   getCoreRowModel,
@@ -98,6 +92,7 @@ import {
   ROW_SELECT_WIDTH,
   ROW_TYPE,
 } from "./registerTheme";
+import { RegisterRowMenu, type RowMenuAt } from "./RegisterRowMenu";
 import { RegisterSidePanel } from "./RegisterSidePanel";
 import { tipPrefs, useRegisterTip } from "./RegisterTip";
 import { shiftRange, type PagedLedger, type ShiftRange } from "./registerPaging";
@@ -247,7 +242,6 @@ export function RegisterTable({
   // The header and new-entry bands, stuck to the top of the ledger.
   const bandsRef = useRef<HTMLDivElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
-  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const [cursorId, setCursorId] = useState<number | null>(null);
   // Where the cursor is in the ledger: its row may not be loaded, having
   // scrolled away or not arrived yet, and the keys still move on from there.
@@ -257,7 +251,7 @@ export function RegisterTable({
     setCursorAt(at);
   };
   // Right-click context menu, anchored at the cursor position.
-  const [menu, setMenu] = useState<{ x: number; y: number; row: RegisterRow } | null>(null);
+  const [menu, setMenu] = useState<RowMenuAt | null>(null);
   // Anchor row id for shift+click range selection (the last row toggled
   // without shift), found again by id so a sort or filter cannot move it.
   const selectAnchorRef = useRef<number | null>(null);
@@ -1165,7 +1159,8 @@ export function RegisterTable({
     //
     // On a desktop the side column is as tall as the ledger beside it, and the
     // two panels share it (#535): the filters take what the columns leave.
-    <Group align="stretch" wrap={phone ? "wrap" : "nowrap"} gap="md">
+    // A phone has its own list (RegisterPhoneList, #921).
+    <Group align="stretch" wrap="nowrap" gap="md">
       {empty ? (
         <Center
           ref={emptyRef}
@@ -1563,133 +1558,30 @@ export function RegisterTable({
 
           {tip.node}
           {/* Right-click context menu, anchored at the cursor. */}
-          <Menu
-            opened={menu != null}
+          <RegisterRowMenu
+            menu={menu}
             onClose={() => setMenu(null)}
-            position="bottom-start"
-            withinPortal
-            shadow="md"
-            width={210}
-          >
-            <Menu.Target>
-              <div
-                aria-hidden
-                style={{
-                  position: "fixed",
-                  left: menu?.x ?? 0,
-                  top: menu?.y ?? 0,
-                  width: 0,
-                  height: 0,
-                }}
-              />
-            </Menu.Target>
-            <Menu.Dropdown>
-              {menu &&
-                (() => {
-                  const r = menu.row;
-                  const run = (fn: () => void) => () => {
-                    setMenu(null);
-                    fn();
-                  };
-                  return (
-                    <>
-                      {selected.size > 1 && (onBulkEdit || onBulkDelete || onBulkMerge) && (
-                        <>
-                          <Menu.Label>{t("bulk.title", { count: selected.size })}</Menu.Label>
-                          {onBulkEdit && (
-                            <Menu.Item
-                              leftSection={<IconPencil size={15} />}
-                              onClick={run(onBulkEdit)}
-                            >
-                              {t("bulk.edit")}
-                            </Menu.Item>
-                          )}
-                          {/* Only on one of the two: the items under it act on the row
-                            clicked, and Merge would act on others. */}
-                          {onBulkMerge && selected.size === 2 && selected.has(r.id) && (
-                            <Menu.Item
-                              leftSection={<IconArrowMerge size={15} />}
-                              onClick={run(onBulkMerge)}
-                            >
-                              {t("merge.action")}
-                            </Menu.Item>
-                          )}
-                          {onBulkDelete && (
-                            <Menu.Item
-                              color="red"
-                              leftSection={<IconTrash size={15} />}
-                              onClick={run(onBulkDelete)}
-                            >
-                              {t("bulk.delete")}
-                            </Menu.Item>
-                          )}
-                          <Menu.Divider />
-                        </>
-                      )}
-                      {r.payeeName ? <Menu.Label>{r.payeeName}</Menu.Label> : null}
-                      <Menu.Item
-                        leftSection={<IconPencil size={15} />}
-                        onClick={run(() => onEdit(r))}
-                      >
-                        {t("transactions.edit")}
-                      </Menu.Item>
-                      <Menu.Item
-                        leftSection={<IconCopy size={15} />}
-                        onClick={run(() => onDuplicate(r))}
-                      >
-                        {t("transactions.duplicate")}
-                      </Menu.Item>
-                      <Menu.Item
-                        leftSection={<IconCircleCheck size={15} />}
-                        onClick={run(() => onToggleStatus(r, r.status === 1 ? 0 : 1))}
-                      >
-                        {t("register.markCleared")}
-                      </Menu.Item>
-                      <Menu.Item
-                        leftSection={<IconLock size={15} />}
-                        onClick={run(() =>
-                          onToggleStatus(r, r.status === STATUS_RECONCILED ? 0 : STATUS_RECONCILED),
-                        )}
-                      >
-                        {t("register.markReconciled")}
-                      </Menu.Item>
-                      <Menu.Item
-                        leftSection={<IconDeviceFloppy size={15} />}
-                        onClick={run(() => onSaveTemplate(r))}
-                      >
-                        {t("templates.saveAs")}
-                      </Menu.Item>
-                      <Menu.Divider />
-                      <Menu.Item
-                        color="red"
-                        leftSection={<IconTrash size={15} />}
-                        onClick={run(() => onDelete(r))}
-                      >
-                        {t("transactions.delete")}
-                      </Menu.Item>
-                    </>
-                  );
-                })()}
-            </Menu.Dropdown>
-          </Menu>
+            selected={selected}
+            onEdit={onEdit}
+            onDuplicate={onDuplicate}
+            onDelete={onDelete}
+            onToggleStatus={onToggleStatus}
+            onSaveTemplate={onSaveTemplate}
+            onBulkMerge={onBulkMerge}
+            onBulkEdit={onBulkEdit}
+            onBulkDelete={onBulkDelete}
+          />
         </Box>
       )}
-      {phone ? (
-        <>
-          {panels.filters && filtersNode}
-          {panels.columns && columnsNode}
-        </>
-      ) : (
-        (panels.filters || panels.columns) && (
-          // Positioned so that its content, however long, never makes the row
-          // taller than the ledger: the row's height is the ledger's.
-          <Box w={300} pos="relative" style={{ flexShrink: 0 }}>
-            <Stack gap="md" pos="absolute" style={{ inset: 0 }}>
-              {panels.filters && filtersNode}
-              {panels.columns && columnsNode}
-            </Stack>
-          </Box>
-        )
+      {(panels.filters || panels.columns) && (
+        // Positioned so that its content, however long, never makes the row
+        // taller than the ledger: the row's height is the ledger's.
+        <Box w={300} pos="relative" style={{ flexShrink: 0 }}>
+          <Stack gap="md" pos="absolute" style={{ inset: 0 }}>
+            {panels.filters && filtersNode}
+            {panels.columns && columnsNode}
+          </Stack>
+        </Box>
       )}
     </Group>
   );

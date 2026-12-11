@@ -1669,7 +1669,16 @@
     "editRow": "Modifier {{row}}",
     "deleteRow": "Supprimer {{row}}",
     "sortedAsc": "Tri croissant",
-    "sortedDesc": "Tri décroissant"
+    "sortedDesc": "Tri décroissant",
+    "dayToday": "Aujourd'hui · {{date}}",
+    "dayYesterday": "Hier · {{date}}",
+    "noPayee": "Aucun tiers",
+    "importHint": "Relevés : CSV, QIF, OFX, CAMT.053",
+    "reconcileHint": "Cocher d'après votre relevé",
+    "transferHint": "Entre deux de vos comptes",
+    "columnsLine": "Ce qu'affiche la deuxième ligne",
+    "selectRows": "Sélectionner des lignes",
+    "selectRowsHint": "Pointer, modifier ou supprimer plusieurs lignes"
   },
   "figureStrip": {
     "show": "Afficher le chiffre {{n}} sur {{count}}"
@@ -1692,6 +1701,7 @@
     "noMatch": "Aucune opération ne correspond aux filtres.",
     "showRows_one": "Afficher {{count}} opération",
     "showRows_other": "Afficher {{count}} opérations",
+    "showRowsPending": "Afficher les opérations",
     "section": "Filtres",
     "clearAll": "Effacer tous les filtres",
     "activeCount": "Filtres actifs",

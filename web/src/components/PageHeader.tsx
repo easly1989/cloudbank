@@ -48,8 +48,8 @@ export function PageHeader({
   main?: ReactNode;
   /** The page's tour, run from the bar's "?" (#421). */
   tour?: TourId;
-  /** Beside the title, in the bar: a desktop only slot, for a fact about what
-      the title names (the register's bank line, #535). */
+  /** Beside the title, in the bar: a fact about what the title names (the
+      register's bank line, #535; on a phone, what it has to review, #921). */
   beside?: ReactNode;
   /** The phone's bottom bar: the page's main action, search, filters and
       More (#825). The tour goes in More by itself. */
@@ -87,13 +87,21 @@ export function PageHeader({
     <>
       {slots.title &&
         createPortal(
-          <Group gap="md" wrap="nowrap" align="center" style={{ minWidth: 0 }}>
+          // A phone page with something beside its name spreads the two
+          // across the bar (#921); every other title stays as it was.
+          <Group
+            gap={phone && beside ? 2 : "md"}
+            wrap="nowrap"
+            align="center"
+            justify={phone && beside ? "space-between" : undefined}
+            style={{ minWidth: 0, flex: phone && beside ? 1 : undefined }}
+          >
             {/* On a phone a long name ends in "…" on purpose: the bar keeps
                 its buttons and the page says the rest. */}
             <Title order={1} className="cb-topbar-h1" data-truncate-ok={phone || undefined}>
               {title}
             </Title>
-            {!phone && beside}
+            {beside}
           </Group>,
           slots.title,
         )}

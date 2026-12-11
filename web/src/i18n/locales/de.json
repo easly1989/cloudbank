@@ -1669,7 +1669,16 @@
     "editRow": "{{row}} bearbeiten",
     "deleteRow": "{{row}} löschen",
     "sortedAsc": "Aufsteigend sortiert",
-    "sortedDesc": "Absteigend sortiert"
+    "sortedDesc": "Absteigend sortiert",
+    "dayToday": "Heute · {{date}}",
+    "dayYesterday": "Gestern · {{date}}",
+    "noPayee": "Kein Zahlungspartner",
+    "importHint": "Kontoauszüge: CSV, QIF, OFX, CAMT.053",
+    "reconcileHint": "Mit dem Kontoauszug abhaken",
+    "transferHint": "Zwischen zwei deiner Konten",
+    "columnsLine": "Was die zweite Zeile zeigt",
+    "selectRows": "Zeilen auswählen",
+    "selectRowsHint": "Mehrere als bestätigt markieren, bearbeiten oder löschen"
   },
   "figureStrip": {
     "show": "Kennzahl {{n}} von {{count}} anzeigen"
@@ -1692,6 +1701,7 @@
     "noMatch": "Keine Buchung passt zu den Filtern.",
     "showRows_one": "{{count}} Buchung anzeigen",
     "showRows_other": "{{count}} Buchungen anzeigen",
+    "showRowsPending": "Buchungen anzeigen",
     "section": "Filter",
     "clearAll": "Alle Filter aufheben",
     "activeCount": "Aktive Filter",

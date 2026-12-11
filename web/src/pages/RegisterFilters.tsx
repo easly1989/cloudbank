@@ -1,5 +1,15 @@
-import { Card, Group, Select, Stack, Switch, TagsInput, TextInput } from "@mantine/core";
-import { useMemo, useState } from "react";
+import {
+  Card,
+  Group,
+  Select,
+  Stack,
+  Switch,
+  TagsInput,
+  Text,
+  TextInput,
+  UnstyledButton,
+} from "@mantine/core";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Category, Payee } from "../api/client";
@@ -8,6 +18,7 @@ import tagClasses from "../tagPills.module.css";
 import { STATUSES } from "../transactionEnums";
 import { useAmountParser } from "../useAmountParser";
 import { type DatePreset, type Filters, type TransferFilter } from "./registerFilterModel";
+import classes from "./RegisterPhone.module.css";
 
 const PRESETS: DatePreset[] = [
   "all",
@@ -37,6 +48,8 @@ export function RegisterFilters({
   fmt,
   dates = true,
   stacked = false,
+  sheet = false,
+  findFirst = false,
 }: {
   filters: Filters;
   onChange: (f: Filters) => void;
@@ -49,6 +62,11 @@ export function RegisterFilters({
   /** One field per line, each as wide as the column: the register's side
       panel. The reports keep them in a wrapping row. */
   stacked?: boolean;
+  /** The phone's sheet (#921, the #824 mockup): one field per row, the date
+      range, status and transfers as choices to tap. */
+  sheet?: boolean;
+  /** The sheet opened from Search: its search field takes the focus. */
+  findFirst?: boolean;
 }) {
   const { t } = useTranslation();
   const parseAmount = useAmountParser();
@@ -93,6 +111,140 @@ export function RegisterFilters({
   const amountToMinor = (v: string) => (v.trim() === "" ? null : parseAmount(v, fd, dc));
   // In the panel every field takes the column's width; in a row each keeps its own.
   const w = (width: number) => (stacked ? "100%" : width);
+
+  const transferOptions: { value: TransferFilter; label: string }[] = [
+    { value: "all", label: t("filters.transfersAll") },
+    { value: "only", label: t("filters.transfersOnly") },
+    { value: "none", label: t("filters.transfersNone") },
+  ];
+
+  if (sheet) {
+    const field = { classNames: { root: classes.field, label: classes.fieldLabel } };
+    return (
+      <div>
+        {dates && (
+          <Choices label={t("filters.dateRange")}>
+            {PRESETS.map((p) => (
+              <Choice
+                key={p}
+                pressed={filters.preset === p}
+                onClick={() => onChange({ ...filters, preset: p })}
+              >
+                {t(`filters.presets.${p}`)}
+              </Choice>
+            ))}
+          </Choices>
+        )}
+        {dates && filters.preset === "custom" && (
+          <div className={classes.two}>
+            <TextInput
+              {...field}
+              type="date"
+              label={t("filters.from")}
+              value={filters.from}
+              onChange={(e) => onChange({ ...filters, from: e.currentTarget.value })}
+            />
+            <TextInput
+              {...field}
+              type="date"
+              label={t("filters.to")}
+              value={filters.to}
+              onChange={(e) => onChange({ ...filters, to: e.currentTarget.value })}
+            />
+          </div>
+        )}
+        <Choices label={t("transactions.status")}>
+          {STATUSES.map((st) => (
+            <Choice
+              key={st}
+              pressed={filters.status === st}
+              // Pressed again, it lets go: any status.
+              onClick={() => onChange({ ...filters, status: filters.status === st ? null : st })}
+            >
+              {t(`status.${st}`)}
+            </Choice>
+          ))}
+        </Choices>
+        <Select
+          {...field}
+          label={t("transactions.payee")}
+          data={payees.map((p) => ({ value: String(p.id), label: p.name }))}
+          value={filters.payeeId === null ? null : String(filters.payeeId)}
+          onChange={(v) => onChange({ ...filters, payeeId: v === null ? null : Number(v) })}
+          clearable
+          searchable
+        />
+        <Select
+          {...field}
+          label={t("transactions.category")}
+          data={categoryOptions}
+          value={filters.categoryId === null ? null : String(filters.categoryId)}
+          onChange={(v) => onChange({ ...filters, categoryId: v === null ? null : Number(v) })}
+          clearable
+          searchable
+        />
+        <TagsInput
+          classNames={{ ...field.classNames, pillsList: tagClasses.scrollPills }}
+          label={t("transactions.tags")}
+          data={tags}
+          value={filters.tags}
+          onChange={(v) => onChange({ ...filters, tags: v })}
+          clearable
+        />
+        <Choices label={t("filters.transfers")}>
+          {transferOptions.map((o) => (
+            <Choice
+              key={o.value}
+              pressed={filters.transfers === o.value}
+              onClick={() => onChange({ ...filters, transfers: o.value })}
+            >
+              {o.label}
+            </Choice>
+          ))}
+        </Choices>
+        <div className={classes.two}>
+          <TextInput
+            {...field}
+            label={t("filters.amountMin")}
+            value={amin}
+            onChange={(e) => setAmin(e.currentTarget.value)}
+            onBlur={() => onChange({ ...filters, amountMin: amountToMinor(amin) })}
+          />
+          <TextInput
+            {...field}
+            label={t("filters.amountMax")}
+            value={amax}
+            onChange={(e) => setAmax(e.currentTarget.value)}
+            onBlur={() => onChange({ ...filters, amountMax: amountToMinor(amax) })}
+          />
+        </div>
+        <TextInput
+          {...field}
+          label={t("filters.search")}
+          type="search"
+          enterKeyHint="search"
+          data-autofocus={findFirst || undefined}
+          value={text}
+          onChange={(e) => setText(e.currentTarget.value)}
+          onBlur={() => onChange({ ...filters, text })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onChange({ ...filters, text });
+          }}
+        />
+        {(["hideFuture", "noFlags", "uncategorised"] as const).map((k) => (
+          <Switch
+            key={k}
+            size="md"
+            labelPosition="left"
+            classNames={{ root: classes.switchRow, body: classes.switchBody }}
+            label={t(`filters.${k}`)}
+            checked={filters[k]}
+            onChange={(e) => onChange({ ...filters, [k]: e.currentTarget.checked })}
+          />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <Card withBorder padding="xs">
@@ -166,11 +318,7 @@ export function RegisterFilters({
           />
           <Select
             label={t("filters.transfers")}
-            data={[
-              { value: "all", label: t("filters.transfersAll") },
-              { value: "only", label: t("filters.transfersOnly") },
-              { value: "none", label: t("filters.transfersNone") },
-            ]}
+            data={transferOptions}
             value={filters.transfers}
             onChange={(v) => onChange({ ...filters, transfers: (v as TransferFilter) ?? "all" })}
             allowDeselect={false}
@@ -223,5 +371,36 @@ export function RegisterFilters({
         </Group>
       </Stack>
     </Card>
+  );
+}
+
+/** A field whose values are tapped rather than picked from a list. */
+function Choices({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className={classes.field}>
+      <Text id={id} className={classes.fieldLabel}>
+        {label}
+      </Text>
+      <div role="group" aria-labelledby={id} className={classes.choices}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Choice({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <UnstyledButton className={classes.choice} aria-pressed={pressed} onClick={onClick}>
+      {children}
+    </UnstyledButton>
   );
 }

@@ -21,6 +21,7 @@ import { useQuickEntry } from "./dashboard/useQuickEntry";
 import { GlobalSearch } from "./GlobalSearch";
 import { NewNavPagesNotice } from "./NewNavPagesNotice";
 import { type BarAction, type PhoneBarSpec, mergeBar, usePhoneBarSpec } from "./phoneBarSpec";
+import { SHEET_Z } from "./phoneSheet";
 import { SidebarFoot } from "./SidebarFoot";
 import { SidebarHead } from "./SidebarHead";
 import { SidebarNav } from "./SidebarNav";
@@ -100,9 +101,6 @@ export function SettingsPhoneBar({ base }: { base: PhoneBarSpec }) {
 type Sheet = "menu" | "more" | null;
 
 const SHEET_ID = "phone-bar-sheet";
-// Under the bar (150) and over the app's header (100): the bar and its raised
-// disc stay whole over an open sheet, whose bottom edge is the bar's top.
-const SHEET_Z = 140;
 
 function Bar({
   base,
@@ -171,7 +169,7 @@ function Bar({
         />
         <Slot action={spec.search} />
         {spec.main ? <Main action={spec.main} /> : <span aria-hidden />}
-        <Slot action={spec.filters} />
+        <Slot action={spec.filters} open={spec.filters?.open} />
         <Slot
           action={{ label: t("topbar.more"), icon: IconDots, tour: moreTours || undefined }}
           open={sheet === "more"}
