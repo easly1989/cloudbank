@@ -87,7 +87,7 @@ test.describe("without a service worker", () => {
     // enough, since Chromium fetches a failed module again on import.
     let reloaded = false;
     page.on("request", (r) => {
-      if (r.isNavigationRequest() && r.resourceType() === "document") reloaded = true;
+      if (r.isNavigationRequest() && r.frame() === page.mainFrame()) reloaded = true;
     });
     await page.route(/\/assets\/VehiclesPage-[\w-]+\.js$/, (route) =>
       reloaded
