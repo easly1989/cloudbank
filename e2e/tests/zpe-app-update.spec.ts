@@ -82,13 +82,18 @@ test.describe("without a service worker", () => {
     await signIn(page);
     let loads = 0;
     page.on("load", () => loads++);
-    // The open page is the old build: its Vehicles chunk is no longer there.
-    let missing = true;
-    await page.route(/\/assets\/VehiclesPage-[\w-]+\.js$/, (route) => {
-      if (!missing) return route.continue();
-      missing = false;
-      return route.fulfill({ status: 404, body: "404 page not found" });
+    // The open page is the old build: its Vehicles chunk is gone until the
+    // page reloads onto the new one. Failing only the first request is not
+    // enough, since Chromium fetches a failed module again on import.
+    let reloaded = false;
+    page.on("request", (r) => {
+      if (r.isNavigationRequest() && r.frame() === page.mainFrame()) reloaded = true;
     });
+    await page.route(/\/assets\/VehiclesPage-[\w-]+\.js$/, (route) =>
+      reloaded
+        ? route.continue()
+        : route.fulfill({ status: 404, body: "404 page not found" }),
+    );
     await page.getByRole("link", { name: "Vehicles" }).first().click();
     await expect(page.getByRole("heading", { name: "Vehicles" })).toBeVisible();
     expect(loads).toBe(1);
