@@ -9,6 +9,7 @@ import {
   TextInput,
   Tooltip,
   UnstyledButton,
+  VisuallyHidden,
 } from "@mantine/core";
 import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -304,6 +305,15 @@ export function TransactionsPage() {
   // Known on the first render, so a phone never mounts the desktop's ledger
   // for a frame.
   const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
+  // On the phone the account's bank sits under its name.
+  const bankLine =
+    phone && bank.connection
+      ? `${bank.connection.name || t("banksync.unnamed")} · ${
+          bank.connection.lastSyncedAt
+            ? sinceNow(bank.connection.lastSyncedAt, i18n.language)
+            : t("banksync.neverSynced")
+        }`
+      : "";
   // The bank line fits beside the account in the bar from 1440px (#811);
   // narrower, it takes its own row under the bar, as on a phone.
   const bankBeside = useMediaQuery("(min-width: 90em)") ?? false;
@@ -909,11 +919,11 @@ export function TransactionsPage() {
                 <UnstyledButton
                   className={phone ? `cb-title-switch ${phoneClasses.picker}` : "cb-title-switch"}
                   data-tour="register-account"
-                  aria-label={`${t("transactions.account")}: ${account?.name ?? t("transactions.title")}`}
                   disabled={accounts.length < 2}
                 >
                   <Group gap={phone ? 4 : 6} wrap="nowrap">
                     <Text inherit truncate={phone}>
+                      <VisuallyHidden>{t("transactions.account")}: </VisuallyHidden>
                       {account?.name ?? t("transactions.title")}
                     </Text>
                     {accounts.length > 1 &&
@@ -924,14 +934,7 @@ export function TransactionsPage() {
                       ))}
                   </Group>
                   {/* The account's bank under its name, as the mockup's bar. */}
-                  {phone && bank.connection && (
-                    <span className={phoneClasses.bankLine}>
-                      {bank.connection.name || t("banksync.unnamed")} ·{" "}
-                      {bank.connection.lastSyncedAt
-                        ? sinceNow(bank.connection.lastSyncedAt, i18n.language)
-                        : t("banksync.neverSynced")}
-                    </span>
-                  )}
+                  {bankLine && <span className={phoneClasses.bankLine}>{bankLine}</span>}
                 </UnstyledButton>
               </Menu.Target>
               <Menu.Dropdown>
