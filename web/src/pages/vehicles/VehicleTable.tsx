@@ -1,5 +1,7 @@
 import { ActionIcon, Button, Menu, UnstyledButton } from "@mantine/core";
 import { IconChartLine, IconDots, IconPencil, IconTrash } from "@tabler/icons-react";
+
+import { amountColor } from "../../amountTone";
 import { useState, type MouseEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -46,7 +48,15 @@ function VehicleMenuItems({ l, actions }: { l: VehicleLine; actions: VehicleActi
   );
 }
 
-function VehicleMenu({ l, actions }: { l: VehicleLine; actions: VehicleActions }) {
+function VehicleMenu({
+  l,
+  actions,
+  size = 30,
+}: {
+  l: VehicleLine;
+  actions: VehicleActions;
+  size?: number;
+}) {
   const { t } = useTranslation();
   return (
     <Menu position="bottom-end" withinPortal>
@@ -54,7 +64,7 @@ function VehicleMenu({ l, actions }: { l: VehicleLine; actions: VehicleActions }
         <ActionIcon
           variant="subtle"
           color="gray"
-          size={30}
+          size={size}
           aria-label={t("vehicles.actionsFor", { name: l.vehicle.name })}
           onClick={(e) => e.stopPropagation()}
         >
@@ -222,54 +232,101 @@ export function VehiclesLine({ tour = false }: { tour?: boolean }) {
   );
 }
 
-/** The phone: a row per vehicle, its figures in one line under its name. */
+/**
+ * The phone (#924, Vehicles of #824): a card per vehicle, its four figures in
+ * a 2 × 2 grid (fuel, distance, a km, consumption), then the last fill and
+ * Report. The table's columns become the grid, so nothing scrolls sideways.
+ */
 export function VehiclePhoneList({ lines, format, actions }: ListProps) {
   const { t } = useTranslation();
   const cellDate = useDateFormat();
   const fig = useFigures(format);
+  const ago = (date: string) => {
+    const n = daysBetween(date, format.today);
+    return n <= 0 ? t("vehicles.today") : t("vehicles.daysAgo", { count: n });
+  };
   return (
-    <div className={classes.card} data-testid="vehicles-table" data-tour="vehicles-table">
+    <div className={classes.pcards} data-testid="vehicles-table" data-tour="vehicles-table">
       {lines.map((l) => {
         const last = lastFill(l);
+        const cell = (label: string, value: string, sub?: string, color?: string) => (
+          <span className={classes.pfig}>
+            <span className={classes.pfigLabel}>{label}</span>
+            <span className={classes.pfigValue} style={{ color }} data-cb-sensitive>
+              {value}
+            </span>
+            {sub && <span className={classes.pfigLabel}>{sub}</span>}
+          </span>
+        );
         return (
-          <UnstyledButton
+          // The card opens its vehicle wherever it is tapped; its name is the
+          // button, as ⋮ and Report are buttons of their own.
+          <div
             key={l.vehicle.id}
-            className={classes.prow}
+            className={classes.pcard}
             data-testid={`vehicle-row-${l.vehicle.id}`}
             onClick={() => actions.onOpen(l)}
           >
-            <span className={classes.prowTop}>
-              <span className={classes.nameTop}>
-                <span className={classes.nameText} data-truncate-ok>
-                  {l.vehicle.name}
+            <div className={classes.pcardHead}>
+              <UnstyledButton className={classes.pcardName} onClick={stop(() => actions.onOpen(l))}>
+                <span className={classes.nameTop}>
+                  <span className={classes.nameText} data-truncate-ok>
+                    {l.vehicle.name}
+                  </span>
+                  <Plate plate={l.vehicle.plate} />
                 </span>
-                <Plate plate={l.vehicle.plate} />
-              </span>
-              {l.fills > 0 && <span className={classes.mono}>{format.money(l.cost)}</span>}
-            </span>
-            <span className={classes.prowMeta}>
-              {l.fills > 0 ? (
-                <span data-cb-sensitive data-truncate-ok>
-                  {[
-                    fig.distance(l),
-                    l.perKm == null
-                      ? null
-                      : `${format.money(l.perKm)}/${t("reports.unitDistance")}`,
-                    l.consumption > 0
-                      ? `${format.num(l.consumption)} ${t("reports.unitConsumption")}`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                {l.vehicle.notes && (
+                  <span className={classes.sub} data-truncate-ok>
+                    {l.vehicle.notes}
+                  </span>
+                )}
+              </UnstyledButton>
+              <VehicleMenu l={l} actions={actions} size={44} />
+            </div>
+            {l.fills > 0 ? (
+              <div className={classes.pgrid}>
+                {cell(
+                  t("vehicles.col.fuel"),
+                  format.money(l.cost),
+                  t("vehicles.fills", { count: l.fills }),
+                  amountColor(-l.cost),
+                )}
+                {cell(t("vehicles.col.distance"), fig.distance(l))}
+                {cell(t("vehicles.col.perKm"), fig.perKm(l))}
+                {cell(t("vehicles.col.per100"), fig.per100(l))}
+              </div>
+            ) : (
+              <p className={classes.pnone}>
+                {l.linked > 0
+                  ? t("vehicles.noneLately")
+                  : t("vehicles.noFills", { name: l.vehicle.name })}
+              </p>
+            )}
+            {(last || l.linked > 0) && (
+              <div className={classes.pfoot}>
+                <span>
+                  {last && (
+                    <>
+                      {t("vehicles.col.lastFill")} {cellDate(last.date)}, {ago(last.date)}
+                      {last.meter > 0 &&
+                        ` · ${t("vehicles.onTheClock", {
+                          distance: `${format.num(last.meter, 0)} ${t("reports.unitDistance")}`,
+                        })}`}
+                    </>
+                  )}
                 </span>
-              ) : (
-                <span className={classes.prowNone}>
-                  {t(l.linked > 0 ? "vehicles.noneLately" : "vehicles.noFillsShort")}
-                </span>
-              )}
-              {last && <span>{cellDate(last.date)}</span>}
-            </span>
-          </UnstyledButton>
+                {l.linked > 0 && (
+                  <UnstyledButton
+                    className={classes.plink}
+                    aria-label={t("vehicles.reportFor", { name: l.vehicle.name })}
+                    onClick={stop(() => actions.onReport(l))}
+                  >
+                    {t("vehicles.report")}
+                  </UnstyledButton>
+                )}
+              </div>
+            )}
+          </div>
         );
       })}
     </div>

@@ -9,6 +9,7 @@ import type { MoneyFormat } from "../../money";
 import { useOccurrenceLabel, useShortDate } from "./labels";
 import { OccurrenceIcon } from "./OccurrenceIcon";
 import { cadence, isPaid, missingPayee, perYear } from "./scheduleCalendar";
+import reg from "../RegisterPhone.module.css";
 import classes from "./schedules.module.css";
 import { useDateFormat } from "../../dates";
 
@@ -127,7 +128,7 @@ export function ScheduleList({
   // right. A tap opens the schedule; ⋯ registers or skips without it.
   if (phone) {
     return (
-      <div className={`${classes.rows} ${classes.listCard}`} data-testid="schedules-list">
+      <div className={`${reg.rows} ${classes.listCard}`} data-testid="schedules-list">
         {schedules.map((s) => {
           const acc = accountOf(s);
           return (

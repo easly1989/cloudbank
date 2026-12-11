@@ -26,6 +26,7 @@ import { filtersToParams } from "../../pages/registerFilterModel";
 import { Kpi, KpiStrip } from "../KpiStrip";
 import { type ReportContext, csvAmount, periodName, periodPhrase, shortDay } from "./reportContext";
 import { type SpendBy, type SpendType, previousPeriod, reportApiParams } from "./reportState";
+import reg from "../../pages/RegisterPhone.module.css";
 import classes from "./reports.module.css";
 
 /** Rows shown before the rest are lumped into "Other (n)". */
@@ -134,7 +135,7 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
 
   return (
     <Stack gap="lg">
-      <KpiStrip>
+      <KpiStrip phoneLead={isPhone}>
         <Kpi
           testId="spending-total"
           label={t(`reports.spending.total.${type}${current ? "SoFar" : ""}`, {
@@ -200,6 +201,11 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
         <div className={classes.cols}>
           <div>
             <div className={classes.rank} data-testid="spending-list">
+              {/* The phone's band over the cards: what a row is, what its tick is. */}
+              <div className={`${reg.band} ${classes.rankBand}`}>
+                <span>{t(`reports.spending.by.${by}`)}</span>
+                {prev && <span>{t("reports.spending.tickLegend", { period: prevName })}</span>}
+              </div>
               {shown.map((r) => (
                 <RankRow
                   privateName={by === "payee"}
@@ -241,7 +247,7 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
               </Anchor>
             )}
             {prev && (
-              <div className={classes.legend}>
+              <div className={classes.legend} data-phone-hidden>
                 <span className={classes.legendItem}>
                   <span className={classes.tickSwatch} />
                   {t("reports.spending.tickLegend", { period: prevName })}

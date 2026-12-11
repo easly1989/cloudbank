@@ -161,7 +161,7 @@ export function VehicleTab({ ctx }: { ctx: ReportContext }) {
 
       {report && entries.length > 0 && (
         <>
-          <KpiStrip>
+          <KpiStrip phoneLead={isPhone}>
             <Kpi
               testId="vehicle-cost"
               label={t("reports.fuel.costPerKm")}

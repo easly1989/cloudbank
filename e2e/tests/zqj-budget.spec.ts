@@ -146,10 +146,10 @@ test("budget: the month's answer, lines, the sheet, this year only and remove", 
   await test.step("on a phone, a line keeps its parent and says how far over", async () => {
     const desktop = page.viewportSize()!;
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(row(ids.dining)).toContainText("Food › Dining");
-    await expect(row(ids.dining)).toContainText(
-      /over by 30[,.]00\s?€ of 50[,.]00\s?€/,
-    );
+    // The #824 card (#924): the name, its parent dimmed after it.
+    await expect(row(ids.dining)).toContainText("Dining Food");
+    await expect(row(ids.dining)).toContainText(/30[,.]00\s?€ over/);
+    await expect(row(ids.dining)).toContainText(/80[,.]00\s?€ of 50[,.]00\s?€/);
     await page.setViewportSize(desktop);
   });
 

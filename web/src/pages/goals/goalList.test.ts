@@ -145,6 +145,21 @@ describe("viewOf", () => {
     expect(v.saved).toBe(222000);
     expect(v.target).toBe(692000);
     expect(v.need).toBe(26000);
+    expect(v.left).toBe(470000);
+  });
+
+  it("does not let a goal saved past its target lower what the others need", () => {
+    const over = viewOf(
+      [
+        goal({ id: 1, name: "Trip", saved: 10000, targetAmount: 50000 }),
+        goal({ id: 2, name: "Tickets", saved: 15000, targetAmount: 12000 }),
+      ],
+      new Map(),
+      today,
+      2,
+    );
+    expect(over.target - over.saved).toBe(37000);
+    expect(over.left).toBe(40000);
   });
 });
 

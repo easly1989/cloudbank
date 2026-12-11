@@ -173,7 +173,7 @@ export function CashFlowTab({ ctx }: { ctx: ReportContext }) {
       {future ? (
         <Text c="dimmed">{t("reports.cashflow.future")}</Text>
       ) : (
-        <KpiStrip>
+        <KpiStrip phoneLead={isPhone}>
           <Kpi
             testId="cashflow-kept"
             label={t(current ? "reports.cashflow.keptSoFar" : "reports.cashflow.keptIn", {

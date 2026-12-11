@@ -1,5 +1,5 @@
 import { Button, Stack } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { IconChartLine, IconPlus } from "@tabler/icons-react";
 import { useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -140,6 +140,11 @@ export function VehiclesPage() {
             onClick: openNew,
             tour: "vehicles-add",
           },
+          // No filters here: the slot holds the Reports page's Vehicle tab.
+          filters:
+            vehicles.length > 0
+              ? { label: t("vehicles.report"), icon: IconChartLine, to: "/reports?tab=vehicle" }
+              : null,
         }}
         main={
           !empty && (
@@ -157,8 +162,8 @@ export function VehiclesPage() {
         ready &&
         (phone ? (
           <>
-            <VehiclePhoneList {...listProps} />
             <VehiclesLine tour />
+            <VehiclePhoneList {...listProps} />
           </>
         ) : (
           <>

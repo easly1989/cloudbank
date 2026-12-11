@@ -1,5 +1,5 @@
 import { Button, Stack } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { IconFileSpreadsheet, IconPlus } from "@tabler/icons-react";
 import { useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -286,6 +286,14 @@ export function BudgetPage() {
             onClick: () => open(null),
             tour: "budget-add",
           },
+          // The period band's ⋯ on a wider screen.
+          more: [
+            !noBudgets && {
+              label: t("budget.exportCsv"),
+              icon: IconFileSpreadsheet,
+              onClick: exportCsv,
+            },
+          ],
         }}
         main={
           !noBudgets && (
@@ -312,7 +320,7 @@ export function BudgetPage() {
       ) : (
         <>
           {periodBar}
-          <Figures view={view} pace={pace} days={days} money={money} />
+          <Figures view={view} pace={pace} days={days} money={money} phone={phone} />
           {proposalBox}
           {phone ? (
             <BudgetPhoneList view={view} pace={pace} money={money} actions={actions} />
