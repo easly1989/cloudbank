@@ -110,7 +110,8 @@ test.describe("on a 320px phone", () => {
     await expect(row).toBeVisible();
 
     // The amount keeps to one line, its symbol with it.
-    const amount = row.getByText(/1\D?234\D?567\D89/);
+    // Today's figure; the future one sits under it.
+    const amount = row.getByText(/1\D?234\D?567\D89/).first();
     const box = (await amount.boundingBox())!;
     const lineHeight = await amount.evaluate((el) =>
       parseFloat(getComputedStyle(el).lineHeight),
