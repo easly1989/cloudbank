@@ -5,18 +5,22 @@ import { useTranslation } from "react-i18next";
 import { useToday } from "../../../useToday";
 
 import { listSchedules, listTemplates } from "../../../api/client";
+import { useDateFormat } from "../../../dates";
 import { formatMinor } from "../../../money";
+import reg from "../../../pages/RegisterPhone.module.css";
 import { dashboardBalancesQuery } from "../dashboardQueries";
 import classes from "./base.module.css";
 import type { SectionProps } from "./BaseDashboard";
 import lists from "./ListSections.module.css";
 import { nextOccurrences, shortDay } from "./listModel";
+import { PhoneCard } from "./PhoneCard";
 import { Section, SectionEmpty } from "./Section";
 
 const LIMIT = 5;
 
-export function UpcomingSection({ walletId }: SectionProps) {
+export function UpcomingSection({ walletId, phone = false }: SectionProps) {
   const { t, i18n } = useTranslation();
+  const fmtDate = useDateFormat();
   const today = useToday();
   const schedulesQ = useQuery({
     queryKey: ["schedules", walletId],
@@ -47,9 +51,39 @@ export function UpcomingSection({ walletId }: SectionProps) {
       title={t("dashboard.base.upcoming.title")}
       link={{ to: "/schedules", label: t("dashboard.base.upcoming.open") }}
       testId="base-upcoming"
+      phone={phone}
     >
       {schedulesQ.isSuccess && rows.length === 0 ? (
         <SectionEmpty>{t("dashboard.base.upcoming.empty")}</SectionEmpty>
+      ) : phone ? (
+        rows.map((s) => {
+          const account = accountOf.get(s.templateId);
+          const late = s.nextDue < today;
+          const when = account ? `${fmtDate(s.nextDue)} · ${account.name}` : fmtDate(s.nextDue);
+          return (
+            <PhoneCard
+              key={s.id}
+              // Opens the schedule's own sheet, as the templates page does.
+              to={`/schedules?schedule=${s.id}`}
+              who={s.payeeName || s.templateName}
+              amount={s.templateAmount}
+              // A template with no account: the wallet's currency, or a dash.
+              currency={account?.currency ?? balances.data?.baseCurrency ?? undefined}
+            >
+              {late && (
+                <>
+                  <span className={reg.category} data-attention>
+                    {t("dashboard.base.upcoming.late")}
+                  </span>
+                  {" · "}
+                </>
+              )}
+              <span data-cb-sensitive>
+                {s.autoPost ? t("schedules.meta.auto", { date: when }) : when}
+              </span>
+            </PhoneCard>
+          );
+        })
       ) : (
         rows.map((s) => {
           const account = accountOf.get(s.templateId);

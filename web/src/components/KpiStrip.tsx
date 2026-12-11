@@ -14,10 +14,26 @@ import classes from "./KpiStrip.module.css";
  * Where the card is narrow the cells get smaller; on a phone they go two to
  * a row, an odd last one across the whole row, and on the narrowest phones
  * one to a row.
+ *
+ * `phoneLead` is the phone's dashboard (#922, Dashboard A of #824): on a
+ * phone the lead figure takes the whole first row at 28px and the others pair
+ * up at 22px, an odd last one across.
  */
-export function KpiStrip({ children, tour }: { children: ReactNode; tour?: string }) {
+export function KpiStrip({
+  children,
+  tour,
+  phoneLead = false,
+}: {
+  children: ReactNode;
+  tour?: string;
+  phoneLead?: boolean;
+}) {
   return (
-    <div className={classes.strip} data-tour={tour} data-testid="kpi-strip">
+    <div
+      className={phoneLead ? `${classes.strip} ${classes.lead}` : classes.strip}
+      data-tour={tour}
+      data-testid="kpi-strip"
+    >
       <dl className={classes.cells}>{children}</dl>
     </div>
   );

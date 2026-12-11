@@ -25,7 +25,7 @@ const DASH = "—";
  * The queries share their keys with the sidebar, the cash flow section, the
  * budget widget and the attention box, so nothing here is asked twice.
  */
-export function BaseFigures({ walletId }: { walletId: number }) {
+export function BaseFigures({ walletId, phone = false }: { walletId: number; phone?: boolean }) {
   const { t, i18n } = useTranslation();
   // Follows midnight in a tab left open, as the register does.
   const today = useToday();
@@ -88,7 +88,7 @@ export function BaseFigures({ walletId }: { walletId: number }) {
   const dueBase = bills.data?.baseCurrency ?? balances.data?.baseCurrency;
 
   return (
-    <KpiStrip tour="dashboard-figures">
+    <KpiStrip tour="dashboard-figures" phoneLead={phone}>
       <Kpi
         label={
           balances.data?.baseCurrency && totals && balances.data.accounts.length > 0 ? (

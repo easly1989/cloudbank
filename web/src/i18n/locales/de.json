@@ -2836,7 +2836,8 @@
         "overdueBill": "überfällige Rechnung: {{name}}, <amount>{{amount}}</amount> seit {{date}}",
         "savingsProposal": "KI-Sparvorschlag: etwa <amount>{{amount}}</amount> im Monat zu behalten",
         "title_one": "{{count}} Punkt zum Ansehen",
-        "title_other": "{{count}} Punkte zum Ansehen"
+        "title_other": "{{count}} Punkte zum Ansehen",
+        "toRegister": "Buchungen"
       },
       "budget": {
         "empty": "Für diesen Monat ist kein Budget festgelegt.",

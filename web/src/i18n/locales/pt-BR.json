@@ -2836,7 +2836,8 @@
         "overdueBill": "conta vencida: {{name}}, <amount>{{amount}}</amount> desde {{date}}",
         "savingsProposal": "proposta de economia da IA: cerca de <amount>{{amount}}</amount> por mês a guardar",
         "title_one": "{{count}} coisa para ver",
-        "title_other": "{{count}} coisas para ver"
+        "title_other": "{{count}} coisas para ver",
+        "toRegister": "Lançamentos"
       },
       "budget": {
         "empty": "Nenhum orçamento definido para este mês.",

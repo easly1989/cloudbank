@@ -1,6 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { UnstyledButton } from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconInbox,
+  IconPigMoney,
+  IconReportMoney,
+  IconSparkles,
+} from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 
 import {
@@ -16,7 +24,10 @@ import { countReachedOpen } from "../../../pages/goals/goalList";
 import { round, useProposal } from "../../proposalData";
 import { useUnusual } from "../../unusualData";
 import { buildAttentionItems, countOverBudget, monthRange } from "../attention";
+import { dashboardBalancesQuery } from "../dashboardQueries";
 import classes from "./BaseAttention.module.css";
+import { phoneAction } from "./phoneAttention";
+import phone from "./PhoneDashboard.module.css";
 
 interface Row {
   key: string;
@@ -24,6 +35,8 @@ interface Row {
   text: ReactNode;
   to: string;
   action: string;
+  /** The text reads after the count ("2 transactions have no category"). */
+  counted: boolean;
 }
 
 /**
@@ -36,6 +49,91 @@ interface Row {
  * the others still show. Same query keys as NeedsAttention and the widgets.
  */
 export function BaseAttention({ walletId }: { walletId: number }) {
+  const { t } = useTranslation();
+  const { rows } = useAttentionRows(walletId);
+  if (rows.length === 0) return null;
+
+  return (
+    <section className={classes.box} aria-labelledby="base-attention-title">
+      <h2 id="base-attention-title" className={classes.title}>
+        {t("dashboard.base.attention.title", { count: rows.length })}
+      </h2>
+      <ul className={classes.list}>
+        {rows.map((r) => (
+          <li key={r.key} className={classes.row}>
+            <span className={classes.count}>{r.count}</span>
+            <span className={classes.text}>{r.text}</span>
+            <Link to={r.to} className={`${classes.action} cb-attention-action`}>
+              {r.action}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const PHONE_ICON: Record<string, typeof IconInbox> = {
+  overdueBills: IconAlertTriangle,
+  overBudget: IconReportMoney,
+  budgetProposal: IconReportMoney,
+  goalsReached: IconPigMoney,
+  savingsProposal: IconSparkles,
+};
+
+/**
+ * The same lines on a phone (#922, Dashboard A of the #824 mockup): a card,
+ * a line each with its icon, and a button named for where it goes.
+ */
+export function PhoneAttention({ walletId }: { walletId: number }) {
+  const { t } = useTranslation();
+  const { rows, overdue } = useAttentionRows(walletId);
+  const balances = useQuery({ ...dashboardBalancesQuery(walletId), throwOnError: false });
+  const accounts = useMemo(
+    () => new Set((balances.data?.accounts ?? []).map((a) => a.id)),
+    [balances.data],
+  );
+  if (rows.length === 0) return null;
+
+  return (
+    <section
+      className={phone.card}
+      aria-labelledby="base-attention-title"
+      data-testid="base-attention"
+    >
+      <h2 id="base-attention-title" className={phone.attnTitle}>
+        {t("dashboard.base.attention.title", { count: rows.length })}
+      </h2>
+      <ul className={phone.attnList}>
+        {rows.map((r) => {
+          const go = phoneAction(r.key, r.to, overdue, accounts);
+          const Icon = PHONE_ICON[r.key] ?? IconInbox;
+          return (
+            <li key={r.key} className={phone.attn}>
+              <Icon size={18} className={phone.attnIcon} aria-hidden />
+              <span className={phone.attnText} data-capital={!r.counted || undefined}>
+                {r.counted && <b className={phone.count}>{r.count}</b>}
+                {r.counted && " "}
+                {r.text}
+              </span>
+              <UnstyledButton
+                component={Link}
+                to={go.to}
+                className={phone.attnAction}
+                data-attention-action={r.key}
+              >
+                {t(go.label)}
+              </UnstyledButton>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The lines, and the overdue bills the phone's button needs. */
+function useAttentionRows(walletId: number) {
   const { t, i18n } = useTranslation();
   const today = useToday();
   const { from, to } = useMemo(() => monthRange(new Date(`${today}T00:00:00`)), [today]);
@@ -77,29 +175,30 @@ export function BaseAttention({ walletId }: { walletId: number }) {
     unusual: unusual?.rows.length ?? 0,
   });
 
+  const late = bills.data?.bills.filter((b) => b.state === "overdue") ?? [];
   const rows: Row[] = items.map((item) => {
-    const late = bills.data?.bills.filter((b) => b.state === "overdue") ?? [];
     // One late bill is named, with what it costs and since when.
-    const text =
-      item.key === "overdueBills" && late.length === 1 ? (
-        <Trans
-          i18nKey="dashboard.base.attention.overdueBill"
-          values={{
-            name: late[0].name,
-            amount: formatMagnitude(late[0].amount, late[0].currency),
-            date: shortDay(late[0].dueDate, i18n.language),
-          }}
-          components={{ amount: <span data-cb-sensitive /> }}
-        />
-      ) : (
-        t(`attention.${item.key}`, { count: item.count })
-      );
+    const named = item.key === "overdueBills" && late.length === 1;
+    const text = named ? (
+      <Trans
+        i18nKey="dashboard.base.attention.overdueBill"
+        values={{
+          name: late[0].name,
+          amount: formatMagnitude(late[0].amount, late[0].currency),
+          date: shortDay(late[0].dueDate, i18n.language),
+        }}
+        components={{ amount: <span data-cb-sensitive /> }}
+      />
+    ) : (
+      t(`attention.${item.key}`, { count: item.count })
+    );
     return {
       key: item.key,
       count: item.count,
       text,
       to: item.to,
       action: t(`attention.${item.key}Action`),
+      counted: !named,
     };
   });
 
@@ -114,6 +213,7 @@ export function BaseAttention({ walletId }: { walletId: number }) {
       }),
       to: "/budget",
       action: t("proposal.seeInBudget"),
+      counted: false,
     });
   if (savingsProposal) {
     const cur = savingsProposal.basis.currency;
@@ -131,27 +231,9 @@ export function BaseAttention({ walletId }: { walletId: number }) {
       ),
       to: "/insights",
       action: t("proposal.save.details"),
+      counted: false,
     });
   }
 
-  if (rows.length === 0) return null;
-
-  return (
-    <section className={classes.box} aria-labelledby="base-attention-title">
-      <h2 id="base-attention-title" className={classes.title}>
-        {t("dashboard.base.attention.title", { count: rows.length })}
-      </h2>
-      <ul className={classes.list}>
-        {rows.map((r) => (
-          <li key={r.key} className={classes.row}>
-            <span className={classes.count}>{r.count}</span>
-            <span className={classes.text}>{r.text}</span>
-            <Link to={r.to} className={`${classes.action} cb-attention-action`}>
-              {r.action}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  return { rows, overdue: late };
 }
