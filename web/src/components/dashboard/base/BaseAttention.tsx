@@ -24,6 +24,7 @@ import { countReachedOpen } from "../../../pages/goals/goalList";
 import { round, useProposal } from "../../proposalData";
 import { useUnusual } from "../../unusualData";
 import { buildAttentionItems, countOverBudget, monthRange } from "../attention";
+import { dashboardBalancesQuery } from "../dashboardQueries";
 import classes from "./BaseAttention.module.css";
 import { phoneAction } from "./phoneAttention";
 import phone from "./PhoneDashboard.module.css";
@@ -87,6 +88,11 @@ const PHONE_ICON: Record<string, typeof IconInbox> = {
 export function PhoneAttention({ walletId }: { walletId: number }) {
   const { t } = useTranslation();
   const { rows, overdue } = useAttentionRows(walletId);
+  const balances = useQuery({ ...dashboardBalancesQuery(walletId), throwOnError: false });
+  const accounts = useMemo(
+    () => new Set((balances.data?.accounts ?? []).map((a) => a.id)),
+    [balances.data],
+  );
   if (rows.length === 0) return null;
 
   return (
@@ -100,7 +106,7 @@ export function PhoneAttention({ walletId }: { walletId: number }) {
       </h2>
       <ul className={phone.attnList}>
         {rows.map((r) => {
-          const go = phoneAction(r.key, r.to, overdue);
+          const go = phoneAction(r.key, r.to, overdue, accounts);
           const Icon = PHONE_ICON[r.key] ?? IconInbox;
           return (
             <li key={r.key} className={phone.attn}>

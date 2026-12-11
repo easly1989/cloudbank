@@ -63,10 +63,12 @@ export function UpcomingSection({ walletId, phone = false }: SectionProps) {
           return (
             <PhoneCard
               key={s.id}
-              to="/schedules"
+              // Opens the schedule's own sheet, as the templates page does.
+              to={`/schedules?schedule=${s.id}`}
               who={s.payeeName || s.templateName}
               amount={s.templateAmount}
-              currency={account?.currency}
+              // A template with no account: the wallet's currency, or a dash.
+              currency={account?.currency ?? balances.data?.baseCurrency ?? undefined}
             >
               {late && (
                 <>

@@ -131,14 +131,18 @@
     color: var(--mantine-color-text);
   }
   /* A label that opens something (the balance's accounts) is a 44px target
-     on a phone, without moving the figure under it. */
+     on a phone, without moving the figure under it: from the cell's top edge
+     (its 10px padding) down over the cell's own figure, never past the cell. */
   .lead .label button {
     position: relative;
   }
   .lead .label button::after {
     content: "";
     position: absolute;
-    inset: -14px -4px;
+    top: -10px;
+    left: -4px;
+    right: -4px;
+    height: 44px;
   }
   .lead .value {
     font-size: 22px;

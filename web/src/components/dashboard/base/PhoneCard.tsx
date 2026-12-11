@@ -23,7 +23,7 @@ export function PhoneCard({
   to: string;
   who?: string;
   amount: number;
-  /** The amount's currency; without it no amount is shown. */
+  /** The amount's currency; without it the amount is a dash. */
   currency?: MoneyFormat;
   children: ReactNode;
 }) {
@@ -35,11 +35,13 @@ export function PhoneCard({
           <span className={reg.payee} data-cb-sensitive>
             <span className={who ? undefined : reg.noPayee}>{who || t("register.noPayee")}</span>
           </span>
-          {currency && (
-            <span className={reg.amount} style={{ color: amountColor(amount) }} data-cb-sensitive>
-              {formatMinor(amount, currency)}
-            </span>
-          )}
+          <span
+            className={reg.amount}
+            style={currency ? { color: amountColor(amount) } : undefined}
+            data-cb-sensitive
+          >
+            {currency ? formatMinor(amount, currency) : "—"}
+          </span>
         </span>
         <span className={reg.l2}>
           {/* Two lines at most, as the mockup; the whole line is where it leads. */}

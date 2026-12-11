@@ -144,7 +144,10 @@ async function seed(page: Page) {
   );
 }
 
-/** The strip's cells as drawn, each figure given a real balance's length first. */
+/**
+ * The strip's cells as drawn, each figure given a real balance's length for
+ * the measuring and its own text back after: React owns those nodes.
+ */
 const measure = (page: Page) =>
   page.getByTestId("kpi-strip").evaluate((strip) => {
     const px = (v: string) => Math.round(parseFloat(v));
@@ -155,10 +158,12 @@ const measure = (page: Page) =>
       width: Math.round(strip.getBoundingClientRect().width),
       cells: cells.map((c) => {
         const value = c.children[1] as HTMLElement;
-        value.textContent = "14.560,18 €";
+        const own = value.firstChild!;
+        const probe = document.createTextNode("14.560,18 €");
+        value.replaceChild(probe, own);
         const cs = getComputedStyle(value);
         const box = c.getBoundingClientRect();
-        return {
+        const drawn = {
           width: Math.round(box.width),
           top: Math.round(box.top),
           value: `${px(cs.fontSize)}/${cs.fontWeight}`,
@@ -167,6 +172,8 @@ const measure = (page: Page) =>
           ),
           clipped: value.scrollWidth > value.clientWidth,
         };
+        value.replaceChild(own, probe);
+        return drawn;
       }),
     };
   });
@@ -206,13 +213,21 @@ test("the dashboard on a phone: strip, things to look at, cards", async ({
     expect(
       await strip.evaluate((s) => getComputedStyle(s).borderTopLeftRadius),
     ).toBe("8px");
-    // The balance's label opens its accounts: a 44px target.
+    // The balance's label opens its accounts: a 44px target, inside its cell.
     const trigger = strip.getByRole("button", { name: /Balance today/ });
     const hit = await trigger.evaluate((b) => {
       const after = getComputedStyle(b, "::after");
-      return b.getBoundingClientRect().height - 2 * parseFloat(after.top);
+      const box = b.getBoundingClientRect();
+      const cell = b.closest("dl > div")!.getBoundingClientRect();
+      const top = box.top + parseFloat(after.top);
+      const height = parseFloat(after.height);
+      return {
+        height,
+        inside: top >= cell.top && top + height <= cell.bottom,
+      };
     });
-    expect(hit).toBeGreaterThanOrEqual(44);
+    expect(hit.height).toBeGreaterThanOrEqual(44);
+    expect(hit.inside).toBe(true);
   });
 
   await test.step("at 320px every figure still fits, one to a row", async () => {
@@ -269,20 +284,22 @@ test("the dashboard on a phone: strip, things to look at, cards", async ({
     const latest = page.getByTestId("base-latest");
     const books = latest.getByRole("link", { name: /Bookshop/ });
     await expect(books).toContainText("-23.90");
-    await expect(books).toContainText(
-      `${today} · Credit card · Needs a category`,
-    );
+    // After the date, in whatever format the user picked.
+    await expect(books).toContainText(" · Credit card · Needs a category");
     await expect(books).toHaveAttribute(
       "href",
       /\/transactions\?account=\d+&txn=\d+/,
     );
     const upcoming = page.getByTestId("base-upcoming");
-    await expect(
-      upcoming.getByRole("link", { name: /Energy supplier/ }),
-    ).toContainText(`overdue · ${lastWeek} · Credit card`);
+    const energy = upcoming.getByRole("link", { name: /Energy supplier/ });
+    await expect(energy).toContainText(
+      /^Energy supplier.*overdue · .+ · Credit card$/,
+    );
+    // A card opens its schedule's sheet.
+    await expect(energy).toHaveAttribute("href", /^\/schedules\?schedule=\d+$/);
     await expect(
       upcoming.getByRole("link", { name: /Streaming service/ }),
-    ).toContainText(`${nextWeek} · Credit card · registers itself`);
+    ).toContainText(" · Credit card · registers itself");
     // The desktop's other sections are not on the phone.
     await expect(page.getByTestId("base-accounts")).toHaveCount(0);
   });

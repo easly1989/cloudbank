@@ -12,7 +12,7 @@ import { dashboardBalancesQuery } from "../dashboardQueries";
 import classes from "./base.module.css";
 import type { SectionProps } from "./BaseDashboard";
 import lists from "./ListSections.module.css";
-import { shortDay } from "./listModel";
+import { categoryOf, shortDay } from "./listModel";
 import { PhoneCard } from "./PhoneCard";
 import { Section, SectionEmpty } from "./Section";
 
@@ -47,16 +47,11 @@ export function LatestSection({ walletId, phone = false }: SectionProps) {
       ) : phone ? (
         rows.map((r) => {
           const account = accounts.get(r.accountId);
-          const transfer = r.transferId != null;
-          const uncategorised = !transfer && !r.isSplit && !r.categoryName;
-          const category = transfer
-            ? t("transfers.transfer")
-            : r.isSplit
-              ? t("transactions.split")
-              : (r.categoryName ?? t("register.needsCategory"));
-          const who = transfer
-            ? accounts.get(r.transferAccountId ?? 0)?.name
-            : r.payeeName || r.memo;
+          const category = categoryOf(r, t);
+          const who =
+            category.kind === "transfer"
+              ? accounts.get(r.transferAccountId ?? 0)?.name
+              : r.payeeName || r.memo;
           return (
             <PhoneCard
               key={r.id}
@@ -68,8 +63,8 @@ export function LatestSection({ walletId, phone = false }: SectionProps) {
               {fmtDate(r.date)}
               {account && <span data-cb-sensitive>{` · ${account.name}`}</span>}
               {" · "}
-              <span className={reg.category} data-attention={uncategorised || undefined}>
-                {category}
+              <span className={reg.category} data-attention={category.kind === "none" || undefined}>
+                {category.text}
               </span>
             </PhoneCard>
           );
@@ -77,7 +72,8 @@ export function LatestSection({ walletId, phone = false }: SectionProps) {
       ) : (
         rows.map((r) => {
           const account = accounts.get(r.accountId);
-          const category = r.isSplit ? t("transactions.split") : r.categoryName;
+          const { kind, text } = categoryOf(r, t);
+          const category = kind === "split" || kind === "category" ? text : undefined;
           return (
             <div key={r.id} className={classes.line}>
               <span className={classes.date}>{shortDay(r.date, i18n.language)}</span>
