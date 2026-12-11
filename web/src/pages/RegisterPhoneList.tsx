@@ -104,7 +104,8 @@ export function RegisterPhoneList({
   const listRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<RowMenuAt | null>(null);
 
-  // Where the list starts on the page: the virtualiser counts from there.
+  // Where the rows start on the page, under any notice: the virtualiser
+  // counts from there.
   const [margin, setMargin] = useState(0);
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -187,10 +188,10 @@ export function RegisterPhoneList({
   const markAfter = paged.marks.get(paged.total) ?? null;
 
   return (
-    <div ref={listRef} className={classes.list} aria-label={t("register.ledger")} role="region">
+    <div className={classes.list} aria-label={t("register.ledger")} role="region">
       {notice}
       {grouped && <HeldDay title={title} />}
-      <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+      <div ref={listRef} style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
         {items.map((vi) => {
           const r = rowAt(vi.index);
           const above = paged.marks.get(vi.index);
@@ -343,6 +344,8 @@ function PhoneRow({
   const { t } = useTranslation();
   const fmtDate = useDateFormat();
   // A long press opens the menu, and the tap that ends it does nothing more.
+  // On touch a long press often ends with no click at all, so each press
+  // starts clean: the next tap must not be swallowed.
   const pressed = useRef(false);
   const press = useLongPress(
     (e) => {
@@ -350,7 +353,18 @@ function PhoneRow({
       const p = "touches" in e ? e.touches[0] : e;
       onMenu(p?.clientX ?? 0, p?.clientY ?? 0);
     },
-    { threshold: 500, cancelOnMove: true },
+    {
+      threshold: 500,
+      cancelOnMove: true,
+      onStart: () => {
+        pressed.current = false;
+      },
+      // A finger lifted after a long press would go on to a mouse down and a
+      // click, and the mouse down closes the menu it just opened.
+      onFinish: (e) => {
+        if (e.type === "touchend" && e.cancelable) e.preventDefault();
+      },
+    },
   );
   const uncategorised = row.transferId == null && !row.isSplit && !row.categoryName;
   const category =

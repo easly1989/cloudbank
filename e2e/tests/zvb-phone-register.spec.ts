@@ -137,6 +137,35 @@ test("a phone's register: cards by day, a row opens, the sheet filters", async (
       page.getByRole("menuitem", { name: "Duplicate" }),
     ).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
+  await test.step("a finger held on a row opens its menu; the next tap opens the row", async () => {
+    const box = (await long.boundingBox())!;
+    const at = {
+      x: Math.round(box.x + box.width / 2),
+      y: Math.round(box.y + box.height / 2),
+    };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [at],
+    });
+    await page.waitForTimeout(800);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(
+      page.getByRole("menuitem", { name: "Duplicate" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await long.tap();
+    const form = page.locator(".txnFormContent").first();
+    await expect(form).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
   });
 
   await test.step("the Filters sheet filters, with the count on its button", async () => {
@@ -192,4 +221,151 @@ test("a phone's register: cards by day, a row opens, the sheet filters", async (
     await expect(page.getByText("1 selected")).toHaveCount(0);
     await expect(cards.nth(2)).not.toHaveAttribute("aria-pressed", /.*/);
   });
+});
+
+test("a phone's register loads its pages as it scrolls and lands on a row", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  // More than two pages of 200: row 450 is the newest, row 001 the oldest.
+  const ids = await page.evaluate(async (H) => {
+    const call = async (method: string, url: string, body?: unknown) => {
+      const r = await fetch(url, {
+        method,
+        headers: H,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return r.status === 204 ? null : r.json();
+    };
+    const needsSetup = (await call("GET", "/api/v1/setup/status"))
+      .needsSetup as boolean;
+    await call(
+      "POST",
+      needsSetup ? "/api/v1/setup" : "/api/v1/auth/login",
+      needsSetup
+        ? { username: "admin", email: "a@b.com", password: "supersecret1" }
+        : { username: "admin", password: "supersecret1" },
+    );
+    const w = await call("POST", "/api/v1/wallets", {
+      title: `Phone paged ${Date.now()}`,
+      baseCurrency: "EUR",
+    });
+    localStorage.setItem("cb.currentWalletId", String(w.id));
+    const base = `/api/v1/wallets/${w.id}`;
+    const a = await call("POST", `${base}/accounts`, {
+      name: "Current",
+      type: "bank",
+    });
+    const day = (n: number) =>
+      new Date(Date.UTC(2024, 0, 1) + n * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    let landOn = 0;
+    for (let n = 1; n <= 450; n += 25) {
+      const made = await Promise.all(
+        Array.from({ length: Math.min(25, 450 - n + 1) }, (_, k) =>
+          call("POST", `${base}/transactions`, {
+            accountId: a.id,
+            date: day(n + k),
+            amount: -100,
+            memo: `Paged row ${String(n + k).padStart(3, "0")}`,
+          }),
+        ),
+      );
+      for (const r of made) if (r.memo === "Paged row 100") landOn = r.id;
+    }
+    return { account: a.id as number, landOn };
+  }, H);
+
+  const cards = page.locator("[data-row-id]");
+  await page.goto(`/transactions?account=${ids.account}`);
+  await expect(cards.first()).toContainText("Paged row 450");
+
+  await test.step("scrolled to the end, every card has arrived", async () => {
+    for (let i = 0; i < 4; i++) {
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      );
+      await page.waitForTimeout(300);
+    }
+    await expect(page.getByText("Paged row 001")).toBeInViewport();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  });
+
+  await test.step("a link to a row on a page not loaded lands on it", async () => {
+    await page.goto(`/transactions?account=${ids.account}&txn=${ids.landOn}`);
+    const landed = page.locator("[data-row-id][data-landed]");
+    await expect(landed).toContainText("Paged row 100");
+    await expect(landed).toBeInViewport();
+  });
+});
+
+test("a phone's header points at what the account has to review", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const account = await page.evaluate(async (H) => {
+    const call = async (method: string, url: string, body?: unknown) => {
+      const r = await fetch(url, {
+        method,
+        headers: H,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return r.status === 204 ? null : r.json();
+    };
+    const needsSetup = (await call("GET", "/api/v1/setup/status"))
+      .needsSetup as boolean;
+    await call(
+      "POST",
+      needsSetup ? "/api/v1/setup" : "/api/v1/auth/login",
+      needsSetup
+        ? { username: "admin", email: "a@b.com", password: "supersecret1" }
+        : { username: "admin", password: "supersecret1" },
+    );
+    const w = await call("POST", "/api/v1/wallets", {
+      title: `Phone review ${Date.now()}`,
+      baseCurrency: "EUR",
+    });
+    localStorage.setItem("cb.currentWalletId", String(w.id));
+    const base = `/api/v1/wallets/${w.id}`;
+    const a = await call("POST", `${base}/accounts`, {
+      name: "Joint current account at the cooperative bank",
+      type: "bank",
+    });
+    // An imported row with no category is one to review.
+    await call("POST", `${base}/import/commit`, {
+      accountId: a.id,
+      rows: [
+        {
+          date: "2026-03-10",
+          amount: -1890,
+          memo: "CARD PAYMENT CITY GYM",
+          importRef: `e2e-phone-review:${Date.now()}`,
+        },
+      ],
+    });
+    return a.id as number;
+  }, H);
+
+  await page.goto(`/transactions?account=${account}`);
+  const review = page.getByRole("link", { name: "1 to review" });
+  await expect(review).toBeVisible();
+  const box = (await review.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(review).toBeVisible();
+  const at320 = (await review.boundingBox())!;
+  expect(at320.x + at320.width).toBeLessThanOrEqual(320);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  await review.click();
+  await expect(page).toHaveURL(/\/review\?account=/);
 });

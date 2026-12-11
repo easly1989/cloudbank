@@ -731,6 +731,8 @@ export function TransactionsPage() {
   };
   const startReconcile = () => {
     clearSelection();
+    // Reconciling picks its own rows: Select rows ends with it.
+    setSelectMode(false);
     setReconcile((v) => !v);
   };
   const addTransfer = () => {
@@ -801,7 +803,6 @@ export function TransactionsPage() {
               icon: IconPlus,
               disabled: !account,
               onClick: addTransaction,
-              tour: "register-new",
             },
             // The toolbar holding the search and the filters is not there while
             // reconciling, so neither are its slots.
@@ -826,7 +827,6 @@ export function TransactionsPage() {
                     icon: IconFilter,
                     count: registerChips(filters, setFilters, t).length,
                     open: panels.filters,
-                    tour: "register-toolbar",
                     onClick: () => {
                       setFindFirst(false);
                       togglePanel("filters");

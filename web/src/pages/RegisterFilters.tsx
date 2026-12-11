@@ -206,7 +206,6 @@ export function RegisterFilters({
           <TextInput
             {...field}
             label={t("filters.amountMin")}
-            inputMode="decimal"
             value={amin}
             onChange={(e) => setAmin(e.currentTarget.value)}
             onBlur={() => onChange({ ...filters, amountMin: amountToMinor(amin) })}
@@ -214,7 +213,6 @@ export function RegisterFilters({
           <TextInput
             {...field}
             label={t("filters.amountMax")}
-            inputMode="decimal"
             value={amax}
             onChange={(e) => setAmax(e.currentTarget.value)}
             onBlur={() => onChange({ ...filters, amountMax: amountToMinor(amax) })}

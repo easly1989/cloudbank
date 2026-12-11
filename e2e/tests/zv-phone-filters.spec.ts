@@ -83,7 +83,6 @@ test("a phone shows the filters' count, and their chips in the panel", async ({
     await expect(filters).toBeVisible();
     await expect(chips).toContainText("No transfers");
     // A phone has no toolbar (#921): search and filters are the bar's.
-    await expect(page.locator('[data-tour="register-toolbar"]')).toHaveCount(1);
     await expect(page.locator(".cb-register-toolbar")).toHaveCount(0);
   });
 
