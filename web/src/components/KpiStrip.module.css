@@ -102,6 +102,9 @@
    last one across. Below 768px only; the narrowest phones keep one to a row,
    where two 22px figures side by side no longer fit. */
 @media (max-width: 47.99em) {
+  .lead {
+    border-radius: 8px;
+  }
   .lead .cells {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -126,6 +129,16 @@
   .lead .label {
     font-weight: 600;
     color: var(--mantine-color-text);
+  }
+  /* A label that opens something (the balance's accounts) is a 44px target
+     on a phone, without moving the figure under it. */
+  .lead .label button {
+    position: relative;
+  }
+  .lead .label button::after {
+    content: "";
+    position: absolute;
+    inset: -14px -4px;
   }
   .lead .value {
     font-size: 22px;

@@ -202,6 +202,17 @@ test("the dashboard on a phone: strip, things to look at, cards", async ({
       expect(c.clipped).toBe(false);
     }
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+    const strip = page.getByTestId("kpi-strip");
+    expect(
+      await strip.evaluate((s) => getComputedStyle(s).borderTopLeftRadius),
+    ).toBe("8px");
+    // The balance's label opens its accounts: a 44px target.
+    const trigger = strip.getByRole("button", { name: /Balance today/ });
+    const hit = await trigger.evaluate((b) => {
+      const after = getComputedStyle(b, "::after");
+      return b.getBoundingClientRect().height - 2 * parseFloat(after.top);
+    });
+    expect(hit).toBeGreaterThanOrEqual(44);
   });
 
   await test.step("at 320px every figure still fits, one to a row", async () => {

@@ -16,6 +16,10 @@
   border-radius: 8px;
   background: var(--cb-ledger-surface);
 }
+/* Nothing drawn while the rows load. */
+.card:empty {
+  display: none;
+}
 .card > :last-child {
   border-bottom: 0;
 }
