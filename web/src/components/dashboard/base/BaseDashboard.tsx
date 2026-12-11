@@ -17,6 +17,8 @@ import { type DashboardSections, type PlacedSection, rowColumns } from "./sectio
 export interface SectionProps {
   walletId: number;
   config?: Record<string, unknown>;
+  /** On the phone's dashboard (#922): its content as a card of two-line rows. */
+  phone?: boolean;
 }
 
 function renderSection(s: PlacedSection, walletId: number): ReactNode {

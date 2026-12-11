@@ -1,0 +1,114 @@
+/* Base on a phone (#922), to the #824 mockup's "Dashboard A": the strip,
+   then cards under their headings. Rendered below 768px only. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* A card: the register's surface and border, rows split by its rule. */
+.card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+  background: var(--cb-ledger-surface);
+}
+.card > :last-child {
+  border-bottom: 0;
+}
+/* What a section says when it has nothing to show. */
+.card > p {
+  padding: 12px 16px;
+}
+
+.section {
+  min-width: 0;
+}
+
+/* A heading over its card, a link to the page on the right. */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 8px;
+}
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--cb-accent-text);
+}
+
+/* The things to look at: a heading, then a line each. */
+.attnTitle {
+  margin: 0;
+  padding: 12px 16px 4px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.attnList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attn {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--cb-ledger-rule);
+}
+.attn:last-child {
+  border-bottom: 0;
+}
+.attnIcon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--cb-attention);
+}
+.attnText {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* A line that starts with words, not a count, starts with a capital. */
+.attnText[data-capital]::first-letter {
+  text-transform: uppercase;
+}
+.count {
+  font-family: var(--mantine-font-family-monospace);
+  font-weight: 600;
+}
+.attnAction.attnAction {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+  background: var(--cb-ledger-surface);
+  color: var(--mantine-color-text);
+}

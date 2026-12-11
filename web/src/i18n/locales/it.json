@@ -2836,7 +2836,8 @@
         "overdueBill": "bolletta scaduta: {{name}}, <amount>{{amount}}</amount> dal {{date}}",
         "savingsProposal": "proposta di risparmio dell'IA: circa <amount>{{amount}}</amount> al mese da tenere",
         "title_one": "{{count}} cosa da guardare",
-        "title_other": "{{count}} cose da guardare"
+        "title_other": "{{count}} cose da guardare",
+        "toRegister": "Registro"
       },
       "budget": {
         "empty": "Nessun budget impostato per questo mese.",

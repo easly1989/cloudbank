@@ -247,12 +247,18 @@ function Face({ action, size }: { action: BarAction; size: number }) {
   return (
     <>
       <Icon size={size} stroke={1.75} aria-hidden />
-      {!!action.count && (
-        <span className={classes.count} aria-hidden>
-          {action.count}
-        </span>
-      )}
       <span className={classes.label}>{action.short ?? action.label}</span>
+      {/* After the word, though drawn on the icon: the text a speech user
+          reads off the button ("Review 1") is then the start of its name
+          ("Review, 1"), as WCAG 2.5.3 asks. */}
+      {!!action.count && (
+        <>
+          {" "}
+          <span className={classes.count} aria-hidden>
+            {action.count}
+          </span>
+        </>
+      )}
     </>
   );
 }

@@ -5,18 +5,22 @@ import { useTranslation } from "react-i18next";
 import { useToday } from "../../../useToday";
 
 import { listLatestTransactions } from "../../../api/client";
+import { useDateFormat } from "../../../dates";
 import { formatMinor } from "../../../money";
+import reg from "../../../pages/RegisterPhone.module.css";
 import { dashboardBalancesQuery } from "../dashboardQueries";
 import classes from "./base.module.css";
 import type { SectionProps } from "./BaseDashboard";
 import lists from "./ListSections.module.css";
 import { shortDay } from "./listModel";
+import { PhoneCard } from "./PhoneCard";
 import { Section, SectionEmpty } from "./Section";
 
 const LIMIT = 5;
 
-export function LatestSection({ walletId }: SectionProps) {
+export function LatestSection({ walletId, phone = false }: SectionProps) {
   const { t, i18n } = useTranslation();
+  const fmtDate = useDateFormat();
   const today = useToday();
   const latestQ = useQuery({
     // Under "register": refreshed with the register, and by every save that refreshes it.
@@ -36,9 +40,40 @@ export function LatestSection({ walletId }: SectionProps) {
       title={t("dashboard.base.latest.title")}
       link={{ to: "/transactions", label: t("dashboard.base.latest.open") }}
       testId="base-latest"
+      phone={phone}
     >
       {latestQ.isSuccess && rows.length === 0 ? (
         <SectionEmpty>{t("dashboard.base.latest.empty")}</SectionEmpty>
+      ) : phone ? (
+        rows.map((r) => {
+          const account = accounts.get(r.accountId);
+          const transfer = r.transferId != null;
+          const uncategorised = !transfer && !r.isSplit && !r.categoryName;
+          const category = transfer
+            ? t("transfers.transfer")
+            : r.isSplit
+              ? t("transactions.split")
+              : (r.categoryName ?? t("register.needsCategory"));
+          const who = transfer
+            ? accounts.get(r.transferAccountId ?? 0)?.name
+            : r.payeeName || r.memo;
+          return (
+            <PhoneCard
+              key={r.id}
+              to={`/transactions?account=${r.accountId}&txn=${r.id}`}
+              who={who}
+              amount={r.amount}
+              currency={account?.currency}
+            >
+              {fmtDate(r.date)}
+              {account && <span data-cb-sensitive>{` · ${account.name}`}</span>}
+              {" · "}
+              <span className={reg.category} data-attention={uncategorised || undefined}>
+                {category}
+              </span>
+            </PhoneCard>
+          );
+        })
       ) : (
         rows.map((r) => {
           const account = accounts.get(r.accountId);

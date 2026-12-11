@@ -2836,7 +2836,8 @@
         "overdueBill": "facture en retard : {{name}}, <amount>{{amount}}</amount> depuis le {{date}}",
         "savingsProposal": "proposition d'épargne de l'IA : environ <amount>{{amount}}</amount> par mois à garder",
         "title_one": "{{count}} point à voir",
-        "title_other": "{{count}} points à voir"
+        "title_other": "{{count}} points à voir",
+        "toRegister": "Opérations"
       },
       "budget": {
         "empty": "Aucun budget défini pour ce mois.",

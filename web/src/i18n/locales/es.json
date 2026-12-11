@@ -2836,7 +2836,8 @@
         "overdueBill": "recibo vencido: {{name}}, <amount>{{amount}}</amount> desde el {{date}}",
         "savingsProposal": "propuesta de ahorro de la IA: unos <amount>{{amount}}</amount> al mes que conservar",
         "title_one": "{{count}} cosa que mirar",
-        "title_other": "{{count}} cosas que mirar"
+        "title_other": "{{count}} cosas que mirar",
+        "toRegister": "Movimientos"
       },
       "budget": {
         "empty": "No hay presupuesto para este mes.",

@@ -2,10 +2,12 @@ import { type ReactNode, useId } from "react";
 import { Link } from "react-router-dom";
 
 import classes from "./base.module.css";
+import phoneClasses from "./PhoneDashboard.module.css";
 
 /**
  * One section of the Base dashboard (#814): a heading with either a short hint
- * or a link to the page it comes from, then its content. Flat, no card.
+ * or a link to the page it comes from, then its content. Flat, no card; on
+ * the phone's dashboard (#922) the content is a card under the heading.
  */
 export function Section({
   title,
@@ -13,29 +15,36 @@ export function Section({
   link,
   children,
   testId,
+  phone = false,
 }: {
   title: string;
   hint?: string;
   link?: { to: string; label: string };
   children: ReactNode;
   testId?: string;
+  phone?: boolean;
 }) {
   const id = useId();
   return (
-    <section className={classes.section} aria-labelledby={id} data-testid={testId}>
-      <div className={classes.head}>
-        <h2 id={id} className={classes.title}>
+    <section
+      className={phone ? phoneClasses.section : classes.section}
+      aria-labelledby={id}
+      data-testid={testId}
+    >
+      <div className={phone ? phoneClasses.head : classes.head}>
+        <h2 id={id} className={phone ? phoneClasses.title : classes.title}>
           {title}
         </h2>
         {link ? (
-          <Link to={link.to} className={classes.link}>
+          <Link to={link.to} className={phone ? phoneClasses.link : classes.link}>
             {link.label}
           </Link>
         ) : (
-          hint && <span className={classes.hint}>{hint}</span>
+          // The card under it says what the hint would.
+          hint && !phone && <span className={classes.hint}>{hint}</span>
         )}
       </div>
-      {children}
+      {phone ? <div className={phoneClasses.card}>{children}</div> : children}
     </section>
   );
 }

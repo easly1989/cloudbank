@@ -14,6 +14,7 @@ import {
   IconArrowsMinimize,
   IconEyeOff,
   IconGripVertical,
+  IconInbox,
   IconInfoCircle,
   IconPlus,
   IconRestore,
@@ -25,7 +26,15 @@ import { Link } from "react-router-dom";
 import { ShortLabel } from "../components/ShortLabel";
 import { useConfirm } from "../components/confirmContext";
 
-import { type DashboardAccount, type User, savePreferences } from "../api/client";
+import { useMediaQuery } from "@mantine/hooks";
+
+import {
+  type DashboardAccount,
+  type User,
+  getTransactionReviewCounts,
+  savePreferences,
+} from "../api/client";
+import type { BarAction } from "../components/phoneBarSpec";
 import { useAuth } from "../auth/AuthProvider";
 import type { DatePreset } from "./registerFilterModel";
 import {
@@ -90,6 +99,7 @@ import { useWallet } from "../wallet/WalletProvider";
 import { BaseDashboard } from "../components/dashboard/base/BaseDashboard";
 import { BASE_SECTIONS, readSections } from "../components/dashboard/base/sections";
 import { SectionsEditor } from "../components/dashboard/base/SectionsEditor";
+import { PhoneDashboard } from "../components/dashboard/base/PhoneDashboard";
 
 /**
  * The dashboard (#814): Base, the same for everyone; Personalizzata, Base made
@@ -101,6 +111,26 @@ export function DashboardPage() {
   return mode === "classic" ? <ClassicDashboard /> : <BasePage custom={mode === "custom"} />;
 }
 
+/**
+ * The phone bar's Filters slot (#922): the overview has no filters, so the
+ * slot holds Review with the rows waiting there, the count the sidebar shows.
+ */
+function useReviewSlot(walletId: number): BarAction {
+  const { t } = useTranslation();
+  const counts = useQuery({
+    throwOnError: false,
+    queryKey: ["review", walletId, "counts"],
+    queryFn: () => getTransactionReviewCounts(walletId),
+    enabled: walletId > 0,
+  });
+  return {
+    label: t("nav.review"),
+    icon: IconInbox,
+    to: "/review",
+    count: counts.data ? counts.data.needsCategory + counts.data.duplicates : 0,
+  };
+}
+
 function BasePage({ custom }: { custom: boolean }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -108,6 +138,9 @@ function BasePage({ custom }: { custom: boolean }) {
   const walletId = currentWallet?.id ?? 0;
   const quick = useQuickEntry(walletId);
   const [editing, setEditing] = useState(false);
+  const review = useReviewSlot(walletId);
+  // Read before the first paint, so a phone never draws the desktop's sections.
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   if (!currentWallet) return null;
   const layout = custom ? readSections(user?.preferences?.dashboardSections) : BASE_SECTIONS;
   return (
@@ -116,6 +149,7 @@ function BasePage({ custom }: { custom: boolean }) {
         tour="dashboard"
         title={t("dashboard.title")}
         bar={{
+          filters: review,
           more: [
             custom && {
               label: t("dashboard.sections.edit"),
@@ -153,7 +187,13 @@ function BasePage({ custom }: { custom: boolean }) {
         }
       />
       {quick.form}
-      <BaseDashboard walletId={walletId} layout={layout} />
+      {/* Base on a phone is the mockup's Dashboard A (#922); Custom keeps its
+          own sections, stacked as on any narrow screen. */}
+      {phone && !custom ? (
+        <PhoneDashboard walletId={walletId} />
+      ) : (
+        <BaseDashboard walletId={walletId} layout={layout} />
+      )}
       {custom && (
         <SectionsEditor
           opened={editing}
@@ -175,6 +215,7 @@ function ClassicDashboard() {
   const qc = useQueryClient();
   const walletId = currentWallet?.id ?? 0;
   const quick = useQuickEntry(walletId);
+  const review = useReviewSlot(walletId);
 
   // Per-user dashboard layout: a free-form 2D grid of placed widgets. The legacy
   // { order, hidden, spans } model is migrated on load (see layout.ts).
@@ -445,6 +486,7 @@ function ClassicDashboard() {
         // On a phone the buttons are in More, but Add widget: its list of
         // widgets is a menu of its own, so it stays on a wider screen.
         bar={{
+          filters: review,
           more: [
             {
               label: editingLayout ? t("dashboard.layoutDone") : t("overview.customise"),

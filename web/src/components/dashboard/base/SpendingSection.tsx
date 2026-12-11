@@ -13,7 +13,7 @@ import { civilLabel } from "./sectionCharts";
 const ROWS = 6;
 
 /** Spending (#814): where this month's money went, the largest categories first. */
-export function SpendingSection({ walletId }: SectionProps) {
+export function SpendingSection({ walletId, phone = false }: SectionProps) {
   const { t, i18n } = useTranslation();
   const colors = useChartColors();
   const today = todayCivil();
@@ -25,6 +25,7 @@ export function SpendingSection({ walletId }: SectionProps) {
     title: t("dashboard.base.spending.title", { month }),
     hint: t("dashboard.base.spending.hint"),
     testId: "base-spending",
+    phone,
   };
 
   if (q.isPending) {
@@ -44,7 +45,7 @@ export function SpendingSection({ walletId }: SectionProps) {
   const max = Math.max(...slices.map((s) => s.amount), 1);
   return (
     <Section {...head}>
-      <div className={classes.cats}>
+      <div className={phone ? `${classes.cats} ${classes.inCard}` : classes.cats}>
         {slices.map((s, i) => {
           const color = s.categoryId === 0 ? colors.other : categoryColor(colors, i);
           return (

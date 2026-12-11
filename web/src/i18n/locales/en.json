@@ -2836,7 +2836,8 @@
         "overdueBill": "overdue bill: {{name}}, <amount>{{amount}}</amount> since {{date}}",
         "savingsProposal": "AI savings proposal: about <amount>{{amount}}</amount> a month to keep",
         "title_one": "{{count}} thing to look at",
-        "title_other": "{{count}} things to look at"
+        "title_other": "{{count}} things to look at",
+        "toRegister": "Register"
       },
       "budget": {
         "empty": "No budget set for this month.",

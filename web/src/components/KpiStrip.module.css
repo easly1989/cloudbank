@@ -96,3 +96,53 @@
     border-top: 1px solid var(--cb-ledger-border);
   }
 }
+
+/* The phone's dashboard (#922, the #824 mockup's strip): the lead figure
+   across the first row at 28px, the others two to a row at 22px and an odd
+   last one across. Below 768px only; the narrowest phones keep one to a row,
+   where two 22px figures side by side no longer fit. */
+@media (max-width: 47.99em) {
+  .lead .cells {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lead .cell {
+    gap: 0;
+    padding: 10px 12px 12px;
+    border-left: 0;
+    border-top: 1px solid var(--cb-ledger-border);
+  }
+  .lead .cell:first-child {
+    grid-column: 1 / -1;
+    border-top: 0;
+  }
+  .lead .cell:nth-child(odd):not(:first-child) {
+    border-left: 1px solid var(--cb-ledger-border);
+  }
+  .lead .cell:last-child:nth-child(even) {
+    grid-column: 1 / -1;
+    border-left: 0;
+  }
+  .lead .label {
+    font-weight: 600;
+    color: var(--mantine-color-text);
+  }
+  .lead .value {
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .lead .cell:first-child .value {
+    font-size: 28px;
+    font-weight: 600;
+  }
+  @container (max-width: 339px) {
+    .lead .cells {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lead .cell:nth-child(odd):not(:first-child) {
+      border-left: 0;
+    }
+  }
+}
