@@ -538,6 +538,26 @@ button.item:hover {
 .rows > :last-child {
   border-bottom: 0;
 }
+/* All schedules: its cards in one card, as Needs you. */
+.listCard {
+  margin: 0;
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+/* An empty month, or nothing left by the filter: one line. */
+.phoneEmpty {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+  background: var(--cb-ledger-surface);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.page > .phoneEmpty {
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+}
 /* A card with its ⋯ beside it, on one rule. */
 .withMenu {
   display: flex;

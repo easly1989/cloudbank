@@ -46,18 +46,28 @@ const todayColor = (a: Account) =>
 /** The line under an account's name: its bank, when it was last reconciled, and what sets it apart. */
 function useSubLine(day: (date: string) => string) {
   const { t } = useTranslation();
+  const flags = useFlags();
   return (a: Account) =>
     [
       a.institution,
       a.lastReconciled
         ? t("accounts.reconciledOn", { date: day(a.lastReconciled) })
         : t("accounts.neverReconciled"),
-      a.value != null ? t("valuations.recorded") : null,
-      a.closed ? t("accounts.closedLower") : null,
-      a.noSummary && !a.closed ? t("accounts.leftOut") : null,
+      ...flags(a),
     ]
       .filter(Boolean)
       .join(" · ");
+}
+
+/** What sets an account apart: a valuation, closed, left out of the totals. */
+function useFlags() {
+  const { t } = useTranslation();
+  return (a: Account) =>
+    [
+      a.value != null ? t("valuations.recorded") : null,
+      a.closed ? t("accounts.closedLower") : null,
+      a.noSummary && !a.closed ? t("accounts.leftOut") : null,
+    ].filter((x): x is string => x != null);
 }
 
 /**
@@ -75,19 +85,17 @@ function useAsideNote(
     if (amount <= 0) return null;
     const short = a.currencyId === baseCurrencyId && a.balance < amount;
     return (
-      <>
-        {" · "}
-        <span
-          data-cb-sensitive
-          data-testid={`account-aside-${a.id}`}
-          data-short={short || undefined}
-          style={short ? { color: attentionColor } : undefined}
-        >
-          {t(short ? "accounts.setAsideShort" : "accounts.setAside", {
-            amount: formatMinor(amount, baseFormat),
-          })}
-        </span>
-      </>
+      <span
+        key="aside"
+        data-cb-sensitive
+        data-testid={`account-aside-${a.id}`}
+        data-short={short || undefined}
+        style={short ? { color: attentionColor } : undefined}
+      >
+        {t(short ? "accounts.setAsideShort" : "accounts.setAside", {
+          amount: formatMinor(amount, baseFormat),
+        })}
+      </span>
     );
   };
 }
@@ -200,7 +208,7 @@ export function AccountTable({
                   </UnstyledButton>
                   <span className={classes.sub}>
                     {sub(a)}
-                    {asideNote(a)}
+                    {asideNote(a) && <> · {asideNote(a)}</>}
                   </span>
                 </span>
                 <span className={`${classes.r} ${classes.mono} ${classes.dim}`}>
@@ -254,11 +262,32 @@ export function AccountPhoneList({
   baseCurrencyId,
 }: AccountTableProps) {
   const { t } = useTranslation();
-  const sub = useSubLine(day);
+  const flags = useFlags();
   const asideNote = useAsideNote(aside, baseFormat, baseCurrencyId);
   const soleInBase = (accounts: Account[]) =>
     accounts.length === 1 && accounts[0].currencyId === baseCurrencyId;
   const base = (n: number) => formatMinor(n, baseFormat);
+  // Line 2 is the bank and the last reconcile; the rest goes on a short third.
+  const bankLine = (a: Account) =>
+    [
+      a.institution,
+      a.lastReconciled
+        ? t("accounts.reconciledOn", { date: day(a.lastReconciled) })
+        : t("accounts.neverReconciled"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  // The short third line: what sets the account apart, the goals' share, a minimum not kept.
+  const extra = (a: Account) =>
+    [
+      ...flags(a),
+      asideNote(a),
+      belowMinimum(a) ? (
+        <span data-cb-sensitive style={{ color: attentionColor }}>
+          {t("accounts.underMinimum", { amount: formatMinor(a.minimumBalance, accountFormat(a)) })}
+        </span>
+      ) : null,
+    ].filter(Boolean);
   const negative = (n: number) => (n < 0 ? { color: "var(--cb-negative)" } : undefined);
   return (
     <div data-tour="accounts-table" className={`${classes.card} ${classes.phoneCard}`}>
@@ -289,26 +318,45 @@ export function AccountPhoneList({
                   onClick={() => actions.onOpen(a)}
                 >
                   <span className={classes.pl}>
-                    <span className={classes.pt} data-truncate-ok>
-                      {a.name}
-                    </span>
-                    <span className={classes.pm}>
-                      {sub(a) || t(`accounts.types.${a.type}`)}
-                      {asideNote(a)}
-                    </span>
+                    <span className={classes.pt}>{a.name}</span>
+                    <span className={classes.pm}>{bankLine(a)}</span>
+                    {extra(a).length > 0 && (
+                      <span className={classes.pm}>
+                        {extra(a).map((x, i) => (
+                          <Fragment key={i}>
+                            {i > 0 && " · "}
+                            {x}
+                          </Fragment>
+                        ))}
+                      </span>
+                    )}
                   </span>
                   <span className={classes.pa}>
-                    <span className={classes.mono} style={{ color: todayColor(a) }}>
+                    <span
+                      className={classes.mono}
+                      style={{ color: todayColor(a) }}
+                      data-testid="account-today"
+                    >
                       {formatMinor(a.balance, fmt)}
                     </span>
-                    <small data-cb-sensitive>
-                      {t("accounts.futureShort", { amount: formatMinor(a.futureBalance, fmt) })}
-                    </small>
-                    {belowMinimum(a) && (
-                      <small data-cb-sensitive style={{ color: attentionColor }}>
-                        {t("accounts.underMinimum", {
-                          amount: formatMinor(a.minimumBalance, fmt),
-                        })}
+                    {/* The future balance, only when it says something new. */}
+                    {a.futureBalance !== a.balance && (
+                      <small data-cb-sensitive>
+                        {/* The figure in the figures' face, so a minus keeps its gap. */}
+                        {t("accounts.futureShort", { amount: "\u0000" })
+                          .split("\u0000")
+                          .map((part, i) =>
+                            i === 0 ? (
+                              part
+                            ) : (
+                              <Fragment key={i}>
+                                <span className={classes.mono}>
+                                  {formatMinor(a.futureBalance, fmt)}
+                                </span>
+                                {part}
+                              </Fragment>
+                            ),
+                          )}
                       </small>
                     )}
                   </span>

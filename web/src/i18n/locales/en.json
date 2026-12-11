@@ -757,7 +757,9 @@
       "offTitle": "Turn the address off?",
       "offBody": "The calendars subscribed to it stop receiving your due dates."
     },
-    "addShort": "New"
+    "addShort": "New",
+    "emptyMonth": "Nothing scheduled in this month",
+    "emptyFiltered": "Nothing matches this filter"
   },
   "tags": {
     "title": "Tags",

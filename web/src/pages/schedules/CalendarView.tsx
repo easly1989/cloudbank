@@ -153,6 +153,8 @@ export function MiniMonth({
 }) {
   const weekdays = useWeekdays(style);
   const on = useMemo(() => byDay(occurrences), [occurrences]);
+  const fmtDate = useDateFormat();
+  const label = useOccurrenceLabel();
   return (
     <div className={`${classes.card} ${classes.mini}`} data-testid="schedules-calendar">
       {weekdays.map((d, i) => (
@@ -174,15 +176,20 @@ export function MiniMonth({
             className={classes.miniDay}
             data-outside={monthOf(d) !== month || undefined}
             data-today={d === today || undefined}
+            data-date={d}
           >
-            <span>{Number(d.slice(8))}</span>
+            <span aria-hidden>{Number(d.slice(8))}</span>
+            {/* The day in full, and what stands on it, for a screen reader. */}
+            <VisuallyHidden>
+              {[fmtDate(d), ...list.map((o) => `${o.name}, ${label(o)}`)].join("; ")}
+            </VisuallyHidden>
             {first && (
               <span
                 className={classes.miniMark}
                 data-state={first.state}
                 data-paid={isPaid(first) || undefined}
               >
-                <OccurrenceIcon o={first} size={12} />
+                <OccurrenceIcon o={first} size={12} decorative />
               </span>
             )}
           </div>
@@ -265,6 +272,8 @@ export function NeedsYou({
   const intl = useShortDate();
   const fmtDate = useDateFormat();
   const short = phone ? fmtDate : intl;
+  // One filled Register on a phone's screen: the first; the rest outlined.
+  const primary = needs.findIndex((o) => o.next && o.scheduleId != null);
   const upcomingMeta = (o: ScheduleOccurrence) =>
     t(
       o.state === "registered"
@@ -289,7 +298,7 @@ export function NeedsYou({
             : t("schedules.allDone")}
         </div>
       </div>
-      {needs.map((o) => (
+      {needs.map((o, i) => (
         <div
           key={occurrenceKey(o)}
           className={classes.item}
@@ -311,7 +320,12 @@ export function NeedsYou({
           </div>
           {o.next && o.scheduleId != null && (
             <div className={classes.itemActions}>
-              <Button size="xs" onClick={() => onRegister(o)} disabled={busy}>
+              <Button
+                size="xs"
+                variant={phone && i !== primary ? "outline" : "filled"}
+                onClick={() => onRegister(o)}
+                disabled={busy}
+              >
                 {t("schedules.register")}
               </Button>
               <Button size="xs" variant="default" onClick={() => onSkip(o)} disabled={busy}>

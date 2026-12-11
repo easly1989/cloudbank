@@ -199,7 +199,7 @@ export function ReviewPage() {
   const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   // Propose categories: the needs-category card's, and on a phone the bar's
   // middle button (#923).
-  const proposals = useCategoryProposals(walletId);
+  const proposals = useCategoryProposals(walletId, needs.length);
   // A phone's Account filter, from the bar's Filters slot (#923).
   const [accountOpen, setAccountOpen] = useState(false);
 
@@ -523,9 +523,11 @@ export function ReviewPage() {
           title={t("review.title")}
           hint={t("review.hint")}
           bar={{
-            // With the AI off, or nothing to file, the frame's Add transaction.
+            // With the AI off, nothing to file or proposals already on screen
+            // (as the desktop's button gives way to their summary), the
+            // frame's Add transaction.
             main:
-              proposals.aiOn && needs.length > 0
+              proposals.aiOn && needs.length > 0 && !proposals.proposing
                 ? {
                     label: t("review.propose.button"),
                     short: t("review.propose.short"),

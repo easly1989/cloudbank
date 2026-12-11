@@ -757,7 +757,9 @@
       "offTitle": "Adresse ausschalten?",
       "offBody": "Die abonnierten Kalender erhalten deine Fälligkeiten nicht mehr."
     },
-    "addShort": "Neu"
+    "addShort": "Neu",
+    "emptyMonth": "Nichts geplant in diesem Monat",
+    "emptyFiltered": "Nichts passt zu diesem Filter"
   },
   "tags": {
     "title": "Tags",

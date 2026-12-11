@@ -757,7 +757,9 @@
       "offTitle": "Désactiver l’adresse ?",
       "offBody": "Les calendriers abonnés ne reçoivent plus vos échéances."
     },
-    "addShort": "Nouvelle"
+    "addShort": "Nouvelle",
+    "emptyMonth": "Rien de programmé ce mois-ci",
+    "emptyFiltered": "Rien ne correspond à ce filtre"
   },
   "tags": {
     "title": "Étiquettes",

@@ -246,33 +246,36 @@ export function ReviewNeedsCategory({
       ) : (
         <span />
       ));
-    const pick = proposing
-      ? {
-          onMouseDown: rowMouseDown,
-          onClick: (e: React.MouseEvent<HTMLElement>) => {
-            // Only the rows with a proposal have a box.
-            const boxed = (r: ReviewTxn) => {
-              const rd = drafts?.get(r.id);
-              return rd && rd.categoryId !== null ? rd : null;
-            };
-            const sel = rowClick(
-              e,
-              needs.map((r) => r.id),
-              index,
-              rowAnchor,
-              null,
-              (n) => boxed(needs[n]) !== null,
-            );
-            if (!sel) return;
-            for (const [i, r] of needs.entries()) {
-              const rd = boxed(r);
-              if (!rd) continue;
-              if (sel.mode === "toggle" ? i === sel.index : i >= sel.from && i <= sel.to)
-                edit(r.id, { picked: sel.mode === "toggle" ? !rd.picked : true });
-            }
-          },
-        }
-      : {};
+    // Shift/Ctrl-click picks rows with a mouse; a phone has neither, so a tap
+    // in a card (its fields, their dropdowns) never toggles it.
+    const pick =
+      proposing && !phone
+        ? {
+            onMouseDown: rowMouseDown,
+            onClick: (e: React.MouseEvent<HTMLElement>) => {
+              // Only the rows with a proposal have a box.
+              const boxed = (r: ReviewTxn) => {
+                const rd = drafts?.get(r.id);
+                return rd && rd.categoryId !== null ? rd : null;
+              };
+              const sel = rowClick(
+                e,
+                needs.map((r) => r.id),
+                index,
+                rowAnchor,
+                null,
+                (n) => boxed(needs[n]) !== null,
+              );
+              if (!sel) return;
+              for (const [i, r] of needs.entries()) {
+                const rd = boxed(r);
+                if (!rd) continue;
+                if (sel.mode === "toggle" ? i === sel.index : i >= sel.from && i <= sel.to)
+                  edit(r.id, { picked: sel.mode === "toggle" ? !rd.picked : true });
+              }
+            },
+          }
+        : {};
     const memo = (
       <Text
         size="sm"

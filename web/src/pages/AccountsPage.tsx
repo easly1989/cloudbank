@@ -28,6 +28,7 @@ import classes from "./accounts/accounts.module.css";
 import { AccountSheet } from "./accounts/AccountSheet";
 import { AccountPhoneList, AccountTable, type AccountActions } from "./accounts/AccountTable";
 import { useDayMonth } from "./categories/labels";
+import { useDateFormat } from "../dates";
 import { asideByAccount } from "./goals/goalList";
 import { notifyError } from "../notifyError";
 
@@ -45,7 +46,10 @@ export function AccountsPage() {
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
   const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
-  const day = useDayMonth(useToday());
+  const dayMonth = useDayMonth(useToday());
+  // A phone's dates in the reader's own format, as on its other pages (#923).
+  const fmtDate = useDateFormat();
+  const day = phone ? fmtDate : dayMonth;
 
   const accountsQuery = useQuery({
     queryKey: ["accounts", walletId],

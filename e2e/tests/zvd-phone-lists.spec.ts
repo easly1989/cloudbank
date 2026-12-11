@@ -320,6 +320,10 @@ test("Accounts, Review, Schedules and Bills on a phone", async ({ page }) => {
         .getByRole("button", { name: /Propose categories/ })
         .tap();
       await expect(page.getByText(/1 from history/)).toBeVisible();
+      // Asking again would replace what the reader changed: the middle is Add again.
+      await expect(
+        bar(page).getByRole("button", { name: /Propose categories/ }),
+      ).toHaveCount(0);
       await expect(
         page.getByRole("combobox", { name: "Category" }),
       ).toHaveValue("Books");
@@ -360,6 +364,16 @@ test("Accounts, Review, Schedules and Bills on a phone", async ({ page }) => {
     const register = needs.getByRole("button", { name: "Register" }).first();
     await expect(register).toBeVisible();
     expect((await register.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // One filled Register; the next ones outlined.
+    await expect(
+      needs.getByRole("button", { name: "Register" }).nth(1),
+    ).toHaveAttribute("data-variant", "outline");
+    // A day of the month says its date and what stands on it.
+    await expect(
+      page
+        .getByTestId("schedules-calendar")
+        .locator(`[data-date="${day(0)}"]`),
+    ).toContainText(/Salary, /);
     await expect(page.getByTestId("schedules-calendar")).toBeVisible();
     await noSideways(page);
     // A card of the month opens its occurrence.
@@ -382,6 +396,11 @@ test("Accounts, Review, Schedules and Bills on a phone", async ({ page }) => {
     const month = page.getByTestId("schedules-month");
     await expect(month.getByRole("button", { name: /Employer/ })).toHaveCount(
       0,
+    );
+    // The filter reaches the figures and Needs you too.
+    await expect(page.getByTestId("kpi-strip")).not.toContainText("Coming in");
+    await expect(page.getByTestId("schedules-needs-you")).not.toContainText(
+      "Employer",
     );
     await bar(page).getByRole("button", { name: "Filters, 1" }).tap();
     await page

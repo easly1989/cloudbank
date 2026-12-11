@@ -757,7 +757,9 @@
       "offTitle": "¿Desactivar la dirección?",
       "offBody": "Los calendarios suscritos dejan de recibir tus vencimientos."
     },
-    "addShort": "Nuevo"
+    "addShort": "Nuevo",
+    "emptyMonth": "Nada programado este mes",
+    "emptyFiltered": "Nada coincide con este filtro"
   },
   "tags": {
     "title": "Etiquetas",

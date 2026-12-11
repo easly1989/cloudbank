@@ -180,12 +180,21 @@ export function SchedulesPage() {
     [monthOccurrences, flow],
   );
   const figures = useMemo(() => monthFigures(monthOccurrences, month), [monthOccurrences, month]);
-  const needs = useMemo(() => needsYou(nowOccurrences, today), [nowOccurrences, today]);
+  // A phone's All / Out / In reaches Needs you and the figures too (#923).
+  const needs = useMemo(
+    () => needsYou(phone ? nowOccurrences.filter((o) => inFlow(o, flow)) : nowOccurrences, today),
+    [nowOccurrences, today, phone, flow],
+  );
+  const showOut = !phone || flow !== "in";
+  const showIn = !phone || flow !== "out";
   const upcoming = useMemo(
     () => nextUp(nowOccurrences, today, new Set(needs)),
     [nowOccurrences, today, needs],
   );
   const perPeriod = useMemo(() => commitments(schedules), [schedules]);
+  const phoneEmpty = (key: "schedules.emptyMonth" | "schedules.emptyFiltered") => (
+    <p className={classes.phoneEmpty}>{t(key)}</p>
+  );
   const withoutPayee = useMemo(() => schedules.filter(missingPayee), [schedules]);
   // Each schedule's occurrence in the current month, for the list's last column.
   const thisMonth = useMemo(() => {
@@ -458,20 +467,29 @@ export function SchedulesPage() {
     />
   );
 
+  // A phone's list follows the bar's All / Out / In too; the desktop's has no flow.
+  const listed = phone
+    ? schedules.filter((s) =>
+        inFlow({ amount: s.templateAmount, isTransfer: s.templateIsTransfer }, flow),
+      )
+    : schedules;
+
   const calendarFigures = (
     <KpiStrip phoneLead>
-      <Kpi
-        label={t("schedules.fig.toPay")}
-        value={fmt(figures.toPay)}
-        sub={
-          figures.toPay === figures.outTotal
-            ? t("schedules.fig.toPayAllSub", { month: monthTitle })
-            : t("schedules.fig.toPaySub", { total: fmt(figures.outTotal), month: monthTitle })
-        }
-        subSensitive
-        testId="schedules-to-pay"
-      />
-      {figures.overdueCount > 0 && (
+      {showOut && (
+        <Kpi
+          label={t("schedules.fig.toPay")}
+          value={fmt(figures.toPay)}
+          sub={
+            figures.toPay === figures.outTotal
+              ? t("schedules.fig.toPayAllSub", { month: monthTitle })
+              : t("schedules.fig.toPaySub", { total: fmt(figures.outTotal), month: monthTitle })
+          }
+          subSensitive
+          testId="schedules-to-pay"
+        />
+      )}
+      {showOut && figures.overdueCount > 0 && (
         <Kpi
           label={t("schedules.fig.overdue")}
           value={fmt(figures.overdue)}
@@ -494,7 +512,7 @@ export function SchedulesPage() {
           sub={t("schedules.fig.paidSub", { paid: figures.paidCount, count: figures.outCount })}
         />
       )}
-      {figures.inTotal > 0 && (
+      {showIn && (figures.inTotal > 0 || !showOut) && (
         <Kpi
           label={t("schedules.fig.in")}
           value={fmt(figures.inTotal)}
@@ -512,23 +530,27 @@ export function SchedulesPage() {
   // What the schedules add up to in the next twelve months (#693).
   const listFigures = (
     <KpiStrip phoneLead>
-      <Kpi
-        label={t("schedules.fig.outYear")}
-        value={size(perPeriod.year.out)}
-        color={expenseColor}
-        sub={t("schedules.fig.perMonthFrom", {
-          amount: size(perPeriod.month.out),
-          count: schedules.length,
-        })}
-        subSensitive
-      />
-      <Kpi
-        label={t("schedules.fig.inYear")}
-        value={fmt(perPeriod.year.in)}
-        color={incomeColor}
-        sub={t("schedules.fig.perMonth", { amount: fmt(perPeriod.month.in) })}
-        subSensitive
-      />
+      {showOut && (
+        <Kpi
+          label={t("schedules.fig.outYear")}
+          value={size(perPeriod.year.out)}
+          color={expenseColor}
+          sub={t("schedules.fig.perMonthFrom", {
+            amount: size(perPeriod.month.out),
+            count: listed.length,
+          })}
+          subSensitive
+        />
+      )}
+      {showIn && (
+        <Kpi
+          label={t("schedules.fig.inYear")}
+          value={fmt(perPeriod.year.in)}
+          color={incomeColor}
+          sub={t("schedules.fig.perMonth", { amount: fmt(perPeriod.month.in) })}
+          subSensitive
+        />
+      )}
     </KpiStrip>
   );
   const subscriptionBox = subscriptions && (
@@ -609,7 +631,9 @@ export function SchedulesPage() {
       </div>
       <MiniMonth month={month} days={days} occurrences={shown} today={today} weekdays="short" />
       <Legend />
-      {shown.some((o) => monthOf(o.date) === month) && (
+      {!shown.some((o) => monthOf(o.date) === month) ? (
+        phoneEmpty(flow === "all" ? "schedules.emptyMonth" : "schedules.emptyFiltered")
+      ) : (
         <>
           <div className={reg.dayHead}>
             {month === monthOf(today)
@@ -646,13 +670,6 @@ export function SchedulesPage() {
       )}
     </div>
   );
-  // A phone's list follows the bar's All / Out / In too; the desktop's has no flow.
-  const listed = phone
-    ? schedules.filter((s) =>
-        inFlow({ amount: s.templateAmount, isTransfer: s.templateIsTransfer }, flow),
-      )
-    : schedules;
-
   return (
     <Stack ref={pageRef} className={classes.page} gap={phone ? "sm" : "lg"}>
       <PageHeader
@@ -718,8 +735,8 @@ export function SchedulesPage() {
           {phone ? (
             <>
               {needsPanel}
-              {found(1)}
               {phoneMonth}
+              {found(1)}
             </>
           ) : compact ? (
             <>
@@ -775,24 +792,28 @@ export function SchedulesPage() {
           {!phone && <div className={classes.bar}>{views}</div>}
           {subscriptionBox}
           {!phone && found(2)}
-          <ScheduleList
-            schedules={listed}
-            thisMonth={thisMonth}
-            today={today}
-            phone={phone}
-            format={money.format}
-            currencyOf={(id) => (id != null ? accountFormat(money.byId.get(id)) : money.base)}
-            accountOf={(s) => {
-              const id = templateAccount.get(s.templateId);
-              return { id, name: id != null ? accountName(id) : "" };
-            }}
-            actions={{
-              onEdit: openSchedule,
-              onRegister: (s) => register.mutate(s.id),
-              onSkip: (s) => skip.mutate(s.id),
-              onDelete: (s) => void askDelete(s),
-            }}
-          />
+          {phone && listed.length === 0 ? (
+            phoneEmpty("schedules.emptyFiltered")
+          ) : (
+            <ScheduleList
+              schedules={listed}
+              thisMonth={thisMonth}
+              today={today}
+              phone={phone}
+              format={money.format}
+              currencyOf={(id) => (id != null ? accountFormat(money.byId.get(id)) : money.base)}
+              accountOf={(s) => {
+                const id = templateAccount.get(s.templateId);
+                return { id, name: id != null ? accountName(id) : "" };
+              }}
+              actions={{
+                onEdit: openSchedule,
+                onRegister: (s) => register.mutate(s.id),
+                onSkip: (s) => skip.mutate(s.id),
+                onDelete: (s) => void askDelete(s),
+              }}
+            />
+          )}
           {phone && found(1)}
         </>
       )}

@@ -757,7 +757,9 @@
       "offTitle": "Desativar o endereço?",
       "offBody": "Os calendários assinados deixam de receber seus vencimentos."
     },
-    "addShort": "Novo"
+    "addShort": "Novo",
+    "emptyMonth": "Nada agendado neste mês",
+    "emptyFiltered": "Nada corresponde a este filtro"
   },
   "tags": {
     "title": "Tags",

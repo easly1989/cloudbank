@@ -757,7 +757,9 @@
       "offTitle": "Disattivare l'indirizzo?",
       "offBody": "I calendari iscritti smettono di ricevere le tue scadenze."
     },
-    "addShort": "Nuova"
+    "addShort": "Nuova",
+    "emptyMonth": "Niente di programmato in questo mese",
+    "emptyFiltered": "Niente corrisponde a questo filtro"
   },
   "tags": {
     "title": "Tag",

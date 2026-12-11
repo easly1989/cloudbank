@@ -127,7 +127,7 @@ export function ScheduleList({
   // right. A tap opens the schedule; ⋯ registers or skips without it.
   if (phone) {
     return (
-      <div className={classes.rows} data-testid="schedules-list">
+      <div className={`${classes.rows} ${classes.listCard}`} data-testid="schedules-list">
         {schedules.map((s) => {
           const acc = accountOf(s);
           return (
