@@ -94,7 +94,9 @@ test("a phone shows the filters' count, and their chips in the panel", async ({
 
   await test.step("a chip removes its filter; the sheet shows the count", async () => {
     await chips
-      .getByRole("button", { name: "Remove the Minimum amount filter" })
+      .getByRole("button", {
+        name: "Remove the Minimum amount -1.00 € filter",
+      })
       .click();
     await expect(bar.getByRole("button", { name: "Filters, 2" })).toBeVisible();
     await bar.getByRole("button", { name: "Filters, 2" }).click();

@@ -1701,6 +1701,7 @@
     "noMatch": "Aucune opération ne correspond aux filtres.",
     "showRows_one": "Afficher {{count}} opération",
     "showRows_other": "Afficher {{count}} opérations",
+    "showRowsPending": "Afficher les opérations",
     "section": "Filtres",
     "clearAll": "Effacer tous les filtres",
     "activeCount": "Filtres actifs",

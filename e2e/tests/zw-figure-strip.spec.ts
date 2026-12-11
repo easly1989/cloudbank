@@ -26,12 +26,17 @@ test.afterEach(async ({ page }) => {
   }
 });
 
-/** An account whose three balances are long enough not to fit a phone. */
-async function setUp(page: Page, balances: string[]): Promise<number> {
+/** An account whose three balances are long enough not to fit a phone, or,
+ * with `big` false, short enough to fit. */
+async function setUp(
+  page: Page,
+  balances: string[],
+  big = true,
+): Promise<number> {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const [url, id] = await page.evaluate(
-    async ({ H, balances }) => {
+    async ({ H, balances, big }) => {
       const needsSetup = (await (await fetch("/api/v1/setup/status")).json())
         .needsSetup as boolean;
       await fetch(needsSetup ? "/api/v1/setup" : "/api/v1/auth/login", {
@@ -71,7 +76,7 @@ async function setUp(page: Page, balances: string[]): Promise<number> {
           body: JSON.stringify({
             name: `Strip ${Date.now()}`,
             type: "bank",
-            initialBalance: 1234567890,
+            initialBalance: big ? 1234567890 : 12345,
           }),
         })
       ).json();
@@ -81,7 +86,7 @@ async function setUp(page: Page, balances: string[]): Promise<number> {
         body: JSON.stringify({
           accountId: acc.id,
           date: "2026-01-15",
-          amount: 987654321,
+          amount: big ? 987654321 : 1000,
           memo: "Big",
         }),
       });
@@ -90,7 +95,7 @@ async function setUp(page: Page, balances: string[]): Promise<number> {
         acc.id as number,
       ] as const;
     },
-    { H, balances },
+    { H, balances, big },
   );
   made.push(url);
   return id;
@@ -119,10 +124,12 @@ test.describe("on a phone", () => {
     await expect(strip).not.toHaveAttribute("data-moving", /.*/);
   });
 
-  test("one balance fits and stays still", async ({ page }) => {
-    const id = await setUp(page, ["bank"]);
+  test("short balances fit and stay still", async ({ page }) => {
+    // A phone shows all three whatever the desktop's choice (#921).
+    const id = await setUp(page, ["bank"], false);
     await page.goto(`/transactions?account=${id}`);
     await expect(page.getByText("Reconciled").first()).toBeVisible();
+    await expect(page.getByText("Future").first()).toBeVisible();
     await expect(page.locator("[data-ticker]")).toHaveCount(0);
   });
 });

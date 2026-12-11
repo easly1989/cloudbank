@@ -107,8 +107,7 @@
   left: 0;
   right: 0;
   top: var(--app-shell-header-height);
-  /* A header's height while it waits for its day; never in a tap's way. */
-  min-height: 31px;
+  /* Never in a tap's way. */
   pointer-events: none;
 }
 .row {
@@ -191,6 +190,9 @@
   flex: 1;
   min-width: 0;
   font-size: 13px;
+  /* Text, not a column of figures: the date in the UI face's own figures,
+     as the memo beside it, not the app's tabular ones. */
+  font-variant-numeric: normal;
   line-height: 1.4;
   color: var(--mantine-color-dimmed);
   display: -webkit-box;
@@ -213,13 +215,7 @@
   font-style: italic;
 }
 .tag {
-  display: inline-block;
-  font-size: 11.5px;
-  padding: 0 6px;
-  margin-left: 4px;
-  border-radius: 4px;
-  border: 1px solid var(--cb-ledger-border);
-  line-height: 18px;
+  color: var(--mantine-color-dimmed);
 }
 /* The running balance, small on the right, after the status marks. */
 .balanceSmall {
@@ -369,4 +365,28 @@
 }
 .sheetFoot :global(.mantine-Button-root) {
   height: 44px;
+}
+
+/* What the filter keeps out of sight: two lines at most, its button beside. */
+.hiddenNotice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  background: var(--cb-band-notice);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.hiddenNoticeText {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hiddenNotice :global(.mantine-Button-root) {
+  flex-shrink: 0;
 }

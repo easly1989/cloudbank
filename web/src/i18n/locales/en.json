@@ -1701,6 +1701,7 @@
     "noMatch": "No transaction matches the filters.",
     "showRows_one": "Show {{count}} transaction",
     "showRows_other": "Show {{count}} transactions",
+    "showRowsPending": "Show transactions",
     "section": "Filters",
     "clearAll": "Clear all filters",
     "activeCount": "Active filters",

@@ -1701,6 +1701,7 @@
     "noMatch": "Ningún movimiento coincide con los filtros.",
     "showRows_one": "Mostrar {{count}} movimiento",
     "showRows_other": "Mostrar {{count}} movimientos",
+    "showRowsPending": "Mostrar movimientos",
     "section": "Filtros",
     "clearAll": "Quitar todos los filtros",
     "activeCount": "Filtros activos",

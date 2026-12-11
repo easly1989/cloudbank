@@ -1701,6 +1701,7 @@
     "noMatch": "Keine Buchung passt zu den Filtern.",
     "showRows_one": "{{count}} Buchung anzeigen",
     "showRows_other": "{{count}} Buchungen anzeigen",
+    "showRowsPending": "Buchungen anzeigen",
     "section": "Filter",
     "clearAll": "Alle Filter aufheben",
     "activeCount": "Aktive Filter",

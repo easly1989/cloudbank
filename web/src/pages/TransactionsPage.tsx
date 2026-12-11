@@ -107,7 +107,11 @@ import {
   withFilters,
 } from "./registerFilterModel";
 import { amountColor, attentionColor, errorColor, negativeOnlyColor } from "../amountTone";
-import { pickBalances, type BalanceKey } from "../components/dashboard/overviewFigureModel";
+import {
+  ALL_BALANCES,
+  pickBalances,
+  type BalanceKey,
+} from "../components/dashboard/overviewFigureModel";
 import { arrival, useArrival, useCountUp, type Arrival } from "../motion";
 import { BAND_INSET, BAND_PADDING, ROW_GAP, ROW_TYPE } from "./registerTheme";
 import { notifyError } from "../notifyError";
@@ -491,7 +495,9 @@ export function TransactionsPage() {
       bulkEditTransactions(walletId, v.ids, v.field, v.value),
     onSuccess: (res) => {
       invalidate();
+      // As on a desktop, a bulk change ends the picking: Select rows too.
       clearSelection();
+      setSelectMode(false);
       setBulkEditOpen(false);
       notifications.show({ color: "green", message: t("bulk.done", { count: res.updated }) });
     },
@@ -502,6 +508,7 @@ export function TransactionsPage() {
     onSuccess: (res) => {
       invalidate();
       clearSelection();
+      setSelectMode(false);
       notifications.show({ color: "green", message: t("bulk.deleted", { count: res.deleted }) });
     },
     onError,
@@ -513,6 +520,7 @@ export function TransactionsPage() {
       invalidate();
       void qc.invalidateQueries({ queryKey: ["tags", walletId] });
       clearSelection();
+      setSelectMode(false);
       setBulkEditOpen(false);
       notifications.show({ color: "green", message: t("bulk.done", { count: res.updated }) });
     },
@@ -574,6 +582,7 @@ export function TransactionsPage() {
   const merged = (token: string, keptId: number, kept: string) => {
     setMerging(null);
     clearSelection();
+    setSelectMode(false);
     refreshMerged();
     // The row that stays is marked, and the ledger brings it into view.
     invalidate(keptId);
@@ -743,6 +752,8 @@ export function TransactionsPage() {
     clearSelection();
     // Reconciling picks its own rows: Select rows ends with it.
     setSelectMode(false);
+    // On a phone no sheet stays open over the reconcile bar.
+    if (phone) setPanels(noPanels);
     setReconcile((v) => !v);
   };
   const addTransfer = () => {
@@ -754,7 +765,18 @@ export function TransactionsPage() {
   // The register's own order, by date: the phone groups its rows by day.
   const sort = user?.preferences?.registerSort;
   const byDate = !sort || sort.id === "date";
-  const chips = registerChips(filters, setFilters, t);
+  // A phone's chips name what they keep (#921): "Groceries", not "Category".
+  const cats = categoriesQuery.data ?? [];
+  const chips = registerChips(filters, setFilters, t, {
+    payee: (id) => payeesQuery.data?.find((p) => p.id === id)?.name,
+    category: (id) => {
+      const c = cats.find((x) => x.id === id);
+      const parent = c?.parentId ? cats.find((x) => x.id === c.parentId) : undefined;
+      return c && (parent ? `${parent.name} › ${c.name}` : c.name);
+    },
+    status: (st) => t(`status.${st}`),
+    amount: (minor) => formatMinor(minor, fmt),
+  });
   // Picking rows on a phone: Select rows, the reconcile, or rows already picked.
   const selecting = reconcile || selectMode || selected.size > 0;
   const shownColumn = (id: string) => user?.preferences?.registerColumns?.[id] ?? true;
@@ -1031,12 +1053,13 @@ export function TransactionsPage() {
             <RegisterGoalsFigure walletId={walletId} account={account} />
           </FigureStrip>
         )}
-        {/* On a phone, equal thirds on a card, as the mockup's (#921); a
-            figure that does not fit still steps through the strip (#503). */}
+        {/* On a phone, the three balances in equal thirds on a card, as the
+            mockup's, whatever the desktop's choice (#921); a figure that does
+            not fit still steps through the strip (#503). */}
         {account && summary && phone && (
           <div className={phoneClasses.balances}>
             <FigureStrip gap={0} align="stretch" label={t("register.balances")}>
-              {balances.map((key) => (
+              {ALL_BALANCES.map((key) => (
                 <PhoneBalance
                   key={key}
                   label={t(BALANCE_LABEL[key])}
@@ -1084,6 +1107,18 @@ export function TransactionsPage() {
             offer the way back, rather than calling the account empty. On a
             desktop the message takes the ledger's place, beside the panel. */}
         {account && phone && filteredOut && noMatch}
+        {/* An account with nothing in it yet: on a desktop its first ledger
+            row is how a transaction gets in, a phone has no such row. */}
+        {account && phone && pages.answered && pages.total === 0 && !isActive(filters) && (
+          <EmptyState
+            message={t("transactions.empty")}
+            action={
+              <Button leftSection={<IconPlus size={16} />} h={44} onClick={addTransaction}>
+                {t("transactions.add")}
+              </Button>
+            }
+          />
+        )}
       </Stack>
 
       {/* Rendered even when the account is empty: the first row of the ledger
@@ -1171,7 +1206,7 @@ export function TransactionsPage() {
           showBalance={shownColumn("runningBalance")}
           notice={
             hiddenNewer > 0 ? (
-              <HiddenNotice count={hiddenNewer} onShow={() => setFilters(emptyFilters)} />
+              <HiddenNotice phone count={hiddenNewer} onShow={() => setFilters(emptyFilters)} />
             ) : undefined
           }
           arrivedId={arrived}
@@ -1192,8 +1227,12 @@ export function TransactionsPage() {
               <Button variant="default" onClick={() => setFilters(clearedFacets(filters))}>
                 {t("filters.clearAll")}
               </Button>
+              {/* No number until the server has counted these filters: the
+                  last ledger's count would be the wrong one. */}
               <Button onClick={() => togglePanel("filters")}>
-                {t("filters.showRows", { count: pages.total })}
+                {pages.answered
+                  ? t("filters.showRows", { count: pages.total })
+                  : t("filters.showRowsPending")}
               </Button>
             </>
           }
@@ -1555,8 +1594,29 @@ function ReconcilePanel({
  * drifted, and it has not — so the register says so itself, in its own first
  * band, with the way back out of the filter right there.
  */
-function HiddenNotice({ count, onShow }: { count: number; onShow: () => void }) {
+function HiddenNotice({
+  count,
+  onShow,
+  phone,
+}: {
+  count: number;
+  onShow: () => void;
+  /** A phone keeps it to two lines beside its button: the title alone (#921). */
+  phone?: boolean;
+}) {
   const { t } = useTranslation();
+  if (phone)
+    return (
+      <div className={phoneClasses.hiddenNotice}>
+        <IconArrowUp size={15} style={{ flexShrink: 0 }} aria-hidden />
+        <span className={phoneClasses.hiddenNoticeText}>
+          {t("register.hiddenNewer.title", { count })}
+        </span>
+        <Button variant="default" h={44} fz={13} fw={500} px={12} onClick={onShow}>
+          {t("register.hiddenNewer.action")}
+        </Button>
+      </div>
+    );
   return (
     <Group
       gap={ROW_GAP}

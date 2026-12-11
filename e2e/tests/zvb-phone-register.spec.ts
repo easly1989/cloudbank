@@ -151,14 +151,14 @@ test("a phone's register: cards by day, a row opens, the sheet filters", async (
       type: "touchStart",
       touchPoints: [at],
     });
-    await page.waitForTimeout(800);
+    // The menu opens while the finger is still down, and stays once it lifts.
+    const duplicate = page.getByRole("menuitem", { name: "Duplicate" });
+    await expect(duplicate).toBeVisible();
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchEnd",
       touchPoints: [],
     });
-    await expect(
-      page.getByRole("menuitem", { name: "Duplicate" }),
-    ).toBeVisible();
+    await expect(duplicate).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await long.tap();
@@ -284,13 +284,22 @@ test("a phone's register loads its pages as it scrolls and lands on a row", asyn
   await expect(cards.first()).toContainText("Paged row 450");
 
   await test.step("scrolled to the end, every card has arrived", async () => {
-    for (let i = 0; i < 4; i++) {
-      await page.evaluate(() =>
-        window.scrollTo(0, document.documentElement.scrollHeight),
-      );
-      await page.waitForTimeout(300);
-    }
-    await expect(page.getByText("Paged row 001")).toBeInViewport();
+    // Each scroll to the end asks for the pages there, which make the page
+    // taller: scroll again until the oldest row is the one at the end.
+    const oldest = page.getByText("Paged row 001");
+    await expect
+      .poll(async () => {
+        await page.evaluate(() =>
+          window.scrollTo(0, document.documentElement.scrollHeight),
+        );
+        if ((await oldest.count()) === 0) return false;
+        return oldest.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= window.innerHeight;
+        });
+      })
+      .toBe(true);
+    await expect(oldest).toBeInViewport();
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   });
 
@@ -299,7 +308,60 @@ test("a phone's register loads its pages as it scrolls and lands on a row", asyn
     const landed = page.locator("[data-row-id][data-landed]");
     await expect(landed).toContainText("Paged row 100");
     await expect(landed).toBeInViewport();
+    // Centred again once it and its neighbours have their real heights.
+    await expect
+      .poll(async () => {
+        const b = (await landed.boundingBox())!;
+        return Math.abs(b.y + b.height / 2 - 844 / 2);
+      })
+      .toBeLessThan(60);
   });
+});
+
+test("an empty account on a phone offers its first transaction", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const account = await page.evaluate(async (H) => {
+    const call = async (method: string, url: string, body?: unknown) => {
+      const r = await fetch(url, {
+        method,
+        headers: H,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return r.status === 204 ? null : r.json();
+    };
+    const needsSetup = (await call("GET", "/api/v1/setup/status"))
+      .needsSetup as boolean;
+    await call(
+      "POST",
+      needsSetup ? "/api/v1/setup" : "/api/v1/auth/login",
+      needsSetup
+        ? { username: "admin", email: "a@b.com", password: "supersecret1" }
+        : { username: "admin", password: "supersecret1" },
+    );
+    const w = await call("POST", "/api/v1/wallets", {
+      title: `Phone empty ${Date.now()}`,
+      baseCurrency: "EUR",
+    });
+    localStorage.setItem("cb.currentWalletId", String(w.id));
+    const a = await call("POST", `/api/v1/wallets/${w.id}/accounts`, {
+      name: "Savings",
+      type: "bank",
+    });
+    return a.id as number;
+  }, H);
+
+  await page.goto(`/transactions?account=${account}`);
+  await expect(
+    page.getByText("No transactions in this account yet."),
+  ).toBeVisible();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Add transaction" })
+    .click();
+  await expect(page.locator(".txnFormContent").first()).toBeVisible();
 });
 
 test("a phone's header points at what the account has to review", async ({

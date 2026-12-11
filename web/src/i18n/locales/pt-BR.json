@@ -1701,6 +1701,7 @@
     "noMatch": "Nenhum lançamento corresponde aos filtros.",
     "showRows_one": "Mostrar {{count}} lançamento",
     "showRows_other": "Mostrar {{count}} lançamentos",
+    "showRowsPending": "Mostrar lançamentos",
     "section": "Filtros",
     "clearAll": "Limpar todos os filtros",
     "activeCount": "Filtros ativos",

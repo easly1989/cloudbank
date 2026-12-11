@@ -87,12 +87,14 @@ export function PageHeader({
     <>
       {slots.title &&
         createPortal(
+          // A phone page with something beside its name spreads the two
+          // across the bar (#921); every other title stays as it was.
           <Group
-            gap={phone ? 2 : "md"}
+            gap={phone && beside ? 2 : "md"}
             wrap="nowrap"
             align="center"
-            justify={phone ? "space-between" : undefined}
-            style={{ minWidth: 0, flex: phone ? 1 : undefined }}
+            justify={phone && beside ? "space-between" : undefined}
+            style={{ minWidth: 0, flex: phone && beside ? 1 : undefined }}
           >
             {/* On a phone a long name ends in "…" on purpose: the bar keeps
                 its buttons and the page says the rest. */}

@@ -170,6 +170,22 @@ export function RegisterPhoneList({
     });
   }, [landOnId, landed, rows, paged, virtualizer]);
 
+  // The first scroll goes by estimated heights. Once the row has arrived and
+  // it and its neighbours are drawn and measured, centre it again, once.
+  const recentred = useRef<number | null>(null);
+  const landedAt = landed == null ? -1 : rows.findIndex((r) => r.id === landed);
+  const landedIndex = landedAt >= 0 ? paged.index[landedAt] : null;
+  useEffect(() => {
+    if (landed == null || landedIndex == null || recentred.current === landed) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        recentred.current = landed;
+        virtualizer.scrollToIndex(landedIndex, { align: "center" });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [landed, landedIndex, virtualizer]);
+
   const accountName = (id?: number | null) => accounts.find((a) => a.id === id)?.name;
   const title = (iso: string) => dayTitle(iso, today, i18n.language, fmtDate, t);
   const starts = (index: number) => startsDay(index, paged.at, rows, grouped);
@@ -214,7 +230,7 @@ export function RegisterPhoneList({
               {r ? (
                 <>
                   {starts(vi.index) && (
-                    <div className={classes.dayHead} role="heading" aria-level={2}>
+                    <div className={classes.dayHead} role="heading" aria-level={2} data-day-head>
                       <span>{title(r.date)}</span>
                     </div>
                   )}
@@ -271,25 +287,36 @@ export function RegisterPhoneList({
 
 /**
  * The day of the row under the top bar, held there once its own header has
- * scrolled under the bar. Read from the page on each scroll, so only this
- * strip draws again as the list moves.
+ * scrolled under the bar, and pushed up by the next day's header as it comes,
+ * so the two never show at once. Read from the page on each scroll, so only
+ * this strip draws again as the list moves.
  */
 function HeldDay({ title }: { title: (iso: string) => string }) {
-  const [day, setDay] = useState<string | null>(null);
+  const [held, setHeld] = useState<{ day: string; shift: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const read = () => {
       const bar = document.querySelector(".mantine-AppShell-header")?.getBoundingClientRect();
       const top = bar?.bottom ?? 52;
-      // The first row seen below the strip itself, which is a header's height.
-      const y = top + (ref.current?.offsetHeight ?? 30) + 1;
-      const under = document
-        .elementsFromPoint(window.innerWidth / 2, y)
-        .find((el) => el instanceof HTMLElement && el.dataset.day);
+      const h = ref.current?.offsetHeight ?? 31;
       const first = document.querySelector<HTMLElement>("[data-day]");
       // Not while the list's first header is still in its own place.
-      const below = first && first.getBoundingClientRect().top >= top;
-      setDay(below ? null : ((under as HTMLElement | undefined)?.dataset.day ?? null));
+      if (!first || first.getBoundingClientRect().top >= top) return setHeld(null);
+      // The row just under the bar; the strip lets the pointer through.
+      const under = document
+        .elementsFromPoint(window.innerWidth / 2, top + 1)
+        .find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.day);
+      if (!under) return setHeld(null);
+      // The next day's header, once it reaches the strip, pushes it up.
+      let shift = 0;
+      for (const head of document.querySelectorAll<HTMLElement>("[data-day-head]")) {
+        const y = head.getBoundingClientRect().top;
+        if (y > top) {
+          shift = Math.min(0, y - top - h);
+          break;
+        }
+      }
+      setHeld({ day: under.dataset.day!, shift });
     };
     read();
     window.addEventListener("scroll", read, { passive: true });
@@ -303,10 +330,15 @@ function HeldDay({ title }: { title: (iso: string) => string }) {
     <div
       ref={ref}
       className={`${classes.dayHead} ${classes.dayHeld}`}
-      style={day ? undefined : { visibility: "hidden" }}
+      style={
+        held
+          ? { transform: held.shift ? `translateY(${held.shift}px)` : undefined }
+          : { visibility: "hidden" }
+      }
       aria-hidden
     >
-      <span>{day && title(day)}</span>
+      {/* A space while it waits for a day: a header's height all the same. */}
+      <span>{held ? title(held.day) : "\u00a0"}</span>
     </div>
   );
 }
@@ -394,7 +426,14 @@ function PhoneRow({
       }}
       onContextMenu={(e) => {
         e.preventDefault();
+        // A browser that answers a long press with this, then a click: the
+        // click must not open the row as well.
+        pressed.current = true;
         onMenu(e.clientX, e.clientY);
+      }}
+      // Enter or Space after the menu key is a fresh press.
+      onKeyDown={() => {
+        pressed.current = false;
       }}
     >
       {/* What the button's pressed state says, drawn: not a second control. */}
@@ -431,7 +470,9 @@ function PhoneRow({
               </>
             )}
             <span className={future ? classes.future : undefined}>{fmtDate(row.date)}</span>
-            {showCategory && (
+            {/* Without the category column a card still says it needs one, or
+                is a transfer or a split: as the desktop's flag does. */}
+            {(showCategory || row.transferId != null || row.isSplit || uncategorised) && (
               <>
                 {" · "}
                 <span className={classes.category} data-attention={uncategorised || undefined}>
@@ -445,11 +486,14 @@ function PhoneRow({
                 {row.memo}
               </span>
             )}
-            {row.tags.map((tag) => (
-              <span key={tag} className={classes.tag}>
-                {tag}
+            {/* Muted text in the clamped line, as the mockup's: a pill would
+                take a third line. */}
+            {row.tags.length > 0 && (
+              <span className={classes.tag}>
+                {" · "}
+                {row.tags.map((tag) => `#${tag}`).join(" ")}
               </span>
-            ))}
+            )}
           </span>
           {(showBalance || Status || attachments > 0) && (
             <span className={classes.balanceSmall}>
