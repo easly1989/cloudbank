@@ -614,7 +614,8 @@
     "emptyHint": "Aluguel, uma assinatura, um salário — tudo o que se repete sozinho.",
     "view": {
       "calendar": "Calendário",
-      "list": "Todos os agendamentos"
+      "list": "Todos os agendamentos",
+      "label": "Visão"
     },
     "flow": {
       "all": "Todos",
@@ -755,7 +756,8 @@
       "off": "Desativar",
       "offTitle": "Desativar o endereço?",
       "offBody": "Os calendários assinados deixam de receber seus vencimentos."
-    }
+    },
+    "addShort": "Novo"
   },
   "tags": {
     "title": "Tags",
@@ -1073,8 +1075,10 @@
       "none": "Sem propostas: nenhum destes lançamentos cita um beneficiário que você já tem.",
       "include": "Incluir: {{memo}}",
       "done_one": "{{count}} lançamento classificado",
-      "done_other": "{{count}} lançamentos classificados"
-    }
+      "done_other": "{{count}} lançamentos classificados",
+      "short": "Propor"
+    },
+    "allAccountsOption": "Todas as contas"
   },
   "banksync": {
     "title": "Sincronização bancária",
@@ -2470,7 +2474,14 @@
     "notes": "Notas",
     "closedHint": "Encerrada: oculta das listas, mantida com os seus lançamentos",
     "setAside": "{{amount}} guardados para metas",
-    "setAsideShort": "{{amount}} guardados para metas, mais do que ela tem"
+    "setAsideShort": "{{amount}} guardados para metas, mais do que ela tem",
+    "fig": {
+      "todaySub_one": "em 1 conta",
+      "todaySub_other": "em {{count}} contas",
+      "reconciledSub": "confirmado pelo banco",
+      "futureSub": "com o que tem data à frente"
+    },
+    "phoneHint": "Tocar em uma conta abre os lançamentos dela; ⋯ edita, concilia ou exclui a conta."
   },
   "categories": {
     "duplicate": "“{{name}}” já existe neste nível. Para ficar com uma só, use Mesclar na lista.",

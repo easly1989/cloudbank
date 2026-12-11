@@ -58,7 +58,7 @@ export function addDays(date: string, days: number): string {
 export type Flow = "all" | "out" | "in";
 
 /** Whether an occurrence shows under a flow filter. A transfer leaves its account, so it is out. */
-export function inFlow(o: ScheduleOccurrence, flow: Flow): boolean {
+export function inFlow(o: Pick<ScheduleOccurrence, "amount" | "isTransfer">, flow: Flow): boolean {
   if (flow === "out") return o.amount < 0;
   if (flow === "in") return o.amount > 0 && !o.isTransfer;
   return true;

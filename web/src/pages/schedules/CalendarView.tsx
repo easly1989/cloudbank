@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ScheduleOccurrence } from "../../api/client";
 import { amountColor } from "../../amountTone";
+import { useDateFormat } from "../../dates";
 import { useWeekStart, weekdayNames } from "../../i18n/week";
 import { STATUS_ICONS } from "../../components/statusIcons";
 import { useOccurrenceLabel, useShortDate } from "./labels";
@@ -141,13 +142,16 @@ export function MiniMonth({
   days,
   occurrences,
   today,
+  weekdays: style = "narrow",
 }: {
   month: string;
   days: string[];
   occurrences: ScheduleOccurrence[];
   today: string;
+  /** A phone's month names its days in short (#923's mockup). */
+  weekdays?: "short" | "narrow";
 }) {
-  const weekdays = useWeekdays("narrow");
+  const weekdays = useWeekdays(style);
   const on = useMemo(() => byDay(occurrences), [occurrences]);
   return (
     <div className={`${classes.card} ${classes.mini}`} data-testid="schedules-calendar">
@@ -238,6 +242,8 @@ export function NeedsYou({
   onEditSchedule,
   busy,
   showNextUp = true,
+  phone = false,
+  nameOf = (o) => o.name,
 }: {
   needs: ScheduleOccurrence[];
   upcoming: ScheduleOccurrence[];
@@ -249,9 +255,16 @@ export function NeedsYou({
   onEditSchedule: (o: ScheduleOccurrence) => void;
   busy: boolean;
   showNextUp?: boolean;
+  /** A phone's card (#923): the count beside the title, 44px buttons, the
+      reader's own date format. */
+  phone?: boolean;
+  /** Who or what an occurrence is called. */
+  nameOf?: (o: ScheduleOccurrence) => string;
 }) {
   const { t } = useTranslation();
-  const short = useShortDate();
+  const intl = useShortDate();
+  const fmtDate = useDateFormat();
+  const short = phone ? fmtDate : intl;
   const upcomingMeta = (o: ScheduleOccurrence) =>
     t(
       o.state === "registered"
@@ -262,10 +275,19 @@ export function NeedsYou({
       { date: short(o.date) },
     );
   return (
-    <div className={classes.card} data-testid="schedules-needs-you" data-tour="schedules-needs">
-      <div className={classes.sideTitle}>{t("schedules.needsYou")}</div>
-      <div className={classes.sideSub}>
-        {needs.length ? t("schedules.toRegister", { count: needs.length }) : t("schedules.allDone")}
+    <div
+      className={classes.card}
+      data-testid="schedules-needs-you"
+      data-tour="schedules-needs"
+      data-phone={phone || undefined}
+    >
+      <div className={classes.sideHead}>
+        <div className={classes.sideTitle}>{t("schedules.needsYou")}</div>
+        <div className={classes.sideSub}>
+          {needs.length
+            ? t("schedules.toRegister", { count: needs.length })
+            : t("schedules.allDone")}
+        </div>
       </div>
       {needs.map((o) => (
         <div
@@ -276,7 +298,7 @@ export function NeedsYou({
         >
           <OccurrenceIcon o={o} size={16} />
           <UnstyledButton onClick={() => onOpen(o)} style={{ minWidth: 0 }}>
-            <div className={classes.itemName}>{o.name}</div>
+            <div className={classes.itemName}>{nameOf(o)}</div>
             <div className={classes.itemMeta}>
               {t(o.state === "overdue" ? "schedules.meta.overdue" : "schedules.meta.due", {
                 date: short(o.date),
@@ -293,13 +315,14 @@ export function NeedsYou({
                 {t("schedules.register")}
               </Button>
               <Button size="xs" variant="default" onClick={() => onSkip(o)} disabled={busy}>
-                {t("schedules.skip")}
+                {t(phone ? "schedules.skipThisOne" : "schedules.skip")}
               </Button>
               <Menu position="bottom-end" withinPortal>
                 <Menu.Target>
                   <ActionIcon
-                    variant="default"
-                    size={30}
+                    variant={phone ? "subtle" : "default"}
+                    color={phone ? "gray" : undefined}
+                    size={phone ? 44 : 30}
                     ml="auto"
                     aria-label={t("schedules.more")}
                   >

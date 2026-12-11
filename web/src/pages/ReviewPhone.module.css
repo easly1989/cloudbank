@@ -1,0 +1,59 @@
+/* Review on a phone (#923), to the #824 mockup's Review: the count as a
+   heading, then each row waiting as a card, the bank's whole text and the
+   pickers in reach of the thumb. Rendered below 768px only. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.card {
+  min-width: 0;
+  padding: 10px 16px 12px;
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+  background: var(--cb-ledger-surface);
+}
+.top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+}
+.amount {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.card > p {
+  margin-top: 4px;
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fields input {
+  min-height: 44px;
+  font-size: 15px;
+  border-radius: 8px;
+}
+.button.button {
+  height: 44px;
+}

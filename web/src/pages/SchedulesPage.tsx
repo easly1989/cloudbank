@@ -1,10 +1,18 @@
-import { ActionIcon, Button, SegmentedControl, Stack, Tooltip } from "@mantine/core";
+import {
+  ActionIcon,
+  Button,
+  SegmentedControl,
+  Stack,
+  Tooltip,
+  UnstyledButton,
+} from "@mantine/core";
 import { useElementSize, useMediaQuery } from "@mantine/hooks";
 import {
   IconCalendarPlus,
   IconCalendarRepeat,
   IconChevronLeft,
   IconChevronRight,
+  IconFilter,
   IconPlus,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,8 +37,10 @@ import { actOnAIProposal, aiProposalsKey, type AIProposal, type AIProposalRow } 
 import { attentionColor, expenseColor, incomeColor } from "../amountTone";
 import { useConfirm } from "../components/confirmContext";
 import { EmptyState } from "../components/EmptyState";
-import { asTitle } from "../dates";
+import { asTitle, useDateFormat } from "../dates";
 import { PageHeader } from "../components/PageHeader";
+import { PhoneCard } from "../components/dashboard/base/PhoneCard";
+import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { useProposal } from "../components/proposalData";
 import { SubscriptionProposal } from "../components/SubscriptionProposal";
 import { Kpi, KpiStrip } from "../components/KpiStrip";
@@ -45,13 +55,15 @@ import {
   OccurrenceRow,
 } from "./schedules/CalendarView";
 import { useOccurrenceLabel, useShortDate } from "./schedules/labels";
-import { useAccountMoney } from "./schedules/money";
+import { accountFormat, useAccountMoney } from "./schedules/money";
+import { OccurrenceIcon } from "./schedules/OccurrenceIcon";
 import { OccurrenceSheet } from "./schedules/OccurrenceSheet";
 import {
   addDays,
   commitments,
   inFlow,
   isMonth,
+  isPaid,
   missingPayee,
   monthFigures,
   monthGrid,
@@ -68,6 +80,7 @@ import { MissingPayeeBanner } from "./schedules/MissingPayeeBanner";
 import { FoundPayments } from "./schedules/FoundPayments";
 import { CalendarFeedSheet } from "./schedules/CalendarFeedSheet";
 import classes from "./schedules/schedules.module.css";
+import reg from "./RegisterPhone.module.css";
 import { useWeekStart } from "../i18n/week";
 import { notifyError } from "../notifyError";
 
@@ -94,13 +107,16 @@ export function SchedulesPage() {
   const qc = useQueryClient();
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
-  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   // Below this width a day of the month grid is too narrow for an amount, so
   // the calendar takes the phone's form: a small month, then the month's list.
   const { ref: pageRef, width: pageWidth } = useElementSize();
   const compact = phone || (pageWidth > 0 && pageWidth < 760);
   const today = useToday();
   const short = useShortDate();
+  const fmtDate = useDateFormat();
+  // A phone's dates are in the reader's own format, as on its other pages.
+  const day = phone ? fmtDate : short;
   const label = useOccurrenceLabel();
   const money = useAccountMoney(walletId);
 
@@ -224,6 +240,8 @@ export function SchedulesPage() {
   const [walk, setWalk] = useState<number[] | null>(null);
   // The add-to-calendar sheet (#694).
   const [feedOpen, setFeedOpen] = useState(false);
+  // A phone's All / Out / In, from the bar's Filters slot (#923).
+  const [flowOpen, setFlowOpen] = useState(false);
   // The proposal a new schedule is filled in from.
   const [seed, setSeed] = useState<ScheduleProposal | null>(null);
   // The AI's subscription proposal row the sheet was opened from (#699), and
@@ -253,6 +271,8 @@ export function SchedulesPage() {
   }
   const scheduleOf = (o: ScheduleOccurrence) =>
     schedules.find((s) => s.id === o.scheduleId) ?? null;
+  // Who a phone's card names, as All schedules and the dashboard do.
+  const payeeOf = (o: ScheduleOccurrence) => scheduleOf(o)?.payeeName || o.name;
 
   // The AI's subscription proposal (#699): Apply opens the schedule, a raised
   // one with the new amount filled in; its row is done once the schedule is
@@ -433,11 +453,13 @@ export function SchedulesPage() {
       onEditSchedule={(o) => openSchedule(scheduleOf(o))}
       busy={register.isPending || skip.isPending}
       showNextUp={!compact}
+      phone={phone}
+      nameOf={phone ? payeeOf : undefined}
     />
   );
 
   const calendarFigures = (
-    <KpiStrip>
+    <KpiStrip phoneLead>
       <Kpi
         label={t("schedules.fig.toPay")}
         value={fmt(figures.toPay)}
@@ -457,8 +479,8 @@ export function SchedulesPage() {
           sub={
             figures.overdueCount === 1 && figures.firstOverdue
               ? t("schedules.fig.overdueOne", {
-                  name: figures.firstOverdue.name,
-                  date: short(figures.firstOverdue.date),
+                  name: phone ? payeeOf(figures.firstOverdue) : figures.firstOverdue.name,
+                  date: day(figures.firstOverdue.date),
                 })
               : t("schedules.fig.overdueMany", { count: figures.overdueCount })
           }
@@ -472,7 +494,7 @@ export function SchedulesPage() {
           sub={t("schedules.fig.paidSub", { paid: figures.paidCount, count: figures.outCount })}
         />
       )}
-      {figures.inTotal > 0 && (!phone || figures.overdueCount === 0) && (
+      {figures.inTotal > 0 && (
         <Kpi
           label={t("schedules.fig.in")}
           value={fmt(figures.inTotal)}
@@ -489,7 +511,7 @@ export function SchedulesPage() {
   );
   // What the schedules add up to in the next twelve months (#693).
   const listFigures = (
-    <KpiStrip>
+    <KpiStrip phoneLead>
       <Kpi
         label={t("schedules.fig.outYear")}
         value={size(perPeriod.year.out)}
@@ -538,8 +560,101 @@ export function SchedulesPage() {
       />
     ));
 
+  // The phone (#923, the #824 mockup): two tabs across the top, the figures,
+  // what needs the reader, then the month as a small grid over its list.
+  const phoneTabs = (
+    <div
+      className={`${reg.bleed} ${classes.tabs}`}
+      role="tablist"
+      aria-label={t("schedules.view.label")}
+      data-tour="schedules-views"
+    >
+      {(["calendar", "list"] as const).map((v) => (
+        <UnstyledButton
+          key={v}
+          role="tab"
+          aria-selected={view === v}
+          className={classes.tab}
+          onClick={() => setParam("view", v === "list" ? "list" : null)}
+        >
+          {t(`schedules.view.${v}`)}
+        </UnstyledButton>
+      ))}
+    </div>
+  );
+  const phoneMonth = (
+    <div className={classes.phoneMonth}>
+      <div className={classes.period}>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size={44}
+          aria-label={t("schedules.prevMonth")}
+          onClick={() => setParam("month", shiftMonth(month, -1))}
+        >
+          <IconChevronLeft size={20} />
+        </ActionIcon>
+        <div className={classes.periodName} aria-live="polite">
+          {asTitle(monthTitle, i18n.language)}
+        </div>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size={44}
+          aria-label={t("schedules.nextMonth")}
+          onClick={() => setParam("month", shiftMonth(month, 1))}
+        >
+          <IconChevronRight size={20} />
+        </ActionIcon>
+      </div>
+      <MiniMonth month={month} days={days} occurrences={shown} today={today} weekdays="short" />
+      <Legend />
+      {shown.some((o) => monthOf(o.date) === month) && (
+        <>
+          <div className={reg.dayHead}>
+            {month === monthOf(today)
+              ? t("schedules.list.thisMonth")
+              : asTitle(monthTitle, i18n.language)}
+          </div>
+          <div className={classes.rows} data-testid="schedules-month">
+            {shown
+              .filter((o) => monthOf(o.date) === month)
+              .map((o) => (
+                <PhoneCard
+                  key={occurrenceKey(o)}
+                  onClick={() => openOccurrence(o)}
+                  icon={
+                    <span
+                      className={classes.cardIcon}
+                      data-state={o.state}
+                      data-paid={isPaid(o) || undefined}
+                    >
+                      <OccurrenceIcon o={o} size={15} />
+                    </span>
+                  }
+                  who={payeeOf(o)}
+                  amount={o.amount}
+                  currency={accountFormat(money.byId.get(o.accountId))}
+                >
+                  {[fmtDate(o.date), label(o), accountName(o.accountId)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </PhoneCard>
+              ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+  // A phone's list follows the bar's All / Out / In too; the desktop's has no flow.
+  const listed = phone
+    ? schedules.filter((s) =>
+        inFlow({ amount: s.templateAmount, isTransfer: s.templateIsTransfer }, flow),
+      )
+    : schedules;
+
   return (
-    <Stack ref={pageRef} className={classes.page} gap="lg">
+    <Stack ref={pageRef} className={classes.page} gap={phone ? "sm" : "lg"}>
       <PageHeader
         tour="schedules"
         title={t("schedules.title")}
@@ -547,13 +662,33 @@ export function SchedulesPage() {
         bar={{
           main: {
             label: t("schedules.add"),
-            short: t("transactions.addShort"),
+            short: t("schedules.addShort"),
             icon: IconPlus,
             onClick: () => openSchedule(null),
             tour: "schedules-add",
           },
+          filters:
+            schedules.length > 0
+              ? {
+                  label: t("filters.section"),
+                  icon: IconFilter,
+                  count: flow === "all" ? undefined : 1,
+                  open: flowOpen,
+                  onClick: () => setFlowOpen((o) => !o),
+                }
+              : null,
+          more: [
+            {
+              label: t("schedules.feed.title"),
+              hint: t("schedules.feed.sub", { wallet: currentWallet.title }),
+              icon: IconCalendarPlus,
+              onClick: () => setFeedOpen(true),
+            },
+          ],
         }}
       />
+
+      {phone && schedules.length > 0 && phoneTabs}
 
       {withoutPayee.length > 0 && (
         <MissingPayeeBanner
@@ -580,7 +715,13 @@ export function SchedulesPage() {
         <>
           {calendarFigures}
           {subscriptionBox}
-          {compact ? (
+          {phone ? (
+            <>
+              {needsPanel}
+              {found(1)}
+              {phoneMonth}
+            </>
+          ) : compact ? (
             <>
               <div className={classes.bar}>
                 {views}
@@ -631,15 +772,16 @@ export function SchedulesPage() {
       {schedules.length > 0 && view === "list" && (
         <>
           {listFigures}
-          <div className={classes.bar}>{views}</div>
+          {!phone && <div className={classes.bar}>{views}</div>}
           {subscriptionBox}
-          {found(phone ? 1 : 2)}
+          {!phone && found(2)}
           <ScheduleList
-            schedules={schedules}
+            schedules={listed}
             thisMonth={thisMonth}
             today={today}
             phone={phone}
             format={money.format}
+            currencyOf={(id) => (id != null ? accountFormat(money.byId.get(id)) : money.base)}
             accountOf={(s) => {
               const id = templateAccount.get(s.templateId);
               return { id, name: id != null ? accountName(id) : "" };
@@ -651,6 +793,7 @@ export function SchedulesPage() {
               onDelete: (s) => void askDelete(s),
             }}
           />
+          {phone && found(1)}
         </>
       )}
 
@@ -699,6 +842,19 @@ export function SchedulesPage() {
         }}
         onDelete={(s) => void askDelete(s)}
       />
+      {phone && (
+        <PhoneChoiceSheet
+          opened={flowOpen}
+          onClose={() => setFlowOpen(false)}
+          title={t("filters.section")}
+          options={(["all", "out", "in"] as const).map((f) => ({
+            value: f,
+            label: t(`schedules.flow.${f}`),
+          }))}
+          value={flow}
+          onChange={(v) => setParam("flow", v === "all" ? null : v)}
+        />
+      )}
       <CalendarFeedSheet
         opened={feedOpen}
         onClose={() => setFeedOpen(false)}

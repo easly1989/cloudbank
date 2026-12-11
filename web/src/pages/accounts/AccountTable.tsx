@@ -239,7 +239,12 @@ export function AccountTable({
   );
 }
 
-/** The phone: a heading per type with its subtotal, a row per account, the total at the foot. */
+/**
+ * The phone (#923, the #824 mockup's Accounts): one card, a band per type with
+ * its subtotal, a two-line row per account (its name over its bank and last
+ * reconcile; today's balance over the future one), and the total in the last
+ * band. A tap opens the register; ⋯ holds the rest.
+ */
 export function AccountPhoneList({
   data,
   baseFormat,
@@ -254,74 +259,71 @@ export function AccountPhoneList({
   const soleInBase = (accounts: Account[]) =>
     accounts.length === 1 && accounts[0].currencyId === baseCurrencyId;
   const base = (n: number) => formatMinor(n, baseFormat);
+  const negative = (n: number) => (n < 0 ? { color: "var(--cb-negative)" } : undefined);
   return (
-    <div data-tour="accounts-table" className={classes.phoneList}>
+    <div data-tour="accounts-table" className={`${classes.card} ${classes.phoneCard}`}>
       {data.groups.map((g) => (
-        <section key={g.type} className={classes.phoneGroup}>
-          <h3 className={classes.h3}>
-            {t(`accounts.types.${g.type}`)}
+        <Fragment key={g.type}>
+          <div className={classes.band} data-testid={`accounts-group-${g.type}`}>
+            <span>{t(`accounts.types.${g.type}`)}</span>
+            {/* One account in the base currency: its own row says it (#823). */}
             {!soleInBase(g.accounts) && (
-              <span className={classes.mono}>{base(g.subtotal.today)}</span>
+              <span className={classes.mono} style={negative(g.subtotal.today)}>
+                {base(g.subtotal.today)}
+              </span>
             )}
-          </h3>
-          <div className={classes.card}>
-            {g.accounts.map((a) => {
-              const fmt = accountFormat(a);
-              return (
-                <div
-                  key={a.id}
-                  className={`${classes.prow} ${a.closed ? classes.closed : ""}`}
-                  data-testid="account-row"
-                >
-                  <UnstyledButton
-                    className={classes.pmain}
-                    // Named by what it shows (the name, the kind, the balance);
-                    // what a tap does is said after.
-                    aria-description={t("accounts.openRegister")}
-                    onClick={() => actions.onOpen(a)}
-                  >
-                    <span className={classes.pl}>
-                      <span className={classes.pt} data-truncate-ok>
-                        {a.name}
-                      </span>
-                      <span className={classes.pm} data-truncate-ok>
-                        {sub(a) || t(`accounts.types.${a.type}`)}
-                        {asideNote(a)}
-                      </span>
-                    </span>
-                    <span className={classes.pa}>
-                      <span className={classes.mono} style={{ color: todayColor(a) }}>
-                        {formatMinor(a.balance, fmt)}
-                      </span>
-                      {a.futureBalance !== a.balance && (
-                        <small data-cb-sensitive>
-                          {t("accounts.futureShort", {
-                            amount: formatMinor(a.futureBalance, fmt),
-                          })}
-                        </small>
-                      )}
-                    </span>
-                  </UnstyledButton>
-                  <AccountMenu a={a} actions={actions} size={44} />
-                </div>
-              );
-            })}
           </div>
-        </section>
+          {g.accounts.map((a) => {
+            const fmt = accountFormat(a);
+            return (
+              <div
+                key={a.id}
+                className={`${classes.prow} ${a.closed ? classes.closed : ""}`}
+                data-testid="account-row"
+              >
+                <UnstyledButton
+                  className={classes.pmain}
+                  // Named by what it shows (the name, the kind, the balance);
+                  // what a tap does is said after.
+                  aria-description={t("accounts.openRegister")}
+                  onClick={() => actions.onOpen(a)}
+                >
+                  <span className={classes.pl}>
+                    <span className={classes.pt} data-truncate-ok>
+                      {a.name}
+                    </span>
+                    <span className={classes.pm}>
+                      {sub(a) || t(`accounts.types.${a.type}`)}
+                      {asideNote(a)}
+                    </span>
+                  </span>
+                  <span className={classes.pa}>
+                    <span className={classes.mono} style={{ color: todayColor(a) }}>
+                      {formatMinor(a.balance, fmt)}
+                    </span>
+                    <small data-cb-sensitive>
+                      {t("accounts.futureShort", { amount: formatMinor(a.futureBalance, fmt) })}
+                    </small>
+                    {belowMinimum(a) && (
+                      <small data-cb-sensitive style={{ color: attentionColor }}>
+                        {t("accounts.underMinimum", {
+                          amount: formatMinor(a.minimumBalance, fmt),
+                        })}
+                      </small>
+                    )}
+                  </span>
+                </UnstyledButton>
+                <AccountMenu a={a} actions={actions} size={44} />
+              </div>
+            );
+          })}
+        </Fragment>
       ))}
-      <div className={classes.card} data-testid="accounts-total">
-        <div className={classes.prow}>
-          <span className={classes.pl}>
-            <span className={classes.pt}>{t("accounts.totalShort")}</span>
-            <span className={classes.pm}>{t("accounts.counted", { count: data.counted })}</span>
-          </span>
-          <span className={classes.pa}>
-            <b className={classes.mono}>{base(data.total.today)}</b>
-            {data.total.future !== data.total.today && (
-              <small>{t("accounts.futureShort", { amount: base(data.total.future) })}</small>
-            )}
-          </span>
-        </div>
+      <div className={`${classes.band} ${classes.bandTotal}`} data-testid="accounts-total">
+        <span>{t("accounts.total", { count: data.counted })}</span>
+        <span className={classes.mono} style={negative(data.total.today)}>
+          {base(data.total.today)}
+        </span>
       </div>
     </div>
   );

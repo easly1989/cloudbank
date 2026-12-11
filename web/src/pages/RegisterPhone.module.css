@@ -230,6 +230,15 @@
   color: var(--mantine-color-dimmed);
   white-space: nowrap;
 }
+/* Words on the second line's right (a schedule's next date), in the UI face. */
+.aside {
+  flex: none;
+  padding-top: 1px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
 .placeholder {
   height: 60px;
   padding: 14px 16px;

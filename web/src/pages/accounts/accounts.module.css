@@ -148,47 +148,48 @@
   }
 }
 
-/* The phone: a heading per type, one row per account, the total at the foot. */
-.phoneList {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+/* The phone (#923), to the #824 mockup's Accounts: one card, a band per type
+   with its subtotal, a two-line row per account, the total in the last band.
+   Rendered below 768px only. */
+.phoneCard {
+  border-color: var(--cb-ledger-border);
+  border-radius: 8px;
 }
-.phoneGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.h3 {
-  margin: 4px 0 0;
-  font-size: 14px;
-  font-weight: 600;
+.band {
   display: flex;
   justify-content: space-between;
-}
-.h3 span {
-  font-weight: 500;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
   color: var(--mantine-color-dimmed);
+  background: var(--cb-shell-bg);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.bandTotal {
+  border-bottom: 0;
+}
+.bandTotal .mono {
+  color: var(--mantine-color-text);
 }
 .prow {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 4px 0 14px;
-  min-height: 58px;
-  border-top: 1px solid var(--cb-ledger-border);
-  font-size: 15px;
+  gap: 12px;
+  padding: 0 8px 0 16px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--cb-ledger-rule);
   color: var(--mantine-color-text);
-}
-.card > .prow:first-child {
-  border-top: 0;
 }
 .pmain {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 10px 0;
   text-align: start;
   color: inherit;
@@ -199,7 +200,9 @@
 }
 .pt {
   display: block;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -207,26 +210,38 @@
 .pm {
   display: block;
   font-size: 12.5px;
+  line-height: 1.4;
   color: var(--mantine-color-dimmed);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .pa {
   flex-shrink: 0;
   text-align: right;
   white-space: nowrap;
-  font-size: 14px;
+  line-height: 1.4;
+}
+.pa > .mono {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
 }
 .pa small {
   display: block;
   font-size: 12px;
   color: var(--mantine-color-dimmed);
 }
-/* The total card has no ⋯: its figure keeps the same right edge. */
-[data-testid="accounts-total"] .pa {
-  padding-right: 10px;
+/* Under the card: what a tap does, and what the totals are in. */
+.phoneHint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+}
+/* The Closed chip, a thumb's target on a phone. */
+@media (max-width: 47.99em) {
+  .chip {
+    height: 44px;
+  }
 }
 
 /* The sheet. */

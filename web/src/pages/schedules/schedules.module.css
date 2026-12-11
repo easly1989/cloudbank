@@ -376,6 +376,193 @@ button.item:hover {
   min-width: 900px;
 }
 
+/* The phone (#923), to the #824 mockup's Schedules: two tabs across the
+   top, the figures, Needs you as a card, then the month edge to edge, a small
+   grid over its list of two-line cards. Rendered below 768px only. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  background: var(--cb-ledger-surface);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.tab {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+}
+.tab[aria-selected="true"] {
+  background: var(--cb-nav-active-bg);
+  color: var(--cb-accent-text);
+  font-weight: 600;
+}
+
+.card[data-phone] {
+  border-radius: 8px;
+}
+.card[data-phone] .sideHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 4px;
+}
+.card[data-phone] .sideTitle {
+  padding: 0;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.card[data-phone] .sideSub {
+  padding: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.card[data-phone] > .item {
+  gap: 12px;
+  border-top: 0;
+  border-bottom: 1px solid var(--cb-ledger-rule);
+}
+.card[data-phone] > .item:last-child {
+  border-bottom: 0;
+}
+.card[data-phone] .itemName {
+  font-weight: 600;
+}
+.card[data-phone] .itemMeta {
+  font-size: 12px;
+}
+.card[data-phone] .itemAmount {
+  font-weight: 600;
+}
+.card[data-phone] .itemActions {
+  grid-column: 1 / -1;
+  margin-top: 2px;
+}
+.card[data-phone] .itemActions :global(.mantine-Button-root) {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* Register takes the room left; at 320px the ⋯ goes under it. */
+.card[data-phone] .itemActions > :first-child {
+  flex: 1 0 auto;
+}
+
+/* The month, edge to edge. */
+.phoneMonth {
+  margin: 0 calc(-1 * var(--app-shell-padding));
+}
+.period {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--cb-ledger-surface);
+  border-top: 1px solid var(--cb-ledger-border);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.periodName {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+.phoneMonth .mini {
+  padding: 4px 12px 8px;
+  border: 0;
+  border-radius: 0;
+}
+.phoneMonth .miniWeekday {
+  padding: 4px 0;
+  font-weight: 600;
+}
+.phoneMonth .miniDay {
+  height: auto;
+  min-height: 44px;
+  gap: 2px;
+  border-radius: 6px;
+}
+.phoneMonth .miniDay[data-outside] {
+  opacity: 1;
+  color: var(--mantine-color-dimmed);
+}
+.phoneMonth .miniDay[data-today] {
+  background: var(--cb-nav-active-bg);
+  color: var(--cb-accent-text);
+  font-weight: 700;
+}
+.phoneMonth .miniDay[data-today] > span:first-child {
+  display: inline;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+}
+.phoneMonth .legend {
+  justify-content: flex-start;
+  gap: 4px 14px;
+  padding: 0 16px 8px;
+  font-size: 12px;
+  background: var(--cb-ledger-surface);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.phoneMonth .legend span {
+  gap: 4px;
+}
+
+/* Two-line cards edge to edge (#921's): the month's list, All schedules. */
+.rows {
+  margin: 0 calc(-1 * var(--app-shell-padding));
+  background: var(--cb-ledger-surface);
+  border-top: 1px solid var(--cb-ledger-border);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.phoneMonth .rows {
+  margin: 0;
+  border-top: 0;
+}
+.rows > :last-child {
+  border-bottom: 0;
+}
+/* A card with its ⋯ beside it, on one rule. */
+.withMenu {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  background: var(--cb-ledger-surface);
+  border-bottom: 1px solid var(--cb-ledger-rule);
+}
+.withMenu > :first-child {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+/* Where an occurrence stands, before its payee. */
+.cardIcon {
+  flex: none;
+  display: inline-flex;
+}
+.cardIcon[data-state="overdue"] {
+  color: var(--cb-attention);
+}
+.cardIcon[data-paid] {
+  color: var(--mantine-color-dimmed);
+}
+
 /* Privacy mode (#626, privacy.ts): these classes only ever hold figures
    or names, so they blur like every [data-cb-sensitive] element (app.css). A
    field keeps its value legible: whoever opens a form is typing into it. */

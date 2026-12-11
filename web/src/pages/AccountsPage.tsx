@@ -1,6 +1,6 @@
 import { Button, Stack, UnstyledButton } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
-import { IconPlus, IconWallet } from "@tabler/icons-react";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { IconArrowsExchange, IconPlus, IconWallet } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,13 +11,16 @@ import {
   listAccounts,
   listCurrencies,
   listGoals,
+  listTemplates,
   type Account,
 } from "../api/client";
 import { AssetValuationsModal } from "../components/AssetValuationsModal";
 import { useConfirm } from "../components/confirmContext";
 import { EmptyState } from "../components/EmptyState";
+import { Kpi, KpiStrip } from "../components/KpiStrip";
 import { PageHeader } from "../components/PageHeader";
-import type { MoneyFormat } from "../money";
+import { TransferForm } from "../components/TransferForm";
+import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
 import { buildGroups } from "./accounts/accountList";
@@ -41,7 +44,7 @@ export function AccountsPage() {
   const navigate = useNavigate();
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
-  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   const day = useDayMonth(useToday());
 
   const accountsQuery = useQuery({
@@ -90,6 +93,14 @@ export function AccountsPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [valuationsFor, setValuationsFor] = useState<Account | null>(null);
+  // The phone's Filters slot holds Transfer (#923): this page has no filters.
+  const [transferOpened, transfer] = useDisclosure(false);
+  const open = accounts.filter((a) => !a.closed);
+  const templatesQuery = useQuery({
+    queryKey: ["templates", walletId],
+    queryFn: () => listTemplates(walletId),
+    enabled: walletId > 0 && transferOpened,
+  });
 
   const actions: AccountActions = {
     onOpen: (a) => navigate(`/transactions?account=${a.id}`),
@@ -150,6 +161,12 @@ export function AccountsPage() {
             onClick: openAdd,
             tour: "accounts-add",
           },
+          filters: {
+            label: t("transfers.add"),
+            icon: IconArrowsExchange,
+            disabled: open.length < 2,
+            onClick: transfer.open,
+          },
         }}
       />
 
@@ -162,12 +179,36 @@ export function AccountsPage() {
         />
       )}
 
+      {accounts.length > 0 && phone && (
+        // The three totals first, today's leading (the #824 mockup).
+        <KpiStrip phoneLead>
+          <Kpi
+            label={t("accounts.col.today")}
+            value={formatMinor(data.total.today, baseFormat)}
+            sub={t("accounts.fig.todaySub", { count: data.counted })}
+            testId="accounts-today"
+          />
+          <Kpi
+            label={t("accounts.col.reconciled")}
+            value={formatMinor(data.total.reconciled, baseFormat)}
+            sub={t("accounts.fig.reconciledSub")}
+          />
+          <Kpi
+            label={t("accounts.col.future")}
+            value={formatMinor(data.total.future, baseFormat)}
+            sub={t("accounts.fig.futureSub")}
+          />
+        </KpiStrip>
+      )}
+
       {accounts.length > 0 && (
         <>
-          <span className={classes.line}>
-            {t("accounts.line")}
-            {data.converted && base && ` ${t("accounts.lineConverted", { code: base.isoCode })}`}
-          </span>
+          {!phone && (
+            <span className={classes.line}>
+              {t("accounts.line")}
+              {data.converted && base && ` ${t("accounts.lineConverted", { code: base.isoCode })}`}
+            </span>
+          )}
           {closedCount > 0 && (
             <div className={classes.bar}>
               <UnstyledButton
@@ -181,6 +222,12 @@ export function AccountsPage() {
             </div>
           )}
           {phone ? <AccountPhoneList {...tableProps} /> : <AccountTable {...tableProps} />}
+          {phone && (
+            <p className={classes.phoneHint}>
+              {t("accounts.phoneHint")}
+              {data.converted && base && ` ${t("accounts.lineConverted", { code: base.isoCode })}`}
+            </p>
+          )}
         </>
       )}
 
@@ -193,6 +240,17 @@ export function AccountsPage() {
         day={day}
         onSaved={invalidate}
         actions={actions}
+      />
+
+      <TransferForm
+        opened={transferOpened}
+        onClose={transfer.close}
+        walletId={walletId}
+        accounts={open}
+        editingId={null}
+        onSaved={invalidate}
+        templates={(templatesQuery.data ?? []).filter((tpl) => tpl.isTransfer)}
+        onTemplateSaved={() => void qc.invalidateQueries({ queryKey: ["templates", walletId] })}
       />
 
       {valuationsFor && (
