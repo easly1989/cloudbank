@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 import { TourButton } from "../onboarding/TourButton";
 import type { TourId } from "../onboarding/tours";
+import { type PhoneBarSpec, usePhoneBar } from "./phoneBarSpec";
 import { PrivacyButton } from "./PrivacyButton";
 import { TopBarMore } from "./TopBar";
 import { useTopBarSlots } from "./topBarSlots";
@@ -22,8 +23,9 @@ import { useTopBarSlots } from "./topBarSlots";
 // The bar holds, left to right: the title, the search, the bell, the eye and
 // the "?", the page's other buttons, a rule and the main action. When the bar
 // is too narrow for the other buttons beside the whole title, they fold into a
-// "⋯"; on a phone the eye and the "?" join them there, and the main action
-// keeps only its icon (app.css).
+// "⋯". On a phone the bar keeps only the title and the bell: the main action,
+// the page's buttons, the eye and the "?" are in the bottom bar (#825), which
+// the page fills through `bar`.
 export function PageHeader({
   title,
   hint,
@@ -31,6 +33,7 @@ export function PageHeader({
   main,
   tour,
   beside,
+  bar,
 }: {
   /** Usually the page's name; the register passes a control, because there the
       name of the account *is* the title and switching it is one click. */
@@ -48,9 +51,13 @@ export function PageHeader({
   /** Beside the title, in the bar: a desktop only slot, for a fact about what
       the title names (the register's bank line, #535). */
   beside?: ReactNode;
+  /** The phone's bottom bar: the page's main action, search, filters and
+      More (#825). The tour goes in More by itself. */
+  bar?: PhoneBarSpec;
 }) {
   const slots = useTopBarSlots();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  usePhoneBar({ tour, ...bar });
   // A bar under 700px (a tablet beside the sidebar) is laid out as a phone's:
   // the eye and the "?" go in the "⋯" too, and the main action shows its icon.
   const narrow = useBarNarrow(slots.title) || phone;
@@ -62,8 +69,8 @@ export function PageHeader({
       {tour && <TourButton id={tour} size={40} />}
     </>
   );
-  const tools = narrow ? (
-    <TopBarMore quiet={phone}>
+  const tools = phone ? null : narrow ? (
+    <TopBarMore>
       <Group gap="xs" wrap="nowrap">
         {icons}
       </Group>
@@ -90,8 +97,8 @@ export function PageHeader({
           </Group>,
           slots.title,
         )}
-      {slots.tools && createPortal(tools, slots.tools)}
-      {slots.main && main && createPortal(main, slots.main)}
+      {slots.tools && tools && createPortal(tools, slots.tools)}
+      {slots.main && main && !phone && createPortal(main, slots.main)}
       {hint && (
         <Text c="dimmed" size="sm" maw={680} className="cb-page-hint">
           {hint}

@@ -118,15 +118,12 @@ export function AccountsPage() {
   if (!currentWallet) return null;
 
   // One button, shown in the header or in the empty state — never both.
+  const openAdd = () => {
+    setEditing(null);
+    setSheetOpen(true);
+  };
   const addButton = (
-    <Button
-      leftSection={<IconPlus size={16} />}
-      data-tour="accounts-add"
-      onClick={() => {
-        setEditing(null);
-        setSheetOpen(true);
-      }}
-    >
+    <Button leftSection={<IconPlus size={16} />} data-tour="accounts-add" onClick={openAdd}>
       {t("accounts.add")}
     </Button>
   );
@@ -145,6 +142,15 @@ export function AccountsPage() {
         tour="accounts"
         title={t("accounts.title")}
         main={accounts.length > 0 ? addButton : undefined}
+        bar={{
+          main: {
+            label: t("accounts.add"),
+            short: t("transactions.addShort"),
+            icon: IconPlus,
+            onClick: openAdd,
+            tour: "accounts-add",
+          },
+        }}
       />
 
       {accounts.length === 0 && accountsQuery.isSuccess && (

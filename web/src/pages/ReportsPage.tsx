@@ -167,7 +167,37 @@ export function ReportsPage() {
 
   return (
     <Stack className={classes.page}>
-      <PageHeader tour="reports" title={t("reports.title")} />
+      <PageHeader
+        tour="reports"
+        title={t("reports.title")}
+        bar={{
+          filters: {
+            label: t("reports.filters"),
+            icon: IconFilter,
+            count: chips.length,
+            onClick: () => setFiltersOpen(true),
+          },
+          more: [
+            {
+              label: t("reports.views.menu"),
+              icon: IconBookmark,
+              onClick: () => setViewsOpen(true),
+            },
+            {
+              label: t("reports.exportCsv"),
+              icon: IconFileSpreadsheet,
+              disabled: !exportable.rows,
+              onClick: downloadCsv,
+            },
+            {
+              label: t("reports.exportPng"),
+              icon: IconPhoto,
+              disabled: !exportable.png,
+              onClick: downloadPng,
+            },
+          ],
+        }}
+      />
 
       <div className={classes.bar} data-tour="reports-period">
         <SegmentedControl

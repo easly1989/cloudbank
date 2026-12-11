@@ -1,6 +1,5 @@
 import { Group, Menu, Stack, Text, UnstyledButton } from "@mantine/core";
 import { IconPlus, IconSelector, IconWallet } from "@tabler/icons-react";
-import { useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -8,7 +7,6 @@ import { useNavigate } from "react-router-dom";
 import { dashboardBalancesQuery } from "./dashboard/dashboardQueries";
 import { formatMinor } from "../money";
 import { useWallet } from "../wallet/WalletProvider";
-import { GlobalSearch } from "./GlobalSearch";
 import { Logo } from "./Logo";
 import { TotalsBreakdown } from "./TotalsBreakdown";
 import { accountsLabel } from "./totalsCount";
@@ -19,7 +17,8 @@ import { BRAND, WALLET_CARD } from "./shellTheme";
 //
 // The wallet is not a global control: it is the subject of every page listed
 // underneath it, so it belongs at the head of that list. The search moved from
-// here into the bar over the content (#811), and stays here on a phone only.
+// here into the bar over the content (#811), and on a phone into the bottom
+// bar (#825).
 //
 // The card carries the wallet's balance, because "which wallet am I in" and
 // "how much is in it" are the same question asked twice. That balance is the
@@ -36,7 +35,6 @@ export function SidebarHead({
   const navigate = useNavigate();
   const { wallets, currentWallet, setCurrentWalletId } = useWallet();
   const walletId = currentWallet?.id ?? 0;
-  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
 
   // The same query the overview runs, so on the overview this costs nothing and
   // elsewhere it is one cached request per wallet.
@@ -148,10 +146,6 @@ export function SidebarHead({
           </Menu.Dropdown>
         </Menu>
       )}
-
-      {/* From the tablet up the search is in the bar over the content (#811),
-          which leaves the whole menu room at 900px; a phone has no room there. */}
-      {currentWallet && phone && <GlobalSearch walletId={currentWallet.id} variant="sidebar" />}
     </Stack>
   );
 }

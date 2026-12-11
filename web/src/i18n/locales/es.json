@@ -4084,5 +4084,11 @@
   "charts": {
     "change": "{{change}} frente a {{label}}",
     "same": "igual que {{label}}"
+  },
+  "phoneBar": {
+    "label": "Acciones de la página",
+    "menu": "Menú",
+    "find": "Buscar",
+    "withCount": "{{label}}, {{n}}"
   }
 }

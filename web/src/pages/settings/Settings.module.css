@@ -365,8 +365,9 @@ a.row:hover,
   .sections:not([data-open]) {
     display: none;
   }
+  /* The bottom bar (#825) has 64px of it. */
   .main {
-    padding: 8px 12px 100px;
+    padding: 8px 12px calc(36px + var(--cb-phone-bar));
   }
   .h1,
   .crumbs {

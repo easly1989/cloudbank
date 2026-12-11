@@ -150,33 +150,27 @@ test.describe("no page breaks", () => {
   });
 });
 
-test.describe("mobile navigation drawer", () => {
+test.describe("mobile navigation menu", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test("closes after selecting a destination", async ({ page }) => {
     await ensureReady(page);
-    const navbar = page.locator(".mantine-AppShell-navbar").first();
+    // The sidebar is not shown, nor reachable by Tab, on a phone: the bottom
+    // bar's Menu holds the navigation (#825).
+    await expect(page.locator(".mantine-AppShell-navbar").first()).toBeHidden();
 
-    // The drawer starts off-screen (negative x) on a phone-width viewport.
-    expect((await navbar.boundingBox())?.x ?? 0).toBeLessThan(0);
+    await page
+      .getByRole("navigation", { name: "Page actions" })
+      .getByRole("button", { name: "Menu" })
+      .click();
+    const menu = page.getByRole("dialog", { name: "Menu" });
 
-    // Open it with the burger; it slides on-screen (x ~ 0).
-    await page.locator(".mantine-Burger-root").first().click();
-    await expect
-      .poll(async () => (await navbar.boundingBox())?.x ?? -999)
-      .toBeGreaterThan(-5);
-
-    // Selecting a destination navigates AND closes the drawer.
+    // Selecting a destination navigates AND closes the menu.
     // A destination inside the shell: Settings is its own screen now and takes
     // the whole navbar with it, which would pass this assertion for the wrong
     // reason.
-    await page
-      .getByRole("link", { name: "Accounts", exact: true })
-      .first()
-      .click();
+    await menu.getByRole("link", { name: "Accounts", exact: true }).click();
     await expect(page).toHaveURL(/\/accounts/);
-    await expect
-      .poll(async () => (await navbar.boundingBox())?.x ?? 0)
-      .toBeLessThan(0);
+    await expect(menu).toBeHidden();
   });
 });

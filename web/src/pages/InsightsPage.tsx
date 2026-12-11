@@ -183,6 +183,16 @@ export function InsightsPage() {
     <PageHeader
       title={t("insights.title")}
       hint={t("insights.hint")}
+      bar={{
+        main: on
+          ? {
+              label: t("insights.generate"),
+              icon: IconSparkles,
+              onClick: () => generate.mutate(),
+              disabled: generate.isPending,
+            }
+          : undefined,
+      }}
       main={
         on && (
           <Button

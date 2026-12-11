@@ -1,15 +1,13 @@
 import {
   AppShell,
   Box,
-  Burger,
   Center,
-  Indicator,
   Loader,
   ScrollArea,
   Stack,
   useMantineColorScheme,
 } from "@mantine/core";
-import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
+import { useHotkeys, useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,22 +28,20 @@ import {
 } from "./shellTheme";
 import { NewNavPagesNotice } from "./NewNavPagesNotice";
 import { PageErrorBoundary } from "./PageErrorBoundary";
+import { AppPhoneBar } from "./PhoneBar";
 import { SidebarFoot } from "./SidebarFoot";
 import { SidebarHead } from "./SidebarHead";
 import { UpdateCard } from "./updates/UpdateCard";
-import { useUpdateCard } from "./updates/updateModel";
 import { SidebarNav } from "./SidebarNav";
 import { TopBar } from "./TopBar";
 import { TOP_BAR_HEIGHT, TopBarSlotsContext } from "./topBarSlots";
 
 export function AppLayout() {
-  const [opened, { toggle, close }] = useDisclosure();
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const { user } = useAuth();
   const qc = useQueryClient();
   const { setColorScheme } = useMantineColorScheme();
   const location = useLocation();
-  const updateCard = useUpdateCard();
   // The bar's three places, filled by each page's PageHeader (#811).
   const [titleEl, setTitleEl] = useState<HTMLElement | null>(null);
   const [toolsEl, setToolsEl] = useState<HTMLElement | null>(null);
@@ -66,7 +62,9 @@ export function AppLayout() {
   // Its links need 44px for a finger (#465), and five of them wrap to two lines
   // on a phone — 88px of permanent bar, where 36 was already cutting the second
   // line off. At the end of the page it costs nothing until it is reached.
-  const touch = useMediaQuery("(pointer: coarse)");
+  // A phone's bottom bar (#825) takes the bottom edge, so there the footer is
+  // at the end of the page whatever the pointer.
+  const touch = useMediaQuery("(pointer: coarse)") || isDesktop === false;
   // The reader can turn the footer off (Settings › Appearance, #513); what it
   // carries is also in Settings › About, so nothing becomes unreachable.
   const showFooter = user?.preferences?.showFooter ?? true;
@@ -108,35 +106,14 @@ export function AppLayout() {
         navbar={{
           width: railMode ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDTH,
           breakpoint: "sm",
-          collapsed: { mobile: !opened },
+          // On a phone the navigation is the bottom bar's Menu (#825).
+          collapsed: { mobile: true },
         }}
         footer={{ height: 36, collapsed: !!touch || !showFooter }}
         padding="md"
       >
         <AppShell.Header>
-          <TopBar
-            setTitle={setTitleEl}
-            setTools={setToolsEl}
-            setMain={setMainEl}
-            start={
-              // On a phone the menu hides the update card, so its button says
-              // there is something in it (#582).
-              <Indicator
-                inline
-                disabled={!updateCard.visible || opened}
-                size={8}
-                offset={12}
-                hiddenFrom="sm"
-              >
-                <Burger
-                  opened={opened}
-                  onClick={toggle}
-                  size="sm"
-                  aria-label={t("nav.toggleSidebar")}
-                />
-              </Indicator>
-            }
-          />
+          <TopBar setTitle={setTitleEl} setTools={setToolsEl} setMain={setMainEl} />
         </AppShell.Header>
 
         <AppShell.Navbar
@@ -148,19 +125,15 @@ export function AppLayout() {
               destination reachable from anywhere, so it must not depend on how
               far down a long list of pages the reader has scrolled. */}
           <Stack h="100%" gap={SIDEBAR_BLOCK_GAP} justify="space-between">
-            <SidebarHead railMode={railMode} onNavigate={close} />
+            <SidebarHead railMode={railMode} />
             <ScrollArea style={{ flex: 1, minHeight: 0 }} type="scroll">
-              <SidebarNav railMode={railMode} onNavigate={close} />
+              <SidebarNav railMode={railMode} />
             </ScrollArea>
             {/* Pages added since a customised menu was saved (#537). */}
             {!railMode && <NewNavPagesNotice />}
             {/* A newer CloudBank is out, for admins (#582). */}
             {!railMode && <UpdateCard />}
-            <SidebarFoot
-              railMode={railMode}
-              onNavigate={close}
-              onToggleCollapse={toggleCollapsed}
-            />
+            <SidebarFoot railMode={railMode} onToggleCollapse={toggleCollapsed} />
           </Stack>
         </AppShell.Navbar>
 
@@ -194,6 +167,7 @@ export function AppLayout() {
           </AppShell.Footer>
         )}
       </AppShell>
+      <AppPhoneBar />
     </TopBarSlotsContext.Provider>
   );
 }

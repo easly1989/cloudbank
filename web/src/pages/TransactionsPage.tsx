@@ -15,9 +15,12 @@ import {
   IconArrowUp,
   IconArrowsExchange,
   IconChecklist,
+  IconFilter,
   IconInfoCircle,
   IconPlus,
+  IconSearch,
   IconSelector,
+  IconUpload,
   IconWallet,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +31,7 @@ import { FigureStrip } from "../components/FigureStrip";
 import { ShortLabel } from "../components/ShortLabel";
 import { FilterChips } from "../components/FilterChips";
 import { PageHeader } from "../components/PageHeader";
+import { focusField } from "../components/phoneBarSpec";
 import { TopBarMenuButton } from "../components/TopBar";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -698,6 +702,21 @@ export function TransactionsPage() {
         symbolPrefix: account.currencySymbolPrefix,
       }
     : { fracDigits: 2, decimalChar: ".", groupChar: ",", symbol: "", symbolPrefix: false };
+  // The header's actions, also the phone's bottom bar's (#825).
+  const addTransaction = () => {
+    setDuplicating(null);
+    setEditing(null);
+    form.open();
+  };
+  const startReconcile = () => {
+    clearSelection();
+    setReconcile((v) => !v);
+  };
+  const addTransfer = () => {
+    setEditingTransferId(null);
+    setDuplicatingTransferId(null);
+    transferForm.open();
+  };
 
   return (
     <Stack>
@@ -708,6 +727,57 @@ export function TransactionsPage() {
             because the title is the switch. */}
         <PageHeader
           tour="register"
+          bar={{
+            main: {
+              label: t("transactions.add"),
+              short: t("transactions.addShort"),
+              icon: IconPlus,
+              disabled: !account,
+              onClick: addTransaction,
+            },
+            // The toolbar holding the search and the filters is not there while
+            // reconciling, so neither are its slots.
+            search: !account
+              ? undefined
+              : reconcile
+                ? null
+                : {
+                    label: t("register.search"),
+                    short: t("search.short"),
+                    icon: IconSearch,
+                    onClick: () => focusField(".cb-register-search input"),
+                  },
+            filters:
+              account && !reconcile
+                ? {
+                    label: t("filters.section"),
+                    icon: IconFilter,
+                    count: registerChips(filters, setFilters, t).length,
+                    onClick: () => togglePanel("filters"),
+                  }
+                : null,
+            more: [
+              // The header's ⋯ these rows replace is the tour's "more" step.
+              {
+                label: t("register.import"),
+                icon: IconUpload,
+                to: "/settings/wallet/import",
+                tour: "register-more",
+              },
+              {
+                label: t("reconcile.start"),
+                icon: IconChecklist,
+                disabled: !account,
+                onClick: startReconcile,
+              },
+              {
+                label: t("transfers.add"),
+                icon: IconArrowsExchange,
+                disabled: accounts.length < 2,
+                onClick: addTransfer,
+              },
+            ],
+          }}
           // On a wide screen the account's bank sits beside its name, where
           // the row it used to take under the header goes back to the ledger
           // (#535).
@@ -757,21 +827,14 @@ export function TransactionsPage() {
                   <Menu.Item
                     leftSection={<IconChecklist size={16} />}
                     disabled={!account}
-                    onClick={() => {
-                      clearSelection();
-                      setReconcile((v) => !v);
-                    }}
+                    onClick={startReconcile}
                   >
                     {t("reconcile.start")}
                   </Menu.Item>
                   <Menu.Item
                     leftSection={<IconArrowsExchange size={16} />}
                     disabled={accounts.length < 2}
-                    onClick={() => {
-                      setEditingTransferId(null);
-                      setDuplicatingTransferId(null);
-                      transferForm.open();
-                    }}
+                    onClick={addTransfer}
                   >
                     {t("transfers.add")}
                   </Menu.Item>
@@ -786,11 +849,7 @@ export function TransactionsPage() {
             <Button
               leftSection={<IconPlus size={16} />}
               disabled={!account}
-              onClick={() => {
-                setDuplicating(null);
-                setEditing(null);
-                form.open();
-              }}
+              onClick={addTransaction}
             >
               <ShortLabel long={t("transactions.add")} short={t("transactions.addShort")} />
             </Button>

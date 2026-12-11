@@ -26,4 +26,8 @@
     width: auto;
     bottom: calc(12px + env(safe-area-inset-bottom));
   }
+  /* Above the phone's bottom bar (#825). */
+  :root:has([data-phone-bar]) .notice {
+    bottom: calc(12px + var(--cb-phone-bar));
+  }
 }

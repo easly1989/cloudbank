@@ -115,6 +115,15 @@ function BasePage({ custom }: { custom: boolean }) {
       <PageHeader
         tour="dashboard"
         title={t("dashboard.title")}
+        bar={{
+          more: [
+            custom && {
+              label: t("dashboard.sections.edit"),
+              icon: IconAdjustmentsHorizontal,
+              onClick: () => setEditing(true),
+            },
+          ],
+        }}
         actions={
           custom && (
             <Button
@@ -433,6 +442,28 @@ function ClassicDashboard() {
         tour="dashboard"
         title={t("dashboard.title")}
         hint={t(`overview.hint.${pagePeriod}`)}
+        // On a phone the buttons are in More, but Add widget: its list of
+        // widgets is a menu of its own, so it stays on a wider screen.
+        bar={{
+          more: [
+            {
+              label: editingLayout ? t("dashboard.layoutDone") : t("overview.customise"),
+              icon: IconAdjustmentsHorizontal,
+              onClick: () => setEditingLayout((v) => !v),
+              tour: "customize",
+            },
+            editingLayout && {
+              label: t("dashboard.tidyLayout"),
+              icon: IconArrowsMinimize,
+              onClick: tidy,
+            },
+            editingLayout && {
+              label: t("dashboard.resetLayout"),
+              icon: IconRestore,
+              onClick: () => void resetToDefault(),
+            },
+          ],
+        }}
         actions={
           <>
             {editingLayout && (
