@@ -463,7 +463,8 @@ function PhoneRow({
           </span>
         </span>
         <span className={classes.l2}>
-          <span className={classes.x}>
+          {/* Two lines at most, as the mockup; the whole line is in the row it opens. */}
+          <span className={classes.x} data-truncate-ok>
             {future && (
               <>
                 <IconClock size={12} aria-label={t("register.future")} />{" "}
