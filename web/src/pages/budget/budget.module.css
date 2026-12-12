@@ -54,6 +54,19 @@
 .bar[data-over] .coming {
   background: color-mix(in srgb, var(--cb-attention) 45%, transparent);
 }
+/* A phone's cards (#924): grey, the amber kept for a line near its limit. */
+.bar[data-tone="calm"] .fill {
+  background: color-mix(in srgb, var(--mantine-color-text) 45%, transparent);
+}
+.bar[data-tone="calm"] .coming {
+  background: color-mix(in srgb, var(--mantine-color-text) 20%, transparent);
+}
+.bar[data-tone="near"] .fill {
+  background: var(--cb-attention);
+}
+.bar[data-tone="near"] .coming {
+  background: color-mix(in srgb, var(--cb-attention) 45%, transparent);
+}
 .pace,
 .planEnd {
   position: absolute;
@@ -239,80 +252,46 @@
   }
 }
 
-/* The phone: the period on its own line, the two figures, then a row per
-   line with its bar under it. */
-.phonePeriod {
+/* The phone (#924, Budget A of #824): Month | Year in the period band, its
+   two halves 44px tall; then a two-line card per line, its bar under it. */
+.phoneKind {
+  flex: none;
+  margin-right: 4px;
+}
+.phoneKind :global(.mantine-SegmentedControl-label) {
+  min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-/* Month and year never lose their second half: on the narrowest phone the
-   arrows move under them. */
-.phonePeriod {
-  flex-wrap: wrap;
-}
-.phonePeriod > :first-child {
-  flex: none;
-}
-.phonePeriod .nav {
-  flex: 1 1 170px;
-  justify-content: center;
-}
-.phonePeriod .navName {
-  min-width: 0;
-  white-space: nowrap;
-}
-.h3 {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 4px 0 -6px;
-  display: flex;
-  justify-content: space-between;
-}
-.h3 > span {
-  font-weight: 500;
-  color: var(--mantine-color-dimmed);
+  padding: 0 10px;
 }
 .prow {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-top: 1px solid var(--cb-ledger-border);
-  width: 100%;
-  text-align: start;
-  color: var(--mantine-color-text);
   cursor: pointer;
 }
-.card > .prow:first-child {
-  border-top: 0;
-}
-/* The name keeps its line; when the figures do not fit beside it, as with
-   the longer Italian ones, they go under it on the right. */
 .prowTop {
+  display: block;
   width: 100%;
-  text-align: start;
+  margin-bottom: 6px;
   color: inherit;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 2px 10px;
-  font-size: 15px;
+  text-align: start;
 }
-.prowTop b {
-  font-weight: 500;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.prowMeta {
+.prowParent {
   font-size: 13px;
+  font-weight: 400;
   color: var(--mantine-color-dimmed);
-  text-align: right;
+}
+.prowLeft {
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
   white-space: nowrap;
-  margin-left: auto;
+}
+.prowLoose {
+  min-height: 48px;
+  align-items: center;
+}
+.looseName.looseName {
+  font-weight: 500;
 }
 
 /* Empty: what a budget does, where the money went, and the button. */

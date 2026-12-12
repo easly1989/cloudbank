@@ -1,5 +1,6 @@
 import { Anchor, Button, Card, Group, Select, Stack, Table, Text } from "@mantine/core";
-import { IconSparkles } from "@tabler/icons-react";
+import { useMediaQuery } from "@mantine/hooks";
+import { IconCalendar, IconSettings, IconSparkles } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { TFunction } from "i18next";
@@ -27,11 +28,13 @@ import { RuleProposal } from "../components/RuleProposal";
 import { SavingsProposal } from "../components/SavingsProposal";
 import { SubscriptionProposal } from "../components/SubscriptionProposal";
 import { PageHeader } from "../components/PageHeader";
+import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { formatMinor } from "../money";
 import { notifyError } from "../notifyError";
 import { sensitive } from "../privacy";
 import { useWallet } from "../wallet/WalletProvider";
 import { InsightsAsk } from "./InsightsAsk";
+import { InsightsFigures } from "./InsightsFigures";
 import { monthName, paragraphs, periodLabel } from "./insightsText";
 import { withAmounts } from "./withAmounts";
 
@@ -127,8 +130,10 @@ export function InsightsPage() {
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
   const askPastLimit = useAskPastLimit();
+  const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const months = completeMonths();
   const [period, setPeriod] = useState(months[0]);
+  const [monthOpen, setMonthOpen] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   // A notification opens its report with ?report=; a new one wins over a pick.
   const [params] = useSearchParams();
@@ -179,6 +184,7 @@ export function InsightsPage() {
     },
   });
 
+  const monthOptions = months.map((m) => ({ value: m, label: monthName(m, i18n.language) }));
   const header = (
     <PageHeader
       title={t("insights.title")}
@@ -187,11 +193,23 @@ export function InsightsPage() {
         main: on
           ? {
               label: t("insights.generate"),
+              short: t("insights.generateShort"),
               icon: IconSparkles,
               onClick: () => generate.mutate(),
               disabled: generate.isPending,
             }
           : undefined,
+        // The month a report is made for, on a phone (#924): the page's one
+        // choice, from the Filters slot.
+        filters: on
+          ? {
+              label: t("insights.month"),
+              icon: IconCalendar,
+              open: monthOpen,
+              onClick: () => setMonthOpen(true),
+            }
+          : null,
+        more: [{ label: t("insights.toSettings"), icon: IconSettings, to: "/settings/ai" }],
       }}
       main={
         on && (
@@ -207,11 +225,20 @@ export function InsightsPage() {
     />
   );
   // The month a report is made for: a choice of what the page shows, so it
-  // stays in the page rather than in the bar (#811).
-  const monthPicker = (
+  // stays in the page rather than in the bar (#811); a phone's is in the bar.
+  const monthPicker = phone ? (
+    <PhoneChoiceSheet
+      opened={monthOpen}
+      onClose={() => setMonthOpen(false)}
+      title={t("insights.month")}
+      options={monthOptions}
+      value={period}
+      onChange={setPeriod}
+    />
+  ) : (
     <Select
       aria-label={t("insights.month")}
-      data={months.map((m) => ({ value: m, label: monthName(m, i18n.language) }))}
+      data={monthOptions}
       value={period}
       onChange={(v) => v && setPeriod(v)}
       allowDeselect={false}
@@ -275,6 +302,9 @@ export function InsightsPage() {
             </Text>
           </Card>
         )}
+        {/* A phone opens on the report's figures (#924), the box's own width
+            too narrow to pair them. */}
+        {shown && phone && <InsightsFigures report={shown} />}
         {shown && (
           <AiBox
             key={shown.id}
@@ -320,6 +350,7 @@ export function InsightsPage() {
                     fz="sm"
                     component="button"
                     type="button"
+                    mih={phone ? 44 : undefined}
                     aria-label={t("insights.readMonth", {
                       month: periodLabel(r, i18n.language, t),
                     })}

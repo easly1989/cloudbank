@@ -171,7 +171,8 @@
       "spending": "Spese",
       "cashflow": "Entrate e uscite",
       "balances": "Saldi",
-      "vehicle": "Veicolo"
+      "vehicle": "Veicolo",
+      "cashflowShort": "Flussi"
     },
     "period": {
       "span": "Periodo",
@@ -212,7 +213,9 @@
         "year": "Alla fine del {{name}}",
         "all": "All'ultima transazione"
       },
-      "next": "Periodo successivo"
+      "next": "Periodo successivo",
+      "quarterShort": "T{{n}} {{year}}",
+      "halfShort": "S{{n}} {{year}}"
     },
     "chip": {
       "transfers": {
@@ -263,7 +266,13 @@
       "count_other": "{{count}} transazioni",
       "showAll_one": "Mostrala nel registro",
       "showAll_other": "Mostra tutte le {{count}} nel registro",
-      "showIn": "Mostrale nel registro:"
+      "showIn": "Mostrale nel registro:",
+      "byPhone": {
+        "category": "per categoria",
+        "payee": "per beneficiario",
+        "tag": "per tag"
+      },
+      "groupBy": "Raggruppa per"
     },
     "cashflow": {
       "in": "Entrate",
@@ -343,12 +352,9 @@
     "expectedIncome": "Entrate previste",
     "toCome": "+ {{amount}} in arrivo",
     "over": "{{amount}} sforati",
-    "overOf": "<amber>sforati di {{over}}</amber> su {{plan}}",
     "toGo": "{{amount}} da ricevere",
-    "toGoOf": "{{left}} da ricevere su {{plan}}",
     "allIn": "tutto arrivato",
     "above": "{{amount}} oltre il previsto",
-    "leftOf": "{{left}} rimasti di {{plan}}",
     "monthByMonth": "mese per mese",
     "lineMonth": "La tacca su ogni barra è oggi nel mese: una barra oltre la tacca vuol dire che spendi più in fretta del previsto. Il budget di una categoria copre le sottocategorie senza un budget loro. Categorie e conti esclusi non contano.",
     "lineYear": "La tacca su ogni barra è oggi nell'anno: una barra oltre la tacca vuol dire che spendi più in fretta del previsto. Il budget di una categoria copre le sottocategorie senza un budget loro. Categorie e conti esclusi non contano.",
@@ -875,6 +881,9 @@
     "title": "Obiettivi di risparmio",
     "add": "Aggiungi obiettivo",
     "saved": "Messo da parte",
+    "leftLabel": "Mancano ancora",
+    "leftSub_one": "{{saved}} messi da parte su {{target}} in {{count}} obiettivo",
+    "leftSub_other": "{{saved}} messi da parte su {{target}} in {{count}} obiettivi",
     "savedOf_one": "di {{target}} in {{count}} obiettivo",
     "savedOf_other": "di {{target}} in {{count}} obiettivi",
     "monthly": "Da mettere da parte ogni mese",
@@ -986,7 +995,8 @@
       "bikeSub": "{{amount}} entro la primavera",
       "use": "Usa"
     },
-    "barValue": "{{saved}} su {{target}}"
+    "barValue": "{{saved}} su {{target}}",
+    "monthlyShort": "Ogni mese"
   },
   "bills": {
     "title": "Scadenze",
@@ -3852,6 +3862,7 @@
     "hint": "Resoconti scritti dalla tua AI sui numeri del portafoglio. Li vedi solo tu.",
     "month": "Mese",
     "generate": "Genera ora",
+    "generateShort": "Genera",
     "off": "L'AI non scrive resoconti",
     "offHint": "Imposta un provider e accendi i resoconti mensili: l'AI scriverà qui dei mesi del portafoglio.",
     "walletOff": "Questo portafoglio è fuori dalla portata dell'AI",

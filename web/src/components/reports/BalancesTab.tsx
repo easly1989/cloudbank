@@ -181,7 +181,7 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
   return (
     <Stack gap="lg">
       {res && res.series.length > 0 && (
-        <KpiStrip>
+        <KpiStrip phoneLead={isPhone}>
           {!past && !future && (
             <Kpi
               testId="balances-today"

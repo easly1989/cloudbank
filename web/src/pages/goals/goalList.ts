@@ -98,6 +98,8 @@ export interface GoalsView {
   /** What is set aside: the open and reached goals. */
   saved: number;
   target: number;
+  /** What the open goals still need: a goal saved past its target lowers no other. */
+  left: number;
   count: number;
   /** The open goals' monthly shares, together. */
   need: number;
@@ -130,6 +132,7 @@ export function viewOf(
     history,
     saved: live.reduce((s, l) => s + l.saved, 0),
     target: live.reduce((s, l) => s + l.targetAmount, 0),
+    left: live.reduce((s, l) => s + l.left, 0),
     count: live.length,
     need: open.reduce((s, l) => s + (l.need ?? 0), 0),
     pace: open.reduce((s, l) => s + l.pace, 0),

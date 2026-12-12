@@ -359,6 +359,109 @@
   flex: none;
 }
 
+/* A phone (#924, Reports A of #824): the four tabs share the width, 44px
+   tall; the span opens from a button in the period band; the ranked list is
+   two-line cards edge to edge under a band. Below 768px only. */
+.phoneTabs {
+  flex-wrap: nowrap;
+  /* A language whose names do not fit scrolls the row rather than wrap. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 4px;
+  padding: 8px 12px;
+  background: var(--cb-ledger-surface);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.phoneTabs > :global(.mantine-Tabs-tab) {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--mantine-color-dimmed);
+  background: transparent;
+}
+.phoneTabs > :global(.mantine-Tabs-tab) :global(.mantine-Tabs-tabLabel) {
+  white-space: nowrap;
+  text-align: center;
+}
+.phoneTabs > :global(.mantine-Tabs-tab)[data-active] {
+  background: var(--cb-nav-active-bg);
+  color: var(--cb-accent-text);
+  font-weight: 600;
+}
+.phoneShow {
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 600;
+}
+.phoneSpan {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mantine-color-text);
+}
+.rankBand.rankBand {
+  display: none;
+}
+@media (max-width: 47.99em) {
+  .rank {
+    display: block;
+    margin: 0 calc(-1 * var(--app-shell-padding));
+    background: var(--cb-ledger-surface);
+    border-top: 1px solid var(--cb-ledger-border);
+    border-bottom: 1px solid var(--cb-ledger-border);
+  }
+  .rankBand.rankBand {
+    display: flex;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 0;
+    width: 100%;
+    min-height: 56px;
+    margin: 0;
+    padding: 8px 16px 9px;
+    border-radius: 0;
+    border-bottom: 1px solid var(--cb-ledger-rule);
+  }
+  .row:last-child {
+    border-bottom: 0;
+  }
+  .rowName {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+  }
+  .rowAmount {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .track {
+    grid-column: 1 / -1;
+    margin: 6px 0 4px;
+  }
+  .rowMeta {
+    grid-column: 1 / -1;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+  }
+  .legend[data-phone-hidden] {
+    display: none;
+  }
+}
+
 /* Privacy mode (#626, privacy.ts): these classes only ever hold figures
    or names, so they blur like every [data-cb-sensitive] element (app.css). A
    field keeps its value legible: whoever opens a form is typing into it. */

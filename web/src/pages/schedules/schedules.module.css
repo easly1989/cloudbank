@@ -462,23 +462,6 @@ button.item:hover {
 .phoneMonth {
   margin: 0 calc(-1 * var(--app-shell-padding));
 }
-.period {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  background: var(--cb-ledger-surface);
-  border-top: 1px solid var(--cb-ledger-border);
-  border-bottom: 1px solid var(--cb-ledger-border);
-}
-.periodName {
-  flex: 1;
-  min-width: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
-}
 .phoneMonth .mini {
   padding: 4px 12px 8px;
   border: 0;
@@ -524,22 +507,14 @@ button.item:hover {
   gap: 4px;
 }
 
-/* Two-line cards edge to edge (#921's): the month's list, All schedules. */
-.rows {
-  margin: 0 calc(-1 * var(--app-shell-padding));
-  background: var(--cb-ledger-surface);
-  border-top: 1px solid var(--cb-ledger-border);
-  border-bottom: 1px solid var(--cb-ledger-border);
-}
-.phoneMonth .rows {
+/* The month's list sits in the month, edge to edge already (RegisterPhone's
+   rows). */
+.phoneMonth .monthRows {
   margin: 0;
   border-top: 0;
 }
-.rows > :last-child {
-  border-bottom: 0;
-}
 /* All schedules: its cards in one card, as Needs you. */
-.listCard {
+.listCard.listCard {
   margin: 0;
   border: 1px solid var(--cb-ledger-border);
   border-radius: 8px;

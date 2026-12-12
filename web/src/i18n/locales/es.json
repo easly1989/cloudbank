@@ -171,7 +171,8 @@
       "spending": "Gastos",
       "cashflow": "Flujo de caja",
       "balances": "Saldos",
-      "vehicle": "Vehículo"
+      "vehicle": "Vehículo",
+      "cashflowShort": "Flujo"
     },
     "period": {
       "span": "Periodo",
@@ -212,7 +213,9 @@
         "year": "Para finales de {{name}}",
         "all": "Para el último movimiento"
       },
-      "next": "Periodo siguiente"
+      "next": "Periodo siguiente",
+      "quarterShort": "T{{n}} {{year}}",
+      "halfShort": "S{{n}} {{year}}"
     },
     "chip": {
       "transfers": {
@@ -263,7 +266,13 @@
       "count_other": "{{count}} movimientos",
       "showAll_one": "Verlo en los movimientos",
       "showAll_other": "Ver los {{count}} en los movimientos",
-      "showIn": "Verlos en los movimientos:"
+      "showIn": "Verlos en los movimientos:",
+      "byPhone": {
+        "category": "por categoría",
+        "payee": "por beneficiario",
+        "tag": "por etiqueta"
+      },
+      "groupBy": "Agrupar por"
     },
     "cashflow": {
       "in": "Entradas",
@@ -343,12 +352,9 @@
     "expectedIncome": "Ingresos previstos",
     "toCome": "+ {{amount}} por llegar",
     "over": "{{amount}} de exceso",
-    "overOf": "<amber>{{over}} de exceso</amber> de {{plan}}",
     "toGo": "faltan {{amount}}",
-    "toGoOf": "faltan {{left}} de {{plan}}",
     "allIn": "todo recibido",
     "above": "{{amount}} por encima de lo previsto",
-    "leftOf": "quedan {{left}} de {{plan}}",
     "monthByMonth": "mes a mes",
     "lineMonth": "La línea de cada barra marca en qué punto del mes estamos hoy: una barra que la pasa va gastando más rápido de lo previsto. El presupuesto de una categoría cubre sus subcategorías que no tienen uno propio. Las categorías y cuentas excluidas del presupuesto no se cuentan.",
     "lineYear": "La línea de cada barra marca en qué punto del año estamos hoy: una barra que la pasa va gastando más rápido de lo previsto. El presupuesto de una categoría cubre sus subcategorías que no tienen uno propio. Las categorías y cuentas excluidas del presupuesto no se cuentan.",
@@ -875,6 +881,9 @@
     "title": "Metas de ahorro",
     "add": "Añadir meta",
     "saved": "Ahorrado",
+    "leftLabel": "Falta",
+    "leftSub_one": "{{saved}} reservado de {{target}} en {{count}} meta",
+    "leftSub_other": "{{saved}} reservado de {{target}} entre {{count}} metas",
     "savedOf_one": "de {{target}} en {{count}} meta",
     "savedOf_other": "de {{target}} entre {{count}} metas",
     "monthly": "Para reservar cada mes",
@@ -986,7 +995,8 @@
       "bikeSub": "{{amount}} para la primavera",
       "use": "Usar"
     },
-    "barValue": "{{saved}} de {{target}}"
+    "barValue": "{{saved}} de {{target}}",
+    "monthlyShort": "Cada mes"
   },
   "bills": {
     "title": "Recibos",
@@ -3852,6 +3862,7 @@
     "hint": "Resúmenes que tu IA escribe sobre los números de la cartera. Solo los ves tú.",
     "month": "Mes",
     "generate": "Generar ahora",
+    "generateShort": "Generar",
     "off": "La IA no escribe resúmenes",
     "offHint": "Configura un proveedor y activa los resúmenes mensuales, y la IA escribirá aquí sobre los meses de la cartera.",
     "walletOff": "Esta cartera está fuera del alcance de la IA",

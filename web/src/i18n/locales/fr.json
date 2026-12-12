@@ -171,7 +171,8 @@
       "spending": "Dépenses",
       "cashflow": "Flux",
       "balances": "Soldes",
-      "vehicle": "Véhicule"
+      "vehicle": "Véhicule",
+      "cashflowShort": "Flux"
     },
     "period": {
       "span": "Période",
@@ -212,7 +213,9 @@
         "year": "D’ici fin {{name}}",
         "all": "D’ici la dernière opération"
       },
-      "next": "Période suivante"
+      "next": "Période suivante",
+      "quarterShort": "T{{n}} {{year}}",
+      "halfShort": "S{{n}} {{year}}"
     },
     "chip": {
       "transfers": {
@@ -263,7 +266,13 @@
       "count_other": "{{count}} opérations",
       "showAll_one": "L’afficher dans les opérations",
       "showAll_other": "Afficher les {{count}} dans les opérations",
-      "showIn": "Les afficher dans les opérations :"
+      "showIn": "Les afficher dans les opérations :",
+      "byPhone": {
+        "category": "par catégorie",
+        "payee": "par tiers",
+        "tag": "par étiquette"
+      },
+      "groupBy": "Regrouper par"
     },
     "cashflow": {
       "in": "Entrées",
@@ -343,12 +352,9 @@
     "expectedIncome": "Revenus attendus",
     "toCome": "+ {{amount}} à venir",
     "over": "{{amount}} de dépassement",
-    "overOf": "<amber>{{over}} de dépassement</amber> sur {{plan}}",
     "toGo": "encore {{amount}}",
-    "toGoOf": "encore {{left}} sur {{plan}}",
     "allIn": "tout est arrivé",
     "above": "{{amount}} au-dessus du prévu",
-    "leftOf": "reste {{left}} sur {{plan}}",
     "monthByMonth": "mois par mois",
     "lineMonth": "Le trait sur chaque barre marque où l’on en est du mois : une barre qui le dépasse dépense plus vite que prévu. Le budget d’une catégorie couvre ses sous-catégories qui n’en ont pas. Les catégories et les comptes exclus du budget ne sont pas comptés.",
     "lineYear": "Le trait sur chaque barre marque où l’on en est de l’année : une barre qui le dépasse dépense plus vite que prévu. Le budget d’une catégorie couvre ses sous-catégories qui n’en ont pas. Les catégories et les comptes exclus du budget ne sont pas comptés.",
@@ -875,6 +881,9 @@
     "title": "Objectifs d’épargne",
     "add": "Ajouter un objectif",
     "saved": "Épargné",
+    "leftLabel": "Reste à épargner",
+    "leftSub_one": "{{saved}} mis de côté sur {{target}} pour {{count}} objectif",
+    "leftSub_other": "{{saved}} mis de côté sur {{target}} pour {{count}} objectifs",
     "savedOf_one": "sur {{target}} pour {{count}} objectif",
     "savedOf_other": "sur {{target}} pour {{count}} objectifs",
     "monthly": "À mettre de côté chaque mois",
@@ -986,7 +995,8 @@
       "bikeSub": "{{amount}} pour le printemps",
       "use": "Utiliser"
     },
-    "barValue": "{{saved}} sur {{target}}"
+    "barValue": "{{saved}} sur {{target}}",
+    "monthlyShort": "Par mois"
   },
   "bills": {
     "title": "Factures",
@@ -3852,6 +3862,7 @@
     "hint": "Des bilans que votre IA écrit sur les chiffres du classeur. Vous seul les voyez.",
     "month": "Mois",
     "generate": "Générer maintenant",
+    "generateShort": "Générer",
     "off": "L’IA n’écrit pas de bilans",
     "offHint": "Configurez un fournisseur et activez les bilans mensuels : l’IA écrira ici sur les mois du classeur.",
     "walletOff": "Ce classeur est hors de portée de l’IA",

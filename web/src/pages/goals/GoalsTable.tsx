@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { Kpi, KpiStrip } from "../../components/KpiStrip";
 import type { GoalLine, GoalsView } from "./goalList";
 import { type GoalActions, type Money, useGoalWords } from "./goalWords";
+import reg from "../RegisterPhone.module.css";
 import classes from "./goals.module.css";
 
 const stop = (fn: () => void) => (e: MouseEvent) => {
@@ -58,37 +59,58 @@ export function GoalBar({
   );
 }
 
-/** Saved, the month's share against the pace, and what is left free. */
+/**
+ * Saved, the month's share against the pace, and what is left free. A phone
+ * (#924, Goals of #824) leads with what is still to go instead, the saved
+ * figure under it.
+ */
 export function Figures({
   view,
   wallet,
   money,
+  phone = false,
 }: {
   view: GoalsView;
   /** Today's balance of the whole wallet, in the base currency. */
   wallet: number | null;
   money: Money;
+  phone?: boolean;
 }) {
   const { t } = useTranslation();
   const dated = view.open.some((l) => l.need != null);
   return (
-    <KpiStrip tour="goals-figures">
+    <KpiStrip tour="goals-figures" phoneLead={phone}>
+      {phone ? (
+        <Kpi
+          label={t("goals.leftLabel")}
+          value={money(view.left)}
+          testId="goals-left"
+          sub={t("goals.leftSub", {
+            saved: money(view.saved),
+            target: money(view.target),
+            count: view.count,
+          })}
+          subSensitive
+        />
+      ) : (
+        <Kpi
+          label={t("goals.saved")}
+          value={money(view.saved)}
+          testId="goals-saved"
+          sub={t("goals.savedOf", { target: money(view.target), count: view.count })}
+          subSensitive
+        />
+      )}
       <Kpi
-        label={t("goals.saved")}
-        value={money(view.saved)}
-        testId="goals-saved"
-        sub={t("goals.savedOf", { target: money(view.target), count: view.count })}
-        subSensitive
-      />
-      <Kpi
-        label={t("goals.monthly")}
+        label={t(phone ? "goals.monthlyShort" : "goals.monthly")}
         value={money(view.need)}
         testId="goals-monthly"
         subSensitive={dated}
         sub={
           dated ? (
             <>
-              {t("goals.monthlySub")} ·{" "}
+              {/* A phone's half cell keeps to the pace (#924). */}
+              {!phone && `${t("goals.monthlySub")} · `}
               <span className={view.pace < view.need ? classes.amber : undefined}>
                 {t("goals.lately", { amount: money(view.pace) })}
               </span>
@@ -348,7 +370,12 @@ export function GoalsTable({
   );
 }
 
-/** The phone: a row per goal, its bar under it, the bands as headings. */
+/**
+ * The phone (#924, Goals of #824): a card per goal, edge to edge. The name and
+ * what is saved, when it is for and the target, the bar, then how it is
+ * getting there with Put in (or Close, once reached) at hand. The bands are
+ * the reached goals and the history, folded.
+ */
 export function GoalsPhoneList({
   view,
   money,
@@ -358,53 +385,59 @@ export function GoalsPhoneList({
   actions,
 }: GoalListProps) {
   const { t } = useTranslation();
-  const { when } = useGoalWords(today, money);
-  const right = (l: GoalLine): ReactNode => {
-    if (l.closed) return null;
-    if (l.reached) return <RowButton l={l} actions={actions} />;
-    if (l.pastDate)
-      return (
-        <span className={classes.amber}>{t("goals.stillToGo", { amount: money(l.left) })}</span>
-      );
-    if (l.need != null)
-      return (
-        <span data-cb-sensitive className={l.late ? classes.amber : undefined}>
-          {t("goals.aMonth", { amount: money(l.need) })}
+  const { when, status } = useGoalWords(today, money);
+  // The card opens its goal wherever it is tapped; its name is the button, as
+  // Put in is a button of its own.
+  const row = (l: GoalLine) => {
+    const s = status(l);
+    return (
+      <div
+        key={l.id}
+        className={`${reg.row} ${classes.pcard} ${l.closed ? classes.closed : ""}`}
+        data-testid={`goal-row-${l.id}`}
+        onClick={() => actions.onOpen(l)}
+      >
+        <span className={reg.rowBody}>
+          <UnstyledButton className={classes.pcardTop} onClick={stop(() => actions.onOpen(l))}>
+            <span className={reg.l1}>
+              <span className={reg.payee}>
+                <span className={l.closed ? classes.dim : undefined} data-truncate-ok>
+                  {l.name}
+                </span>
+              </span>
+              <span className={`${reg.amount} ${classes.mono}`}>{money(l.saved)}</span>
+            </span>
+            <span className={reg.l2}>
+              <span className={reg.x} data-truncate-ok>
+                {when(l)}
+              </span>
+              <span className={reg.aside} data-cb-sensitive>
+                {t("goals.ofTarget", { amount: money(l.targetAmount) })}
+              </span>
+            </span>
+          </UnstyledButton>
+          <GoalBar l={l} money={money} />
+          <span className={classes.pcardFoot}>
+            <span
+              className={classes.pcardStatus}
+              data-cb-sensitive={(!l.reached && (l.pastDate || l.need != null)) || undefined}
+            >
+              {/* The month's share only; the pace and the month it gets there
+                  are in the goal's sheet (#924). */}
+              {s.main}
+            </span>
+            <RowButton l={l} actions={actions} />
+          </span>
         </span>
-      );
-    return t("goals.ofTarget", { amount: money(l.targetAmount) });
+      </div>
+    );
   };
-  const row = (l: GoalLine) => (
-    <div
-      key={l.id}
-      className={`${classes.prow} ${l.closed ? classes.closed : ""}`}
-      data-testid={`goal-row-${l.id}`}
-      role="button"
-      tabIndex={0}
-      onClick={() => actions.onOpen(l)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") actions.onOpen(l);
-      }}
-    >
-      <span className={classes.prowTop}>
-        <b className={l.closed ? classes.dim : undefined} data-truncate-ok>
-          {l.name}
-        </b>
-        <span className={`${classes.mono} ${l.closed ? classes.dim : ""}`}>{money(l.saved)}</span>
-      </span>
-      <GoalBar l={l} money={money} small />
-      <span className={classes.prowMeta}>
-        <span>{when(l)}</span>
-        <span data-cb-sensitive={!l.reached || undefined}>{right(l)}</span>
-      </span>
-    </div>
-  );
   return (
-    <div className={classes.card} data-testid="goals-table" data-tour="goals-table">
+    <div className={reg.rows} data-testid="goals-table" data-tour="goals-table">
       {view.open.map(row)}
       {view.reached.length > 0 && (
         <>
-          <div className={classes.pband}>{t("goals.groupReached")}</div>
+          <div className={reg.band}>{t("goals.groupReached")}</div>
           {view.reached.map(row)}
         </>
       )}
@@ -414,7 +447,7 @@ export function GoalsPhoneList({
             count={view.history.length}
             open={historyOpen}
             onToggle={onToggleHistory}
-            className={classes.pband}
+            className={`${reg.band} ${classes.pfold}`}
           />
           {historyOpen && view.history.map(row)}
         </>

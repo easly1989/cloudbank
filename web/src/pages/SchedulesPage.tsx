@@ -606,7 +606,7 @@ export function SchedulesPage() {
   );
   const phoneMonth = (
     <div className={classes.phoneMonth}>
-      <div className={classes.period}>
+      <div className={reg.period}>
         <ActionIcon
           variant="subtle"
           color="gray"
@@ -616,7 +616,7 @@ export function SchedulesPage() {
         >
           <IconChevronLeft size={20} />
         </ActionIcon>
-        <div className={classes.periodName} aria-live="polite">
+        <div className={reg.periodName} aria-live="polite">
           {asTitle(monthTitle, i18n.language)}
         </div>
         <ActionIcon
@@ -640,7 +640,7 @@ export function SchedulesPage() {
               ? t("schedules.list.thisMonth")
               : asTitle(monthTitle, i18n.language)}
           </div>
-          <div className={classes.rows} data-testid="schedules-month">
+          <div className={`${reg.rows} ${classes.monthRows}`} data-testid="schedules-month">
             {shown
               .filter((o) => monthOf(o.date) === month)
               .map((o) => (

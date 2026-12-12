@@ -7,6 +7,11 @@
 .bleed {
   margin: calc(-1 * var(--app-shell-padding)) calc(-1 * var(--app-shell-padding)) 0;
 }
+/* Edge to edge, lower down the page. */
+.edge {
+  margin-left: calc(-1 * var(--app-shell-padding));
+  margin-right: calc(-1 * var(--app-shell-padding));
+}
 
 /* The three balances: equal thirds on the card, a hairline between them. A
    figure wider than its third keeps its width, and the strip steps (#503). */
@@ -269,6 +274,54 @@
   flex: 1;
   height: 1px;
   background: var(--cb-ledger-border);
+}
+
+/* The other phone pages' blocks (#923, #924): a period band, ‹ the period ›
+   with 44px arrows; a band over a group of rows; and two-line cards edge to
+   edge. */
+.period {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--cb-ledger-surface);
+  border-top: 1px solid var(--cb-ledger-border);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+/* At the top of the page, under the bar: the bar's rule is its top. */
+.bleed.period {
+  border-top: 0;
+}
+.periodName {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+.band {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+  background: var(--cb-shell-bg);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.rows {
+  margin: 0 calc(-1 * var(--app-shell-padding));
+  background: var(--cb-ledger-surface);
+  border-top: 1px solid var(--cb-ledger-border);
+  border-bottom: 1px solid var(--cb-ledger-border);
+}
+.rows > :last-child {
+  border-bottom: 0;
 }
 
 /* The selection bar and the reconcile panel stay above the bottom bar while

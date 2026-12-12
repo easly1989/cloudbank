@@ -18,7 +18,7 @@ import { type MoneyFormat, minorToInput } from "../../money";
 import { useAmountParser } from "../../useAmountParser";
 import { useDayMonth } from "../categories/labels";
 import { type GoalLine, monthIndex } from "./goalList";
-import { type GoalActions, type Money, useMonthName } from "./goalWords";
+import { type GoalActions, type Money, useGoalWords, useMonthName } from "./goalWords";
 import classes from "./goals.module.css";
 import { notifyError } from "../../notifyError";
 import { WrapText } from "../../components/WrapText";
@@ -74,6 +74,7 @@ export function GoalSheet({
   const parseAmount = useAmountParser();
   const day = useDayMonth(today);
   const month = useMonthName();
+  const { status } = useGoalWords(today, money);
 
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
@@ -142,6 +143,9 @@ export function GoalSheet({
   };
 
   const closed = goal?.closed ?? false;
+  // How it is getting there, off a phone's card (#924): its pace and the
+  // month that brings it to the target.
+  const pace = goal && !closed && !goal.reached ? status(goal).sub : undefined;
   const subtitle = !goal
     ? undefined
     : goal.targetDate
@@ -253,6 +257,11 @@ export function GoalSheet({
 
       {goal && (
         <>
+          {pace && (
+            <Text className={classes.note} data-testid="goal-pace" data-cb-sensitive>
+              {pace}
+            </Text>
+          )}
           <div className={classes.movesHead}>
             {t("goals.sheet.moves")}
             {!closed && (

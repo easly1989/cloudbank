@@ -156,59 +156,92 @@
   }
 }
 
-/* The phone: a row per vehicle, its figures in one line under its name. */
-.prow {
+/* The phone (#924, Vehicles of #824): a card per vehicle, its figures in a
+   2 × 2 grid, the last fill and Report under a rule. */
+.pcards {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
-  border-top: 1px solid var(--cb-ledger-border);
-  width: 100%;
-  text-align: start;
-  color: var(--mantine-color-text);
+  gap: 12px;
 }
-.card > .prow:first-child {
-  border-top: 0;
+.pcard {
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+  background: var(--cb-ledger-surface);
+  cursor: pointer;
 }
-.prowTop,
-.prowMeta {
+.pcardHead {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 8px 0 16px;
+}
+.pcardName {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-align: start;
+}
+.pcardName .nameText {
+  font-size: 15px;
+  font-weight: 600;
+}
+.pcardName .sub {
+  font-size: 12px;
+}
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding: 10px 16px;
+}
+.pfig {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
-.prowTop {
-  font-size: 15px;
-}
-.prowTop .nameText {
-  font-weight: 500;
-}
-/* The amount keeps its currency on its line; the name gives way first. */
-.prowTop > .mono {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.prowMeta {
-  font-size: 13px;
+.pfigLabel {
+  font-size: 12px;
+  line-height: 1.4;
   color: var(--mantine-color-dimmed);
 }
-.prowMeta > span:first-child {
+.pfigValue {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.pnone {
+  margin: 0;
+  padding: 4px 16px 14px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+}
+.pfoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 16px;
+  border-top: 1px solid var(--cb-ledger-rule);
+}
+.pfoot > span {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 8px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
 }
-.prowMeta > span:last-child {
-  text-align: right;
-  white-space: nowrap;
-}
-/* Without fills the line is a sentence, not figures: it wraps rather than
-   losing its end. After the rule above, which it also is when no fill date
-   follows it. */
-.prowMeta > span.prowNone {
-  white-space: normal;
-  text-align: left;
+.plink {
+  flex: none;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cb-accent-text);
 }
 
 /* Empty: what the page does, the three steps, and the button. */

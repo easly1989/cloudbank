@@ -1,5 +1,5 @@
 import { Button, Stack } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { IconHistory, IconPlus } from "@tabler/icons-react";
 import { useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -303,6 +303,23 @@ export function GoalsPage() {
             onClick: () => openGoal(null),
             tour: "goals-add",
           },
+          // The history, folded at the foot of the list: opened and shown.
+          more: [
+            phone &&
+              view.history.length > 0 && {
+                label: t("goals.history"),
+                hint: t("goals.historyCount", { count: view.history.length }),
+                icon: IconHistory,
+                onClick: () => {
+                  setHistoryOpen(true);
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector('[data-testid="goals-history-fold"]')
+                      ?.scrollIntoView({ block: "start" }),
+                  );
+                },
+              },
+          ],
         }}
         main={
           !empty && (
@@ -322,7 +339,12 @@ export function GoalsPage() {
       ) : (
         goals.length > 0 && (
           <>
-            <Figures view={view} wallet={summary.data?.totals.today ?? null} money={money} />
+            <Figures
+              view={view}
+              wallet={summary.data?.totals.today ?? null}
+              money={money}
+              phone={phone}
+            />
             {proposal && (
               <GoalProposal walletId={walletId} proposal={proposal} onApply={applyRow} />
             )}

@@ -171,7 +171,8 @@
       "spending": "Spending",
       "cashflow": "Cash flow",
       "balances": "Balances",
-      "vehicle": "Vehicle"
+      "vehicle": "Vehicle",
+      "cashflowShort": "Cash flow"
     },
     "period": {
       "span": "Period",
@@ -212,7 +213,9 @@
         "year": "By the end of {{name}}",
         "all": "By the last transaction"
       },
-      "next": "Next period"
+      "next": "Next period",
+      "quarterShort": "Q{{n}} {{year}}",
+      "halfShort": "H{{n}} {{year}}"
     },
     "chip": {
       "transfers": {
@@ -263,7 +266,13 @@
       "count_other": "{{count}} transactions",
       "showAll_one": "Show it in the register",
       "showAll_other": "Show all {{count}} in the register",
-      "showIn": "Show them in the register:"
+      "showIn": "Show them in the register:",
+      "byPhone": {
+        "category": "by category",
+        "payee": "by payee",
+        "tag": "by tag"
+      },
+      "groupBy": "Group by"
     },
     "cashflow": {
       "in": "In",
@@ -343,12 +352,9 @@
     "expectedIncome": "Expected income",
     "toCome": "+ {{amount}} to come",
     "over": "{{amount}} over",
-    "overOf": "<amber>over by {{over}}</amber> of {{plan}}",
     "toGo": "{{amount}} to go",
-    "toGoOf": "{{left}} to go of {{plan}}",
     "allIn": "all in",
     "above": "{{amount}} above plan",
-    "leftOf": "{{left}} left of {{plan}}",
     "monthByMonth": "month by month",
     "lineMonth": "The tick on each bar is today in the month: a bar past it is spending ahead of plan. A category's budget covers its subcategories that have none. Excluded categories and accounts don't count.",
     "lineYear": "The tick on each bar is today in the year: a bar past it is spending ahead of plan. A category's budget covers its subcategories that have none. Excluded categories and accounts don't count.",
@@ -875,6 +881,9 @@
     "title": "Savings goals",
     "add": "Add goal",
     "saved": "Saved",
+    "leftLabel": "Still to go",
+    "leftSub_one": "{{saved}} saved of {{target}} in {{count}} goal",
+    "leftSub_other": "{{saved}} saved of {{target}} across {{count}} goals",
     "savedOf_one": "of {{target}} in {{count}} goal",
     "savedOf_other": "of {{target}} across {{count}} goals",
     "monthly": "To put aside each month",
@@ -986,7 +995,8 @@
       "bikeSub": "{{amount}} by spring",
       "use": "Use"
     },
-    "barValue": "{{saved}} of {{target}}"
+    "barValue": "{{saved}} of {{target}}",
+    "monthlyShort": "Each month"
   },
   "bills": {
     "title": "Bills",
@@ -3852,6 +3862,7 @@
     "hint": "Reports your AI writes on the wallet's numbers. Only you see them.",
     "month": "Month",
     "generate": "Generate now",
+    "generateShort": "Generate",
     "off": "The AI does not write reports",
     "offHint": "Set up a provider and switch on monthly reports, and the AI will write about the wallet's months here.",
     "walletOff": "This wallet is out of the AI's reach",

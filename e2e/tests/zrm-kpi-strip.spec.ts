@@ -195,7 +195,7 @@ test("on a tablet, two to a row, no figure in two", async ({ page }) => {
   expect(m.cells[1].value).toBe("18/500");
 });
 
-test("on a phone, two to a row and an odd last one across", async ({
+test("on a phone, the lead across the first row and the others paired", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -204,10 +204,12 @@ test("on a phone, two to a row and an odd last one across", async ({
   await expect(page.getByTestId("goals-free")).not.toHaveText("—");
   const m = await measure(page);
   expect(m.cells).toHaveLength(3);
-  expect(m.cells[0].top).toBe(m.cells[1].top);
-  expect(m.cells[2].top).toBeGreaterThan(m.cells[0].top);
-  expect(m.cells[2].width).toBeGreaterThan(m.width - 4);
-  expect(m.cells[0].padding).toBe("12 16");
-  expect(m.cells[0].value).toBe("22/600");
-  expect(m.cells[1].value).toBe("18/500");
+  // The phone's rule (#922, #924): the lead figure across the whole first
+  // row at 28px, the other two side by side at 22px.
+  expect(m.cells[0].width).toBeGreaterThan(m.width - 4);
+  expect(m.cells[1].top).toBeGreaterThan(m.cells[0].top);
+  expect(m.cells[1].top).toBe(m.cells[2].top);
+  expect(m.cells[0].padding).toBe("10 12");
+  expect(m.cells[0].value).toBe("28/600");
+  expect(m.cells[1].value).toBe("22/500");
 });

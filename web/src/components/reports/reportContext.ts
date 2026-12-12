@@ -36,20 +36,34 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * come from the browser in the app's language; `sentence` keeps them lower case
  * where the language wants that mid-sentence ("rispetto ad agosto").
  */
-export function periodName(p: Period, t: TFunction, lang: string, sentence = false): string {
+export function periodName(
+  p: Period,
+  t: TFunction,
+  lang: string,
+  sentence = false,
+  /** A phone's band (#924): "Dec 2026", "Q4 2026", on one line at 320px. */
+  short = false,
+): string {
   if (p.kind === "all" || !p.from) return t("reports.period.allTime");
   const [y, m] = p.from.split("-").map(Number);
   switch (p.kind) {
     case "month": {
-      const name = new Intl.DateTimeFormat(lang, { month: "long", year: "numeric" }).format(
-        new Date(y, m - 1, 1),
-      );
+      const name = new Intl.DateTimeFormat(lang, {
+        month: short ? "short" : "long",
+        year: "numeric",
+      }).format(new Date(y, m - 1, 1));
       return sentence ? name : cap(name);
     }
     case "quarter":
-      return t("reports.period.quarterName", { n: Math.floor((m - 1) / 3) + 1, year: y });
+      return t(short ? "reports.period.quarterShort" : "reports.period.quarterName", {
+        n: Math.floor((m - 1) / 3) + 1,
+        year: y,
+      });
     case "half":
-      return t("reports.period.halfName", { n: m <= 6 ? 1 : 2, year: y });
+      return t(short ? "reports.period.halfShort" : "reports.period.halfName", {
+        n: m <= 6 ? 1 : 2,
+        year: y,
+      });
     default:
       return String(y);
   }
