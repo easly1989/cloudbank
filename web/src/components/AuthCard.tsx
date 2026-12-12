@@ -39,7 +39,7 @@ export function AuthCard({
           <Stack>
             <div>
               {/* The page's one heading, at the card's size. */}
-              <Title order={1} fz="h3">
+              <Title order={1} size="h3">
                 {title}
               </Title>
               {subtitle && (
