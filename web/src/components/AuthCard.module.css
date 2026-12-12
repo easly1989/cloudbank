@@ -87,3 +87,7 @@
   font-size: 13px;
   color: var(--mantine-color-dimmed);
 }
+/* The demo's card has always set its title at the h1 line height. */
+:global(.mantine-Card-root.cb-demo-login) h1 {
+  line-height: var(--mantine-h1-line-height);
+}
