@@ -82,26 +82,27 @@ function Tile({
 function PhoneTile({
   icon: TileIcon,
   title,
-  line,
-  warn,
+  parts,
   to,
-  testId,
 }: {
   icon: Icon;
   title: string;
-  line: string;
-  warn: boolean;
+  /** The line's parts, joined by a dot; only a part that needs you is amber. */
+  parts: (readonly [text: string, warn: boolean] | false)[];
   to: string;
-  testId?: string;
 }) {
+  const shown = parts.filter((p) => p !== false);
   return (
     <Link to={to} className={classes.phoneTile}>
       <TileIcon size={20} stroke={1.75} aria-hidden />
-      <span className={classes.phoneTileTitle} data-testid={testId}>
-        {title}
-      </span>
-      <span className={classes.phoneTileLine} data-tone={warn ? "warn" : undefined}>
-        {line}
+      <span className={classes.phoneTileTitle}>{title}</span>
+      <span className={classes.phoneTileLine}>
+        {shown.map(([text, warn], i) => (
+          <span key={text} data-tone={warn ? "warn" : undefined}>
+            {i > 0 && " · "}
+            {text}
+          </span>
+        ))}
       </span>
     </Link>
   );
@@ -206,49 +207,47 @@ export function HomeSection() {
         <PhoneTile
           icon={IconShieldLock}
           title={t("settings.home.security")}
-          line={t(twoFactor ? "settings.home.tileTwoFactorOn" : "settings.home.tileTwoFactorOff")}
-          warn={!twoFactor}
+          parts={[
+            [
+              t(twoFactor ? "settings.home.tileTwoFactorOn" : "settings.home.tileTwoFactorOff"),
+              !twoFactor,
+            ],
+          ]}
           to="/settings/account#two-factor"
         />
       )}
       <PhoneTile
         icon={IconBuildingBank}
         title={t("settings.home.banks")}
-        line={[
-          t("settings.home.banksLinked", { count: banks.count }),
-          mail.available && mail.review > 0 && t("settings.home.toReview", { count: mail.review }),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        warn={mail.available && mail.review > 0}
+        parts={[
+          [t("settings.home.banksLinked", { count: banks.count }), false],
+          mail.available &&
+            mail.review > 0 && [t("settings.home.toReview", { count: mail.review }), true],
+        ]}
         to="/settings/connections"
       />
       <PhoneTile
         icon={IconDatabase}
         title={t("settings.home.data")}
-        line={[
-          t("settings.home.tileBackup", { when: backupAgeText(t, days) }),
-          issues > 0 && t("settings.home.issues", { count: issues }),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        warn={stale || issues > 0}
+        parts={[
+          // How old the backup is; Recommended asks for a new one when it is due.
+          [t("settings.home.tileBackup", { when: backupAgeText(t, days) }), false],
+          issues > 0 && [t("settings.home.issues", { count: issues }), true],
+        ]}
         to="/settings/wallet"
       />
       {st && !__DEMO__ ? (
         <PhoneTile
           icon={IconRefresh}
           title={t("settings.row.updates")}
-          line={updateText}
-          warn={updateTone === "warn" || updateTone === "error"}
+          parts={[[updateText, updateTone === "warn" || updateTone === "error"]]}
           to="/settings/admin#updates"
         />
       ) : (
         <PhoneTile
           icon={IconInfoCircle}
           title={t("settings.about")}
-          line={`${t("app.name")} ${version ?? "…"}`}
-          warn={false}
+          parts={[[`${t("app.name")} ${version ?? "…"}`, false]]}
           to="/settings/home#about"
         />
       )}
@@ -349,10 +348,18 @@ export function HomeSection() {
                 ? t("settings.home.backupNever")
                 : t("settings.home.backupOld", { count: days })
             }
+            // On a phone the row is the way in, as the mockup draws it (#926).
+            to={phone ? "/settings/wallet/backup" : undefined}
             control={
-              <Button variant="default" loading={backup.isPending} onClick={() => backup.mutate()}>
-                {t("backup.download")}
-              </Button>
+              !phone && (
+                <Button
+                  variant="default"
+                  loading={backup.isPending}
+                  onClick={() => backup.mutate()}
+                >
+                  {t("backup.download")}
+                </Button>
+              )
             }
           />
         )}
@@ -361,10 +368,13 @@ export function HomeSection() {
             icon={IconMail}
             title={t("settings.home.mailTitle", { count: mail.review })}
             description={t("settings.home.mailHint")}
+            to={phone ? "/settings/connections/mail" : undefined}
             control={
-              <Button component={Link} to="/settings/connections/mail" variant="default">
-                {t("settings.open")}
-              </Button>
+              !phone && (
+                <Button component={Link} to="/settings/connections/mail" variant="default">
+                  {t("settings.open")}
+                </Button>
+              )
             }
           />
         )}
@@ -373,10 +383,13 @@ export function HomeSection() {
             icon={IconShieldLock}
             title={t("settings.home.twoFactorTitle")}
             description={t("twofa.hint")}
+            to={phone ? "/settings/account#two-factor" : undefined}
             control={
-              <Button component={Link} to="/settings/account#two-factor" variant="default">
-                {t("settings.open")}
-              </Button>
+              !phone && (
+                <Button component={Link} to="/settings/account#two-factor" variant="default">
+                  {t("settings.open")}
+                </Button>
+              )
             }
           />
         )}

@@ -523,10 +523,18 @@ a.row:hover,
   .sub {
     padding-left: 14px;
   }
-  /* The choices an expander opens (the balances, the accounts) are pressed
-     with a finger too. */
-  .sub :global(.mantine-Chip-label) {
+  /* Chips (the balances, the accounts, Bank sync's days) and icon buttons are
+     pressed with a finger too. */
+  .main :global(.mantine-Chip-label) {
     min-height: 44px;
+  }
+  .main :global(:is(.mantine-ActionIcon-root, .mantine-CloseButton-root)) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* The demo's band lines up its words with the cards' (#926). */
+  .inner > :global(.cb-demo-inline) :global(.cb-demo-banner) {
+    padding-inline: 14px;
   }
   /* Home's four tiles, two by two. */
   .tiles {
@@ -562,19 +570,36 @@ a.row:hover,
     color: var(--mantine-color-dimmed);
     overflow-wrap: anywhere;
   }
-  .phoneTileLine[data-tone="warn"] {
+  /* Only the part that needs you is amber, at the line's own weight. */
+  .phoneTileLine [data-tone="warn"] {
     color: var(--cb-attention);
-    font-weight: 600;
+  }
+  /* An odd tile out (no security tile in the demo or with SSO only) takes the
+     row, so the grid has no hole. */
+  .tiles > .phoneTile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The narrowest phones: a state ("Off", "None", "0 tokens") goes under the
+   words, as a control does, so the words keep the width. */
+@media (max-width: 22.5em) {
+  .control > :is(.state, :global(.mantine-Badge-root)) {
+    grid-column: 2;
+    grid-row: auto;
+    align-self: start;
+    justify-self: start;
+    margin: 8px 0 0;
   }
 }
 
 /* A switch on a phone is pressed on its track: an invisible strip above and
    below takes it to 44px. */
 @media (max-width: 47.99em) and (pointer: coarse) {
-  .row :global(.mantine-Switch-track) {
+  .main :global(.mantine-Switch-track) {
     position: relative;
   }
-  .row :global(.mantine-Switch-track)::after {
+  .main :global(.mantine-Switch-track)::after {
     content: "";
     position: absolute;
     inset: -12px -4px;

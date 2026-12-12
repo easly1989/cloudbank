@@ -1,4 +1,5 @@
 import { Alert, Button, Card, Center, Select, Stack, Text, TextInput, Title } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +18,7 @@ export function CreateWalletPage({ firstRun = false }: { firstRun?: boolean }) {
   const [title, setTitle] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [baseCurrency, setBaseCurrency] = useState<string | null>("EUR");
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
 
   const catalog = useQuery({ queryKey: ["currency-catalog"], queryFn: getCurrencyCatalog });
   const currencyOptions = (catalog.data ?? []).map((c) => ({
@@ -57,6 +59,8 @@ export function CreateWalletPage({ firstRun = false }: { firstRun?: boolean }) {
         data={currencyOptions}
         value={baseCurrency}
         onChange={setBaseCurrency}
+        // A wallet always has one: on a phone it is marked as the name is (#926).
+        withAsterisk={phone}
       />
       <Button
         onClick={() => mutation.mutate()}

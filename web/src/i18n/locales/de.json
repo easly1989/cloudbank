@@ -3219,7 +3219,7 @@
       "nothing": "Gerade gibt es nichts zu tun.",
       "tileTwoFactorOn": "Zwei-Faktor an",
       "tileTwoFactorOff": "Zwei-Faktor aus",
-      "tileBackup": "Letzte Sicherung: {{when}}"
+      "tileBackup": "Sicherung: {{when}}"
     },
     "row": {
       "languageHint": "Die Sprache der App und ihrer Benachrichtigungen.",
@@ -3252,7 +3252,9 @@
     "registerGroup": "Buchungen",
     "phoneSub_one": "Einstellungen · {{count}} Bereich",
     "phoneSub_other": "Einstellungen · {{count}} Bereiche",
-    "backToSection": "Zurück zu {{section}}"
+    "backToSection": "Zurück zu {{section}}",
+    "pickHint": "(Bereich wechseln)",
+    "notSetUp": "Nicht eingerichtet"
   },
   "apiTokens": {
     "hint": "Greif aus Skripten und Integrationen ohne Browser auf die API zu, mit einem Header Authorization: Bearer <token>. Ein Lese-Token kann nur lesen; ein Lese- und Schreib-Token kann auch Änderungen vornehmen. Tokens handeln in deinem Namen – halte sie geheim.",

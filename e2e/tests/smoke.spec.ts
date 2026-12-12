@@ -15,6 +15,9 @@ async function nav(page: Page, label: string) {
 async function fitsPhone(page: Page) {
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 320, height: 700 });
+  // The phone's layout, not the desktop's card made narrow: the form fills
+  // the screen.
+  await expect(page.locator(".mantine-Card-root")).toHaveCount(0);
   await expect(page.locator("[data-phone-bar]")).toHaveCount(0);
   await expect
     .poll(() =>
@@ -31,6 +34,8 @@ async function fitsPhone(page: Page) {
     )
     .toEqual([0]);
   await page.setViewportSize(desktop);
+  // The desktop's card is back before the form is typed into.
+  await expect(page.locator(".mantine-Card-root")).toHaveCount(1);
 }
 
 test("full journey: setup → wallet → account → transaction → import → report → backup", async ({

@@ -3219,7 +3219,7 @@
       "nothing": "Rien à faire pour l’instant.",
       "tileTwoFactorOn": "Double facteur activé",
       "tileTwoFactorOff": "Double facteur désactivé",
-      "tileBackup": "Dernière sauvegarde : {{when}}"
+      "tileBackup": "Sauvegarde : {{when}}"
     },
     "row": {
       "languageHint": "La langue de l’application et de ses notifications.",
@@ -3252,7 +3252,9 @@
     "registerGroup": "Registre",
     "phoneSub_one": "Paramètres · {{count}} section",
     "phoneSub_other": "Paramètres · {{count}} sections",
-    "backToSection": "Retour à {{section}}"
+    "backToSection": "Retour à {{section}}",
+    "pickHint": "(changer de section)",
+    "notSetUp": "Non configuré"
   },
   "apiTokens": {
     "hint": "Accédez à l’API depuis des scripts et des intégrations sans navigateur, avec un en-tête Authorization: Bearer <token>. Un jeton en lecture ne peut que lire ; un jeton en lecture-écriture peut aussi modifier. Les jetons agissent en votre nom — gardez-les secrets.",

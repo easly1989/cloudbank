@@ -1,13 +1,22 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import i18n from "../i18n";
 import { AuthCard } from "./AuthCard";
 
 vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
   getVersion: () => Promise.resolve({ version: "1.0.0" }),
+}));
+
+// The language and the colours have tests of their own; here they only stand.
+vi.mock("./ColorSchemeToggle", () => ({
+  ColorSchemeToggle: () => <button type="button">Colours</button>,
+}));
+vi.mock("./LanguageSwitcher", () => ({
+  LanguageSwitcher: () => <button type="button">Language</button>,
 }));
 
 const original = window.matchMedia;
@@ -34,10 +43,14 @@ function show(bar = false) {
 }
 
 describe("AuthCard", () => {
+  beforeAll(() => i18n.changeLanguage("en"));
+
   it("is a card in the middle on a wide screen, with no footer of its own", () => {
     show();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign in to CloudBank");
-    expect(screen.getByRole("main")).toContainElement(screen.getByRole("button"));
+    expect(screen.getByRole("main")).toContainElement(
+      screen.getByRole("button", { name: "Sign in" }),
+    );
     expect(screen.queryByRole("contentinfo")).toBeNull();
   });
 
@@ -51,7 +64,10 @@ describe("AuthCard", () => {
     );
     expect(within(main).getByText("Hello")).toBeInTheDocument();
     expect(within(main).getByRole("button", { name: "Sign in" })).toBeInTheDocument();
-    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    // The language and the colours sit over the footer's line, not in the form.
+    const foot = screen.getByRole("contentinfo");
+    expect(within(foot).getByRole("button", { name: "Language" })).toBeInTheDocument();
+    expect(within(main).queryByRole("button", { name: "Colours" })).toBeNull();
   });
 
   it("gives the first wallet the top bar with its name, and no footer", () => {

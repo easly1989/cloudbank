@@ -11,6 +11,7 @@ import {
   Switch,
   Text,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -60,6 +61,7 @@ export function AiSettings() {
   const query = useQuery({ queryKey: AI_SETTINGS_KEY, queryFn: getAISettings });
   const sends = useQuery({ queryKey: AI_SENDS_KEY, queryFn: () => listAISends(8) });
   const [shown, setShown] = useState<number | null>(null);
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
 
   const save = useAiSave();
   const set = (change: AIChange) => save.mutate(change, { onError: notifyError });
@@ -163,7 +165,8 @@ export function AiSettings() {
         })}
       </SettingsGroup>
 
-      <SettingsGroup title={t("ai.wallets")} hint={t("ai.walletsHint")}>
+      {/* The row under it says the same: on a phone, where room is short, once (#926). */}
+      <SettingsGroup title={t("ai.wallets")} hint={phone ? undefined : t("ai.walletsHint")}>
         <SettingRow
           id="ai-wallets"
           control={

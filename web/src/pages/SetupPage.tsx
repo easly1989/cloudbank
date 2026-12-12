@@ -1,12 +1,10 @@
-import { Alert, Button, PasswordInput, Stack, TextInput } from "@mantine/core";
+import { Alert, Button, PasswordInput, TextInput } from "@mantine/core";
 import { IconLogin2 } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuthConfig, useSetup } from "../auth/AuthProvider";
 import { AuthCard } from "../components/AuthCard";
-import { ColorSchemeToggle } from "../components/ColorSchemeToggle";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { ErrorMessage } from "../components/ErrorMessage";
 
 // First-run wizard: creates the administrator account when no users exist yet.
@@ -40,10 +38,6 @@ function SsoSetup({ provider }: { provider: string }) {
       <Button component="a" href="/api/v1/auth/oidc/start" leftSection={<IconLogin2 size={16} />}>
         {t("login.ssoSignIn", { provider })}
       </Button>
-      <Stack gap="xs" align="center">
-        <LanguageSwitcher />
-        <ColorSchemeToggle />
-      </Stack>
     </AuthCard>
   );
 }
@@ -102,10 +96,6 @@ function PasswordSetup() {
       <Button onClick={submit} loading={setup.isPending} disabled={!username || !password}>
         {t("setup.submit")}
       </Button>
-      <Stack gap="xs" align="center">
-        <LanguageSwitcher />
-        <ColorSchemeToggle />
-      </Stack>
     </AuthCard>
   );
 }

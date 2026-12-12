@@ -3217,9 +3217,9 @@
       "mailHint": "Mail che CloudBank non è riuscito a trasformare in una transazione.",
       "twoFactorTitle": "Attiva l'autenticazione a due fattori",
       "nothing": "Per ora non c'è niente da fare.",
-      "tileTwoFactorOn": "Due fattori attiva",
-      "tileTwoFactorOff": "Due fattori disattivata",
-      "tileBackup": "Ultimo backup: {{when}}"
+      "tileTwoFactorOn": "Due fattori attivi",
+      "tileTwoFactorOff": "Due fattori disattivati",
+      "tileBackup": "Backup: {{when}}"
     },
     "row": {
       "languageHint": "La lingua dell'app e delle notifiche.",
@@ -3252,7 +3252,9 @@
     "registerGroup": "Registro",
     "phoneSub_one": "Impostazioni · {{count}} sezione",
     "phoneSub_other": "Impostazioni · {{count}} sezioni",
-    "backToSection": "Torna a {{section}}"
+    "backToSection": "Torna a {{section}}",
+    "pickHint": "(cambia sezione)",
+    "notSetUp": "Non configurato"
   },
   "apiTokens": {
     "hint": "Usa l'API da script e integrazioni con l'header Authorization: Bearer <token>. Un token di sola lettura può solo leggere; uno in lettura e scrittura può anche modificare. Un token agisce come te: tienilo segreto.",

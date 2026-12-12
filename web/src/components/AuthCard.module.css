@@ -43,18 +43,31 @@
   font-weight: 600;
   margin-bottom: 4px;
 }
-/* The language is pressed with a finger too. */
-.body :global(.cb-language) {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-}
 /* The main button stands 18px under the last field. */
 .body :global(.mantine-Button-root[data-variant="filled"]) {
   margin-top: 6px;
 }
 .foot {
   margin-top: auto;
+}
+/* The language and the colours in one row, both 44px high. */
+.tools {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+}
+.tools :global(.cb-language) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.tools :global(.mantine-ActionIcon-root) {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
 }
 .foot :global(.cb-footer-compact) {
   border-top-color: var(--cb-shell-border);

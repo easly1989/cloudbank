@@ -1,5 +1,7 @@
 import { type Browser, type Page, expect, test } from "@playwright/test";
 
+import { small } from "../phoneTargets";
+
 // Settings, sign-in and the first wallet on a phone (#926, the #824 mockup):
 // each settings group is a screen of its own whose name in the top bar opens
 // the others, Find is Find a setting, the middle button is empty except
@@ -19,10 +21,11 @@ test.use({
   hasTouch: true,
 });
 
-async function signIn(page: Page) {
+/** Signs in as the admin with a new wallet, and gives the wallet's name. */
+async function signIn(page: Page): Promise<string> {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.evaluate(async (H) => {
+  return page.evaluate(async (H) => {
     const call = async (method: string, url: string, body?: unknown) => {
       const r = await fetch(url, {
         method,
@@ -55,12 +58,13 @@ async function signIn(page: Page) {
       baseCurrency: "EUR",
     });
     localStorage.setItem("cb.currentWalletId", String(w.id));
+    return w.title as string;
   }, H);
 }
 
-/** The top bar's section picker: the section, then how many there are. */
-const picked = (name: string) =>
-  new RegExp(`^${name}\\s*Settings · 8 sections$`);
+/** The top bar's section picker: the section, what it holds, and what it does. */
+const picked = (name: string, sub = "Settings · 8 sections") =>
+  new RegExp(`^${name}\\s*${sub}\\s*\\(change section\\)$`);
 
 const bar = (page: Page) =>
   page.getByRole("navigation", { name: "Page actions" });
@@ -93,59 +97,6 @@ async function noSideways(page: Page, widths = [390, 320]) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-/**
- * Every press target on the screen under 44px: links and buttons, fields,
- * switches (pressed on their track and the strip around it), chips and
- * checkboxes. Links inside running text are exempt, as WCAG has them.
- */
-const small = (page: Page) =>
-  page.evaluate(() => {
-    const out: string[] = [];
-    const sel = [
-      "a[href]",
-      "button",
-      "input:not([type=hidden])",
-      "textarea",
-      "label.mantine-Switch-track",
-      "label.mantine-Chip-label",
-      ".mantine-Checkbox-body",
-    ].join(",");
-    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      if (getComputedStyle(el).visibility === "hidden") continue;
-      // A switch's or a checkbox's own input sits under what is pressed; a
-      // field's input sits in its 44px box. A number field's arrows are
-      // hidden from everyone but a mouse, the field itself is the target.
-      if (el.matches(".mantine-Switch-input, .mantine-Checkbox-input"))
-        continue;
-      if (el.closest("[aria-hidden=true]")) continue;
-      if (el.matches("input")) {
-        const box = el
-          .closest(".mantine-Input-wrapper")
-          ?.getBoundingClientRect();
-        if (box && box.height >= 43.5) continue;
-      }
-      if (el.closest("[data-shown=no]")) continue;
-      if (el.matches("a") && getComputedStyle(el).display === "inline")
-        continue;
-      let h = r.height;
-      if (el.matches(".mantine-Switch-track")) {
-        const after = getComputedStyle(el, "::after");
-        if (after.content !== "none") h -= 2 * parseFloat(after.top);
-      }
-      if (h < 43.5) {
-        const name = (
-          el.getAttribute("aria-label") ||
-          el.textContent ||
-          el.tagName
-        ).trim();
-        out.push(`${name.slice(0, 40)}: ${Math.round(h)}px`);
-      }
-    }
-    return out;
-  });
-
 const GROUPS: [string, string, string | null][] = [
   ["home", "Home", null],
   ["account", "Account", null],
@@ -161,15 +112,17 @@ test("every settings group is a screen of its own, usable at 390 and 320px", asy
   page,
 }) => {
   test.slow();
-  await signIn(page);
+  const wallet = await signIn(page);
   for (const [id, name, main] of GROUPS) {
     await test.step(name, async () => {
       await page.goto(`/settings/${id}`);
       await page.waitForLoadState("networkidle");
-      // The section is the top bar's title, and says how many there are.
-      const picker = page.getByRole("button", { name: picked(name) });
+      // The section is the top bar's title, and says how many there are;
+      // the wallet's says which wallet instead.
+      const sub = id === "wallet" ? wallet : "Settings · 8 sections";
+      const picker = page.getByRole("button", { name: picked(name, sub) });
       await expect(picker).toBeVisible();
-      await expect(picker).toContainText(`${name}Settings · 8 sections`);
+      await expect(picker).toContainText(`${name}${sub}`);
       // The desktop's nav is not on a phone: the bar has the way back.
       await expect(
         page.getByRole("link", { name: "Back to CloudBank" }),
@@ -209,7 +162,7 @@ test("the section's name in the top bar opens the others", async ({ page }) => {
   await expect(page).toHaveURL(/\/settings\/wallet$/);
   await expect(sheet).toBeHidden();
   await expect(
-    page.getByRole("button", { name: picked("Wallet") }),
+    page.getByRole("button", { name: picked("Wallet", ".+") }),
   ).toBeVisible();
 
   // A sub-page has its name and a way back to its section instead.
@@ -234,6 +187,10 @@ test("Find is Find a setting, and More keeps the way back", async ({
   await expect(page.locator("[data-shown=no]")).toHaveCount(0);
   expect((await field.boundingBox())!.width).toBeGreaterThan(300);
   await field.fill("theme");
+  // The page's one heading says what is on it.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Search results",
+  );
   await page.getByRole("link", { name: /^Theme/ }).tap();
   await expect(page).toHaveURL(/\/settings\/personalization#theme$/);
   await expect(

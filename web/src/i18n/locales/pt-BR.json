@@ -3217,9 +3217,9 @@
       "mailHint": "E-mails que o CloudBank não conseguiu transformar em lançamento.",
       "twoFactorTitle": "Ative a autenticação de dois fatores",
       "nothing": "Nada a fazer por enquanto.",
-      "tileTwoFactorOn": "Dois fatores ativada",
-      "tileTwoFactorOff": "Dois fatores desativada",
-      "tileBackup": "Último backup: {{when}}"
+      "tileTwoFactorOn": "Autenticação de dois fatores ativada",
+      "tileTwoFactorOff": "Autenticação de dois fatores desativada",
+      "tileBackup": "Backup: {{when}}"
     },
     "row": {
       "languageHint": "O idioma do app e das notificações.",
@@ -3252,7 +3252,9 @@
     "registerGroup": "Registro",
     "phoneSub_one": "Configurações · {{count}} seção",
     "phoneSub_other": "Configurações · {{count}} seções",
-    "backToSection": "Voltar para {{section}}"
+    "backToSection": "Voltar para {{section}}",
+    "pickHint": "(mudar de seção)",
+    "notSetUp": "Não configurado"
   },
   "apiTokens": {
     "hint": "Acesse a API a partir de scripts e integrações sem navegador, usando um cabeçalho Authorization: Bearer <token>. Um token de leitura só pode ler; um token de leitura e escrita também pode fazer alterações. Os tokens agem como você — mantenha-os em segredo.",

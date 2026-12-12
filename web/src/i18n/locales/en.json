@@ -3219,7 +3219,7 @@
       "nothing": "Nothing needs you right now.",
       "tileTwoFactorOn": "Two-factor on",
       "tileTwoFactorOff": "Two-factor off",
-      "tileBackup": "Last backup: {{when}}"
+      "tileBackup": "Backup: {{when}}"
     },
     "row": {
       "languageHint": "The language of the app and of its notifications.",
@@ -3252,7 +3252,9 @@
     "registerGroup": "Register",
     "phoneSub_one": "Settings · {{count}} section",
     "phoneSub_other": "Settings · {{count}} sections",
-    "backToSection": "Back to {{section}}"
+    "backToSection": "Back to {{section}}",
+    "pickHint": "(change section)",
+    "notSetUp": "Not set up"
   },
   "apiTokens": {
     "hint": "Use the API from scripts and integrations, with an Authorization: Bearer <token> header. A read token can only read; a read-write token can also change data. A token acts as you, so keep it secret.",

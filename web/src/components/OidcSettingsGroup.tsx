@@ -25,6 +25,7 @@ import {
   IconPlug,
   IconServer,
 } from "@tabler/icons-react";
+import { useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -38,7 +39,7 @@ import {
 } from "../api/client";
 import { notifyError } from "../notifyError";
 import { useConfirm } from "./confirmContext";
-import { SettingRow } from "../pages/settings/SettingRow";
+import { SettingRow, SettingState } from "../pages/settings/SettingRow";
 import { draftFrom, issuerHost, saveAction, scopesHaveOpenid, type OidcDraft } from "./oidcForm";
 
 const CALLBACK_PATH = "/api/v1/auth/oidc/callback";
@@ -52,12 +53,18 @@ export function OidcSettingsGroup() {
   // In the light scheme a light badge's text is under 4.5:1 on its own tint:
   // the 9 shade reads, and teal also needs its palest background (4.7:1).
   const light = useComputedColorScheme("light") === "light";
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   const query = useQuery({ queryKey: ["oidcSettings"], queryFn: getOidcSettings });
   const s = query.data;
   if (!s) return null;
 
   const env = s.source === "env";
-  const badge = env ? (
+  // On a phone every state is a dot and its word, as on the other rows (#926).
+  const badge = phone ? (
+    <SettingState tone={env || s.enabled ? "ok" : "off"}>
+      {t(env ? "sso.badgeEnv" : s.enabled ? "sso.badgeOn" : "sso.badgeOff")}
+    </SettingState>
+  ) : env ? (
     <Badge color="blue" variant="light" c={light ? "blue.9" : undefined}>
       {t("sso.badgeEnv")}
     </Badge>

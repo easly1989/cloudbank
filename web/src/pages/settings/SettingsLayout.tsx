@@ -190,8 +190,10 @@ export function SettingsLayout() {
             </ActionIcon>
           )}
           <Title order={1} className={classes.topTitle}>
-            {sub || !current ? (
-              <span className={classes.topName}>{title || t("settings.title")}</span>
+            {searching || sub ? (
+              <span className={classes.topName}>
+                {searching ? t("settings.searchTitle") : title}
+              </span>
             ) : (
               <UnstyledButton
                 className={classes.pick}
@@ -201,12 +203,19 @@ export function SettingsLayout() {
                 onClick={() => setPicking(true)}
               >
                 <span className={classes.pickName}>
-                  <span className={classes.topName}>{label(current)}</span>
+                  <span className={classes.topName}>
+                    {current ? label(current) : t("settings.title")}
+                  </span>
                   <IconChevronDown size={18} stroke={2} aria-hidden />
                 </span>
                 <span className={classes.pickSub}>
-                  {t("settings.phoneSub", { count: sections.length })}
+                  {/* The wallet's settings are this wallet's: its name says which. */}
+                  {current?.id === "wallet" && currentWallet
+                    ? currentWallet.title
+                    : t("settings.phoneSub", { count: sections.length })}
                 </span>
+                {/* Said after what it shows, so the name keeps the words on screen. */}
+                <VisuallyHidden>{t("settings.pickHint")}</VisuallyHidden>
               </UnstyledButton>
             )}
           </Title>
@@ -316,13 +325,13 @@ export function SettingsLayout() {
           tour: searching ? undefined : tour,
         }}
       />
-      {phone && current && (
+      {phone && (
         <PhoneChoiceSheet
           opened={picking}
           onClose={() => setPicking(false)}
           title={t("settings.title")}
           options={sections.map((s) => ({ value: s.id, label: label(s) }))}
-          value={current.id}
+          value={current?.id ?? ""}
           onChange={(id) => {
             setQuery("");
             navigate(`/settings/${id}`);

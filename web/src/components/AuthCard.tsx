@@ -1,8 +1,11 @@
 import { Card, Center, Stack, Text, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { AppFooter } from "./AppFooter";
+import { ColorSchemeToggle } from "./ColorSchemeToggle";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { Logo } from "./Logo";
 import classes from "./AuthCard.module.css";
 
@@ -30,6 +33,7 @@ export function AuthCard({
   className?: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
 
   if (!phone) {
@@ -49,6 +53,12 @@ export function AuthCard({
               )}
             </div>
             {children}
+            {!bar && (
+              <Stack gap="xs" align="center">
+                <LanguageSwitcher />
+                <ColorSchemeToggle />
+              </Stack>
+            )}
           </Stack>
         </Card>
       </Center>
@@ -56,7 +66,7 @@ export function AuthCard({
   }
 
   return (
-    <div className={`${classes.frame} ${className ?? ""}`}>
+    <div className={[classes.frame, className].filter(Boolean).join(" ")}>
       {bar ? (
         <header className={classes.bar}>
           <h1 className={classes.barTitle}>{title}</h1>
@@ -64,7 +74,7 @@ export function AuthCard({
       ) : (
         <div className={classes.logo}>
           <Logo size={32} />
-          CloudBank
+          {t("app.name")}
         </div>
       )}
       <main className={classes.body}>
@@ -82,6 +92,11 @@ export function AuthCard({
       </main>
       {!bar && (
         <footer className={classes.foot}>
+          {/* The language and the colours, side by side over the footer's line. */}
+          <div className={classes.tools}>
+            <LanguageSwitcher />
+            <ColorSchemeToggle />
+          </div>
           <AppFooter compact />
         </footer>
       )}

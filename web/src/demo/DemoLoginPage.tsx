@@ -1,11 +1,9 @@
-import { Alert, Button, Stack, Text } from "@mantine/core";
+import { Alert, Button, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, startDemo } from "../api/client";
 import { AuthCard } from "../components/AuthCard";
-import { ColorSchemeToggle } from "../components/ColorSchemeToggle";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
 
 /**
  * The demo build's front door, in place of the login form: one button that
@@ -42,10 +40,6 @@ export function DemoLoginPage() {
       <Button size="md" onClick={() => start.mutate()} loading={start.isPending}>
         {t("demo.start")}
       </Button>
-      <Stack gap="xs" align="center">
-        <LanguageSwitcher />
-        <ColorSchemeToggle />
-      </Stack>
     </AuthCard>
   );
 }

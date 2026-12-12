@@ -3217,9 +3217,9 @@
       "mailHint": "Correos que CloudBank no pudo convertir en un movimiento.",
       "twoFactorTitle": "Activa la autenticación en dos pasos",
       "nothing": "Ahora mismo no hay nada que hacer.",
-      "tileTwoFactorOn": "Dos pasos activada",
-      "tileTwoFactorOff": "Dos pasos desactivada",
-      "tileBackup": "Última copia: {{when}}"
+      "tileTwoFactorOn": "Verificación en dos pasos activada",
+      "tileTwoFactorOff": "Verificación en dos pasos desactivada",
+      "tileBackup": "Copia: {{when}}"
     },
     "row": {
       "languageHint": "El idioma de la aplicación y de sus avisos.",
@@ -3252,7 +3252,9 @@
     "registerGroup": "Registro",
     "phoneSub_one": "Ajustes · {{count}} sección",
     "phoneSub_other": "Ajustes · {{count}} secciones",
-    "backToSection": "Volver a {{section}}"
+    "backToSection": "Volver a {{section}}",
+    "pickHint": "(cambiar sección)",
+    "notSetUp": "Sin configurar"
   },
   "apiTokens": {
     "hint": "Accede a la API desde scripts e integraciones sin navegador, con una cabecera Authorization: Bearer <token>. Un token de lectura solo puede leer; uno de lectura y escritura también puede hacer cambios. Los tokens actúan en tu nombre: mantenlos en secreto.",

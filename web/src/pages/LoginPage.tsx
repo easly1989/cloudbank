@@ -6,7 +6,6 @@ import {
   Divider,
   Loader,
   PasswordInput,
-  Stack,
   Text,
   TextInput,
 } from "@mantine/core";
@@ -19,8 +18,6 @@ import { useTranslation } from "react-i18next";
 import { ApiError, isTotpChallenge } from "../api/client";
 import { useAuthConfig, useLogin, useRecoveryLogin } from "../auth/AuthProvider";
 import { AuthCard } from "../components/AuthCard";
-import { ColorSchemeToggle } from "../components/ColorSchemeToggle";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { ErrorMessage } from "../components/ErrorMessage";
 import {
   conditionalPasskeys,
@@ -62,10 +59,6 @@ export function LoginPage() {
           passkeys={!!authConfig.data?.passkeys && passkeysSupported()}
         />
       )}
-      <Stack gap="xs" align="center">
-        <LanguageSwitcher />
-        <ColorSchemeToggle />
-      </Stack>
     </AuthCard>
   );
 }
