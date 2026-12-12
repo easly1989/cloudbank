@@ -1241,7 +1241,8 @@
     },
     "confirmRemoveTitle": "Remover “{{name}}”?",
     "confirmRemoveBody": "Os lançamentos já importados são mantidos. Nada mais é buscado deste banco.",
-    "emptyHint": "Escolha um provedor acima para conectar um."
+    "emptyHint": "Escolha um provedor acima para conectar um.",
+    "connectShort": "Conectar"
   },
   "mail": {
     "title": "E-mails do banco",
@@ -2390,7 +2391,8 @@
     "removePasskeysTitle": "Remover as chaves de acesso de {{username}}?",
     "removePasskeysBody_one": "{{username}} tem {{count}} chave de acesso. Depois, o acesso é com a senha ou com um código de recuperação, e dá para adicionar chaves novas.",
     "removePasskeysBody_other": "{{username}} tem {{count}} chaves de acesso. Depois, o acesso é com a senha ou com um código de recuperação, e dá para adicionar chaves novas.",
-    "ownPasskeys": "Suas próprias chaves de acesso ficam em Configurações › Conta."
+    "ownPasskeys": "Suas próprias chaves de acesso ficam em Configurações › Conta.",
+    "createShort": "Adicionar"
   },
   "wallet": {
     "firstTitle": "Crie a sua primeira carteira",
@@ -3214,7 +3216,10 @@
       "mailTitle_other": "{{count}} e-mails do banco para revisar",
       "mailHint": "E-mails que o CloudBank não conseguiu transformar em lançamento.",
       "twoFactorTitle": "Ative a autenticação de dois fatores",
-      "nothing": "Nada a fazer por enquanto."
+      "nothing": "Nada a fazer por enquanto.",
+      "tileTwoFactorOn": "Dois fatores ativada",
+      "tileTwoFactorOff": "Dois fatores desativada",
+      "tileBackup": "Último backup: {{when}}"
     },
     "row": {
       "languageHint": "O idioma do app e das notificações.",
@@ -3242,10 +3247,12 @@
     },
     "actionOn": "{{action}}: {{row}}",
     "breadcrumb": "Trilha de navegação",
-    "sectionsMenu": "Seções: {{current}}",
     "searchCount_one": "{{count}} configuração encontrada",
     "searchCount_other": "{{count}} configurações encontradas",
-    "registerGroup": "Registro"
+    "registerGroup": "Registro",
+    "phoneSub_one": "Configurações · {{count}} seção",
+    "phoneSub_other": "Configurações · {{count}} seções",
+    "backToSection": "Voltar para {{section}}"
   },
   "apiTokens": {
     "hint": "Acesse a API a partir de scripts e integrações sem navegador, usando um cabeçalho Authorization: Bearer <token>. Um token de leitura só pode ler; um token de leitura e escrita também pode fazer alterações. Os tokens agem como você — mantenha-os em segredo.",

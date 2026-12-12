@@ -1,6 +1,7 @@
+import { IconPlus } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 
 import { listApiTokens } from "../../api/client";
 import { useAuth, useAuthConfig } from "../../auth/AuthProvider";
@@ -10,6 +11,7 @@ import { NavLayoutEditor } from "../../components/NavLayoutEditor";
 import { OidcSettingsGroup } from "../../components/OidcSettingsGroup";
 import { PasskeysCard } from "../../components/PasskeysCard";
 import { PasswordCard } from "../../components/PasswordCard";
+import { usePhoneBar } from "../../components/phoneBarSpec";
 import { TwoFactorCard } from "../../components/TwoFactorCard";
 import { UpdateStatusCard } from "../../components/updates/UpdateStatusCard";
 import { ApiTokensPage } from "../ApiTokensPage";
@@ -115,8 +117,18 @@ export function PersonalizationSection() {
 
 export function ConnectionsSection() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const banks = useBankConnections();
   const mail = useMailStatus();
+  // The phone's middle button (#926): Bank sync, with the bank's dialog open.
+  usePhoneBar({
+    main: {
+      label: t("banksync.connect"),
+      short: t("banksync.connectShort"),
+      icon: IconPlus,
+      onClick: () => navigate("/settings/connections/bank-sync", { state: { connect: true } }),
+    },
+  });
   return (
     <>
       <SettingsGroup title={t("settings.connectionsGroup")}>
@@ -184,7 +196,18 @@ function useAdmin() {
 
 export function AdminSection() {
   const { t } = useTranslation();
-  if (!useAdmin()) return <Navigate to="/settings/home" replace />;
+  const navigate = useNavigate();
+  const admin = useAdmin();
+  // The phone's middle button (#926): People, with Add user open.
+  usePhoneBar({
+    main: {
+      label: t("admin.create"),
+      short: t("admin.createShort"),
+      icon: IconPlus,
+      onClick: () => navigate("/settings/admin/people", { state: { create: true } }),
+    },
+  });
+  if (!admin) return <Navigate to="/settings/home" replace />;
   return (
     <>
       <SettingsGroup title={t("settings.adminAccess")}>

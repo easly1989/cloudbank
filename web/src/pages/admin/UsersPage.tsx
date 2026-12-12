@@ -10,12 +10,13 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconKey } from "@tabler/icons-react";
+import { IconKey, IconPlus, IconUser } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   createUser,
@@ -27,7 +28,9 @@ import {
 } from "../../api/client";
 import { useAuth, useAuthConfig } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/confirmContext";
+import { usePhoneBar } from "../../components/phoneBarSpec";
 import { notifyError } from "../../notifyError";
+import { SettingRow } from "../settings/SettingRow";
 
 export function UsersPage() {
   const { t } = useTranslation();
@@ -65,95 +68,150 @@ export function UsersPage() {
     if (ok) passkeysMutation.mutate(u.id);
   };
 
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   const [createOpened, createHandlers] = useDisclosure(false);
   const [resetTarget, setResetTarget] = useState<User | null>(null);
+  // On a phone Add user is the bar's middle button (#926), and Administration's
+  // own leads here with it pressed.
+  usePhoneBar({
+    main: {
+      label: t("admin.create"),
+      short: t("admin.createShort"),
+      icon: IconPlus,
+      onClick: createHandlers.open,
+    },
+  });
+  const location = useLocation();
+  const navigate = useNavigate();
+  const asked = !!(location.state as { create?: boolean } | null)?.create;
+  const { open } = createHandlers;
+  useEffect(() => {
+    if (!asked) return;
+    navigate(location.pathname, { replace: true, state: null });
+    open();
+  }, [asked, open, navigate, location.pathname]);
+
+  const actions = (u: User) => (
+    <Group gap="xs">
+      {!ssoOnly && (
+        <Button size="xs" variant="default" onClick={() => setResetTarget(u)}>
+          {t("admin.resetPassword")}
+        </Button>
+      )}
+      {passkeys && !!u.passkeyCount && current?.id !== u.id && (
+        <Button
+          size="xs"
+          variant="default"
+          leftSection={<IconKey size={14} />}
+          onClick={() => void askRemovePasskeys(u)}
+        >
+          {t("admin.removePasskeys")}
+        </Button>
+      )}
+      {current?.id !== u.id && (
+        <Button
+          size="xs"
+          variant="light"
+          color={u.disabled ? "green" : "red"}
+          onClick={() => disableMutation.mutate({ id: u.id, disabled: !u.disabled })}
+        >
+          {u.disabled ? t("admin.enable") : t("admin.disable")}
+        </Button>
+      )}
+    </Group>
+  );
+  const you = (u: User) =>
+    current?.id === u.id && (
+      <Badge ml="xs" size="xs" variant="light">
+        {t("admin.you")}
+      </Badge>
+    );
 
   return (
     <Stack>
       {/* Settings › Administration › People names the page (#800). */}
-      <Group justify="flex-end">
+      <Group justify="flex-end" visibleFrom="sm">
         <Button onClick={createHandlers.open}>{t("admin.create")}</Button>
       </Group>
 
-      <Table.ScrollContainer minWidth={passkeys ? 820 : 680}>
-        <Table striped highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t("admin.username")}</Table.Th>
-              <Table.Th>{t("admin.email")}</Table.Th>
-              <Table.Th>{t("admin.role")}</Table.Th>
-              <Table.Th>{t("admin.status")}</Table.Th>
-              {passkeys && <Table.Th>{t("admin.passkeys")}</Table.Th>}
-              <Table.Th>{t("admin.actions")}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {usersQuery.data?.map((u) => (
-              <Table.Tr key={u.id}>
-                <Table.Td>
+      {phone ? (
+        // A phone (#926): one card per person, the table's columns as a line
+        // under the name and its buttons under that.
+        <Stack gap={4}>
+          {usersQuery.data?.map((u) => (
+            <SettingRow
+              key={u.id}
+              icon={IconUser}
+              title={
+                <>
                   {u.username}
-                  {current?.id === u.id && (
-                    <Badge ml="xs" size="xs" variant="light">
-                      {t("admin.you")}
-                    </Badge>
-                  )}
-                </Table.Td>
-                <Table.Td>{u.email}</Table.Td>
-                <Table.Td>
-                  {u.isAdmin ? <Badge color="teal">{t("admin.admin")}</Badge> : "—"}
-                </Table.Td>
-                <Table.Td>
-                  {u.disabled ? (
-                    <Badge color="red">{t("admin.disabled")}</Badge>
-                  ) : (
-                    <Badge color="green">{t("admin.active")}</Badge>
-                  )}
-                </Table.Td>
-                {passkeys && (
+                  {you(u)}
+                </>
+              }
+              description={[
+                u.email,
+                u.isAdmin && t("admin.admin"),
+                u.disabled ? t("admin.disabled") : t("admin.active"),
+                passkeys &&
+                  (u.passkeyCount
+                    ? t("passkeys.count", { count: u.passkeyCount })
+                    : t("passkeys.none")),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              control={actions(u)}
+            />
+          ))}
+        </Stack>
+      ) : (
+        <Table.ScrollContainer minWidth={passkeys ? 820 : 680}>
+          <Table striped highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t("admin.username")}</Table.Th>
+                <Table.Th>{t("admin.email")}</Table.Th>
+                <Table.Th>{t("admin.role")}</Table.Th>
+                <Table.Th>{t("admin.status")}</Table.Th>
+                {passkeys && <Table.Th>{t("admin.passkeys")}</Table.Th>}
+                <Table.Th>{t("admin.actions")}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {usersQuery.data?.map((u) => (
+                <Table.Tr key={u.id}>
                   <Table.Td>
-                    {u.passkeyCount ? (
-                      t("passkeys.count", { count: u.passkeyCount })
+                    {u.username}
+                    {you(u)}
+                  </Table.Td>
+                  <Table.Td>{u.email}</Table.Td>
+                  <Table.Td>
+                    {u.isAdmin ? <Badge color="teal">{t("admin.admin")}</Badge> : "—"}
+                  </Table.Td>
+                  <Table.Td>
+                    {u.disabled ? (
+                      <Badge color="red">{t("admin.disabled")}</Badge>
                     ) : (
-                      <Text span size="sm" c="dimmed">
-                        {t("passkeys.none")}
-                      </Text>
+                      <Badge color="green">{t("admin.active")}</Badge>
                     )}
                   </Table.Td>
-                )}
-                <Table.Td>
-                  <Group gap="xs">
-                    {!ssoOnly && (
-                      <Button size="xs" variant="default" onClick={() => setResetTarget(u)}>
-                        {t("admin.resetPassword")}
-                      </Button>
-                    )}
-                    {passkeys && !!u.passkeyCount && current?.id !== u.id && (
-                      <Button
-                        size="xs"
-                        variant="default"
-                        leftSection={<IconKey size={14} />}
-                        onClick={() => void askRemovePasskeys(u)}
-                      >
-                        {t("admin.removePasskeys")}
-                      </Button>
-                    )}
-                    {current?.id !== u.id && (
-                      <Button
-                        size="xs"
-                        variant="light"
-                        color={u.disabled ? "green" : "red"}
-                        onClick={() => disableMutation.mutate({ id: u.id, disabled: !u.disabled })}
-                      >
-                        {u.disabled ? t("admin.enable") : t("admin.disable")}
-                      </Button>
-                    )}
-                  </Group>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+                  {passkeys && (
+                    <Table.Td>
+                      {u.passkeyCount ? (
+                        t("passkeys.count", { count: u.passkeyCount })
+                      ) : (
+                        <Text span size="sm" c="dimmed">
+                          {t("passkeys.none")}
+                        </Text>
+                      )}
+                    </Table.Td>
+                  )}
+                  <Table.Td>{actions(u)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
       {passkeys && (
         <Text size="xs" c="dimmed">
           {t("admin.ownPasskeys")}

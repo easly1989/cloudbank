@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { createWallet, getCurrencyCatalog } from "../api/client";
+import { AuthCard } from "../components/AuthCard";
 import { ErrorMessage } from "../components/ErrorMessage";
 
 // Creates a wallet. Used both as the first-run gate (firstRun) and from the
@@ -32,46 +33,61 @@ export function CreateWalletPage({ firstRun = false }: { firstRun?: boolean }) {
     },
   });
 
+  const form = (
+    <>
+      {mutation.error && (
+        <Alert color="red">
+          <ErrorMessage error={mutation.error} />
+        </Alert>
+      )}
+      <TextInput
+        label={t("wallet.title")}
+        required
+        value={title}
+        onChange={(e) => setTitle(e.currentTarget.value)}
+      />
+      <TextInput
+        label={t("wallet.ownerName")}
+        value={ownerName}
+        onChange={(e) => setOwnerName(e.currentTarget.value)}
+      />
+      <Select
+        label={t("wallet.baseCurrency")}
+        searchable
+        data={currencyOptions}
+        value={baseCurrency}
+        onChange={setBaseCurrency}
+      />
+      <Button
+        onClick={() => mutation.mutate()}
+        loading={mutation.isPending}
+        disabled={!title.trim()}
+      >
+        {t("wallet.create")}
+      </Button>
+    </>
+  );
+
+  // The first wallet is a screen before the app (#926): on a phone it has the
+  // top bar with its name and no bar at the bottom, as there is no page yet.
+  if (firstRun) {
+    return (
+      <AuthCard title={t("wallet.firstTitle")} subtitle={t("wallet.subtitle")} w={420} bar>
+        {form}
+      </AuthCard>
+    );
+  }
   return (
-    <Center mih={firstRun ? "100vh" : "60vh"}>
+    <Center mih="60vh">
       <Card withBorder w={420} p="lg">
         <Stack>
           <div>
-            <Title order={3}>{firstRun ? t("wallet.firstTitle") : t("wallet.createTitle")}</Title>
+            <Title order={3}>{t("wallet.createTitle")}</Title>
             <Text c="dimmed" size="sm">
               {t("wallet.subtitle")}
             </Text>
           </div>
-          {mutation.error && (
-            <Alert color="red">
-              <ErrorMessage error={mutation.error} />
-            </Alert>
-          )}
-          <TextInput
-            label={t("wallet.title")}
-            required
-            value={title}
-            onChange={(e) => setTitle(e.currentTarget.value)}
-          />
-          <TextInput
-            label={t("wallet.ownerName")}
-            value={ownerName}
-            onChange={(e) => setOwnerName(e.currentTarget.value)}
-          />
-          <Select
-            label={t("wallet.baseCurrency")}
-            searchable
-            data={currencyOptions}
-            value={baseCurrency}
-            onChange={setBaseCurrency}
-          />
-          <Button
-            onClick={() => mutation.mutate()}
-            loading={mutation.isPending}
-            disabled={!title.trim()}
-          >
-            {t("wallet.create")}
-          </Button>
+          {form}
         </Stack>
       </Card>
     </Center>

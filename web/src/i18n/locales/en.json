@@ -1241,7 +1241,8 @@
     },
     "confirmRemoveTitle": "Remove “{{name}}”?",
     "confirmRemoveBody": "Transactions already imported are kept. Nothing further is fetched from this bank.",
-    "emptyHint": "Pick a provider above to connect one."
+    "emptyHint": "Pick a provider above to connect one.",
+    "connectShort": "Connect"
   },
   "mail": {
     "title": "Bank mails",
@@ -2390,7 +2391,8 @@
     "removePasskeysTitle": "Remove {{username}}'s passkeys?",
     "removePasskeysBody_one": "{{username}} has {{count}} passkey. Afterwards they sign in with the password or a recovery code, and can add new ones.",
     "removePasskeysBody_other": "{{username}} has {{count}} passkeys. Afterwards they sign in with the password or a recovery code, and can add new ones.",
-    "ownPasskeys": "You manage your own passkeys in Settings › Account."
+    "ownPasskeys": "You manage your own passkeys in Settings › Account.",
+    "createShort": "Add user"
   },
   "wallet": {
     "firstTitle": "Create your first wallet",
@@ -3214,7 +3216,10 @@
       "mailTitle_other": "{{count}} bank mails to review",
       "mailHint": "Mails CloudBank could not turn into a transaction.",
       "twoFactorTitle": "Turn on two-factor authentication",
-      "nothing": "Nothing needs you right now."
+      "nothing": "Nothing needs you right now.",
+      "tileTwoFactorOn": "Two-factor on",
+      "tileTwoFactorOff": "Two-factor off",
+      "tileBackup": "Last backup: {{when}}"
     },
     "row": {
       "languageHint": "The language of the app and of its notifications.",
@@ -3242,10 +3247,12 @@
     },
     "actionOn": "{{action}}: {{row}}",
     "breadcrumb": "Breadcrumb",
-    "sectionsMenu": "Sections: {{current}}",
     "searchCount_one": "{{count}} setting found",
     "searchCount_other": "{{count}} settings found",
-    "registerGroup": "Register"
+    "registerGroup": "Register",
+    "phoneSub_one": "Settings · {{count}} section",
+    "phoneSub_other": "Settings · {{count}} sections",
+    "backToSection": "Back to {{section}}"
   },
   "apiTokens": {
     "hint": "Use the API from scripts and integrations, with an Authorization: Bearer <token> header. A read token can only read; a read-write token can also change data. A token acts as you, so keep it secret.",

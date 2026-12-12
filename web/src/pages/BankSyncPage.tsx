@@ -76,6 +76,7 @@ import { localScheduleToUtc, utcScheduleToLocal } from "../schedule";
 import { useWallet } from "../wallet/WalletProvider";
 import { type BankReconnected, RECONNECTING_KEY, showSyncResult } from "../bankSyncNotice";
 import { EmptyState } from "../components/EmptyState";
+import { usePhoneBar } from "../components/phoneBarSpec";
 import { notifyError } from "../notifyError";
 
 // The Enable Banking redirect target — must be whitelisted in the user's app.
@@ -88,6 +89,9 @@ const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
   label: `${String(h).padStart(2, "0")}:00`,
 }));
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+/** The page's Connect a bank: SimpleFIN's, or the demo's pretend bank. */
+const pressConnect = () => document.querySelector<HTMLElement>("[data-bank-connect]")?.click();
 
 /**
  * The bank connections: the providers to connect through, then each connected
@@ -102,12 +106,31 @@ export function BankSyncSettings() {
   const walletId = currentWallet?.id ?? 0;
   const qc = useQueryClient();
   const [addOpen, setAddOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const connections = useQuery({
     queryKey: ["bankConnections", walletId],
     queryFn: () => listBankConnections(walletId),
     enabled: walletId > 0,
   });
+
+  // The phone's middle button (#926) is the page's Connect a bank; Connections'
+  // own leads here with it pressed.
+  usePhoneBar({
+    main: {
+      label: t("banksync.connect"),
+      short: t("banksync.connectShort"),
+      icon: IconPlus,
+      onClick: pressConnect,
+    },
+  });
+  const asked = !!(location.state as { connect?: boolean } | null)?.connect;
+  useEffect(() => {
+    if (!asked || !currentWallet) return;
+    navigate(location.pathname, { replace: true, state: null });
+    pressConnect();
+  }, [asked, currentWallet, navigate, location.pathname]);
 
   if (!currentWallet) return null;
 
@@ -125,7 +148,11 @@ export function BankSyncSettings() {
             <Text size="sm" c="dimmed" mb="sm">
               {t("banksync.simplefin.hint")}
             </Text>
-            <Button leftSection={<IconPlus size={16} />} onClick={() => setAddOpen(true)}>
+            <Button
+              leftSection={<IconPlus size={16} />}
+              onClick={() => setAddOpen(true)}
+              data-bank-connect
+            >
               {t("banksync.connect")}
             </Button>
           </Card>
@@ -192,6 +219,7 @@ function DemoBankPanel({ walletId }: { walletId: number }) {
           leftSection={<IconPlus size={16} />}
           onClick={() => connect.mutate()}
           loading={connect.isPending}
+          data-bank-connect
           h="auto"
           mih={36}
           py={6}

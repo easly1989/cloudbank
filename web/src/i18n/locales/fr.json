@@ -1241,7 +1241,8 @@
     },
     "confirmRemoveTitle": "Retirer « {{name}} » ?",
     "confirmRemoveBody": "Les opérations déjà importées sont conservées. Plus rien n’est récupéré de cette banque.",
-    "emptyHint": "Choisissez un fournisseur ci-dessus pour en connecter une."
+    "emptyHint": "Choisissez un fournisseur ci-dessus pour en connecter une.",
+    "connectShort": "Connecter"
   },
   "mail": {
     "title": "E-mails de la banque",
@@ -2390,7 +2391,8 @@
     "removePasskeysTitle": "Retirer les clés d’accès de {{username}} ?",
     "removePasskeysBody_one": "{{username}} a {{count}} clé d’accès. Ensuite, la connexion se fait avec le mot de passe ou un code de récupération, et de nouvelles clés peuvent être ajoutées.",
     "removePasskeysBody_other": "{{username}} a {{count}} clés d’accès. Ensuite, la connexion se fait avec le mot de passe ou un code de récupération, et de nouvelles clés peuvent être ajoutées.",
-    "ownPasskeys": "Vos propres clés d’accès se gèrent dans Paramètres › Compte."
+    "ownPasskeys": "Vos propres clés d’accès se gèrent dans Paramètres › Compte.",
+    "createShort": "Ajouter"
   },
   "wallet": {
     "firstTitle": "Créez votre premier classeur",
@@ -3214,7 +3216,10 @@
       "mailTitle_other": "{{count}} e-mails de la banque à vérifier",
       "mailHint": "Des e-mails que CloudBank n’a pas pu transformer en opération.",
       "twoFactorTitle": "Activer l’authentification à deux facteurs",
-      "nothing": "Rien à faire pour l’instant."
+      "nothing": "Rien à faire pour l’instant.",
+      "tileTwoFactorOn": "Double facteur activé",
+      "tileTwoFactorOff": "Double facteur désactivé",
+      "tileBackup": "Dernière sauvegarde : {{when}}"
     },
     "row": {
       "languageHint": "La langue de l’application et de ses notifications.",
@@ -3242,10 +3247,12 @@
     },
     "actionOn": "{{action}} : {{row}}",
     "breadcrumb": "Fil d’Ariane",
-    "sectionsMenu": "Sections : {{current}}",
     "searchCount_one": "{{count}} paramètre trouvé",
     "searchCount_other": "{{count}} paramètres trouvés",
-    "registerGroup": "Registre"
+    "registerGroup": "Registre",
+    "phoneSub_one": "Paramètres · {{count}} section",
+    "phoneSub_other": "Paramètres · {{count}} sections",
+    "backToSection": "Retour à {{section}}"
   },
   "apiTokens": {
     "hint": "Accédez à l’API depuis des scripts et des intégrations sans navigateur, avec un en-tête Authorization: Bearer <token>. Un jeton en lecture ne peut que lire ; un jeton en lecture-écriture peut aussi modifier. Les jetons agissent en votre nom — gardez-les secrets.",

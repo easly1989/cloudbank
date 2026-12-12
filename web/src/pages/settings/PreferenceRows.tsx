@@ -10,6 +10,7 @@ import {
   Text,
   useMantineColorScheme,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconCheck, IconExternalLink } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -263,6 +264,7 @@ export function AppearanceRows() {
   const { t } = useTranslation();
   const { user, prefs, save } = usePreferences();
   const { setColorScheme } = useMantineColorScheme();
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   const accounts = useAccounts();
   const accent = prefs.themeAccent ?? "cloudbank";
   const sidebar = prefs.sidebarAccountIds ?? [];
@@ -311,11 +313,13 @@ export function AppearanceRows() {
       <SettingRow
         id="accent"
         control={
-          <Group gap="xs" role="radiogroup" aria-label={t("preferences.accent")}>
+          // A phone (#926) has the mockup's 44px squares, a finger's size.
+          <Group gap={phone ? 8 : "xs"} role="radiogroup" aria-label={t("preferences.accent")}>
             {ACCENT_COLORS.map((c) => (
               <ColorSwatch
                 key={c}
-                size={22}
+                size={phone ? 44 : 22}
+                radius={phone ? 8 : undefined}
                 component="button"
                 type="button"
                 role="radio"
@@ -325,7 +329,7 @@ export function AppearanceRows() {
                 aria-label={c}
                 style={{ color: "#fff", cursor: "pointer" }}
               >
-                {accent === c && <IconCheck size={12} />}
+                {accent === c && <IconCheck size={phone ? 18 : 12} />}
               </ColorSwatch>
             ))}
           </Group>
