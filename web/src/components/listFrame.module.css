@@ -20,6 +20,32 @@
 }
 .search.phone {
   width: 100%;
+  margin-top: 12px;
+}
+/* A phone's field until the bar's Find focuses it (#925): out of sight, still
+   focusable. */
+.search[data-shown="no"]:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A phone's head: what the figures cover, then what the Filters hold in
+   force, as the #824 mockup's hint lines (13px, dimmed). */
+.phoneHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: -4px;
+}
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mantine-color-dimmed);
 }
 .chip {
   height: 30px;

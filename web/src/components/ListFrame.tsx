@@ -1,6 +1,6 @@
 import { Anchor, TextInput, UnstyledButton } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import classes from "./listFrame.module.css";
@@ -8,9 +8,12 @@ import classes from "./listFrame.module.css";
 /**
  * The toolbar row of the list pages (#817, C1): the search, the page's
  * filters, and on the right the note on what the figures cover and anything
- * the page adds after it (Categories' Rows / Index). It wraps when narrow. A
- * phone has the search across the width and the filters under it, without the
- * note.
+ * the page adds after it (Categories' Rows / Index). It wraps when narrow.
+ *
+ * A phone (#925, the #824 mockup) has the note and a line saying what the
+ * bar's Filters hold in force (`on`); its filters are in that sheet, not
+ * here. The search is the bar's Find: the field is out of sight until Find
+ * focuses it (findInList), then stays, across the width.
  */
 export function ListToolbar({
   find,
@@ -19,6 +22,7 @@ export function ListToolbar({
   filters,
   period,
   end,
+  on,
   phone,
 }: {
   /** The search field's placeholder and name. */
@@ -29,26 +33,34 @@ export function ListToolbar({
   filters?: ReactNode;
   period?: string;
   end?: ReactNode;
+  /** On a phone, the filters and the order in force, in a line. */
+  on?: string;
   phone: boolean;
 }) {
+  // Once found, the field stays: hiding it again would move the list under a
+  // finger already on its way to a row.
+  const [shown, setShown] = useState(false);
   const search = (
     <TextInput
       className={phone ? `${classes.search} ${classes.phone}` : classes.search}
+      wrapperProps={{ "data-shown": phone && !shown && !query ? "no" : undefined }}
       leftSection={<IconSearch size={16} />}
       placeholder={find}
       aria-label={find}
       data-list-search
-      data-tour="list-find"
+      data-tour={phone ? undefined : "list-find"}
       value={query}
+      onFocus={() => setShown(true)}
       onChange={(e) => onQuery(e.currentTarget.value)}
     />
   );
   if (phone)
     return (
-      <>
+      <div className={classes.phoneHead}>
+        {period && <p className={classes.hint}>{period}</p>}
+        {on && <p className={classes.hint}>{on}</p>}
         {search}
-        {filters && <div className={classes.bar}>{filters}</div>}
-      </>
+      </div>
     );
   return (
     <div className={classes.bar}>

@@ -561,7 +561,8 @@
       "groceries": "Essen & Trinken › Lebensmittel",
       "salary": "Gehalt",
       "employer": "Arbeitgeber"
-    }
+    },
+    "phoneOrder": "Reihenfolge ändern: ⋯ › Nach oben oder Nach unten."
   },
   "schedules": {
     "title": "Wiederkehrend",
@@ -1618,7 +1619,9 @@
     "in": "Ein",
     "addTag": "Tag hinzufügen",
     "changeNote": "Eine Änderung gilt für alles, was sie ab jetzt ausfüllt; bereits daraus erstellte Buchungen bleiben, wie sie sind.",
-    "newNote": "Du kannst auch eine aus dem Eingabeformular speichern: ⋯ → Als Vorlage speichern."
+    "newNote": "Du kannst auch eine aus dem Eingabeformular speichern: ⋯ → Als Vorlage speichern.",
+    "times_one": "Einmal",
+    "times_other": "{{count}}-mal"
   },
   "register": {
     "sync": "Abrufen",
@@ -2744,7 +2747,8 @@
       "decimals": "Nachkommastellen",
       "sameSeparator": "Nicht dasselbe wie das Dezimalzeichen.",
       "preview": "Vorschau"
-    }
+    },
+    "noAccounts": "keine Konten"
   },
   "dashboard": {
     "widgetError": "Dieses Widget konnte seine Daten nicht laden.",
@@ -3092,7 +3096,15 @@
         "dmy": "Daten gelesen als Tag-Monat-Jahr.",
         "mdy": "Daten gelesen als Monat-Tag-Jahr."
       }
-    }
+    },
+    "formatLabel": "Format",
+    "chooseFile": "Datei wählen",
+    "fileShort": "Datei",
+    "rulesTitle": "Regeln, die sie zuordnen",
+    "openRules": "Regeln öffnen",
+    "rulesRun_one": "{{count}} Regel greift bei Import und Banksync.",
+    "rulesRun_other": "{{count}} Regeln greifen bei Import und Banksync.",
+    "rulesNone": "Noch greift keine Regel beim Import."
   },
   "exportCsv": {
     "description": "Lade die Buchungen eines Kontos als CSV im HomeBank-Format herunter (wieder in HomeBank importierbar).",
@@ -4125,5 +4137,16 @@
     "menu": "Menü",
     "find": "Suchen",
     "withCount": "{{label}}, {{n}}"
+  },
+  "listPhone": {
+    "show": "Anzeigen",
+    "sort": "Sortieren nach",
+    "all": "Alle",
+    "sorted": {
+      "amount": "Nach Betrag sortiert",
+      "name": "Nach Name sortiert",
+      "count": "Nach Buchungen sortiert",
+      "last": "Nach letzter Verwendung sortiert"
+    }
   }
 }

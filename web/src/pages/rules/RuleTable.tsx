@@ -1,4 +1,4 @@
-import { ActionIcon, Menu, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Menu, Tooltip } from "@mantine/core";
 import {
   IconArrowDown,
   IconArrowUp,
@@ -15,6 +15,8 @@ import type { Account, Assignment, Category, Payee } from "../../api/client";
 import { categoryLabel } from "../payees/payeeList";
 import { categoryTone, shadowed, usedOn } from "./ruleList";
 import classes from "./rules.module.css";
+import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
+import reg from "../RegisterPhone.module.css";
 
 export interface RuleActions {
   onEdit: (r: Assignment) => void;
@@ -58,6 +60,35 @@ const stop = (fn: () => void) => (e: MouseEvent) => {
  * above takes every match first, the first line says so.
  */
 export function Sentence({ rule, lookups }: { rule: RuleLike; lookups: Lookups }) {
+  return (
+    <span className={classes.sentence}>
+      <When rule={rule} />
+      <Does rule={rule} lookups={lookups} />
+    </span>
+  );
+}
+
+/** The sentence's first line: what the rule looks for. */
+function When({ rule }: { rule: RuleLike }) {
+  const { t } = useTranslation();
+  return (
+    <span className={classes.when}>
+      {/* One phrase per field and kind: the verb agrees with its subject. */}
+      {t(`assignments.when.${rule.matchField}.${rule.matchType}`)}{" "}
+      <span className={classes.pattern}>{rule.pattern}</span>
+      {rule.caseSensitive && ` ${t("assignments.sameCase")}`}
+      {shadowed(rule) && (
+        <span className={classes.shadow}>
+          {" · "}
+          {t("assignments.shadowed", { count: rule.reach })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The sentence's second line: what the rule sets. */
+function Does({ rule, lookups }: { rule: RuleLike; lookups: Lookups }) {
   const { t } = useTranslation();
   const { categories, payees } = lookups;
   const parts: ReactNode[] = [];
@@ -94,35 +125,21 @@ export function Sentence({ rule, lookups }: { rule: RuleLike; lookups: Lookups }
     );
 
   return (
-    <span className={classes.sentence}>
-      <span className={classes.when}>
-        {/* One phrase per field and kind: the verb agrees with its subject. */}
-        {t(`assignments.when.${rule.matchField}.${rule.matchType}`)}{" "}
-        <span className={classes.pattern}>{rule.pattern}</span>
-        {rule.caseSensitive && ` ${t("assignments.sameCase")}`}
-        {shadowed(rule) && (
-          <span className={classes.shadow}>
-            {" · "}
-            {t("assignments.shadowed", { count: rule.reach })}
-          </span>
-        )}
-      </span>
-      <span className={classes.does}>
-        {parts.length === 0 ? (
-          <span className={classes.dim}>{t("assignments.does.nothing")}</span>
-        ) : (
-          parts.flatMap((p, i) =>
-            i === 0
-              ? [p]
-              : [
-                  <span key={`s${i}`} className={classes.sep}>
-                    ·
-                  </span>,
-                  p,
-                ],
-          )
-        )}
-      </span>
+    <span className={classes.does}>
+      {parts.length === 0 ? (
+        <span className={classes.dim}>{t("assignments.does.nothing")}</span>
+      ) : (
+        parts.flatMap((p, i) =>
+          i === 0
+            ? [p]
+            : [
+                <span key={`s${i}`} className={classes.sep}>
+                  ·
+                </span>,
+                p,
+              ],
+        )
+      )}
     </span>
   );
 }
@@ -374,7 +391,12 @@ export function RuleTable({
   );
 }
 
-/** The phone: a row per rule, its sentence wrapping, the count and ⋯. */
+/**
+ * The phone (#925, Rules of #824): a two-line card per rule, in the order they
+ * are tried. What it looks for and how many transactions it decides, then
+ * what it files and where it runs, with ▶ and ⋯ on the right. A tap opens
+ * the rule; ⋯ moves it up or down (the grip is for the mouse).
+ */
 export function RulePhoneList({
   rules,
   lookups,
@@ -386,28 +408,46 @@ export function RulePhoneList({
   actions: RuleActions;
   keep?: (r: Assignment) => boolean;
 }) {
+  const { t } = useTranslation();
+  const accountName = (id?: number | null) => lookups.accounts.find((a) => a.id === id)?.name;
   return (
-    <div className={classes.card} data-testid="rules-table">
+    <div className={reg.rows} data-testid="rules-table">
       {rules.map((r, i) =>
         keep && !keep(r) ? null : (
-          <div
+          <PhoneCard
             key={r.id}
-            className={`${classes.prow} ${r.matches ? "" : classes.zero}`}
-            data-testid="rule-row"
+            onClick={() => actions.onEdit(r)}
+            wrap
+            who={<When rule={r} />}
+            figure={<Count r={r} />}
+            className={`${classes.pcard} ${r.matches ? "" : classes.zero}`}
+            actions={
+              <>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size={44}
+                  className={classes.play}
+                  aria-label={t("assignments.applyRule", { n: i + 1 })}
+                  disabled={!r.matches}
+                  onClick={() => actions.onApply(r)}
+                >
+                  <IconPlayerPlay size={18} />
+                </ActionIcon>
+                <RuleMenu
+                  r={r}
+                  index={i}
+                  count={rules.length}
+                  actions={actions}
+                  locked={!!keep}
+                  size={44}
+                />
+              </>
+            }
           >
-            <UnstyledButton className={classes.pmain} onClick={() => actions.onEdit(r)}>
-              <Sentence rule={r} lookups={lookups} />
-              <Count r={r} />
-            </UnstyledButton>
-            <RuleMenu
-              r={r}
-              index={i}
-              count={rules.length}
-              actions={actions}
-              locked={!!keep}
-              size={44}
-            />
-          </div>
+            <Does rule={r} lookups={lookups} />
+            {` · ${accountName(r.matchAccountId) ?? t("assignments.anyAccount")} · ${t(`assignments.usedOn.${usedOn(r)}`)}`}
+          </PhoneCard>
         ),
       )}
     </div>

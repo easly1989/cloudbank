@@ -1,6 +1,12 @@
 import { Button, SegmentedControl, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconListTree, IconLayoutColumns, IconLayoutList, IconPlus } from "@tabler/icons-react";
+import {
+  IconFilter,
+  IconListTree,
+  IconLayoutColumns,
+  IconLayoutList,
+  IconPlus,
+} from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +24,7 @@ import { EmptyState } from "../components/EmptyState";
 import { FilterChip, ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { findInList } from "../components/phoneBarSpec";
+import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
@@ -88,6 +95,7 @@ export function CategoriesPage() {
   const [kind, setKind] = useState<KindFilter>("all");
   const [search, setSearch] = useState("");
   const [unusedOnly, setUnusedOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const unusedCount = countUnused([sections.expense, sections.income]);
   const shown = useMemo(
     () =>
@@ -247,6 +255,17 @@ export function CategoriesPage() {
     />
   );
 
+  // A phone's Filters (#925): one Show choice, the section or the unused.
+  const unusedOn = unusedOnly && unusedCount > 0;
+  const shows: Record<string, string> = {
+    all: t("categories.filter.all"),
+    expense: t("categories.section.expense"),
+    income: t("categories.section.income"),
+    ...(unusedCount > 0 ? { unused: t("categories.filter.unused") } : {}),
+  };
+  const show = unusedOn ? "unused" : kind;
+  const on = show === "all" ? undefined : shows[show];
+
   const viewProps = { sections: shown, format, since, actions };
   const list =
     shown.length === 0 ? (
@@ -285,6 +304,16 @@ export function CategoriesPage() {
             categories.length > 0
               ? findInList(t("categories.find"), t("phoneBar.find"))
               : undefined,
+          filters:
+            categories.length > 0
+              ? {
+                  label: t("filters.section"),
+                  icon: IconFilter,
+                  count: show === "all" ? undefined : 1,
+                  open: filtersOpen,
+                  onClick: () => setFiltersOpen((o) => !o),
+                }
+              : undefined,
         }}
       />
 
@@ -311,12 +340,26 @@ export function CategoriesPage() {
             }
             period={t("categories.period")}
             end={views}
+            on={on}
             phone={phone}
           />
           {list}
         </>
       )}
 
+      {phone && (
+        <PhoneChoiceSheet
+          opened={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          title={t("categories.filter.label")}
+          options={Object.entries(shows).map(([value, label]) => ({ value, label }))}
+          value={show}
+          onChange={(v) => {
+            setUnusedOnly(v === "unused");
+            setKind(v === "unused" ? "all" : (v as KindFilter));
+          }}
+        />
+      )}
       <CategorySheet
         opened={sheetOpen}
         onClose={() => setSheetOpen(false)}

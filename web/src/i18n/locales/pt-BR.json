@@ -561,7 +561,8 @@
       "groceries": "Alimentação › Mercado",
       "salary": "Salário",
       "employer": "Empregador"
-    }
+    },
+    "phoneOrder": "Para mudar a ordem: ⋯ › Mover para cima ou Mover para baixo."
   },
   "schedules": {
     "title": "Agendamentos",
@@ -1618,7 +1619,9 @@
     "in": "Entrada",
     "addTag": "Adicionar uma tag",
     "changeNote": "Alterá-lo muda o que ele preenche daqui para a frente; os lançamentos já feitos a partir dele ficam como estão.",
-    "newNote": "Você também pode salvar um no formulário de lançamento: ⋯ → Salvar como modelo."
+    "newNote": "Você também pode salvar um no formulário de lançamento: ⋯ → Salvar como modelo.",
+    "times_one": "Uma vez",
+    "times_other": "{{count}} vezes"
   },
   "register": {
     "sync": "Sincronizar",
@@ -2744,7 +2747,8 @@
       "decimals": "Casas decimais",
       "sameSeparator": "Diferente do separador decimal.",
       "preview": "Prévia"
-    }
+    },
+    "noAccounts": "nenhuma conta"
   },
   "dashboard": {
     "widgetError": "Este widget não conseguiu carregar os dados.",
@@ -3092,7 +3096,15 @@
         "dmy": "Datas lidas como dia-mês-ano.",
         "mdy": "Datas lidas como mês-dia-ano."
       }
-    }
+    },
+    "formatLabel": "Formato",
+    "chooseFile": "Escolher um arquivo",
+    "fileShort": "Arquivo",
+    "rulesTitle": "As regras que os classificam",
+    "openRules": "Abrir Regras",
+    "rulesRun_one": "{{count}} regra se aplica na importação e na sincronização bancária.",
+    "rulesRun_other": "{{count}} regras se aplicam na importação e na sincronização bancária.",
+    "rulesNone": "Nenhuma regra se aplica na importação ainda."
   },
   "exportCsv": {
     "description": "Baixe os lançamentos de uma conta como CSV no dialeto do HomeBank (que pode ser importado de novo no HomeBank).",
@@ -4125,5 +4137,16 @@
     "menu": "Menu",
     "find": "Buscar",
     "withCount": "{{label}}, {{n}}"
+  },
+  "listPhone": {
+    "show": "Mostrar",
+    "sort": "Ordenar por",
+    "all": "Tudo",
+    "sorted": {
+      "amount": "Por valor",
+      "name": "Por nome",
+      "count": "Por lançamentos",
+      "last": "Por último uso"
+    }
   }
 }

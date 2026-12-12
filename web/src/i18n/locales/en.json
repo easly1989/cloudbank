@@ -561,7 +561,8 @@
       "groceries": "Food › Groceries",
       "salary": "Salary",
       "employer": "Employer"
-    }
+    },
+    "phoneOrder": "To change the order: ⋯ › Move up or Move down."
   },
   "schedules": {
     "title": "Schedules",
@@ -1618,7 +1619,9 @@
     "in": "In",
     "addTag": "Add a tag",
     "changeNote": "Changing it changes what it fills in from now on; the transactions already made from it stay as they are.",
-    "newNote": "You can also save one from the transaction form: ⋯ › Save as template."
+    "newNote": "You can also save one from the transaction form: ⋯ › Save as template.",
+    "times_one": "Once",
+    "times_other": "{{count}} times"
   },
   "register": {
     "sync": "Sync",
@@ -2744,7 +2747,8 @@
       "decimals": "Decimals",
       "sameSeparator": "Not the same as the decimal mark.",
       "preview": "Preview"
-    }
+    },
+    "noAccounts": "no accounts"
   },
   "dashboard": {
     "widgetError": "This widget could not load its data.",
@@ -3092,7 +3096,15 @@
         "dmy": "Dates read as day-month-year.",
         "mdy": "Dates read as month-day-year."
       }
-    }
+    },
+    "formatLabel": "Format",
+    "chooseFile": "Choose a file",
+    "fileShort": "File",
+    "rulesTitle": "Rules that file them",
+    "openRules": "Open Rules",
+    "rulesRun_one": "{{count}} rule runs on import and bank sync.",
+    "rulesRun_other": "{{count}} rules run on import and bank sync.",
+    "rulesNone": "No rule runs on import yet."
   },
   "exportCsv": {
     "description": "Download an account's transactions as a HomeBank-dialect CSV (re-importable into HomeBank).",
@@ -4125,5 +4137,16 @@
     "menu": "Menu",
     "find": "Find",
     "withCount": "{{label}}, {{n}}"
+  },
+  "listPhone": {
+    "show": "Show",
+    "sort": "Sort by",
+    "all": "All",
+    "sorted": {
+      "amount": "Sorted by amount",
+      "name": "Sorted by name",
+      "count": "Sorted by transactions",
+      "last": "Sorted by last use"
+    }
   }
 }

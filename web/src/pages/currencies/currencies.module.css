@@ -121,51 +121,22 @@
   }
 }
 
-/* The phone: one row per currency. */
-.prow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 14px;
-  border-top: 1px solid var(--cb-ledger-border);
-  font-size: 15px;
-  text-align: start;
-  color: var(--mantine-color-text);
-}
-.card > .prow:first-child {
-  border-top: 0;
-}
-.pl {
-  flex: 1;
-  min-width: 0;
-}
-.pt {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-weight: 500;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pt .code {
-  width: auto;
-}
-.pm {
-  display: block;
-  font-size: 12.5px;
-  color: var(--mantine-color-dimmed);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pa {
+/* The phone (#925, the #824 mockup): the code after the name, dimmed; the
+   base's note small in the rate's place; a rate typed by hand marked. */
+.pcode {
   font-size: 13px;
+  font-weight: 400;
   color: var(--mantine-color-dimmed);
-  white-space: nowrap;
+}
+.pbase {
+  font-family: var(--mantine-font-family);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+}
+.pwarn {
+  color: var(--cb-attention);
+  font-weight: 600;
 }
 
 /* The sheet. */

@@ -1,6 +1,6 @@
 import { Button, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconPlus, IconTags } from "@tabler/icons-react";
+import { IconFilter, IconPlus, IconTags } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,13 +18,21 @@ import { EmptyState } from "../components/EmptyState";
 import { FilterChip, ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { findInList } from "../components/phoneBarSpec";
+import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
 import { MergeModal } from "./categories/CategoryModals";
 import { lastTwelveMonths } from "./categories/categoryTree";
 import { useDayMonth } from "./categories/labels";
-import { arrange, buildRows, DEFAULT_SORT, isUnused, type Sort } from "./tags/tagList";
+import {
+  arrange,
+  buildRows,
+  DEFAULT_SORT,
+  firstDirection,
+  isUnused,
+  type Sort,
+} from "./tags/tagList";
 import classes from "./tags/tags.module.css";
 import { TagSheet } from "./tags/TagSheet";
 import { TagPhoneList, TagTable } from "./tags/TagTable";
@@ -83,6 +91,7 @@ export function TagsPage() {
   const [search, setSearch] = useState("");
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const unusedCount = rows.filter(isUnused).length;
   const shown = useMemo(
     () => arrange(rows, { query: search, unusedOnly: unusedOnly && unusedCount > 0 }, sort),
@@ -149,6 +158,19 @@ export function TagsPage() {
     />
   );
 
+  // A phone's Filters (#925): Unused in 12 months, and the order, each from
+  // the column's first direction.
+  const unusedOn = unusedOnly && unusedCount > 0;
+  const sortLabels = {
+    amount: t("tags.col.amount"),
+    name: t("tags.col.tag"),
+    count: t("tags.col.transactions"),
+    last: t("tags.col.lastUsed"),
+  };
+  const on = [unusedOn && t("tags.filter.unused"), t(`listPhone.sorted.${sort.key}`)]
+    .filter(Boolean)
+    .join(" · ");
+
   const tableProps = { rows: shown, format, day, actions };
   const editingRow = editing ? (rows.find((r) => r.tag.id === editing.id) ?? null) : null;
 
@@ -168,6 +190,16 @@ export function TagsPage() {
             tour: "list-add",
           },
           search: tags.length > 0 ? findInList(t("tags.find"), t("phoneBar.find")) : undefined,
+          filters:
+            tags.length > 0
+              ? {
+                  label: t("filters.section"),
+                  icon: IconFilter,
+                  count: (unusedOn ? 1 : 0) + (sort.key === DEFAULT_SORT.key ? 0 : 1),
+                  open: filtersOpen,
+                  onClick: () => setFiltersOpen((o) => !o),
+                }
+              : undefined,
         }}
       />
 
@@ -188,6 +220,7 @@ export function TagsPage() {
             onQuery={setSearch}
             filters={chip}
             period={t("tags.period")}
+            on={on}
             phone={phone}
           />
           {shown.length === 0 ? (
@@ -202,6 +235,25 @@ export function TagsPage() {
         </>
       )}
 
+      {phone && (
+        <PhoneChoiceSheet
+          opened={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          title={t("listPhone.show")}
+          options={[
+            { value: "all", label: t("listPhone.all") },
+            ...(unusedCount > 0 ? [{ value: "unused", label: t("tags.filter.unused") }] : []),
+          ]}
+          value={unusedOn ? "unused" : "all"}
+          onChange={(v) => setUnusedOnly(v === "unused")}
+          then={{
+            title: t("listPhone.sort"),
+            options: Object.entries(sortLabels).map(([value, label]) => ({ value, label })),
+            value: sort.key,
+            onChange: (v) => setSort(firstDirection(v as Sort["key"])),
+          }}
+        />
+      )}
       <TagSheet
         opened={sheetOpen}
         onClose={() => setSheetOpen(false)}

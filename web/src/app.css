@@ -1417,3 +1417,9 @@ body {
   background: var(--mantine-color-blue-filled);
   margin-top: 6px;
 }
+
+/* A file field's placeholder is text on the page, not a native
+   ::placeholder: it takes the dimmed grey, 4.5:1 in both themes (#925). */
+.mantine-InputPlaceholder-placeholder {
+  color: var(--mantine-color-dimmed);
+}

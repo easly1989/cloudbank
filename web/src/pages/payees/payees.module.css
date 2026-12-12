@@ -115,44 +115,15 @@
   }
 }
 
-/* The phone: one row per payee. */
-.prow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 14px;
-  border-top: 1px solid var(--cb-ledger-border);
-  font-size: 15px;
-  text-align: start;
-  color: var(--mantine-color-text);
-}
-.pl {
-  flex: 1;
-  min-width: 0;
-}
-.pt {
-  display: block;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pm {
-  display: block;
-  font-size: 12.5px;
-  color: var(--mantine-color-dimmed);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pa {
-  font-size: 14px;
-  white-space: nowrap;
-}
-.prow.unused .pt {
-  color: var(--mantine-color-dimmed);
+/* The phone (#925): Use it on a card's second line, as the mockup's 12px
+   accent words, in a 44px button. */
+.puse {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--cb-accent-text);
 }
 
 /* The sheet. */

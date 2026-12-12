@@ -561,7 +561,8 @@
       "groceries": "Alimentation › Courses",
       "salary": "Salaire",
       "employer": "Employeur"
-    }
+    },
+    "phoneOrder": "Pour changer l’ordre : ⋯ › Monter ou Descendre."
   },
   "schedules": {
     "title": "Échéancier",
@@ -1618,7 +1619,9 @@
     "in": "Entrée",
     "addTag": "Ajouter une étiquette",
     "changeNote": "Le modifier change ce qu’il remplira désormais ; les opérations déjà faites à partir de lui restent telles quelles.",
-    "newNote": "Vous pouvez aussi en enregistrer un depuis le formulaire de saisie : ⋯ → Enregistrer comme modèle."
+    "newNote": "Vous pouvez aussi en enregistrer un depuis le formulaire de saisie : ⋯ → Enregistrer comme modèle.",
+    "times_one": "Une fois",
+    "times_other": "{{count}} fois"
   },
   "register": {
     "sync": "Synchroniser",
@@ -2744,7 +2747,8 @@
       "decimals": "Décimales",
       "sameSeparator": "Différent du séparateur décimal.",
       "preview": "Aperçu"
-    }
+    },
+    "noAccounts": "aucun compte"
   },
   "dashboard": {
     "widgetError": "Ce widget n’a pas pu charger ses données.",
@@ -3092,7 +3096,15 @@
         "dmy": "Dates lues comme jour-mois-année.",
         "mdy": "Dates lues comme mois-jour-année."
       }
-    }
+    },
+    "formatLabel": "Format",
+    "chooseFile": "Choisir un fichier",
+    "fileShort": "Fichier",
+    "rulesTitle": "Les règles qui les classent",
+    "openRules": "Ouvrir les règles",
+    "rulesRun_one": "{{count}} règle s’applique à l’import et à la synchro bancaire.",
+    "rulesRun_other": "{{count}} règles s’appliquent à l’import et à la synchro bancaire.",
+    "rulesNone": "Aucune règle ne s’applique encore à l’import."
   },
   "exportCsv": {
     "description": "Téléchargez les opérations d’un compte dans un CSV au format HomeBank (réimportable dans HomeBank).",
@@ -4125,5 +4137,16 @@
     "menu": "Menu",
     "find": "Chercher",
     "withCount": "{{label}}, {{n}}"
+  },
+  "listPhone": {
+    "show": "Afficher",
+    "sort": "Trier par",
+    "all": "Tout",
+    "sorted": {
+      "amount": "Triés par montant",
+      "name": "Triés par nom",
+      "count": "Triés par opérations",
+      "last": "Triés par dernière utilisation"
+    }
   }
 }
