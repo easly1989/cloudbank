@@ -309,7 +309,12 @@ export function ReportsPage() {
         >
           {REPORT_TABS.map((tab) => (
             <Tabs.Tab key={tab} value={tab}>
-              {t(`reports.tabs.${tab}`)}
+              {/* A phone's four tabs fit one line, down to 320px (#924). */}
+              {t(
+                isPhone && tab === "cashflow"
+                  ? "reports.tabs.cashflowShort"
+                  : `reports.tabs.${tab}`,
+              )}
             </Tabs.Tab>
           ))}
         </Tabs.List>
@@ -333,7 +338,7 @@ export function ReportsPage() {
             </Button>
             {kind !== "all" && arrow(-1)}
             <span className={reg.periodName} aria-live="polite" data-testid="report-period">
-              {periodName(period, t, i18n.language)}
+              {periodName(period, t, i18n.language, false, true)}
             </span>
             {kind !== "all" && arrow(1)}
           </div>

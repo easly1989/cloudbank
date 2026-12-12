@@ -54,6 +54,19 @@
 .bar[data-over] .coming {
   background: color-mix(in srgb, var(--cb-attention) 45%, transparent);
 }
+/* A phone's cards (#924): grey, the amber kept for a line near its limit. */
+.bar[data-tone="calm"] .fill {
+  background: color-mix(in srgb, var(--mantine-color-text) 45%, transparent);
+}
+.bar[data-tone="calm"] .coming {
+  background: color-mix(in srgb, var(--mantine-color-text) 20%, transparent);
+}
+.bar[data-tone="near"] .fill {
+  background: var(--cb-attention);
+}
+.bar[data-tone="near"] .coming {
+  background: color-mix(in srgb, var(--cb-attention) 45%, transparent);
+}
 .pace,
 .planEnd {
   position: absolute;

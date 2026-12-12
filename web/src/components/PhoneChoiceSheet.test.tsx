@@ -32,4 +32,40 @@ describe("PhoneChoiceSheet", () => {
     expect(onChange).toHaveBeenCalledWith("out");
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("lists a second choice under its heading, each with its own tick", () => {
+    const onBy = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <MantineProvider>
+        <PhoneChoiceSheet
+          opened
+          onClose={onClose}
+          title="Show"
+          options={flows}
+          value="out"
+          onChange={vi.fn()}
+          then={{
+            title: "By",
+            options: [
+              { value: "category", label: "Category" },
+              { value: "payee", label: "Payee" },
+            ],
+            value: "category",
+            onChange: onBy,
+          }}
+        />
+      </MantineProvider>,
+    );
+    const by = screen.getByRole("group", { name: "By" });
+    expect(screen.getByRole("button", { name: "Out" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Category" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(by).toContainElement(screen.getByRole("button", { name: "Payee" }));
+    fireEvent.click(screen.getByRole("button", { name: "Payee" }));
+    expect(onBy).toHaveBeenCalledWith("payee");
+    expect(onClose).toHaveBeenCalled();
+  });
 });

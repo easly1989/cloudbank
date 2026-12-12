@@ -63,11 +63,14 @@ export function BudgetBar({
   pace,
   money,
   big = false,
+  tone,
 }: {
   line: Pick<BudgetLine, "plan" | "spent" | "coming" | "oncePerMonth"> & { income?: boolean };
   pace: Pace | null;
   money: Money;
   big?: boolean;
+  /** A phone's card (#924): grey, or amber when near its limit. */
+  tone?: "calm" | "near";
 }) {
   const { t, i18n } = useTranslation();
   const { plan, spent, coming } = line;
@@ -96,7 +99,12 @@ export function BudgetBar({
     ].join(" ");
   }
   return (
-    <span className={classes.bar} data-over={over || undefined} data-size={big ? "big" : undefined}>
+    <span
+      className={classes.bar}
+      data-over={over || undefined}
+      data-tone={over ? undefined : tone}
+      data-size={big ? "big" : undefined}
+    >
       <span className={classes.fill} style={{ width: `${sp}%` }} />
       {co > 0 && <span className={classes.coming} style={{ left: `${sp}%`, width: `${co}%` }} />}
       {plan > 0 && plan < scale && (
@@ -266,14 +274,18 @@ export function Figures({
                 : t("budget.daysToGo", { count: days })
           }
         />
-        <Kpi
-          label={t("budget.overCell")}
-          value={over}
-          color={over > 0 ? "var(--cb-attention)" : "var(--mantine-color-dimmed)"}
-          testId="budget-over"
-          sensitive={false}
-          sub={t("budget.overOf", { count: view.spending.length })}
-        />
+        {/* A phone keeps Spent and Left (#824); the count comes in only when
+            a line is over (#924). */}
+        {(!phone || over > 0) && (
+          <Kpi
+            label={t("budget.overCell")}
+            value={over}
+            color={over > 0 ? "var(--cb-attention)" : "var(--mantine-color-dimmed)"}
+            testId="budget-over"
+            sensitive={false}
+            sub={t("budget.overOf", { count: view.spending.length })}
+          />
+        )}
       </KpiStrip>
       <div className={classes.totalBar} data-pace={pace ? "" : undefined}>
         <BudgetBar line={total} pace={pace} money={money} big />
@@ -541,6 +553,10 @@ export function BudgetPhoneList({
   };
   const spentOf = (spent: number, plan: number) =>
     t("budget.spentOf", { spent: money(spent), budget: money(plan) });
+  // The accent only where a line needs looking at (#924): past its plan, or
+  // near it, ahead of the period's pace (#625's tick).
+  const near = (l: BudgetLine) =>
+    pace != null && !l.income && paceVerdict(l, pace.at).kind === "ahead";
   // A row opens its plan wherever it is tapped. Its name is the button, not the
   // whole row: the bar's tick is a button of its own (#625), and a button
   // cannot sit inside another.
@@ -560,7 +576,10 @@ export function BudgetPhoneList({
                 {l.parent && <span className={classes.prowParent}> {l.parent}</span>}
               </span>
             </span>
-            <span className={classes.prowLeft} data-cb-sensitive>
+            <span
+              className={`${classes.prowLeft} ${near(l) ? classes.amber : ""}`}
+              data-cb-sensitive
+            >
               {right(l)}
             </span>
           </span>
@@ -576,7 +595,7 @@ export function BudgetPhoneList({
             )}
           </span>
         </UnstyledButton>
-        <BudgetBar line={l} pace={pace} money={money} />
+        <BudgetBar line={l} pace={pace} money={money} tone={near(l) ? "near" : "calm"} />
       </span>
     </div>
   );

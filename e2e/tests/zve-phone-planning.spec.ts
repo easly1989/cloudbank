@@ -242,6 +242,11 @@ test("Budget, Goals, Reports, AI insights and Vehicles on a phone", async ({
     await expect(row).toContainText(/30[,.]00\s?€ over/);
     await expect(row).toContainText(/80[,.]00\s?€ of 50[,.]00\s?€/);
     await expect(row).toContainText("160%");
+    // The accent only on a line near or past its plan: income stays grey.
+    await expect(
+      page.getByTestId("budget-table").locator("[data-over]").first(),
+    ).toBeVisible();
+    await expect(page.locator('[data-tone="calm"]').first()).toBeVisible();
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(60);
     // Planned income and the spending with no budget follow, in that order.
     const text = await page.locator("main").innerText();
@@ -281,6 +286,7 @@ test("Budget, Goals, Reports, AI insights and Vehicles on a phone", async ({
     expect(await face(left)).toBe("28/600");
     expect(await face(page.getByTestId("goals-monthly"))).toBe("22/500");
     await onFirstScreen(page, page.getByTestId("kpi-strip"));
+    await onFirstScreen(page, page.getByTestId(/^goal-row-/).first());
     const trip = page
       .getByTestId(/^goal-row-/)
       .filter({ hasText: "Summer trip" });
@@ -300,6 +306,8 @@ test("Budget, Goals, Reports, AI insights and Vehicles on a phone", async ({
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await trip.getByRole("button", { name: /Summer trip/ }).tap();
     await expect(page.getByRole("dialog")).toContainText("Summer trip");
+    // The pace is the sheet's, off the card.
+    await expect(page.getByTestId("goal-pace")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
@@ -343,8 +351,23 @@ test("Budget, Goals, Reports, AI insights and Vehicles on a phone", async ({
     expect((await rows.first().boundingBox())!.height).toBeGreaterThanOrEqual(
       56,
     );
-    // A card spans the screen, edge to edge.
+    // A card spans the screen, edge to edge, the first on the first screen.
     expect((await rows.first().boundingBox())!.width).toBe(390);
+    await onFirstScreen(page, rows.first());
+    // Spending or income, and the grouping: one button, one sheet.
+    await page.getByRole("button", { name: "Spending by category" }).tap();
+    await page
+      .getByRole("dialog", { name: "Spending or income" })
+      .getByRole("group", { name: "Group by" })
+      .getByRole("button", { name: "Payee" })
+      .tap();
+    await expect(page).toHaveURL(/by=payee/);
+    await page.getByRole("button", { name: "Spending by payee" }).tap();
+    await page
+      .getByRole("dialog", { name: "Spending or income" })
+      .getByRole("button", { name: "Category" })
+      .tap();
+    await expect(rows).toHaveCount(3);
     await noSideways(page);
     await rows.filter({ hasText: "Groceries" }).tap();
     await expect(page.getByTestId("spending-drill")).toBeVisible();
@@ -462,14 +485,22 @@ test("Budget, Goals, Reports, AI insights and Vehicles on a phone", async ({
       );
       await bar(page).getByRole("button", { name: "Month" }).tap();
       const sheet = page.getByRole("dialog", { name: "Month" });
-      const months = sheet.getByRole("button");
-      await expect(months.nth(1)).toHaveAttribute("aria-pressed", "true");
-      await months.nth(2).tap();
+      // The sheet's months, by name: the last whole month is the one shown.
+      const monthAgo = (k: number) =>
+        new Intl.DateTimeFormat("en", {
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k, 1));
+      const month = (k: number) =>
+        page
+          .getByRole("dialog", { name: "Month" })
+          .getByRole("button", { name: monthAgo(k), exact: true });
+      await expect(month(1)).toHaveAttribute("aria-pressed", "true");
+      await month(2).tap();
       await expect(sheet).toHaveCount(0);
       await bar(page).getByRole("button", { name: "Month" }).tap();
-      await expect(
-        page.getByRole("dialog", { name: "Month" }).getByRole("button").nth(2),
-      ).toHaveAttribute("aria-pressed", "true");
+      await expect(month(2)).toHaveAttribute("aria-pressed", "true");
       await page.keyboard.press("Escape");
       await noSideways(page);
       await bar(page).getByRole("button", { name: "More" }).tap();

@@ -164,7 +164,7 @@ export function VehicleTable({ lines, format, actions }: ListProps) {
                   <span className={classes.dim}> · {ago(last.date)}</span>
                 </span>
                 {last.meter > 0 && (
-                  <span className={classes.sub}>
+                  <span className={classes.sub} data-cb-sensitive>
                     {t("vehicles.onTheClock", {
                       distance: `${format.num(last.meter, 0)} ${t("reports.unitDistance")}`,
                     })}
@@ -241,10 +241,6 @@ export function VehiclePhoneList({ lines, format, actions }: ListProps) {
   const { t } = useTranslation();
   const cellDate = useDateFormat();
   const fig = useFigures(format);
-  const ago = (date: string) => {
-    const n = daysBetween(date, format.today);
-    return n <= 0 ? t("vehicles.today") : t("vehicles.daysAgo", { count: n });
-  };
   return (
     <div className={classes.pcards} data-testid="vehicles-table" data-tour="vehicles-table">
       {lines.map((l) => {
@@ -305,13 +301,15 @@ export function VehiclePhoneList({ lines, format, actions }: ListProps) {
             {(last || l.linked > 0) && (
               <div className={classes.pfoot}>
                 <span>
+                  {/* One line at 390px (#924): the date and the odometer. */}
                   {last && (
                     <>
-                      {t("vehicles.col.lastFill")} {cellDate(last.date)}, {ago(last.date)}
-                      {last.meter > 0 &&
-                        ` · ${t("vehicles.onTheClock", {
-                          distance: `${format.num(last.meter, 0)} ${t("reports.unitDistance")}`,
-                        })}`}
+                      {t("vehicles.col.lastFill")} {cellDate(last.date)}
+                      {last.meter > 0 && (
+                        <span data-cb-sensitive>
+                          {` · ${format.num(last.meter, 0)} ${t("reports.unitDistance")}`}
+                        </span>
+                      )}
                     </>
                   )}
                 </span>

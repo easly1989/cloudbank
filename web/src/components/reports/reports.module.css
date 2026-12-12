@@ -364,14 +364,16 @@
    two-line cards edge to edge under a band. Below 768px only. */
 .phoneTabs {
   flex-wrap: nowrap;
+  /* A language whose names do not fit scrolls the row rather than wrap. */
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 4px;
   padding: 8px 12px;
   background: var(--cb-ledger-surface);
   border-bottom: 1px solid var(--cb-ledger-border);
 }
 .phoneTabs > :global(.mantine-Tabs-tab) {
-  flex: 1 1 0;
-  min-width: 0;
+  flex: 1 0 auto;
   min-height: 44px;
   padding: 0 4px;
   border-radius: 6px;
@@ -382,12 +384,17 @@
   background: transparent;
 }
 .phoneTabs > :global(.mantine-Tabs-tab) :global(.mantine-Tabs-tabLabel) {
-  white-space: normal;
+  white-space: nowrap;
   text-align: center;
 }
 .phoneTabs > :global(.mantine-Tabs-tab)[data-active] {
   background: var(--cb-nav-active-bg);
   color: var(--cb-accent-text);
+  font-weight: 600;
+}
+.phoneShow {
+  align-self: flex-start;
+  font-size: 14px;
   font-weight: 600;
 }
 .phoneSpan {

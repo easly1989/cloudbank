@@ -171,7 +171,8 @@
       "spending": "Dépenses",
       "cashflow": "Flux",
       "balances": "Soldes",
-      "vehicle": "Véhicule"
+      "vehicle": "Véhicule",
+      "cashflowShort": "Flux"
     },
     "period": {
       "span": "Période",
@@ -212,7 +213,9 @@
         "year": "D’ici fin {{name}}",
         "all": "D’ici la dernière opération"
       },
-      "next": "Période suivante"
+      "next": "Période suivante",
+      "quarterShort": "T{{n}} {{year}}",
+      "halfShort": "S{{n}} {{year}}"
     },
     "chip": {
       "transfers": {
@@ -263,7 +266,13 @@
       "count_other": "{{count}} opérations",
       "showAll_one": "L’afficher dans les opérations",
       "showAll_other": "Afficher les {{count}} dans les opérations",
-      "showIn": "Les afficher dans les opérations :"
+      "showIn": "Les afficher dans les opérations :",
+      "byPhone": {
+        "category": "par catégorie",
+        "payee": "par tiers",
+        "tag": "par étiquette"
+      },
+      "groupBy": "Regrouper par"
     },
     "cashflow": {
       "in": "Entrées",
@@ -986,7 +995,8 @@
       "bikeSub": "{{amount}} pour le printemps",
       "use": "Utiliser"
     },
-    "barValue": "{{saved}} sur {{target}}"
+    "barValue": "{{saved}} sur {{target}}",
+    "monthlyShort": "Par mois"
   },
   "bills": {
     "title": "Factures",

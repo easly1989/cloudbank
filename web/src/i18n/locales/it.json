@@ -171,7 +171,8 @@
       "spending": "Spese",
       "cashflow": "Entrate e uscite",
       "balances": "Saldi",
-      "vehicle": "Veicolo"
+      "vehicle": "Veicolo",
+      "cashflowShort": "Flussi"
     },
     "period": {
       "span": "Periodo",
@@ -212,7 +213,9 @@
         "year": "Alla fine del {{name}}",
         "all": "All'ultima transazione"
       },
-      "next": "Periodo successivo"
+      "next": "Periodo successivo",
+      "quarterShort": "T{{n}} {{year}}",
+      "halfShort": "S{{n}} {{year}}"
     },
     "chip": {
       "transfers": {
@@ -263,7 +266,13 @@
       "count_other": "{{count}} transazioni",
       "showAll_one": "Mostrala nel registro",
       "showAll_other": "Mostra tutte le {{count}} nel registro",
-      "showIn": "Mostrale nel registro:"
+      "showIn": "Mostrale nel registro:",
+      "byPhone": {
+        "category": "per categoria",
+        "payee": "per beneficiario",
+        "tag": "per tag"
+      },
+      "groupBy": "Raggruppa per"
     },
     "cashflow": {
       "in": "Entrate",
@@ -986,7 +995,8 @@
       "bikeSub": "{{amount}} entro la primavera",
       "use": "Usa"
     },
-    "barValue": "{{saved}} su {{target}}"
+    "barValue": "{{saved}} su {{target}}",
+    "monthlyShort": "Ogni mese"
   },
   "bills": {
     "title": "Scadenze",

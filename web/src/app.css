@@ -302,8 +302,10 @@ body {
   --cb-phone-bar: calc(64px + env(safe-area-inset-bottom));
 }
 @media (max-width: 47.99em) {
+  /* The page's end clears the middle disc too, which rises 23px over the
+     bar (#924). */
   :root .mantine-AppShell-main {
-    padding-bottom: calc(var(--app-shell-padding) + var(--cb-phone-bar));
+    padding-bottom: calc(var(--app-shell-padding) + 23px + var(--cb-phone-bar));
   }
   :root:has([data-phone-bar]) .mantine-Notifications-root[data-position^="bottom"] {
     bottom: calc(16px + var(--cb-phone-bar));

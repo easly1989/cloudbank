@@ -171,7 +171,8 @@
       "spending": "Spending",
       "cashflow": "Cash flow",
       "balances": "Balances",
-      "vehicle": "Vehicle"
+      "vehicle": "Vehicle",
+      "cashflowShort": "Cash flow"
     },
     "period": {
       "span": "Period",
@@ -212,7 +213,9 @@
         "year": "By the end of {{name}}",
         "all": "By the last transaction"
       },
-      "next": "Next period"
+      "next": "Next period",
+      "quarterShort": "Q{{n}} {{year}}",
+      "halfShort": "H{{n}} {{year}}"
     },
     "chip": {
       "transfers": {
@@ -263,7 +266,13 @@
       "count_other": "{{count}} transactions",
       "showAll_one": "Show it in the register",
       "showAll_other": "Show all {{count}} in the register",
-      "showIn": "Show them in the register:"
+      "showIn": "Show them in the register:",
+      "byPhone": {
+        "category": "by category",
+        "payee": "by payee",
+        "tag": "by tag"
+      },
+      "groupBy": "Group by"
     },
     "cashflow": {
       "in": "In",
@@ -986,7 +995,8 @@
       "bikeSub": "{{amount}} by spring",
       "use": "Use"
     },
-    "barValue": "{{saved}} of {{target}}"
+    "barValue": "{{saved}} of {{target}}",
+    "monthlyShort": "Each month"
   },
   "bills": {
     "title": "Bills",

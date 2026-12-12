@@ -1,5 +1,6 @@
 import {
   Anchor,
+  Button,
   Drawer,
   Group,
   SegmentedControl,
@@ -7,6 +8,7 @@ import {
   Text,
   UnstyledButton,
 } from "@mantine/core";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -24,6 +26,7 @@ import { categoryColor, useChartColors } from "../../chartPalette";
 import { type MoneyFormat, formatMinor } from "../../money";
 import { filtersToParams } from "../../pages/registerFilterModel";
 import { Kpi, KpiStrip } from "../KpiStrip";
+import { PhoneChoiceSheet } from "../PhoneChoiceSheet";
 import { type ReportContext, csvAmount, periodName, periodPhrase, shortDay } from "./reportContext";
 import { type SpendBy, type SpendType, previousPeriod, reportApiParams } from "./reportState";
 import reg from "../../pages/RegisterPhone.module.css";
@@ -102,6 +105,19 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
   // begin with, so the column beside the list is never empty; on a phone the
   // sheet opens only when asked.
   const [picked, setPicked] = useState<string | null>(null);
+  const [showOpen, setShowOpen] = useState(false);
+  const pickBy = (v: string) => {
+    setPicked(null);
+    set({ by: v as SpendBy });
+  };
+  const types = [
+    { value: "expense", label: t("reports.spending.expense") },
+    { value: "income", label: t("reports.spending.income") },
+  ];
+  const bys = (["category", "payee", "tag"] as const).map((b) => ({
+    value: b,
+    label: t(`reports.spending.by.${b}`),
+  }));
   const selected =
     picked && rows.some((r) => r.key === picked) ? picked : isPhone ? null : (rows[0]?.key ?? null);
   const selectedRow = rows.find((r) => r.key === selected);
@@ -165,35 +181,52 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
         )}
       </KpiStrip>
 
-      <div className={classes.controls}>
-        <SegmentedControl
-          aria-label={t("reports.spending.type")}
+      {isPhone ? (
+        // A phone (#924): both choices behind one button, so the first card
+        // shows on the first screen.
+        <Button
+          variant="default"
+          h={44}
+          className={classes.phoneShow}
+          rightSection={<IconChevronDown size={16} />}
+          aria-haspopup="dialog"
+          onClick={() => setShowOpen(true)}
+        >
+          {`${t(`reports.spending.${type}`)} ${t(`reports.spending.byPhone.${by}`)}`}
+        </Button>
+      ) : (
+        <div className={classes.controls}>
+          <SegmentedControl
+            aria-label={t("reports.spending.type")}
+            value={type}
+            onChange={(v) => set({ type: v as SpendType })}
+            data={types}
+          />
+          <Group gap={10} wrap="nowrap" miw={0} maw="100%">
+            <Text size="sm" c="dimmed">
+              {t("reports.spending.byLabel")}
+            </Text>
+            <SegmentedControl
+              className="cb-segment-scroll"
+              aria-label={t("reports.spending.byLabel")}
+              value={by}
+              onChange={pickBy}
+              data={bys}
+            />
+          </Group>
+        </div>
+      )}
+      {isPhone && (
+        <PhoneChoiceSheet
+          opened={showOpen}
+          onClose={() => setShowOpen(false)}
+          title={t("reports.spending.type")}
+          options={types}
           value={type}
           onChange={(v) => set({ type: v as SpendType })}
-          data={[
-            { value: "expense", label: t("reports.spending.expense") },
-            { value: "income", label: t("reports.spending.income") },
-          ]}
+          then={{ title: t("reports.spending.groupBy"), options: bys, value: by, onChange: pickBy }}
         />
-        <Group gap={10} wrap="nowrap" miw={0} maw="100%">
-          <Text size="sm" c="dimmed">
-            {t("reports.spending.byLabel")}
-          </Text>
-          <SegmentedControl
-            className="cb-segment-scroll"
-            aria-label={t("reports.spending.byLabel")}
-            value={by}
-            onChange={(v) => {
-              setPicked(null);
-              set({ by: v as SpendBy });
-            }}
-            data={(["category", "payee", "tag"] as const).map((b) => ({
-              value: b,
-              label: t(`reports.spending.by.${b}`),
-            }))}
-          />
-        </Group>
-      </div>
+      )}
 
       {query.data && rows.length === 0 && <Text c="dimmed">{t("reports.empty")}</Text>}
 
@@ -206,10 +239,11 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
                 <span>{t(`reports.spending.by.${by}`)}</span>
                 {prev && <span>{t("reports.spending.tickLegend", { period: prevName })}</span>}
               </div>
-              {shown.map((r) => (
+              {shown.map((r, i) => (
                 <RankRow
                   privateName={by === "payee"}
                   key={r.key}
+                  fill={isPhone ? phoneFill(i) : undefined}
                   row={{ ...r, label: labelOf(r.key, r.label) }}
                   max={Math.max(...rows.map((x) => Math.max(x.amount, x.prev ?? 0)))}
                   total={shareOf}
@@ -231,6 +265,7 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
                       : undefined,
                     color: colors.other,
                   }}
+                  fill={isPhone ? phoneFill(shown.length) : undefined}
                   max={Math.max(...rows.map((x) => Math.max(x.amount, x.prev ?? 0)))}
                   total={shareOf}
                   up={type === "expense" ? colors.attention : undefined}
@@ -291,8 +326,18 @@ export function SpendingTab({ ctx }: { ctx: ReportContext }) {
   );
 }
 
+/**
+ * A phone's bars (#924): no chart above them to match, so no colour per
+ * category; the largest in the accent, the rest in greys that step down.
+ */
+function phoneFill(i: number) {
+  if (i === 0) return "var(--mantine-primary-color-filled)";
+  return `color-mix(in srgb, var(--mantine-color-dimmed) ${Math.max(40, 80 - (i - 1) * 8)}%, var(--cb-track-bg))`;
+}
+
 function RankRow({
   row,
+  fill,
   max,
   total,
   up,
@@ -303,6 +348,8 @@ function RankRow({
   privateName = false,
 }: {
   row: Row;
+  /** The bar's colour when it is not the row's own (a phone's). */
+  fill?: string;
   max: number;
   total: number;
   /** The colour of "more than the period before", when more is worse. */
@@ -338,14 +385,14 @@ function RankRow({
       data-testid="spending-row"
     >
       <span className={classes.rowName}>
-        <span className={classes.dot} style={{ background: row.color }} />
+        {!fill && <span className={classes.dot} style={{ background: row.color }} />}
         <span data-cb-sensitive={privateName || undefined}>{row.label}</span>
       </span>
       <span className={classes.rowAmount}>{formatMinor(row.amount, fmt)}</span>
       <span className={classes.track}>
         <span
           className={classes.trackFill}
-          style={{ width: pctOf(row.amount), background: row.color }}
+          style={{ width: pctOf(row.amount), background: fill ?? row.color }}
         />
         {row.prev !== undefined && row.prev > 0 && (
           <span className={classes.tick} style={{ left: pctOf(row.prev) }} />

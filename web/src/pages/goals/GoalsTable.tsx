@@ -102,14 +102,15 @@ export function Figures({
         />
       )}
       <Kpi
-        label={t("goals.monthly")}
+        label={t(phone ? "goals.monthlyShort" : "goals.monthly")}
         value={money(view.need)}
         testId="goals-monthly"
         subSensitive={dated}
         sub={
           dated ? (
             <>
-              {t("goals.monthlySub")} ·{" "}
+              {/* A phone's half cell keeps to the pace (#924). */}
+              {!phone && `${t("goals.monthlySub")} · `}
               <span className={view.pace < view.need ? classes.amber : undefined}>
                 {t("goals.lately", { amount: money(view.pace) })}
               </span>
@@ -421,8 +422,9 @@ export function GoalsPhoneList({
               className={classes.pcardStatus}
               data-cb-sensitive={(!l.reached && (l.pastDate || l.need != null)) || undefined}
             >
+              {/* The month's share only; the pace and the month it gets there
+                  are in the goal's sheet (#924). */}
               {s.main}
-              {s.sub && <> · {s.sub}</>}
             </span>
             <RowButton l={l} actions={actions} />
           </span>

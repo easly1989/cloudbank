@@ -171,7 +171,8 @@
       "spending": "Ausgaben",
       "cashflow": "Geldfluss",
       "balances": "Salden",
-      "vehicle": "Fahrzeug"
+      "vehicle": "Fahrzeug",
+      "cashflowShort": "Geldfluss"
     },
     "period": {
       "span": "Zeitraum",
@@ -212,7 +213,9 @@
         "year": "Bis Ende {{name}}",
         "all": "Bis zur letzten Buchung"
       },
-      "next": "Nächster Zeitraum"
+      "next": "Nächster Zeitraum",
+      "quarterShort": "Q{{n}} {{year}}",
+      "halfShort": "H{{n}} {{year}}"
     },
     "chip": {
       "transfers": {
@@ -263,7 +266,13 @@
       "count_other": "{{count}} Buchungen",
       "showAll_one": "In den Buchungen anzeigen",
       "showAll_other": "Alle {{count}} in den Buchungen anzeigen",
-      "showIn": "In den Buchungen anzeigen:"
+      "showIn": "In den Buchungen anzeigen:",
+      "byPhone": {
+        "category": "nach Kategorie",
+        "payee": "nach Zahlungspartner",
+        "tag": "nach Tag"
+      },
+      "groupBy": "Gruppieren nach"
     },
     "cashflow": {
       "in": "Ein",
@@ -986,7 +995,8 @@
       "bikeSub": "{{amount}} bis zum Frühling",
       "use": "Übernehmen"
     },
-    "barValue": "{{saved}} von {{target}}"
+    "barValue": "{{saved}} von {{target}}",
+    "monthlyShort": "Monatlich"
   },
   "bills": {
     "title": "Rechnungen",
