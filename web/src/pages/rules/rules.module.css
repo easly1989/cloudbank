@@ -131,39 +131,51 @@
   }
 }
 
-/* The phone: one row per rule, its sentence wrapping, the count and ⋯. */
-.prow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px 0 14px;
-  border-top: 1px solid var(--cb-ledger-border);
+/* The phone (#925, the #824 mockup): the sentence's first line at the card's
+   15px, wrapping; the second line, what it files, in the card's 13px. */
+.pcard .when {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--mantine-color-text);
+  white-space: normal;
+}
+.pcard .pattern {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.pcard .does {
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.pcard .does > span:first-child {
   color: var(--mantine-color-text);
 }
-.pmain {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 0;
-  text-align: start;
-  color: inherit;
-}
-.pmain .sentence {
-  flex: 1;
-  padding: 0;
-}
-.pmain .when,
-.pmain .does {
-  white-space: normal;
-  line-height: 1.5;
-}
-.pmain .does {
-  font-size: 15px;
-}
-.pmain .pattern {
+/* Where it files, "Food › Groceries", stays on one line. */
+.pcard .does > span:first-child:has(.dot) {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: bottom;
+}
+.pcard .dot {
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  vertical-align: 0;
+}
+.pcard .count {
+  font-size: 15px;
+  font-weight: 600;
+}
+.pcard.zero .does > span:first-child {
+  color: inherit;
 }
 
 /* Empty: what a rule does, two examples, and the button. */

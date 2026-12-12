@@ -14,7 +14,9 @@ import {
   type SortKey,
 } from "./payeeList";
 import classes from "./payees.module.css";
+import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
 import { useDateFormat } from "../../dates";
+import reg from "../RegisterPhone.module.css";
 
 export interface PayeeActions {
   onOpen: (p: Payee) => void;
@@ -166,46 +168,55 @@ export function PayeeTable({
   );
 }
 
-/** The phone: a row per payee, its category and transactions under its name. */
+/**
+ * The phone (#925, Payees of #824): a two-line card per payee, edge to edge.
+ * The name and its 12-month amount, then its default category (or the one it
+ * usually gets, with Use it beside), how many transactions and the last one.
+ * A tap opens the sheet, where Merge and Delete are.
+ */
 export function PayeePhoneList({ rows, format, day, actions }: TableProps) {
   const { t } = useTranslation();
-  const meta = (r: PayeeRow) => {
-    const cat = r.defaultCategory
-      ? r.defaultCategory.name
-      : r.suggested
-        ? t("payees.usually", { name: r.suggested.name })
-        : t("payees.noCategory");
-    const use =
-      r.count > 0
-        ? t("payees.transactions", { count: r.count })
-        : r.lastDate
-          ? t("payees.notUsedSince", { date: day(r.lastDate) })
-          : t("payees.neverUsed");
-    return `${cat} · ${use}`;
-  };
   return (
-    <div className={classes.card} data-testid="payees-phone">
+    <div className={reg.rows} data-testid="payees-phone">
       {rows.map((r) => (
-        <UnstyledButton
+        <PhoneCard
           key={r.payee.id}
-          className={`${classes.prow} ${isUnused(r) ? classes.unused : ""}`}
           onClick={() => actions.onOpen(r.payee)}
+          who={r.payee.name}
+          amount={r.amount}
+          figure={r.count > 0 ? format(r.amount) : ""}
+          actions={
+            r.suggested && (
+              <UnstyledButton
+                className={classes.puse}
+                // What is read out starts with what is seen (WCAG 2.5.3).
+                aria-label={t("payees.useItFor", {
+                  category: r.suggested.name,
+                  name: r.payee.name,
+                })}
+                onClick={() => actions.onUseSuggestion(r)}
+              >
+                {t("payees.useIt")}
+              </UnstyledButton>
+            )
+          }
+          tail={
+            r.count > 0
+              ? (r.lastDate && day(r.lastDate)) || null
+              : r.lastDate
+                ? t("payees.notUsedSince", { date: day(r.lastDate) })
+                : t("payees.neverUsed")
+          }
         >
-          <span className={classes.pl}>
-            <span data-cb-sensitive className={classes.pt} data-truncate-ok>
-              {r.payee.name}
-            </span>
-            <span className={classes.pm} data-truncate-ok>
-              {meta(r)}
-            </span>
-          </span>
-          <span
-            className={`${classes.pa} ${classes.mono}`}
-            style={{ color: amountColor(r.amount) }}
-          >
-            {r.count > 0 ? format(r.amount) : ""}
-          </span>
-        </UnstyledButton>
+          {r.defaultCategory ? (
+            <span className={reg.category}>{r.defaultCategory.name}</span>
+          ) : r.suggested ? (
+            t("payees.usually", { name: r.suggested.name })
+          ) : (
+            t("payees.noCategory")
+          )}
+          {r.count > 0 && ` · ${t("payees.transactions", { count: r.count })}`}
+        </PhoneCard>
       ))}
     </div>
   );

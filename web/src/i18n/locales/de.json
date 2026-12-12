@@ -561,7 +561,8 @@
       "groceries": "Essen & Trinken › Lebensmittel",
       "salary": "Gehalt",
       "employer": "Arbeitgeber"
-    }
+    },
+    "phoneOrder": "Von oben nach unten geprüft; die erste passende gewinnt. Reihenfolge ändern: ⋯ › Nach oben oder Nach unten."
   },
   "schedules": {
     "title": "Wiederkehrend",
@@ -1618,7 +1619,9 @@
     "in": "Ein",
     "addTag": "Tag hinzufügen",
     "changeNote": "Eine Änderung gilt für alles, was sie ab jetzt ausfüllt; bereits daraus erstellte Buchungen bleiben, wie sie sind.",
-    "newNote": "Du kannst auch eine aus dem Eingabeformular speichern: ⋯ → Als Vorlage speichern."
+    "newNote": "Du kannst auch eine aus dem Eingabeformular speichern: ⋯ → Als Vorlage speichern.",
+    "times_one": "Einmal",
+    "times_other": "{{count}}-mal"
   },
   "register": {
     "sync": "Abrufen",
@@ -2577,7 +2580,8 @@
       "usageGroup_one": "{{count}} Buchung mit ihren Unterkategorien, am {{date}}",
       "usageGroup_other": "{{count}} Buchungen mit ihren Unterkategorien, die letzte am {{date}}",
       "seeReports": "In den Berichten ansehen"
-    }
+    },
+    "openGroup": "{{name}}, Gruppe öffnen"
   },
   "payees": {
     "duplicate": "„{{name}}“ gibt es schon. Um nur einen zu behalten, nutze „Zusammenführen“ in der Liste.",
@@ -2671,7 +2675,8 @@
       "undo": "Letzte Bereinigung rückgängig machen",
       "undone": "Bereinigung rückgängig gemacht",
       "undoConflict": "Ein Zahlungspartner trägt jetzt einen der Namen, die zurückkommen sollen. Benenne ihn um und mache es dann erneut rückgängig."
-    }
+    },
+    "useItFor": "Übernehmen: {{category}} als Standard für {{name}}"
   },
   "currencies": {
     "title": "Währungen",
@@ -2744,7 +2749,8 @@
       "decimals": "Nachkommastellen",
       "sameSeparator": "Nicht dasselbe wie das Dezimalzeichen.",
       "preview": "Vorschau"
-    }
+    },
+    "nothingToUpdate": "Nur die Basiswährung ist eingerichtet: Es gibt keine Kurse zu aktualisieren."
   },
   "dashboard": {
     "widgetError": "Dieses Widget konnte seine Daten nicht laden.",
@@ -3092,7 +3098,15 @@
         "dmy": "Daten gelesen als Tag-Monat-Jahr.",
         "mdy": "Daten gelesen als Monat-Tag-Jahr."
       }
-    }
+    },
+    "formatLabel": "Format",
+    "chooseFile": "Datei wählen",
+    "fileShort": "Datei",
+    "rulesTitle": "Regeln, die sie zuordnen",
+    "openRules": "Regeln öffnen",
+    "rulesRun_one": "{{count}} Regel greift bei Import und Banksync.",
+    "rulesRun_other": "{{count}} Regeln greifen bei Import und Banksync.",
+    "rulesNone": "Noch greift keine Regel beim Import."
   },
   "exportCsv": {
     "description": "Lade die Buchungen eines Kontos als CSV im HomeBank-Format herunter (wieder in HomeBank importierbar).",
@@ -4125,5 +4139,18 @@
     "menu": "Menü",
     "find": "Suchen",
     "withCount": "{{label}}, {{n}}"
+  },
+  "listPhone": {
+    "show": "Anzeigen",
+    "sort": "Sortieren nach",
+    "all": "Alle",
+    "sorted": {
+      "amount": "Nach Betrag sortiert",
+      "name": "Nach Name sortiert",
+      "count": "Nach Buchungen sortiert",
+      "last": "Nach letzter Verwendung sortiert"
+    },
+    "asc": "aufsteigend",
+    "desc": "absteigend"
   }
 }

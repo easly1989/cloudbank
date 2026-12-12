@@ -16,12 +16,14 @@ import {
   IconFileSpreadsheet,
   IconUpload,
 } from "@tabler/icons-react";
+import { useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { importXHB, type ImportResult } from "../api/client";
+import { usePhoneBar } from "../components/phoneBarSpec";
 import { useWallet } from "../wallet/WalletProvider";
 import { ExportPanel } from "./ExportPanel";
 import { ImportWizard } from "./ImportWizard";
@@ -61,6 +63,7 @@ function XhbImportPanel() {
             placeholder={t("import.filePlaceholder")}
             accept=".xhb,application/xml,text/xml"
             leftSection={<IconFileImport size={16} />}
+            data-import-file="xhb"
             value={file}
             onChange={setFile}
             clearable
@@ -127,25 +130,51 @@ function XhbImportPanel() {
 // CSV export, each a page under Settings › Wallet (#800): Import is
 // wallet-scoped, so it lives there rather than in the main nav.
 export function ImportExport({ part }: { part: "import" | "export" }) {
-  const { t } = useTranslation();
-
   if (part === "export") return <ExportPanel />;
+  return <ImportTabs />;
+}
+
+type ImportTab = "xhb" | "csv";
+
+// A phone (#925, Import of #824) has the bank statements first, as what it is
+// mostly for, and the bar's middle button picks the file.
+function ImportTabs() {
+  const { t } = useTranslation();
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
+  const [tab, setTab] = useState<ImportTab>(phone ? "csv" : "xhb");
+  const [csvReady, setCsvReady] = useState(true);
+  const ready = tab === "xhb" || csvReady;
+  usePhoneBar({
+    main: ready
+      ? {
+          label: t("importCsv.chooseFile"),
+          short: t("importCsv.fileShort"),
+          icon: IconUpload,
+          onClick: () =>
+            document.querySelector<HTMLElement>(`[data-import-file="${tab}"]`)?.click(),
+        }
+      : null,
+  });
+
+  const xhbTab = (
+    <Tabs.Tab key="xhb" value="xhb" leftSection={<IconFileImport size={16} />}>
+      {t("import.tabs.xhb")}
+    </Tabs.Tab>
+  );
+  const csvTab = (
+    <Tabs.Tab key="csv" value="csv" leftSection={<IconFileSpreadsheet size={16} />}>
+      {t("import.tabs.csv")}
+    </Tabs.Tab>
+  );
   return (
-    <Tabs defaultValue="xhb">
-      <Tabs.List>
-        <Tabs.Tab value="xhb" leftSection={<IconFileImport size={16} />}>
-          {t("import.tabs.xhb")}
-        </Tabs.Tab>
-        <Tabs.Tab value="csv" leftSection={<IconFileSpreadsheet size={16} />}>
-          {t("import.tabs.csv")}
-        </Tabs.Tab>
-      </Tabs.List>
+    <Tabs value={tab} onChange={(v) => v && setTab(v as ImportTab)}>
+      <Tabs.List>{phone ? [csvTab, xhbTab] : [xhbTab, csvTab]}</Tabs.List>
 
       <Tabs.Panel value="xhb" pt="md">
         <XhbImportPanel />
       </Tabs.Panel>
       <Tabs.Panel value="csv" pt="md">
-        <ImportWizard />
+        <ImportWizard onFileReady={setCsvReady} />
       </Tabs.Panel>
     </Tabs>
   );

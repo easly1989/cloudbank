@@ -1,7 +1,7 @@
 import { Button, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconPlus, IconSparkles, IconUsers } from "@tabler/icons-react";
+import { IconFilter, IconPlus, IconSparkles, IconUsers } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,6 +26,7 @@ import { EmptyState } from "../components/EmptyState";
 import { FilterChip, ListToolbar, NoMatch } from "../components/ListFrame";
 import { PageHeader } from "../components/PageHeader";
 import { findInList } from "../components/phoneBarSpec";
+import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { aiFeatureOn } from "../components/proposalData";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
@@ -37,6 +38,7 @@ import {
   arrange,
   buildRows,
   DEFAULT_SORT,
+  firstDirection,
   isUnused,
   type PayeeRow,
   type Sort,
@@ -102,6 +104,7 @@ export function PayeesPage() {
   const [noDefault, setNoDefault] = useState(false);
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const noDefaultCount = rows.filter((r) => !r.defaultCategory).length;
   const unusedCount = rows.filter(isUnused).length;
   const shown = useMemo(
@@ -231,6 +234,31 @@ export function PayeesPage() {
     </>
   );
 
+  // A phone's Filters (#925): one Show choice over the two filters, and the
+  // order, each from the column's first direction.
+  const show =
+    noDefault && noDefaultCount > 0
+      ? "noDefault"
+      : unusedOnly && unusedCount > 0
+        ? "unused"
+        : "all";
+  const showLabel: Record<string, string> = {
+    noDefault: t("payees.filter.noDefault"),
+    unused: t("payees.filter.unused"),
+  };
+  const sortLabels = {
+    amount: t("payees.col.amount"),
+    name: t("payees.col.payee"),
+    count: t("payees.col.transactions"),
+    last: t("payees.col.lastUsed"),
+  };
+  const on = [
+    showLabel[show],
+    `${t(`listPhone.sorted.${sort.key}`)}, ${t(sort.desc ? "listPhone.desc" : "listPhone.asc")}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   const tableProps = { rows: shown, categories, format, day, actions };
   const editingRow = editing ? (rows.find((r) => r.payee.id === editing.id) ?? null) : null;
 
@@ -267,6 +295,16 @@ export function PayeesPage() {
             tour: "list-add",
           },
           search: payees.length > 0 ? findInList(t("payees.find"), t("phoneBar.find")) : undefined,
+          filters:
+            payees.length > 0
+              ? {
+                  label: t("filters.section"),
+                  icon: IconFilter,
+                  count: (show === "all" ? 0 : 1) + (sort.key === DEFAULT_SORT.key ? 0 : 1),
+                  open: filtersOpen,
+                  onClick: () => setFiltersOpen((o) => !o),
+                }
+              : undefined,
           more: [
             payees.length > 0 &&
               cleanupOn && {
@@ -310,6 +348,7 @@ export function PayeesPage() {
             onQuery={setSearch}
             filters={chips}
             period={t("payees.period")}
+            on={on}
             phone={phone}
           />
           {shown.length === 0 ? (
@@ -324,6 +363,33 @@ export function PayeesPage() {
         </>
       )}
 
+      {phone && (
+        <PhoneChoiceSheet
+          opened={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          title={t("listPhone.show")}
+          options={[
+            { value: "all", label: t("listPhone.all") },
+            ...(noDefaultCount > 0 ? [{ value: "noDefault", label: showLabel.noDefault }] : []),
+            ...(unusedCount > 0 ? [{ value: "unused", label: showLabel.unused }] : []),
+          ]}
+          value={show}
+          onChange={(v) => {
+            setNoDefault(v === "noDefault");
+            setUnusedOnly(v === "unused");
+          }}
+          then={{
+            title: t("listPhone.sort"),
+            options: Object.entries(sortLabels).map(([value, label]) => ({ value, label })),
+            value: sort.key,
+            // The order in force again turns it round.
+            onChange: (v) =>
+              setSort(
+                v === sort.key ? { ...sort, desc: !sort.desc } : firstDirection(v as Sort["key"]),
+              ),
+          }}
+        />
+      )}
       <PayeeSheet
         opened={sheetOpen}
         onClose={() => setSheetOpen(false)}

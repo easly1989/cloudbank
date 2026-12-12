@@ -209,6 +209,29 @@
 .x svg {
   vertical-align: -2px;
 }
+/* One line: the text ends in "…", the tail (a date) stays whole. */
+.x.one {
+  display: flex;
+  -webkit-line-clamp: none;
+  white-space: nowrap;
+}
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tail {
+  flex: none;
+}
+.tail::before {
+  content: "\00a0· ";
+}
+.text:empty {
+  display: none;
+}
+.text:empty + .tail::before {
+  content: none;
+}
 .category {
   color: var(--mantine-color-text);
 }
@@ -243,6 +266,53 @@
   line-height: 1.4;
   color: var(--mantine-color-dimmed);
   white-space: nowrap;
+}
+/* A card with buttons of its own (#925): its name is the card's button and
+   covers the whole card; the buttons sit above it, on the second line's
+   right, their 44px reaching into the card's padding. */
+.covered {
+  position: relative;
+}
+.cover {
+  min-width: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  /* Privacy mode blurs the name inside, and takes its taps: not the card's. */
+  pointer-events: auto;
+}
+.cover > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.cover:focus-visible {
+  outline: none;
+}
+.cover:focus-visible::after {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+.actions {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin: -12px -10px -9px 0;
+}
+/* A first line that wraps: a rule's sentence. */
+.payee.wrap,
+.wrap .cover > span {
+  white-space: normal;
+}
+.payee.wrap {
+  align-items: flex-start;
 }
 .placeholder {
   height: 60px;

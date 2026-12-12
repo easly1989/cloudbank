@@ -106,7 +106,17 @@ export function focusField(selector: string) {
   el.focus();
 }
 
-/** The Search slot of a list page: its own find field (ListToolbar's), when it has rows. */
+/**
+ * The Search slot of a list page: its own find field (ListToolbar's), when it
+ * has rows. The field is out of sight on a phone until this focuses it, so the
+ * page's tour points here.
+ */
 export function findInList(label: string, short: string): BarAction {
-  return { label, short, icon: IconSearch, onClick: () => focusField("[data-list-search]") };
+  return {
+    label,
+    short,
+    icon: IconSearch,
+    tour: "list-find",
+    onClick: () => focusField("[data-list-search]"),
+  };
 }

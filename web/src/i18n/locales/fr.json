@@ -561,7 +561,8 @@
       "groceries": "Alimentation › Courses",
       "salary": "Salaire",
       "employer": "Employeur"
-    }
+    },
+    "phoneOrder": "Essayées depuis le haut ; la première qui correspond l’emporte. Pour changer l’ordre : ⋯ › Monter ou Descendre."
   },
   "schedules": {
     "title": "Échéancier",
@@ -1618,7 +1619,9 @@
     "in": "Entrée",
     "addTag": "Ajouter une étiquette",
     "changeNote": "Le modifier change ce qu’il remplira désormais ; les opérations déjà faites à partir de lui restent telles quelles.",
-    "newNote": "Vous pouvez aussi en enregistrer un depuis le formulaire de saisie : ⋯ → Enregistrer comme modèle."
+    "newNote": "Vous pouvez aussi en enregistrer un depuis le formulaire de saisie : ⋯ → Enregistrer comme modèle.",
+    "times_one": "Une fois",
+    "times_other": "{{count}} fois"
   },
   "register": {
     "sync": "Synchroniser",
@@ -2577,7 +2580,8 @@
       "usageGroup_one": "{{count}} opération avec ses sous-catégories, le {{date}}",
       "usageGroup_other": "{{count}} opérations avec ses sous-catégories, la dernière le {{date}}",
       "seeReports": "La voir dans les rapports"
-    }
+    },
+    "openGroup": "{{name}}, ouvrir le groupe"
   },
   "payees": {
     "duplicate": "« {{name}} » existe déjà. Pour n’en garder qu’un, utilisez Fusionner dans la liste.",
@@ -2671,7 +2675,8 @@
       "undo": "Annuler le dernier nettoyage",
       "undone": "Nettoyage annulé",
       "undoConflict": "Un tiers porte maintenant l'un des noms à rétablir. Renommez-le, puis annulez à nouveau."
-    }
+    },
+    "useItFor": "L’utiliser : {{category}} par défaut pour {{name}}"
   },
   "currencies": {
     "title": "Devises",
@@ -2744,7 +2749,8 @@
       "decimals": "Décimales",
       "sameSeparator": "Différent du séparateur décimal.",
       "preview": "Aperçu"
-    }
+    },
+    "nothingToUpdate": "Seule la devise de base est définie : aucun taux à mettre à jour."
   },
   "dashboard": {
     "widgetError": "Ce widget n’a pas pu charger ses données.",
@@ -3092,7 +3098,15 @@
         "dmy": "Dates lues comme jour-mois-année.",
         "mdy": "Dates lues comme mois-jour-année."
       }
-    }
+    },
+    "formatLabel": "Format",
+    "chooseFile": "Choisir un fichier",
+    "fileShort": "Fichier",
+    "rulesTitle": "Les règles qui les classent",
+    "openRules": "Ouvrir les règles",
+    "rulesRun_one": "{{count}} règle s’applique à l’import et à la synchro bancaire.",
+    "rulesRun_other": "{{count}} règles s’appliquent à l’import et à la synchro bancaire.",
+    "rulesNone": "Aucune règle ne s’applique encore à l’import."
   },
   "exportCsv": {
     "description": "Téléchargez les opérations d’un compte dans un CSV au format HomeBank (réimportable dans HomeBank).",
@@ -4125,5 +4139,18 @@
     "menu": "Menu",
     "find": "Chercher",
     "withCount": "{{label}}, {{n}}"
+  },
+  "listPhone": {
+    "show": "Afficher",
+    "sort": "Trier par",
+    "all": "Tout",
+    "sorted": {
+      "amount": "Triés par montant",
+      "name": "Triés par nom",
+      "count": "Triés par opérations",
+      "last": "Triés par dernière utilisation"
+    },
+    "asc": "croissant",
+    "desc": "décroissant"
   }
 }

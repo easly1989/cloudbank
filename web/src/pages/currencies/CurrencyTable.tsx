@@ -7,6 +7,8 @@ import type { Currency } from "../../api/client";
 import classes from "./currencies.module.css";
 import { rateText, type CurrencyRow } from "./currencyList";
 import { useOrigin, useUsedBy } from "./labels";
+import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
+import reg from "../RegisterPhone.module.css";
 
 export interface CurrencyActions {
   onOpen: (c: Currency) => void;
@@ -136,34 +138,48 @@ export function CurrencyTable({ rows, base, day, actions }: TableProps) {
   );
 }
 
-/** The phone: a row per currency, its rate and its source under its name. */
+/**
+ * The phone (#925, Currencies of #824): a two-line card per currency, the base
+ * first. Its name and code, and its rate on the right; then where the rate
+ * came from (a typed one marked, as it is not kept up to date) and the
+ * accounts kept in it. A tap opens the sheet: make it the base, delete it.
+ */
 export function CurrencyPhoneList({ rows, base, day, actions }: TableProps) {
   const { t } = useTranslation();
   const origin = useOrigin(day);
-  const usedBy = useUsedBy();
+  const accounts = (n: number) =>
+    n === 0 ? t("currencies.sheet.unused") : t("currencies.accounts", { count: n });
   return (
-    <div className={classes.card} data-testid="currencies-phone">
+    <div className={reg.rows} data-testid="currencies-phone">
       {rows.map((r) => {
         const c = r.currency;
+        const o = origin(r);
         return (
-          <UnstyledButton key={c.id} className={classes.prow} onClick={() => actions.onOpen(c)}>
-            <span className={classes.pl}>
-              <span className={classes.pt}>
-                <span className={classes.code}>{c.isoCode}</span>
-                <span>{c.name}</span>
-              </span>
-              <span className={classes.pm}>
-                {c.isBase ? (
-                  t("currencies.baseCurrency")
-                ) : (
-                  <>
-                    <span dir="ltr">{rateText(c, base)}</span> · {origin(r).text}
-                  </>
-                )}
-              </span>
-            </span>
-            <span className={classes.pa}>{usedBy(r.accounts)}</span>
-          </UnstyledButton>
+          <PhoneCard
+            key={c.id}
+            onClick={() => actions.onOpen(c)}
+            plain
+            who={
+              <>
+                {c.name} <span className={classes.pcode}>{c.isoCode}</span>
+              </>
+            }
+            figure={
+              c.isBase ? (
+                <span className={classes.pbase}>{t("currencies.baseNote")}</span>
+              ) : (
+                <span dir="ltr">{rateText(c, base)}</span>
+              )
+            }
+          >
+            {!c.isBase && (
+              <>
+                <span className={o.warn ? classes.pwarn : undefined}>{o.text}</span>
+                {" · "}
+              </>
+            )}
+            {accounts(r.accounts)}
+          </PhoneCard>
         );
       })}
     </div>

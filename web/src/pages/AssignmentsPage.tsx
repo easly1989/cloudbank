@@ -309,7 +309,12 @@ export function AssignmentsPage() {
               {t("assignments.noMatch")}
             </NoMatch>
           ) : phone ? (
-            <RulePhoneList rules={order} lookups={lookups} actions={actions} keep={keep} />
+            <>
+              <RulePhoneList rules={order} lookups={lookups} actions={actions} keep={keep} />
+              {!keep && order.length > 1 && (
+                <span className={classes.line}>{t("assignments.phoneOrder")}</span>
+              )}
+            </>
           ) : (
             <RuleTable rules={order} lookups={lookups} actions={actions} keep={keep} />
           )}

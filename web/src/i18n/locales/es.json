@@ -561,7 +561,8 @@
       "groceries": "Comida › Compra",
       "salary": "Nómina",
       "employer": "Empresa"
-    }
+    },
+    "phoneOrder": "Se prueban desde arriba; gana la primera que coincide. Para cambiar el orden: ⋯ › Subir o Bajar."
   },
   "schedules": {
     "title": "Programados",
@@ -1618,7 +1619,9 @@
     "in": "Entrada",
     "addTag": "Añadir una etiqueta",
     "changeNote": "Cambiarla cambia lo que rellena a partir de ahora; los movimientos ya hechos con ella se quedan como están.",
-    "newNote": "También puedes guardar una desde el formulario: ⋯ → Guardar como plantilla."
+    "newNote": "También puedes guardar una desde el formulario: ⋯ → Guardar como plantilla.",
+    "times_one": "Una vez",
+    "times_other": "{{count}} veces"
   },
   "register": {
     "sync": "Sincronizar",
@@ -2577,7 +2580,8 @@
       "usageGroup_one": "{{count}} movimiento con sus subcategorías, el {{date}}",
       "usageGroup_other": "{{count}} movimientos con sus subcategorías, el último el {{date}}",
       "seeReports": "Verla en los informes"
-    }
+    },
+    "openGroup": "{{name}}, abrir el grupo"
   },
   "payees": {
     "duplicate": "«{{name}}» ya existe. Para quedarte con uno solo, usa Fusionar en la lista.",
@@ -2671,7 +2675,8 @@
       "undo": "Deshacer la última limpieza",
       "undone": "Limpieza deshecha",
       "undoConflict": "Un beneficiario tiene ahora uno de los nombres que hay que recuperar. Cámbiale el nombre y vuelve a deshacer."
-    }
+    },
+    "useItFor": "Usarla: {{category}} como predeterminada para {{name}}"
   },
   "currencies": {
     "title": "Monedas",
@@ -2744,7 +2749,8 @@
       "decimals": "Decimales",
       "sameSeparator": "Distinto del separador decimal.",
       "preview": "Vista previa"
-    }
+    },
+    "nothingToUpdate": "Solo está la moneda principal: no hay tipos de cambio que actualizar."
   },
   "dashboard": {
     "widgetError": "Este widget no ha podido cargar sus datos.",
@@ -3092,7 +3098,15 @@
         "dmy": "Fechas leídas como día-mes-año.",
         "mdy": "Fechas leídas como mes-día-año."
       }
-    }
+    },
+    "formatLabel": "Formato",
+    "chooseFile": "Elegir un archivo",
+    "fileShort": "Archivo",
+    "rulesTitle": "Las reglas que los clasifican",
+    "openRules": "Abrir Reglas",
+    "rulesRun_one": "{{count}} regla se aplica al importar y al sincronizar con el banco.",
+    "rulesRun_other": "{{count}} reglas se aplican al importar y al sincronizar con el banco.",
+    "rulesNone": "Aún no se aplica ninguna regla al importar."
   },
   "exportCsv": {
     "description": "Descarga los movimientos de una cuenta en un CSV con el formato de HomeBank (se puede volver a importar en HomeBank).",
@@ -4125,5 +4139,18 @@
     "menu": "Menú",
     "find": "Buscar",
     "withCount": "{{label}}, {{n}}"
+  },
+  "listPhone": {
+    "show": "Mostrar",
+    "sort": "Ordenar por",
+    "all": "Todo",
+    "sorted": {
+      "amount": "Por importe",
+      "name": "Por nombre",
+      "count": "Por movimientos",
+      "last": "Por último uso"
+    },
+    "asc": "ascendente",
+    "desc": "descendente"
   }
 }

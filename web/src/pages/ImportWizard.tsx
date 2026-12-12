@@ -9,6 +9,7 @@ import {
   Loader,
   SegmentedControl,
   Select,
+  SimpleGrid,
   Stack,
   Stepper,
   Switch,
@@ -21,9 +22,9 @@ import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconAlertTriangle, IconFileImport } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
   AI_SETTINGS_KEY,
@@ -31,6 +32,7 @@ import {
   forgetCSVMapping,
   getAISettings,
   listAccounts,
+  listAssignments,
   listCategories,
   listImportPlugins,
   listTags,
@@ -50,12 +52,14 @@ import {
 } from "../api/client";
 import { useAskPastLimit } from "../components/aiLimit";
 import { aiFeatureOn } from "../components/proposalData";
+import { useDateFormat } from "../dates";
 import { formatMinor } from "../money";
 import { notifyError } from "../notifyError";
 import { rowClick, rowMouseDown } from "../rowSelect";
 import { useWallet } from "../wallet/WalletProvider";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { CsvProposalBox, ImportColumns, RememberedBar } from "./ImportColumns";
+import reg from "./RegisterPhone.module.css";
 
 type Format = "homebank" | "generic" | "qif" | "ofx" | "camt" | "plugin";
 type Phase = "source" | "map" | "review" | "done";
@@ -70,7 +74,13 @@ function readAsBase64(file: File): Promise<string> {
   });
 }
 
-export function ImportWizard() {
+export function ImportWizard({
+  onFileReady,
+}: {
+  /** Whether the file field is there to pick a file in: the phone bar's
+      Choose a file (#925) is only then. */
+  onFileReady?: (ready: boolean) => void;
+} = {}) {
   const { t, i18n } = useTranslation();
   const { currentWallet } = useWallet();
   const navigate = useNavigate();
@@ -186,6 +196,7 @@ export function ImportWizard() {
       ? (selectedPlugin?.accept.join(",") ?? ".xlsx")
       : ".csv,.qif,.ofx,.qfx,.xml,text/csv,text/plain,application/x-ofx,application/xml,text/xml";
 
+  const cellDate = useDateFormat();
   const fmtAmount = (minor: number) =>
     account
       ? formatMinor(minor, {
@@ -362,14 +373,191 @@ export function ImportWizard() {
   const includeCount = rows.filter((r) => r.include && !r.error).length;
   const stepIndex = { source: 0, map: 1, review: showMapping ? 2 : 1, done: 3 }[phase];
 
+  const fileReady = phase === "source" && !(format === "plugin" && !pluginId);
+  useEffect(() => onFileReady?.(fileReady), [fileReady, onFileReady]);
+
+  // A phone (#925, Import of #824) names the steps in a line, and ends the
+  // source step with the rules that file what comes in.
+  const steps = [
+    t("importCsv.steps.source"),
+    ...(showMapping ? [t("importCsv.steps.map")] : []),
+    t("importCsv.steps.review"),
+    t("importCsv.steps.done"),
+  ];
+  const rulesQuery = useQuery({
+    queryKey: ["assignments", walletId],
+    queryFn: () => listAssignments(walletId),
+    enabled: phone && walletId > 0,
+  });
+  const importRules = (rulesQuery.data ?? []).filter((r) => r.applyOnImport).length;
+
+  const formats = [
+    { label: t("importCsv.format.homebank"), value: "homebank" },
+    { label: t("importCsv.format.generic"), value: "generic" },
+    { label: t("importCsv.format.qif"), value: "qif" },
+    { label: t("importCsv.format.ofx"), value: "ofx" },
+    { label: t("importCsv.format.camt"), value: "camt" },
+    ...(plugins.length > 0 ? [{ label: t("importCsv.format.bank"), value: "plugin" }] : []),
+  ];
+  const pickFormat = (v: string | null) => {
+    if (!v) return;
+    setFormat(v as Format);
+    setContent("");
+    setFileName(null);
+  };
+  const dateField = (
+    <Select
+      label={t("importCsv.dateFormat")}
+      data={[
+        { value: "", label: t("importCsv.dates.auto") },
+        { value: "iso", label: "YYYY-MM-DD" },
+        { value: "dmy", label: "DD-MM-YYYY" },
+        { value: "mdy", label: "MM-DD-YYYY" },
+      ]}
+      value={dateFormat}
+      onChange={(v) => setDateFormat((v ?? "") as CSVDateFormat)}
+      maw={phone ? undefined : 220}
+    />
+  );
+  const delimiterField = (
+    <TextInput
+      label={t("importCsv.delimiter")}
+      value={delimiter}
+      onChange={(e) => setDelimiter(e.currentTarget.value.slice(0, 1))}
+      maxLength={1}
+      w={phone ? undefined : 80}
+    />
+  );
+  const decimalField = (
+    <Select
+      label={t("importCsv.decimal")}
+      data={[
+        { value: ".", label: "1234.56" },
+        { value: ",", label: "1234,56" },
+      ]}
+      value={decimalChar}
+      onChange={(v) => setDecimalChar(v ?? ".")}
+    />
+  );
+  const headerSwitch = (
+    <Switch
+      label={t("importCsv.hasHeader")}
+      checked={hasHeader}
+      onChange={(e) => setHasHeader(e.currentTarget.checked)}
+      mt={phone ? undefined : "lg"}
+    />
+  );
+
+  // A row's fields and marks in the review step, the table's and the phone's.
+  const categoryField = (r: CSVPreviewRow, i: number) => (
+    <Select
+      aria-label={t("importCsv.fields.category")}
+      placeholder={phone ? t("importCsv.fields.category") : undefined}
+      data={categoryOptions}
+      value={r.category || null}
+      onChange={(v) => setRowCategory(i, v ?? "")}
+      disabled={!r.include || !!r.error}
+      size={phone ? "sm" : "xs"}
+      searchable
+      clearable
+      comboboxProps={{ withinPortal: true }}
+    />
+  );
+  const tagsField = (r: CSVPreviewRow, i: number) => (
+    <TagsInput
+      aria-label={t("importCsv.fields.tags")}
+      placeholder={phone ? t("importCsv.fields.tags") : undefined}
+      data={tagsQuery.data ?? []}
+      // TagsInput maps over its value, and a null here
+      // (rows without tags used to arrive that way) took
+      // the whole page down.
+      value={r.tags ?? []}
+      onChange={(v) => setRowTags(i, v)}
+      disabled={!r.include || !!r.error}
+      size={phone ? "sm" : "xs"}
+      maxTags={6}
+    />
+  );
+  const hasMarks = (r: CSVPreviewRow) =>
+    r.match === "update" ||
+    r.match === "imported" ||
+    !!r.candidates?.length ||
+    r.duplicate ||
+    r.ruleApplied ||
+    !!r.error;
+  const marks = (r: CSVPreviewRow, i: number) => (
+    <Group gap={4}>
+      {r.match === "update" && !r.candidates?.length && (
+        <Badge color="teal" size="sm">
+          {t("importCsv.merge")}
+        </Badge>
+      )}
+      {r.candidates && r.candidates.length > 0 && (
+        <Select
+          aria-label={t("importCsv.mergeInto")}
+          placeholder={t("importCsv.mergeInto")}
+          data={[
+            { value: "", label: t("importCsv.keepNew") },
+            ...r.candidates.map((c) => ({
+              value: String(c.id),
+              label: `${c.date} · ${c.memo}`.slice(0, 42),
+            })),
+          ]}
+          value={r.match === "update" ? String(r.matchId) : ""}
+          onChange={(v) => resolveAmbiguous(i, v)}
+          comboboxProps={{ withinPortal: true }}
+          size="xs"
+          w={phone ? "100%" : 210}
+        />
+      )}
+      {r.match === "imported" && (
+        <Badge color="gray" size="sm" variant="dot">
+          {t("importCsv.alreadyImported")}
+        </Badge>
+      )}
+      {r.duplicate && r.match !== "imported" && (
+        <Badge color="yellow" size="sm" variant="dot">
+          {t("importCsv.duplicate")}
+        </Badge>
+      )}
+      {r.ruleApplied && (
+        <Badge color="blue" size="sm" variant="dot">
+          {t("importCsv.rule")}
+        </Badge>
+      )}
+      {r.error && (
+        <Badge color="red" size="sm" variant="dot">
+          {r.error}
+        </Badge>
+      )}
+    </Group>
+  );
+
   return (
     <Stack>
-      <Stepper active={stepIndex} size="sm">
-        <Stepper.Step label={t("importCsv.steps.source")} />
-        {showMapping && <Stepper.Step label={t("importCsv.steps.map")} />}
-        <Stepper.Step label={t("importCsv.steps.review")} />
-        <Stepper.Step label={t("importCsv.steps.done")} />
-      </Stepper>
+      {phone ? (
+        <Text fz={13} c="dimmed" data-testid="import-steps">
+          {steps.map((label, i) => (
+            <span key={label}>
+              {i > 0 && " · "}
+              {i === Math.min(stepIndex, steps.length - 1) ? (
+                <Text span inherit fw={600} c="var(--mantine-color-text)" aria-current="step">
+                  {i + 1} {label}
+                </Text>
+              ) : (
+                `${i + 1} ${label}`
+              )}
+            </span>
+          ))}
+        </Text>
+      ) : (
+        <Stepper active={stepIndex} size="sm">
+          <Stepper.Step label={t("importCsv.steps.source")} />
+          {showMapping && <Stepper.Step label={t("importCsv.steps.map")} />}
+          <Stepper.Step label={t("importCsv.steps.review")} />
+          <Stepper.Step label={t("importCsv.steps.done")} />
+        </Stepper>
+      )}
 
       {error != null && (
         <Alert color="red" icon={<IconAlertTriangle size={16} />}>
@@ -380,24 +568,17 @@ export function ImportWizard() {
       {phase === "source" && (
         <Card withBorder>
           <Stack>
-            <SegmentedControl
-              value={format}
-              onChange={(v) => {
-                setFormat(v as Format);
-                setContent("");
-                setFileName(null);
-              }}
-              data={[
-                { label: t("importCsv.format.homebank"), value: "homebank" },
-                { label: t("importCsv.format.generic"), value: "generic" },
-                { label: t("importCsv.format.qif"), value: "qif" },
-                { label: t("importCsv.format.ofx"), value: "ofx" },
-                { label: t("importCsv.format.camt"), value: "camt" },
-                ...(plugins.length > 0
-                  ? [{ label: t("importCsv.format.bank"), value: "plugin" }]
-                  : []),
-              ]}
-            />
+            {phone ? (
+              <Select
+                label={t("importCsv.formatLabel")}
+                data={formats}
+                value={format}
+                onChange={pickFormat}
+                allowDeselect={false}
+              />
+            ) : (
+              <SegmentedControl value={format} onChange={pickFormat} data={formats} />
+            )}
             {format === "plugin" && (
               <Select
                 label={t("importCsv.plugin")}
@@ -426,51 +607,31 @@ export function ImportWizard() {
               accept={fileAccept}
               leftSection={<IconFileImport size={16} />}
               onChange={onPickFile}
+              data-import-file="csv"
               clearable
               disabled={format === "plugin" && !pluginId}
             />
-            {format === "generic" && (
+            {format === "generic" && phone && (
+              <>
+                <SimpleGrid cols={2} spacing="sm">
+                  {delimiterField}
+                  {dateField}
+                </SimpleGrid>
+                {decimalField}
+                {headerSwitch}
+              </>
+            )}
+            {format === "generic" && !phone && (
               <Group grow>
-                <TextInput
-                  label={t("importCsv.delimiter")}
-                  value={delimiter}
-                  onChange={(e) => setDelimiter(e.currentTarget.value.slice(0, 1))}
-                  maxLength={1}
-                  w={80}
-                />
-                <Select
-                  label={t("importCsv.decimal")}
-                  data={[
-                    { value: ".", label: "1234.56" },
-                    { value: ",", label: "1234,56" },
-                  ]}
-                  value={decimalChar}
-                  onChange={(v) => setDecimalChar(v ?? ".")}
-                />
-                <Switch
-                  label={t("importCsv.hasHeader")}
-                  checked={hasHeader}
-                  onChange={(e) => setHasHeader(e.currentTarget.checked)}
-                  mt="lg"
-                />
+                {delimiterField}
+                {decimalField}
+                {headerSwitch}
               </Group>
             )}
-            {(format === "generic" || format === "qif") && (
-              <Select
-                label={t("importCsv.dateFormat")}
-                data={[
-                  { value: "", label: t("importCsv.dates.auto") },
-                  { value: "iso", label: "YYYY-MM-DD" },
-                  { value: "dmy", label: "DD-MM-YYYY" },
-                  { value: "mdy", label: "MM-DD-YYYY" },
-                ]}
-                value={dateFormat}
-                onChange={(v) => setDateFormat((v ?? "") as CSVDateFormat)}
-                maw={220}
-              />
-            )}
+            {((format === "generic" && !phone) || format === "qif") && dateField}
             <Group justify="flex-end">
               <Button
+                fullWidth={phone}
                 disabled={!content || !accountId || (format === "plugin" && !pluginId)}
                 loading={preview.isPending}
                 onClick={() => void startFromSource()}
@@ -480,6 +641,24 @@ export function ImportWizard() {
             </Group>
           </Stack>
         </Card>
+      )}
+
+      {phase === "source" && phone && (
+        <div data-testid="import-rules">
+          <Group justify="space-between" align="center" wrap="nowrap">
+            <Text fz={15} fw={700}>
+              {t("importCsv.rulesTitle")}
+            </Text>
+            <Button component={Link} to="/assignments" variant="subtle" px={8} h={44}>
+              {t("importCsv.openRules")}
+            </Button>
+          </Group>
+          <Text fz={13} c="dimmed">
+            {importRules > 0
+              ? t("importCsv.rulesRun", { count: importRules })
+              : t("importCsv.rulesNone")}
+          </Text>
+        </div>
       )}
 
       {phase === "map" && (
@@ -555,137 +734,115 @@ export function ImportWizard() {
                 {t("importCsv.willImport", { count: includeCount })}
               </Text>
             </Group>
-            <Table.ScrollContainer minWidth={720}>
-              <Table striped highlightOnHover>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th />
-                    <Table.Th>{t("importCsv.fields.date")}</Table.Th>
-                    <Table.Th>{t("importCsv.fields.payee")}</Table.Th>
-                    <Table.Th miw={170}>{t("importCsv.fields.category")}</Table.Th>
-                    <Table.Th miw={150}>{t("importCsv.fields.tags")}</Table.Th>
-                    <Table.Th ta="right">{t("importCsv.fields.amount")}</Table.Th>
-                    <Table.Th />
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {rows.map((r, i) => (
-                    <Table.Tr
-                      key={i}
-                      c={r.error ? "red" : r.match === "imported" ? "dimmed" : undefined}
-                      onMouseDown={rowMouseDown}
-                      onClick={(e) => {
-                        const sel = rowClick(
-                          e,
-                          rows.map((_, n) => n),
-                          i,
-                          rowAnchor,
-                          null,
-                          (n) => pickable(rows[n]),
-                        );
-                        if (!sel) return;
-                        if (sel.mode === "toggle") toggleRow(i, !r.include);
-                        else
-                          setRows((rs) =>
-                            rs.map((x, idx) =>
-                              idx >= sel.from && idx <= sel.to && pickable(x)
-                                ? { ...x, include: true }
-                                : x,
-                            ),
-                          );
-                      }}
-                    >
-                      <Table.Td>
+            {phone ? (
+              // A phone (#925): a card per row, its fields under it, as
+              // nothing sideways fits at 390px.
+              <div
+                data-testid="import-review"
+                style={{
+                  margin: "0 calc(-1 * var(--card-padding))",
+                  borderTop: "1px solid var(--cb-ledger-border)",
+                  borderBottom: "1px solid var(--cb-ledger-border)",
+                }}
+              >
+                {rows.map((r, i) => (
+                  <div key={i} className={reg.row}>
+                    <div className={reg.rowBody}>
+                      <div className={reg.l1}>
                         <Checkbox
                           checked={r.include}
                           disabled={!!r.error}
                           onChange={(e) => toggleRow(i, e.currentTarget.checked)}
+                          // The name blurs in privacy mode, not the box: it
+                          // still takes the tap.
+                          label={<span data-cb-sensitive>{r.payee || t("register.noPayee")}</span>}
+                          styles={{
+                            root: { flex: 1, minWidth: 0 },
+                            body: { alignItems: "center", minHeight: 44 },
+                            labelWrapper: { minWidth: 0 },
+                            label: { fontSize: 15, fontWeight: 600 },
+                          }}
                         />
-                      </Table.Td>
-                      <Table.Td>{r.date || "—"}</Table.Td>
-                      <Table.Td data-cb-sensitive>{r.payee}</Table.Td>
-                      <Table.Td>
-                        <Select
-                          aria-label={t("importCsv.fields.category")}
-                          data={categoryOptions}
-                          value={r.category || null}
-                          onChange={(v) => setRowCategory(i, v ?? "")}
-                          disabled={!r.include || !!r.error}
-                          size="xs"
-                          searchable
-                          clearable
-                          comboboxProps={{ withinPortal: true }}
-                        />
-                      </Table.Td>
-                      <Table.Td>
-                        <TagsInput
-                          aria-label={t("importCsv.fields.tags")}
-                          data={tagsQuery.data ?? []}
-                          // TagsInput maps over its value, and a null here
-                          // (rows without tags used to arrive that way) took
-                          // the whole page down.
-                          value={r.tags ?? []}
-                          onChange={(v) => setRowTags(i, v)}
-                          disabled={!r.include || !!r.error}
-                          size="xs"
-                          maxTags={6}
-                        />
-                      </Table.Td>
-                      <Table.Td ta="right" data-cb-sensitive>
-                        {r.error ? "—" : fmtAmount(r.amount)}
-                      </Table.Td>
-                      <Table.Td>
-                        <Group gap={4}>
-                          {r.match === "update" && !r.candidates?.length && (
-                            <Badge color="teal" size="sm">
-                              {t("importCsv.merge")}
-                            </Badge>
-                          )}
-                          {r.candidates && r.candidates.length > 0 && (
-                            <Select
-                              aria-label={t("importCsv.mergeInto")}
-                              placeholder={t("importCsv.mergeInto")}
-                              data={[
-                                { value: "", label: t("importCsv.keepNew") },
-                                ...r.candidates.map((c) => ({
-                                  value: String(c.id),
-                                  label: `${c.date} · ${c.memo}`.slice(0, 42),
-                                })),
-                              ]}
-                              value={r.match === "update" ? String(r.matchId) : ""}
-                              onChange={(v) => resolveAmbiguous(i, v)}
-                              comboboxProps={{ withinPortal: true }}
-                              size="xs"
-                              w={210}
-                            />
-                          )}
-                          {r.match === "imported" && (
-                            <Badge color="gray" size="sm" variant="dot">
-                              {t("importCsv.alreadyImported")}
-                            </Badge>
-                          )}
-                          {r.duplicate && r.match !== "imported" && (
-                            <Badge color="yellow" size="sm" variant="dot">
-                              {t("importCsv.duplicate")}
-                            </Badge>
-                          )}
-                          {r.ruleApplied && (
-                            <Badge color="blue" size="sm" variant="dot">
-                              {t("importCsv.rule")}
-                            </Badge>
-                          )}
-                          {r.error && (
-                            <Badge color="red" size="sm" variant="dot">
-                              {r.error}
-                            </Badge>
-                          )}
-                        </Group>
-                      </Table.Td>
+                        <span className={reg.amount} data-cb-sensitive>
+                          {r.error ? "—" : fmtAmount(r.amount)}
+                        </span>
+                      </div>
+                      <div className={reg.l2}>
+                        <span className={reg.x}>
+                          {/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? cellDate(r.date) : r.date || "—"}
+                        </span>
+                      </div>
+                      <Stack gap={6} mt={6}>
+                        {hasMarks(r) && marks(r, i)}
+                        {categoryField(r, i)}
+                        {tagsField(r, i)}
+                      </Stack>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Table.ScrollContainer minWidth={720}>
+                <Table striped highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th />
+                      <Table.Th>{t("importCsv.fields.date")}</Table.Th>
+                      <Table.Th>{t("importCsv.fields.payee")}</Table.Th>
+                      <Table.Th miw={170}>{t("importCsv.fields.category")}</Table.Th>
+                      <Table.Th miw={150}>{t("importCsv.fields.tags")}</Table.Th>
+                      <Table.Th ta="right">{t("importCsv.fields.amount")}</Table.Th>
+                      <Table.Th />
                     </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {rows.map((r, i) => (
+                      <Table.Tr
+                        key={i}
+                        c={r.error ? "red" : r.match === "imported" ? "dimmed" : undefined}
+                        onMouseDown={rowMouseDown}
+                        onClick={(e) => {
+                          const sel = rowClick(
+                            e,
+                            rows.map((_, n) => n),
+                            i,
+                            rowAnchor,
+                            null,
+                            (n) => pickable(rows[n]),
+                          );
+                          if (!sel) return;
+                          if (sel.mode === "toggle") toggleRow(i, !r.include);
+                          else
+                            setRows((rs) =>
+                              rs.map((x, idx) =>
+                                idx >= sel.from && idx <= sel.to && pickable(x)
+                                  ? { ...x, include: true }
+                                  : x,
+                              ),
+                            );
+                        }}
+                      >
+                        <Table.Td>
+                          <Checkbox
+                            checked={r.include}
+                            disabled={!!r.error}
+                            onChange={(e) => toggleRow(i, e.currentTarget.checked)}
+                          />
+                        </Table.Td>
+                        <Table.Td>{r.date || "—"}</Table.Td>
+                        <Table.Td data-cb-sensitive>{r.payee}</Table.Td>
+                        <Table.Td>{categoryField(r, i)}</Table.Td>
+                        <Table.Td>{tagsField(r, i)}</Table.Td>
+                        <Table.Td ta="right" data-cb-sensitive>
+                          {r.error ? "—" : fmtAmount(r.amount)}
+                        </Table.Td>
+                        <Table.Td>{marks(r, i)}</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            )}
             <Group justify="space-between">
               <Button variant="default" onClick={() => setPhase(showMapping ? "map" : "source")}>
                 {t("importCsv.back")}

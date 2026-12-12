@@ -7,7 +7,9 @@ import type { TagInfo } from "../../api/client";
 import { amountColor } from "../../amountTone";
 import { firstDirection, isUnused, type Sort, type SortKey, type TagRow } from "./tagList";
 import classes from "./tags.module.css";
+import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
 import { useDateFormat } from "../../dates";
+import reg from "../RegisterPhone.module.css";
 
 export interface TagActions {
   onOpen: (t: TagInfo) => void;
@@ -137,40 +139,43 @@ export function TagTable({
   );
 }
 
-/** The phone: a row per tag, its transactions and main category under its name. */
+/**
+ * The phone (#925, Tags of #824): a two-line card per tag, as Payees'. The
+ * tag and its net amount, then the categories it was mostly in, how many
+ * transactions and the last one. A tap opens the sheet: rename, Merge, Delete.
+ */
 export function TagPhoneList({ rows, format, day, actions }: TableProps) {
   const { t } = useTranslation();
   const meta = (r: TagRow) => {
-    if (r.count === 0)
-      return r.lastDate ? t("tags.notUsedSince", { date: day(r.lastDate) }) : t("tags.neverUsed");
-    const use = t("tags.transactions", { count: r.count });
-    const top = r.categories[0];
-    return top ? `${use} · ${t("tags.mostly", { name: top.category.name })}` : use;
+    if (r.count === 0) return null;
+    const top = r.categories.slice(0, 2).map((c) => c.category.name);
+    return [
+      top.length > 0 && t("tags.mostly", { name: top.join(", ") }),
+      t("tags.transactions", { count: r.count }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   };
   return (
-    <div className={classes.card} data-testid="tags-phone">
+    <div className={reg.rows} data-testid="tags-phone">
       {rows.map((r) => (
-        <UnstyledButton
+        <PhoneCard
           key={r.tag.id}
-          className={`${classes.prow} ${isUnused(r) ? classes.unused : ""}`}
           onClick={() => actions.onOpen(r.tag)}
+          who={<span className={classes.ptag}>{r.tag.name}</span>}
+          plain
+          amount={r.amount}
+          figure={r.count > 0 ? format(r.amount) : ""}
+          tail={
+            r.count > 0
+              ? (r.lastDate && day(r.lastDate)) || null
+              : r.lastDate
+                ? t("tags.notUsedSince", { date: day(r.lastDate) })
+                : t("tags.neverUsed")
+          }
         >
-          <span className={classes.pl}>
-            <span className={classes.pt} data-truncate-ok>
-              <IconTag size={15} aria-hidden />
-              <span>{r.tag.name}</span>
-            </span>
-            <span className={classes.pm} data-truncate-ok>
-              {meta(r)}
-            </span>
-          </span>
-          <span
-            className={`${classes.pa} ${classes.mono}`}
-            style={{ color: amountColor(r.amount) }}
-          >
-            {r.count > 0 ? format(r.amount) : ""}
-          </span>
-        </UnstyledButton>
+          {meta(r)}
+        </PhoneCard>
       ))}
     </div>
   );

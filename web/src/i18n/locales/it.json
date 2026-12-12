@@ -561,7 +561,8 @@
       "groceries": "Alimentari › Spesa",
       "salary": "Stipendio",
       "employer": "Datore di lavoro"
-    }
+    },
+    "phoneOrder": "Si provano dall’alto; vince la prima che corrisponde. Per cambiare l’ordine: ⋯ › Sposta su o Sposta giù."
   },
   "schedules": {
     "title": "Programmate",
@@ -1618,7 +1619,9 @@
     "in": "Entrata",
     "addTag": "Aggiungi un tag",
     "changeNote": "Cambiarlo cambia ciò che compilerà d'ora in poi; le transazioni già fatte con questo modello restano come sono.",
-    "newNote": "Puoi anche salvarne uno dal modulo transazione: ⋯ › Salva come modello."
+    "newNote": "Puoi anche salvarne uno dal modulo transazione: ⋯ › Salva come modello.",
+    "times_one": "Una volta",
+    "times_other": "{{count}} volte"
   },
   "register": {
     "sync": "Sincronizza",
@@ -2577,7 +2580,8 @@
       "usageGroup_one": "{{count}} transazione con le sottocategorie, il {{date}}",
       "usageGroup_other": "{{count}} transazioni con le sottocategorie, l'ultima il {{date}}",
       "seeReports": "Vedila nei report"
-    }
+    },
+    "openGroup": "{{name}}, apri il gruppo"
   },
   "payees": {
     "duplicate": "«{{name}}» esiste già. Per tenerne uno solo, usa Unisci nell'elenco.",
@@ -2671,7 +2675,8 @@
       "undo": "Annulla l'ultima pulizia",
       "undone": "Pulizia annullata",
       "undoConflict": "Un beneficiario ha ora uno dei nomi da ripristinare. Rinominalo, poi annulla di nuovo."
-    }
+    },
+    "useItFor": "Usala: {{category}} come predefinita per {{name}}"
   },
   "currencies": {
     "title": "Valute",
@@ -2744,7 +2749,8 @@
       "decimals": "Decimali",
       "sameSeparator": "Diverso dal separatore decimale.",
       "preview": "Anteprima"
-    }
+    },
+    "nothingToUpdate": "È impostata solo la valuta base: non ci sono tassi da aggiornare."
   },
   "dashboard": {
     "widgetError": "Questo widget non è riuscito a caricare i dati.",
@@ -3092,7 +3098,15 @@
         "dmy": "Date lette come giorno-mese-anno.",
         "mdy": "Date lette come mese-giorno-anno."
       }
-    }
+    },
+    "formatLabel": "Formato",
+    "chooseFile": "Scegli un file",
+    "fileShort": "File",
+    "rulesTitle": "Le regole che li archiviano",
+    "openRules": "Apri Regole",
+    "rulesRun_one": "{{count}} regola si applica all’importazione e alla sincronizzazione bancaria.",
+    "rulesRun_other": "{{count}} regole si applicano all’importazione e alla sincronizzazione bancaria.",
+    "rulesNone": "Nessuna regola si applica ancora all’importazione."
   },
   "exportCsv": {
     "description": "Scarica le transazioni di un conto come CSV in formato HomeBank (re-importabile in HomeBank).",
@@ -4125,5 +4139,18 @@
     "menu": "Menu",
     "find": "Cerca",
     "withCount": "{{label}}, {{n}}"
+  },
+  "listPhone": {
+    "show": "Mostra",
+    "sort": "Ordina per",
+    "all": "Tutti",
+    "sorted": {
+      "amount": "Per importo",
+      "name": "Per nome",
+      "count": "Per numero di transazioni",
+      "last": "Per ultimo uso"
+    },
+    "asc": "crescente",
+    "desc": "decrescente"
   }
 }

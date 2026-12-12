@@ -5,8 +5,17 @@ import { useTranslation } from "react-i18next";
 
 import type { Category } from "../../api/client";
 import { amountColor } from "../../amountTone";
+import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
+import reg from "../RegisterPhone.module.css";
 import classes from "./categories.module.css";
-import { barScale, isUnused, share, type CategoryNode, type Section } from "./categoryTree";
+import {
+  barScale,
+  isUnused,
+  share,
+  soleGroupNamed,
+  type CategoryNode,
+  type Section,
+} from "./categoryTree";
 
 export interface CategoryActions {
   onOpen: (c: Category) => void;
@@ -299,62 +308,90 @@ export function CategoryIndex({ sections, format, since, actions }: ViewProps) {
 }
 
 /**
- * The phone: a card per section, a band per group with its total, and a row
- * per subcategory with its transactions under its name. A group with no
- * subcategories is a row of its own.
+ * The phone (#925, Categories of #824): a card per section with its total, a
+ * band per group with its total, and a two-line card per subcategory with its
+ * 12-month amount and transactions. Amounts are as large as they are, without
+ * a sign: the section says which way they go. One that goes the other way (a
+ * net refund in Spending) keeps its sign and its colour. A group with no
+ * subcategories is a card of its own; a band opens its group, where
+ * + Subcategory is.
  */
 export function CategoryPhoneList({ sections, format, since, actions }: ViewProps) {
   const { t } = useTranslation();
   const sectionLabel = useSectionLabel();
-  const meta = (count: number, last: string | null) =>
-    count > 0 ? t("categories.transactions", { count }) : since(last);
-
-  const row = (n: CategoryNode, kind: "group" | "leaf" | "sub") => {
-    const count = kind === "group" ? n.totalCount : n.count;
-    const amount = kind === "group" ? n.total : n.amount;
-    const unused = kind === "group" ? n.totalCount === 0 : isUnused(n);
+  const fig = (amount: number, kind: Section["kind"]) => {
+    const against = kind === "income" ? amount < 0 : amount > 0;
     return (
-      <UnstyledButton
-        key={n.category.id}
-        className={`${classes.prow} ${unused ? classes.unused : ""}`}
-        data-group={kind === "group" || undefined}
-        data-leaf={kind === "leaf" || undefined}
-        data-sub={kind === "sub" || undefined}
-        onClick={() => actions.onOpen(n.category)}
-      >
-        <span className={classes.pl}>
-          <span className={classes.pt} style={{ display: "block" }} data-truncate-ok>
-            {n.category.name}
-          </span>
-          {kind !== "group" && (
-            <span className={classes.pm} style={{ display: "block" }}>
-              {meta(n.count, n.lastDate)}
-            </span>
-          )}
-        </span>
-        <span className={`${classes.pa} ${classes.mono}`} style={{ color: amountColor(amount) }}>
-          {count > 0 ? format(amount) : ""}
-        </span>
-      </UnstyledButton>
+      <span data-cb-sensitive style={against ? { color: amountColor(amount) } : undefined}>
+        {format(against ? amount : Math.abs(amount))}
+      </span>
     );
   };
+  const sole = (sec: Section) => soleGroupNamed(sec, sectionLabel(sec));
+  const card = (n: CategoryNode, sub: boolean, kind: Section["kind"]) => (
+    <PhoneCard
+      key={n.category.id}
+      onClick={() => actions.onOpen(n.category)}
+      who={<span className={classes.pname}>{n.category.name}</span>}
+      plain
+      figure={n.count > 0 ? fig(n.amount, kind) : ""}
+      className={sub ? classes.psub : classes.pleaf}
+      tail={null}
+    >
+      {n.count > 0 ? t("categories.transactions", { count: n.count }) : since(n.lastDate)}
+    </PhoneCard>
+  );
 
   return (
     <>
       {sections.map((sec) => (
-        <div
+        <section
           key={sec.kind}
-          className={classes.card}
-          role="group"
+          className={classes.pcard}
           aria-label={sectionLabel(sec)}
           data-testid={`categories-phone-${sec.kind}`}
         >
-          {sec.groups.flatMap((g) =>
-            g.subs.length > 0
-              ? [row(g, "group"), ...g.subs.map((s) => row(s, "sub"))]
-              : [row(g, "leaf")],
-          )}
-        </div>
+          <div className={sole(sec) ? `${classes.phead} ${classes.popen}` : classes.phead}>
+            <h2>
+              {sole(sec) ? (
+                // No band for the group: the header opens it, + Subcategory and all.
+                <UnstyledButton
+                  className={classes.pcover}
+                  aria-label={t("categories.openGroup", { name: sectionLabel(sec) })}
+                  onClick={() => actions.onOpen(sole(sec)!.category)}
+                >
+                  {sectionLabel(sec)}
+                </UnstyledButton>
+              ) : (
+                sectionLabel(sec)
+              )}
+            </h2>
+            <span
+              className={classes.mono}
+              style={sec.kind === "income" ? { color: amountColor(sec.total) } : undefined}
+            >
+              {fig(sec.total, sec.kind)}
+            </span>
+          </div>
+          {sole(sec)?.subs.map((s) => card(s, false, sec.kind)) ??
+            sec.groups.flatMap((g) =>
+              g.subs.length > 0
+                ? [
+                    <UnstyledButton
+                      key={g.category.id}
+                      className={`${reg.band} ${classes.pband}`}
+                      onClick={() => actions.onOpen(g.category)}
+                    >
+                      <span data-truncate-ok>{g.category.name}</span>
+                      <span className={classes.mono}>
+                        {g.totalCount > 0 ? fig(g.total, sec.kind) : ""}
+                      </span>
+                    </UnstyledButton>,
+                    ...g.subs.map((s) => card(s, true, sec.kind)),
+                  ]
+                : [card(g, false, sec.kind)],
+            )}
+        </section>
       ))}
     </>
   );
