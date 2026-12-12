@@ -2580,7 +2580,8 @@
       "usageGroup_one": "{{count}} movimiento con sus subcategorías, el {{date}}",
       "usageGroup_other": "{{count}} movimientos con sus subcategorías, el último el {{date}}",
       "seeReports": "Verla en los informes"
-    }
+    },
+    "openGroup": "{{name}}, abrir el grupo"
   },
   "payees": {
     "duplicate": "«{{name}}» ya existe. Para quedarte con uno solo, usa Fusionar en la lista.",

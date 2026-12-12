@@ -2580,7 +2580,8 @@
       "usageGroup_one": "{{count}} transazione con le sottocategorie, il {{date}}",
       "usageGroup_other": "{{count}} transazioni con le sottocategorie, l'ultima il {{date}}",
       "seeReports": "Vedila nei report"
-    }
+    },
+    "openGroup": "{{name}}, apri il gruppo"
   },
   "payees": {
     "duplicate": "«{{name}}» esiste già. Per tenerne uno solo, usa Unisci nell'elenco.",

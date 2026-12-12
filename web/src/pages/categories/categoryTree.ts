@@ -168,13 +168,16 @@ export function lastTwelveMonths(today: string): { from: string; to: string } {
 
 /**
  * A section whose only group has the section's own name ("Income" inside
- * Income): the phone shows its subcategories straight under the section's
- * header, without a band that says the name again (#925).
+ * Income) and no lines of its own: the phone shows its subcategories straight
+ * under the section's header, without a band that says the name again, and
+ * the header opens the group instead (#925).
  */
 export function soleGroupNamed(sec: Section, label: string): CategoryNode | null {
   const [g] = sec.groups;
   return sec.groups.length === 1 &&
     g.subs.length > 0 &&
+    // Lines of its own would have nowhere else to show: the band stays.
+    g.count === 0 &&
     g.category.name.trim().toLocaleLowerCase() === label.trim().toLocaleLowerCase()
     ? g
     : null;

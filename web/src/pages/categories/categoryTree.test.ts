@@ -185,6 +185,11 @@ describe("soleGroupNamed", () => {
     expect(soleGroupNamed(section(g), " entrate ")).toBe(g);
   });
 
+  it("keeps the band of a group with lines of its own, which only it shows", () => {
+    const g = { ...node("Entrate", ["Stipendio"]), count: 2, amount: 500 };
+    expect(soleGroupNamed(section(g), "Entrate")).toBeNull();
+  });
+
   it("leaves every other section to its bands", () => {
     expect(soleGroupNamed(section(node("Salary", ["Bonus"])), "Income")).toBeNull();
     expect(soleGroupNamed(section(node("Income")), "Income")).toBeNull();

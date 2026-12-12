@@ -2580,7 +2580,8 @@
       "usageGroup_one": "{{count}} lançamento com as subcategorias, em {{date}}",
       "usageGroup_other": "{{count}} lançamentos com as subcategorias, o último em {{date}}",
       "seeReports": "Ver nos relatórios"
-    }
+    },
+    "openGroup": "{{name}}, abrir o grupo"
   },
   "payees": {
     "duplicate": "“{{name}}” já existe. Para ficar com um só, use Mesclar na lista.",

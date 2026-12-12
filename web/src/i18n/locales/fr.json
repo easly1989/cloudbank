@@ -2580,7 +2580,8 @@
       "usageGroup_one": "{{count}} opération avec ses sous-catégories, le {{date}}",
       "usageGroup_other": "{{count}} opérations avec ses sous-catégories, la dernière le {{date}}",
       "seeReports": "La voir dans les rapports"
-    }
+    },
+    "openGroup": "{{name}}, ouvrir le groupe"
   },
   "payees": {
     "duplicate": "« {{name}} » existe déjà. Pour n’en garder qu’un, utilisez Fusionner dans la liste.",

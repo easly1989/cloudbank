@@ -2580,7 +2580,8 @@
       "usageGroup_one": "{{count}} transaction with its subcategories, on {{date}}",
       "usageGroup_other": "{{count}} transactions with its subcategories, the last on {{date}}",
       "seeReports": "See it in the reports"
-    }
+    },
+    "openGroup": "{{name}}, open the group"
   },
   "payees": {
     "duplicate": "“{{name}}” already exists. To keep just one, use Merge on the list.",

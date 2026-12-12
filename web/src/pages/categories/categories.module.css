@@ -316,6 +316,29 @@ span.chev {
   font-weight: 700;
   line-height: 1.4;
 }
+/* A header that opens its section's one group: the whole header, 44px. */
+.popen {
+  position: relative;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 8px;
+}
+.pcover {
+  font: inherit;
+  color: inherit;
+}
+.pcover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.pcover:focus-visible {
+  outline: none;
+}
+.pcover:focus-visible::after {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
 /* A band opens its group: 44px to the thumb, not the mockup's 36. Under
    .pcard, so it wins over RegisterPhone's .band whatever the load order. */
 .pcard .pband {

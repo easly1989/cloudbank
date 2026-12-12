@@ -2580,7 +2580,8 @@
       "usageGroup_one": "{{count}} Buchung mit ihren Unterkategorien, am {{date}}",
       "usageGroup_other": "{{count}} Buchungen mit ihren Unterkategorien, die letzte am {{date}}",
       "seeReports": "In den Berichten ansehen"
-    }
+    },
+    "openGroup": "{{name}}, Gruppe öffnen"
   },
   "payees": {
     "duplicate": "„{{name}}“ gibt es schon. Um nur einen zu behalten, nutze „Zusammenführen“ in der Liste.",

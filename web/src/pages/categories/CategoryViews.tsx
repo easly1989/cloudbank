@@ -327,6 +327,7 @@ export function CategoryPhoneList({ sections, format, since, actions }: ViewProp
       </span>
     );
   };
+  const sole = (sec: Section) => soleGroupNamed(sec, sectionLabel(sec));
   const card = (n: CategoryNode, sub: boolean, kind: Section["kind"]) => (
     <PhoneCard
       key={n.category.id}
@@ -350,8 +351,21 @@ export function CategoryPhoneList({ sections, format, since, actions }: ViewProp
           aria-label={sectionLabel(sec)}
           data-testid={`categories-phone-${sec.kind}`}
         >
-          <div className={classes.phead}>
-            <h2>{sectionLabel(sec)}</h2>
+          <div className={sole(sec) ? `${classes.phead} ${classes.popen}` : classes.phead}>
+            <h2>
+              {sole(sec) ? (
+                // No band for the group: the header opens it, + Subcategory and all.
+                <UnstyledButton
+                  className={classes.pcover}
+                  aria-label={t("categories.openGroup", { name: sectionLabel(sec) })}
+                  onClick={() => actions.onOpen(sole(sec)!.category)}
+                >
+                  {sectionLabel(sec)}
+                </UnstyledButton>
+              ) : (
+                sectionLabel(sec)
+              )}
+            </h2>
             <span
               className={classes.mono}
               style={sec.kind === "income" ? { color: amountColor(sec.total) } : undefined}
@@ -359,7 +373,7 @@ export function CategoryPhoneList({ sections, format, since, actions }: ViewProp
               {fig(sec.total, sec.kind)}
             </span>
           </div>
-          {soleGroupNamed(sec, sectionLabel(sec))?.subs.map((s) => card(s, false, sec.kind)) ??
+          {sole(sec)?.subs.map((s) => card(s, false, sec.kind)) ??
             sec.groups.flatMap((g) =>
               g.subs.length > 0
                 ? [
