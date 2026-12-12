@@ -10,6 +10,9 @@ import {
   holds,
   lastTwelveMonths,
   share,
+  soleGroupNamed,
+  type CategoryNode,
+  type Section,
 } from "./categoryTree";
 
 const cat = (
@@ -155,5 +158,38 @@ describe("lastTwelveMonths", () => {
   });
   it("takes 28 February for a leap day", () => {
     expect(lastTwelveMonths("2028-02-29")).toEqual({ from: "2027-03-01", to: "2028-02-29" });
+  });
+});
+
+describe("soleGroupNamed", () => {
+  const node = (name: string, subs: string[] = []): CategoryNode => ({
+    category: cat(0, name),
+    count: 0,
+    amount: 0,
+    lastDate: null,
+    subs: subs.map((n) => node(n)),
+    totalCount: 0,
+    total: 0,
+    lastAny: null,
+  });
+  const section = (...groups: CategoryNode[]): Section => ({
+    kind: "income",
+    groups,
+    count: 0,
+    total: 0,
+  });
+
+  it("finds the one group named as its section, with subcategories to show", () => {
+    const g = node("Entrate", ["Stipendio", "Bonus"]);
+    expect(soleGroupNamed(section(g), "Entrate")).toBe(g);
+    expect(soleGroupNamed(section(g), " entrate ")).toBe(g);
+  });
+
+  it("leaves every other section to its bands", () => {
+    expect(soleGroupNamed(section(node("Salary", ["Bonus"])), "Income")).toBeNull();
+    expect(soleGroupNamed(section(node("Income")), "Income")).toBeNull();
+    expect(
+      soleGroupNamed(section(node("Income", ["Bonus"]), node("Gifts", ["Cash"])), "Income"),
+    ).toBeNull();
   });
 });

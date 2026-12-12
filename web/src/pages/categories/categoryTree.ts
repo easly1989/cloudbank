@@ -165,3 +165,17 @@ export function lastTwelveMonths(today: string): { from: string; to: string } {
   const from = `${yearAgo.getUTCFullYear()}-${pad(yearAgo.getUTCMonth() + 1)}-${pad(yearAgo.getUTCDate())}`;
   return { from, to: today };
 }
+
+/**
+ * A section whose only group has the section's own name ("Income" inside
+ * Income): the phone shows its subcategories straight under the section's
+ * header, without a band that says the name again (#925).
+ */
+export function soleGroupNamed(sec: Section, label: string): CategoryNode | null {
+  const [g] = sec.groups;
+  return sec.groups.length === 1 &&
+    g.subs.length > 0 &&
+    g.category.name.trim().toLocaleLowerCase() === label.trim().toLocaleLowerCase()
+    ? g
+    : null;
+}

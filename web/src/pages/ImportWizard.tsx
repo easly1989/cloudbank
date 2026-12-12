@@ -536,16 +536,16 @@ export function ImportWizard({
   return (
     <Stack>
       {phone ? (
-        <Text fz={12} c="dimmed" data-testid="import-steps">
+        <Text fz={13} c="dimmed" data-testid="import-steps">
           {steps.map((label, i) => (
             <span key={label}>
               {i > 0 && " · "}
               {i === Math.min(stepIndex, steps.length - 1) ? (
                 <Text span inherit fw={600} c="var(--mantine-color-text)" aria-current="step">
-                  {label}
+                  {i + 1} {label}
                 </Text>
               ) : (
-                label
+                `${i + 1} ${label}`
               )}
             </span>
           ))}

@@ -8,7 +8,14 @@ import { amountColor } from "../../amountTone";
 import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
 import reg from "../RegisterPhone.module.css";
 import classes from "./categories.module.css";
-import { barScale, isUnused, share, type CategoryNode, type Section } from "./categoryTree";
+import {
+  barScale,
+  isUnused,
+  share,
+  soleGroupNamed,
+  type CategoryNode,
+  type Section,
+} from "./categoryTree";
 
 export interface CategoryActions {
   onOpen: (c: Category) => void;
@@ -352,23 +359,24 @@ export function CategoryPhoneList({ sections, format, since, actions }: ViewProp
               {fig(sec.total, sec.kind)}
             </span>
           </div>
-          {sec.groups.flatMap((g) =>
-            g.subs.length > 0
-              ? [
-                  <UnstyledButton
-                    key={g.category.id}
-                    className={`${reg.band} ${classes.pband}`}
-                    onClick={() => actions.onOpen(g.category)}
-                  >
-                    <span data-truncate-ok>{g.category.name}</span>
-                    <span className={classes.mono}>
-                      {g.totalCount > 0 ? fig(g.total, sec.kind) : ""}
-                    </span>
-                  </UnstyledButton>,
-                  ...g.subs.map((s) => card(s, true, sec.kind)),
-                ]
-              : [card(g, false, sec.kind)],
-          )}
+          {soleGroupNamed(sec, sectionLabel(sec))?.subs.map((s) => card(s, false, sec.kind)) ??
+            sec.groups.flatMap((g) =>
+              g.subs.length > 0
+                ? [
+                    <UnstyledButton
+                      key={g.category.id}
+                      className={`${reg.band} ${classes.pband}`}
+                      onClick={() => actions.onOpen(g.category)}
+                    >
+                      <span data-truncate-ok>{g.category.name}</span>
+                      <span className={classes.mono}>
+                        {g.totalCount > 0 ? fig(g.total, sec.kind) : ""}
+                      </span>
+                    </UnstyledButton>,
+                    ...g.subs.map((s) => card(s, true, sec.kind)),
+                  ]
+                : [card(g, false, sec.kind)],
+            )}
         </section>
       ))}
     </>
