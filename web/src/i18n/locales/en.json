@@ -562,7 +562,7 @@
       "salary": "Salary",
       "employer": "Employer"
     },
-    "phoneOrder": "To change the order: ⋯ › Move up or Move down."
+    "phoneOrder": "Tried from the top; the first that matches wins. To change the order: ⋯ › Move up or Move down."
   },
   "schedules": {
     "title": "Schedules",
@@ -2674,7 +2674,8 @@
       "undo": "Undo last cleanup",
       "undone": "Cleanup undone",
       "undoConflict": "A payee now has one of the names to bring back. Rename it, then undo again."
-    }
+    },
+    "useItFor": "Use it: {{category}} as the default for {{name}}"
   },
   "currencies": {
     "title": "Currencies",
@@ -2748,7 +2749,7 @@
       "sameSeparator": "Not the same as the decimal mark.",
       "preview": "Preview"
     },
-    "noAccounts": "no accounts"
+    "nothingToUpdate": "Only the base currency is set: there are no rates to update."
   },
   "dashboard": {
     "widgetError": "This widget could not load its data.",
@@ -4147,6 +4148,8 @@
       "name": "Sorted by name",
       "count": "Sorted by transactions",
       "last": "Sorted by last use"
-    }
+    },
+    "asc": "ascending",
+    "desc": "descending"
   }
 }

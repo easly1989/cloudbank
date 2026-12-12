@@ -562,7 +562,7 @@
       "salary": "Nómina",
       "employer": "Empresa"
     },
-    "phoneOrder": "Para cambiar el orden: ⋯ › Subir o Bajar."
+    "phoneOrder": "Se prueban desde arriba; gana la primera que coincide. Para cambiar el orden: ⋯ › Subir o Bajar."
   },
   "schedules": {
     "title": "Programados",
@@ -2674,7 +2674,8 @@
       "undo": "Deshacer la última limpieza",
       "undone": "Limpieza deshecha",
       "undoConflict": "Un beneficiario tiene ahora uno de los nombres que hay que recuperar. Cámbiale el nombre y vuelve a deshacer."
-    }
+    },
+    "useItFor": "Usarla: {{category}} como predeterminada para {{name}}"
   },
   "currencies": {
     "title": "Monedas",
@@ -2748,7 +2749,7 @@
       "sameSeparator": "Distinto del separador decimal.",
       "preview": "Vista previa"
     },
-    "noAccounts": "ninguna cuenta"
+    "nothingToUpdate": "Solo está la moneda principal: no hay tipos de cambio que actualizar."
   },
   "dashboard": {
     "widgetError": "Este widget no ha podido cargar sus datos.",
@@ -4147,6 +4148,8 @@
       "name": "Por nombre",
       "count": "Por movimientos",
       "last": "Por último uso"
-    }
+    },
+    "asc": "ascendente",
+    "desc": "descendente"
   }
 }

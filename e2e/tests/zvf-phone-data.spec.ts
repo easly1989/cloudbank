@@ -249,10 +249,11 @@ test("Categories, Payees, Tags, Rules, Templates, Currencies and Import on a pho
     await expect(
       spending.getByRole("button", { name: /^Groceries/ }),
     ).not.toContainText("-");
-    // The search is out of sight until the bar's Find brings it.
-    await expect(
-      page.getByRole("textbox", { name: "Find a category" }),
-    ).not.toBeInViewport();
+    // The search is out of sight until the bar's Find brings it: a 1px box.
+    const field = page.getByRole("textbox", { name: "Find a category" });
+    const hidden = page.locator('[data-shown="no"]').filter({ has: field });
+    await expect(hidden).toHaveCount(1);
+    expect((await hidden.boundingBox())!.width).toBeLessThanOrEqual(1);
     await noSideways(page);
     await lastClear(page, page.getByRole("button", { name: /^Salary/ }));
 
@@ -263,7 +264,9 @@ test("Categories, Payees, Tags, Rules, Templates, Currencies and Import on a pho
     await expect(spending.getByRole("button", { name: /^Dining/ })).toHaveCount(
       0,
     );
-    await page.getByRole("textbox", { name: "Find a category" }).fill("");
+    // Found once, it stays in full.
+    expect((await field.boundingBox())!.width).toBeGreaterThan(200);
+    await field.fill("");
 
     await filter(page, "Show", "Income");
     await expect(page.getByRole("region", { name: "Spending" })).toHaveCount(0);
@@ -301,7 +304,7 @@ test("Categories, Payees, Tags, Rules, Templates, Currencies and Import on a pho
     await expect(
       list.getByRole("button", { name: "Supermarket" }),
     ).toBeVisible();
-    await expect(page.getByText("Sorted by amount")).toBeVisible();
+    await expect(page.getByText("Sorted by amount, descending")).toBeVisible();
     await noSideways(page);
 
     await find(page, "Find a payee", "super");
@@ -323,14 +326,19 @@ test("Categories, Payees, Tags, Rules, Templates, Currencies and Import on a pho
     // The order is the same sheet's second group.
     await filter(page, "Show", "Payee");
     await expect(
-      page.getByText("No default category · Sorted by name"),
+      page.getByText("No default category · Sorted by name, ascending"),
+    ).toBeVisible();
+    // The order in force, picked again, turns round.
+    await filter(page, "Show", "Payee");
+    await expect(
+      page.getByText("No default category · Sorted by name, descending"),
     ).toBeVisible();
     await expect(
       bar(page).getByRole("button", { name: "Filters, 2" }),
     ).toBeVisible();
     // Use it makes the usual category the default, in one tap.
     const use = list.getByRole("button", {
-      name: "Use it: Use Fuel as the default for Petrol station",
+      name: "Use it: Fuel as the default for Petrol station",
     });
     expect((await use.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await use.tap();
@@ -459,7 +467,7 @@ test("Categories, Payees, Tags, Rules, Templates, Currencies and Import on a pho
     );
     const usd = list.getByRole("button", { name: /^US Dollar/ });
     await expect(usd).toContainText(/= 0[,.]8800/);
-    await expect(usd).toContainText("no accounts");
+    await expect(usd).toContainText("no account uses it");
     await noSideways(page);
     await bar(page)
       .getByRole("button", { name: /Add currency/ })
@@ -471,15 +479,19 @@ test("Categories, Payees, Tags, Rules, Templates, Currencies and Import on a pho
     await usd.tap();
     await expect(page.getByRole("dialog")).toContainText("US Dollar");
     await closeDialog(page);
-    // Update asks the ECB for rates; whether it answers is not this test's
-    // business, only that the bar's Update asks.
-    const refresh = page.waitForRequest(
-      (r) => r.method() === "POST" && r.url().endsWith("/currencies/refresh"),
+    // Update asks the ECB for rates. What the ECB answers is not this test's
+    // business, only that the bar's Update asks and says what came back: the
+    // answer is the server's own shape, with no network behind it.
+    await page.route("**/currencies/refresh", (route) =>
+      route.fulfill({
+        json: { date: day(-1), updated: ["USD"], unsupported: [] },
+      }),
     );
     await bar(page)
       .getByRole("button", { name: /Update rates now/ })
       .tap();
-    await refresh;
+    await expect(page.getByText("Rates updated (1 currencies)")).toBeVisible();
+    await page.unroute("**/currencies/refresh");
   });
 
   await test.step("Import: statements first, Choose a file in the middle", async () => {

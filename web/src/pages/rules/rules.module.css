@@ -155,6 +155,15 @@
 .pcard .does > span:first-child {
   color: var(--mantine-color-text);
 }
+/* Where it files, "Food › Groceries", stays on one line. */
+.pcard .does > span:first-child:has(.dot) {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
 .pcard .dot {
   width: 8px;
   height: 8px;

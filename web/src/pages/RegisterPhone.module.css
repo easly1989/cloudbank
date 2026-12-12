@@ -209,6 +209,29 @@
 .x svg {
   vertical-align: -2px;
 }
+/* One line: the text ends in "…", the tail (a date) stays whole. */
+.x.one {
+  display: flex;
+  -webkit-line-clamp: none;
+  white-space: nowrap;
+}
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tail {
+  flex: none;
+}
+.tail::before {
+  content: "\00a0· ";
+}
+.text:empty {
+  display: none;
+}
+.text:empty + .tail::before {
+  content: none;
+}
 .category {
   color: var(--mantine-color-text);
 }
@@ -255,6 +278,8 @@
   overflow: hidden;
   font: inherit;
   color: inherit;
+  /* Privacy mode blurs the name inside, and takes its taps: not the card's. */
+  pointer-events: auto;
 }
 .cover > span {
   display: block;

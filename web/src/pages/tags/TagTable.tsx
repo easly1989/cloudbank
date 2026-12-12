@@ -144,19 +144,14 @@ export function TagTable({
  * tag and its net amount, then the categories it was mostly in, how many
  * transactions and the last one. A tap opens the sheet: rename, Merge, Delete.
  */
-export function TagPhoneList({ rows, format, actions }: TableProps) {
+export function TagPhoneList({ rows, format, day, actions }: TableProps) {
   const { t } = useTranslation();
-  const cellDate = useDateFormat();
   const meta = (r: TagRow) => {
-    if (r.count === 0)
-      return r.lastDate
-        ? t("tags.notUsedSince", { date: cellDate(r.lastDate) })
-        : t("tags.neverUsed");
+    if (r.count === 0) return null;
     const top = r.categories.slice(0, 2).map((c) => c.category.name);
     return [
       top.length > 0 && t("tags.mostly", { name: top.join(", ") }),
       t("tags.transactions", { count: r.count }),
-      r.lastDate && cellDate(r.lastDate),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -168,8 +163,16 @@ export function TagPhoneList({ rows, format, actions }: TableProps) {
           key={r.tag.id}
           onClick={() => actions.onOpen(r.tag)}
           who={<span className={classes.ptag}>{r.tag.name}</span>}
+          plain
           amount={r.amount}
           figure={r.count > 0 ? format(r.amount) : ""}
+          tail={
+            r.count > 0
+              ? (r.lastDate && day(r.lastDate)) || null
+              : r.lastDate
+                ? t("tags.notUsedSince", { date: day(r.lastDate) })
+                : t("tags.neverUsed")
+          }
         >
           {meta(r)}
         </PhoneCard>

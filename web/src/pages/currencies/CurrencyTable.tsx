@@ -9,7 +9,6 @@ import { rateText, type CurrencyRow } from "./currencyList";
 import { useOrigin, useUsedBy } from "./labels";
 import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
 import reg from "../RegisterPhone.module.css";
-import { useDateFormat } from "../../dates";
 
 export interface CurrencyActions {
   onOpen: (c: Currency) => void;
@@ -145,11 +144,11 @@ export function CurrencyTable({ rows, base, day, actions }: TableProps) {
  * came from (a typed one marked, as it is not kept up to date) and the
  * accounts kept in it. A tap opens the sheet: make it the base, delete it.
  */
-export function CurrencyPhoneList({ rows, base, actions }: TableProps) {
+export function CurrencyPhoneList({ rows, base, day, actions }: TableProps) {
   const { t } = useTranslation();
-  const origin = useOrigin(useDateFormat());
+  const origin = useOrigin(day);
   const accounts = (n: number) =>
-    n === 0 ? t("currencies.noAccounts") : t("currencies.accounts", { count: n });
+    n === 0 ? t("currencies.sheet.unused") : t("currencies.accounts", { count: n });
   return (
     <div className={reg.rows} data-testid="currencies-phone">
       {rows.map((r) => {
@@ -159,6 +158,7 @@ export function CurrencyPhoneList({ rows, base, actions }: TableProps) {
           <PhoneCard
             key={c.id}
             onClick={() => actions.onOpen(c)}
+            plain
             who={
               <>
                 {c.name} <span className={classes.pcode}>{c.isoCode}</span>

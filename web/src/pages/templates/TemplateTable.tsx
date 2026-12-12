@@ -1,6 +1,6 @@
 import { ActionIcon, Menu, UnstyledButton } from "@mantine/core";
 import { IconChevronRight, IconDots } from "@tabler/icons-react";
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Template } from "../../api/client";
@@ -8,7 +8,6 @@ import { amountColor } from "../../amountTone";
 import { everyKey, usedKey, type TemplateGroups, type TemplateRow } from "./templateList";
 import classes from "./templates.module.css";
 import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
-import { useDateFormat } from "../../dates";
 import reg from "../RegisterPhone.module.css";
 
 export interface TemplateActions {
@@ -205,19 +204,23 @@ export function TemplatePhoneList(props: TemplateTableProps) {
   const { groups, names, format, actions } = props;
   const { t } = useTranslation();
   const text = useTexts(props);
-  const cellDate = useDateFormat();
 
-  const what = (tpl: Template) => {
+  // Payee · category · account, without a dot for what a template leaves out.
+  const what = (tpl: Template, account?: string) => {
     const w = text.what(tpl);
-    return (
-      <>
-        {w.payee}
-        {w.payee && w.category && " · "}
-        {w.category && <span className={reg.category}>{w.category}</span>}
-      </>
-    );
+    const parts = [
+      w.payee && <span data-cb-sensitive>{w.payee}</span>,
+      w.category && <span className={reg.category}>{w.category}</span>,
+      account,
+    ].filter(Boolean);
+    return parts.map((p, i) => (
+      <Fragment key={i}>
+        {i > 0 && " · "}
+        {p}
+      </Fragment>
+    ));
   };
-  const card = (r: TemplateRow, line: string, aside: ReactNode, onClick: () => void) => (
+  const card = (r: TemplateRow, tail: string | null, aside: ReactNode, onClick: () => void) => (
     <PhoneCard
       key={r.template.id}
       onClick={onClick}
@@ -225,29 +228,22 @@ export function TemplatePhoneList(props: TemplateTableProps) {
       amount={r.template.amount}
       figure={format(r.template.amount, r.template.accountId)}
       aside={aside}
+      tail={tail}
     >
-      {what(r.template)}
-      {line && ` · ${line}`}
+      {what(r.template, tail ? undefined : names.account(r.template.accountId))}
     </PhoneCard>
   );
-  const every = (r: TemplateRow) => {
-    const e = everyKey(r.schedule!);
-    return t("templates.everyNext", {
-      every: t(e.key, { n: e.n }),
-      date: cellDate(r.schedule!.nextDue),
-    });
-  };
 
   return (
     <>
       {groups.quick.length > 0 && (
-        <div>
-          <div className={`${reg.dayHead} ${classes.pband}`}>{t("templates.quick")}</div>
+        <div className={classes.pgroup}>
+          <div className={`${reg.band} ${classes.pband}`}>{t("templates.quick")}</div>
           <div className={reg.rows} data-testid="templates-quick">
             {groups.quick.map((r) =>
               card(
                 r,
-                names.account(r.template.accountId),
+                null,
                 r.count > 0 ? t("templates.times", { count: r.count }) : t("templates.neverUsed"),
                 () => actions.onOpen(r.template),
               ),
@@ -256,11 +252,11 @@ export function TemplatePhoneList(props: TemplateTableProps) {
         </div>
       )}
       {groups.scheduled.length > 0 && (
-        <div>
-          <div className={`${reg.dayHead} ${classes.pband}`}>{t("templates.scheduled")}</div>
+        <div className={classes.pgroup}>
+          <div className={`${reg.band} ${classes.pband}`}>{t("templates.scheduled")}</div>
           <div className={reg.rows} data-testid="templates-scheduled">
             {groups.scheduled.map((r) =>
-              card(r, every(r), <IconChevronRight size={16} stroke={2} aria-hidden />, () =>
+              card(r, text.every(r), <IconChevronRight size={16} stroke={2} aria-hidden />, () =>
                 actions.onOpenSchedule(r),
               ),
             )}

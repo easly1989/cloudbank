@@ -92,15 +92,13 @@
 
 /* The phone (#925): a group's band stays under the bar while its rows
    scroll, as the mockup's; the rows' own rule is its bottom. */
-.pband {
+/* Under .pgroup, so it wins over RegisterPhone's .band (36px, as the
+   mockup) whatever the load order. */
+.pgroup > .pband {
   position: sticky;
   z-index: 2;
   top: var(--app-shell-header-height);
   margin: 0 calc(-1 * var(--app-shell-padding));
-  /* The mockup's band: 36px, text centred. */
-  align-items: center;
-  min-height: 36px;
-  padding-block: 0;
   border-bottom: 0;
 }
 

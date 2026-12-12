@@ -54,6 +54,8 @@ export function ListToolbar({
       onChange={(e) => onQuery(e.currentTarget.value)}
     />
   );
+  // Nothing to say above it (Rules): the field alone, no empty block.
+  if (phone && !period && !on) return search;
   if (phone)
     return (
       <div className={classes.phoneHead}>

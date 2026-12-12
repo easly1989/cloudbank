@@ -195,6 +195,10 @@ export function CurrenciesPage() {
           {ecbDate && ` ${t("currencies.lineEcb", { date: day(ecbDate) })}`}
         </span>
       )}
+      {/* Why the bar's Update is off: there is nothing to update yet. */}
+      {phone && base && currencies.length < 2 && (
+        <span className={classes.line}>{t("currencies.nothingToUpdate")}</span>
+      )}
 
       {tableProps &&
         (phone ? <CurrencyPhoneList {...tableProps} /> : <CurrencyTable {...tableProps} />)}

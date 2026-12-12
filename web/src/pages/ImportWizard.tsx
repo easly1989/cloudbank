@@ -52,6 +52,7 @@ import {
 } from "../api/client";
 import { useAskPastLimit } from "../components/aiLimit";
 import { aiFeatureOn } from "../components/proposalData";
+import { useDateFormat } from "../dates";
 import { formatMinor } from "../money";
 import { notifyError } from "../notifyError";
 import { rowClick, rowMouseDown } from "../rowSelect";
@@ -195,6 +196,7 @@ export function ImportWizard({
       ? (selectedPlugin?.accept.join(",") ?? ".xlsx")
       : ".csv,.qif,.ofx,.qfx,.xml,text/csv,text/plain,application/x-ofx,application/xml,text/xml";
 
+  const cellDate = useDateFormat();
   const fmtAmount = (minor: number) =>
     account
       ? formatMinor(minor, {
@@ -476,6 +478,13 @@ export function ImportWizard({
       maxTags={6}
     />
   );
+  const hasMarks = (r: CSVPreviewRow) =>
+    r.match === "update" ||
+    r.match === "imported" ||
+    !!r.candidates?.length ||
+    r.duplicate ||
+    r.ruleApplied ||
+    !!r.error;
   const marks = (r: CSVPreviewRow, i: number) => (
     <Group gap={4}>
       {r.match === "update" && !r.candidates?.length && (
@@ -744,8 +753,9 @@ export function ImportWizard({
                           checked={r.include}
                           disabled={!!r.error}
                           onChange={(e) => toggleRow(i, e.currentTarget.checked)}
-                          label={r.payee || t("register.noPayee")}
-                          data-cb-sensitive
+                          // The name blurs in privacy mode, not the box: it
+                          // still takes the tap.
+                          label={<span data-cb-sensitive>{r.payee || t("register.noPayee")}</span>}
                           styles={{
                             root: { flex: 1, minWidth: 0 },
                             body: { alignItems: "center", minHeight: 44 },
@@ -758,10 +768,12 @@ export function ImportWizard({
                         </span>
                       </div>
                       <div className={reg.l2}>
-                        <span className={reg.x}>{r.date || "—"}</span>
+                        <span className={reg.x}>
+                          {/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? cellDate(r.date) : r.date || "—"}
+                        </span>
                       </div>
                       <Stack gap={6} mt={6}>
-                        {marks(r, i)}
+                        {hasMarks(r) && marks(r, i)}
                         {categoryField(r, i)}
                         {tagsField(r, i)}
                       </Stack>

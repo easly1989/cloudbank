@@ -174,52 +174,50 @@ export function PayeeTable({
  * usually gets, with Use it beside), how many transactions and the last one.
  * A tap opens the sheet, where Merge and Delete are.
  */
-export function PayeePhoneList({ rows, format, actions }: TableProps) {
+export function PayeePhoneList({ rows, format, day, actions }: TableProps) {
   const { t } = useTranslation();
-  const cellDate = useDateFormat();
   return (
     <div className={reg.rows} data-testid="payees-phone">
-      {rows.map((r) => {
-        const use =
-          r.count > 0
-            ? `${t("payees.transactions", { count: r.count })}${r.lastDate ? ` · ${cellDate(r.lastDate)}` : ""}`
-            : r.lastDate
-              ? t("payees.notUsedSince", { date: cellDate(r.lastDate) })
-              : t("payees.neverUsed");
-        return (
-          <PhoneCard
-            key={r.payee.id}
-            onClick={() => actions.onOpen(r.payee)}
-            who={r.payee.name}
-            amount={r.amount}
-            figure={r.count > 0 ? format(r.amount) : ""}
-            actions={
-              r.suggested && (
-                <UnstyledButton
-                  className={classes.puse}
-                  // What is read out starts with what is seen (WCAG 2.5.3).
-                  aria-label={`${t("payees.useIt")}: ${t("payees.useFor", {
-                    category: r.suggested.name,
-                    name: r.payee.name,
-                  })}`}
-                  onClick={() => actions.onUseSuggestion(r)}
-                >
-                  {t("payees.useIt")}
-                </UnstyledButton>
-              )
-            }
-          >
-            {r.defaultCategory ? (
-              <span className={reg.category}>{r.defaultCategory.name}</span>
-            ) : r.suggested ? (
-              t("payees.usually", { name: r.suggested.name })
-            ) : (
-              t("payees.noCategory")
-            )}
-            {` · ${use}`}
-          </PhoneCard>
-        );
-      })}
+      {rows.map((r) => (
+        <PhoneCard
+          key={r.payee.id}
+          onClick={() => actions.onOpen(r.payee)}
+          who={r.payee.name}
+          amount={r.amount}
+          figure={r.count > 0 ? format(r.amount) : ""}
+          actions={
+            r.suggested && (
+              <UnstyledButton
+                className={classes.puse}
+                // What is read out starts with what is seen (WCAG 2.5.3).
+                aria-label={t("payees.useItFor", {
+                  category: r.suggested.name,
+                  name: r.payee.name,
+                })}
+                onClick={() => actions.onUseSuggestion(r)}
+              >
+                {t("payees.useIt")}
+              </UnstyledButton>
+            )
+          }
+          tail={
+            r.count > 0
+              ? (r.lastDate && day(r.lastDate)) || null
+              : r.lastDate
+                ? t("payees.notUsedSince", { date: day(r.lastDate) })
+                : t("payees.neverUsed")
+          }
+        >
+          {r.defaultCategory ? (
+            <span className={reg.category}>{r.defaultCategory.name}</span>
+          ) : r.suggested ? (
+            t("payees.usually", { name: r.suggested.name })
+          ) : (
+            t("payees.noCategory")
+          )}
+          {r.count > 0 && ` · ${t("payees.transactions", { count: r.count })}`}
+        </PhoneCard>
+      ))}
     </div>
   );
 }

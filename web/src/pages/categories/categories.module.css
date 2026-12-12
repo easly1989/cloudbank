@@ -316,13 +316,14 @@ span.chev {
   font-weight: 700;
   line-height: 1.4;
 }
-/* A band opens its group: 44px to the thumb, not the mockup's 36. */
-.pband {
+/* A band opens its group: 44px to the thumb, not the mockup's 36. Under
+   .pcard, so it wins over RegisterPhone's .band whatever the load order. */
+.pcard .pband {
   width: 100%;
   min-height: 44px;
   text-align: start;
 }
-.pband > :first-child {
+.pcard .pband > :first-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -330,15 +331,14 @@ span.chev {
   font-size: 13px;
   color: var(--mantine-color-text);
 }
-.psub {
+.pcard .psub {
   min-height: 52px;
   padding-left: 28px;
 }
-.pleaf {
+.pcard .pleaf {
   min-height: 52px;
 }
-.psub [data-cb-sensitive]:first-child,
-.pleaf [data-cb-sensitive]:first-child {
+.pname {
   font-weight: 500;
 }
 

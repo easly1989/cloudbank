@@ -562,7 +562,7 @@
       "salary": "Gehalt",
       "employer": "Arbeitgeber"
     },
-    "phoneOrder": "Reihenfolge ändern: ⋯ › Nach oben oder Nach unten."
+    "phoneOrder": "Von oben nach unten geprüft; die erste passende gewinnt. Reihenfolge ändern: ⋯ › Nach oben oder Nach unten."
   },
   "schedules": {
     "title": "Wiederkehrend",
@@ -2674,7 +2674,8 @@
       "undo": "Letzte Bereinigung rückgängig machen",
       "undone": "Bereinigung rückgängig gemacht",
       "undoConflict": "Ein Zahlungspartner trägt jetzt einen der Namen, die zurückkommen sollen. Benenne ihn um und mache es dann erneut rückgängig."
-    }
+    },
+    "useItFor": "Übernehmen: {{category}} als Standard für {{name}}"
   },
   "currencies": {
     "title": "Währungen",
@@ -2748,7 +2749,7 @@
       "sameSeparator": "Nicht dasselbe wie das Dezimalzeichen.",
       "preview": "Vorschau"
     },
-    "noAccounts": "keine Konten"
+    "nothingToUpdate": "Nur die Basiswährung ist eingerichtet: Es gibt keine Kurse zu aktualisieren."
   },
   "dashboard": {
     "widgetError": "Dieses Widget konnte seine Daten nicht laden.",
@@ -4147,6 +4148,8 @@
       "name": "Nach Name sortiert",
       "count": "Nach Buchungen sortiert",
       "last": "Nach letzter Verwendung sortiert"
-    }
+    },
+    "asc": "aufsteigend",
+    "desc": "absteigend"
   }
 }

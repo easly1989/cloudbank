@@ -562,7 +562,7 @@
       "salary": "Stipendio",
       "employer": "Datore di lavoro"
     },
-    "phoneOrder": "Per cambiare l’ordine: ⋯ › Sposta su o Sposta giù."
+    "phoneOrder": "Si provano dall’alto; vince la prima che corrisponde. Per cambiare l’ordine: ⋯ › Sposta su o Sposta giù."
   },
   "schedules": {
     "title": "Programmate",
@@ -2674,7 +2674,8 @@
       "undo": "Annulla l'ultima pulizia",
       "undone": "Pulizia annullata",
       "undoConflict": "Un beneficiario ha ora uno dei nomi da ripristinare. Rinominalo, poi annulla di nuovo."
-    }
+    },
+    "useItFor": "Usala: {{category}} come predefinita per {{name}}"
   },
   "currencies": {
     "title": "Valute",
@@ -2748,7 +2749,7 @@
       "sameSeparator": "Diverso dal separatore decimale.",
       "preview": "Anteprima"
     },
-    "noAccounts": "nessun conto"
+    "nothingToUpdate": "È impostata solo la valuta base: non ci sono tassi da aggiornare."
   },
   "dashboard": {
     "widgetError": "Questo widget non è riuscito a caricare i dati.",
@@ -4147,6 +4148,8 @@
       "name": "Per nome",
       "count": "Per numero di transazioni",
       "last": "Per ultimo uso"
-    }
+    },
+    "asc": "crescente",
+    "desc": "decrescente"
   }
 }

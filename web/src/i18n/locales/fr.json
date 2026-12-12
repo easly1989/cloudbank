@@ -562,7 +562,7 @@
       "salary": "Salaire",
       "employer": "Employeur"
     },
-    "phoneOrder": "Pour changer l’ordre : ⋯ › Monter ou Descendre."
+    "phoneOrder": "Essayées depuis le haut ; la première qui correspond l’emporte. Pour changer l’ordre : ⋯ › Monter ou Descendre."
   },
   "schedules": {
     "title": "Échéancier",
@@ -2674,7 +2674,8 @@
       "undo": "Annuler le dernier nettoyage",
       "undone": "Nettoyage annulé",
       "undoConflict": "Un tiers porte maintenant l'un des noms à rétablir. Renommez-le, puis annulez à nouveau."
-    }
+    },
+    "useItFor": "L’utiliser : {{category}} par défaut pour {{name}}"
   },
   "currencies": {
     "title": "Devises",
@@ -2748,7 +2749,7 @@
       "sameSeparator": "Différent du séparateur décimal.",
       "preview": "Aperçu"
     },
-    "noAccounts": "aucun compte"
+    "nothingToUpdate": "Seule la devise de base est définie : aucun taux à mettre à jour."
   },
   "dashboard": {
     "widgetError": "Ce widget n’a pas pu charger ses données.",
@@ -4147,6 +4148,8 @@
       "name": "Triés par nom",
       "count": "Triés par opérations",
       "last": "Triés par dernière utilisation"
-    }
+    },
+    "asc": "croissant",
+    "desc": "décroissant"
   }
 }

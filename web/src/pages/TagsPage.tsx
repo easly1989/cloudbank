@@ -167,7 +167,10 @@ export function TagsPage() {
     count: t("tags.col.transactions"),
     last: t("tags.col.lastUsed"),
   };
-  const on = [unusedOn && t("tags.filter.unused"), t(`listPhone.sorted.${sort.key}`)]
+  const on = [
+    unusedOn && t("tags.filter.unused"),
+    `${t(`listPhone.sorted.${sort.key}`)}, ${t(sort.desc ? "listPhone.desc" : "listPhone.asc")}`,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -250,7 +253,11 @@ export function TagsPage() {
             title: t("listPhone.sort"),
             options: Object.entries(sortLabels).map(([value, label]) => ({ value, label })),
             value: sort.key,
-            onChange: (v) => setSort(firstDirection(v as Sort["key"])),
+            // The order in force again turns it round.
+            onChange: (v) =>
+              setSort(
+                v === sort.key ? { ...sort, desc: !sort.desc } : firstDirection(v as Sort["key"]),
+              ),
           }}
         />
       )}

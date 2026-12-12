@@ -7,7 +7,6 @@ import type { Category } from "../../api/client";
 import { amountColor } from "../../amountTone";
 import { PhoneCard } from "../../components/dashboard/base/PhoneCard";
 import reg from "../RegisterPhone.module.css";
-import { useDateFormat } from "../../dates";
 import classes from "./categories.module.css";
 import { barScale, isUnused, share, type CategoryNode, type Section } from "./categoryTree";
 
@@ -305,23 +304,31 @@ export function CategoryIndex({ sections, format, since, actions }: ViewProps) {
  * The phone (#925, Categories of #824): a card per section with its total, a
  * band per group with its total, and a two-line card per subcategory with its
  * 12-month amount and transactions. Amounts are as large as they are, without
- * a sign: the section says which way they go. A group with no subcategories
- * is a card of its own; a band opens its group, where + Subcategory is.
+ * a sign: the section says which way they go. One that goes the other way (a
+ * net refund in Spending) keeps its sign and its colour. A group with no
+ * subcategories is a card of its own; a band opens its group, where
+ * + Subcategory is.
  */
-export function CategoryPhoneList({ sections, format, actions }: ViewProps) {
+export function CategoryPhoneList({ sections, format, since, actions }: ViewProps) {
   const { t } = useTranslation();
-  const cellDate = useDateFormat();
-  const since = (last: string | null) =>
-    last ? t("categories.notUsedSince", { date: cellDate(last) }) : t("categories.neverUsed");
   const sectionLabel = useSectionLabel();
-  const mag = (amount: number) => format(Math.abs(amount));
-  const card = (n: CategoryNode, sub: boolean) => (
+  const fig = (amount: number, kind: Section["kind"]) => {
+    const against = kind === "income" ? amount < 0 : amount > 0;
+    return (
+      <span data-cb-sensitive style={against ? { color: amountColor(amount) } : undefined}>
+        {format(against ? amount : Math.abs(amount))}
+      </span>
+    );
+  };
+  const card = (n: CategoryNode, sub: boolean, kind: Section["kind"]) => (
     <PhoneCard
       key={n.category.id}
       onClick={() => actions.onOpen(n.category)}
-      who={n.category.name}
-      figure={n.count > 0 ? mag(n.amount) : ""}
+      who={<span className={classes.pname}>{n.category.name}</span>}
+      plain
+      figure={n.count > 0 ? fig(n.amount, kind) : ""}
       className={sub ? classes.psub : classes.pleaf}
+      tail={null}
     >
       {n.count > 0 ? t("categories.transactions", { count: n.count }) : since(n.lastDate)}
     </PhoneCard>
@@ -341,9 +348,8 @@ export function CategoryPhoneList({ sections, format, actions }: ViewProps) {
             <span
               className={classes.mono}
               style={sec.kind === "income" ? { color: amountColor(sec.total) } : undefined}
-              data-cb-sensitive
             >
-              {mag(sec.total)}
+              {fig(sec.total, sec.kind)}
             </span>
           </div>
           {sec.groups.flatMap((g) =>
@@ -355,13 +361,13 @@ export function CategoryPhoneList({ sections, format, actions }: ViewProps) {
                     onClick={() => actions.onOpen(g.category)}
                   >
                     <span data-truncate-ok>{g.category.name}</span>
-                    <span className={classes.mono} data-cb-sensitive>
-                      {g.totalCount > 0 ? mag(g.total) : ""}
+                    <span className={classes.mono}>
+                      {g.totalCount > 0 ? fig(g.total, sec.kind) : ""}
                     </span>
                   </UnstyledButton>,
-                  ...g.subs.map((s) => card(s, true)),
+                  ...g.subs.map((s) => card(s, true, sec.kind)),
                 ]
-              : [card(g, false)],
+              : [card(g, false, sec.kind)],
           )}
         </section>
       ))}

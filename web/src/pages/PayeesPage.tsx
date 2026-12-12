@@ -252,7 +252,12 @@ export function PayeesPage() {
     count: t("payees.col.transactions"),
     last: t("payees.col.lastUsed"),
   };
-  const on = [showLabel[show], t(`listPhone.sorted.${sort.key}`)].filter(Boolean).join(" · ");
+  const on = [
+    showLabel[show],
+    `${t(`listPhone.sorted.${sort.key}`)}, ${t(sort.desc ? "listPhone.desc" : "listPhone.asc")}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const tableProps = { rows: shown, categories, format, day, actions };
   const editingRow = editing ? (rows.find((r) => r.payee.id === editing.id) ?? null) : null;
@@ -377,7 +382,11 @@ export function PayeesPage() {
             title: t("listPhone.sort"),
             options: Object.entries(sortLabels).map(([value, label]) => ({ value, label })),
             value: sort.key,
-            onChange: (v) => setSort(firstDirection(v as Sort["key"])),
+            // The order in force again turns it round.
+            onChange: (v) =>
+              setSort(
+                v === sort.key ? { ...sort, desc: !sort.desc } : firstDirection(v as Sort["key"]),
+              ),
           }}
         />
       )}

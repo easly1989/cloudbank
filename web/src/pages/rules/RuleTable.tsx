@@ -418,6 +418,7 @@ export function RulePhoneList({
             key={r.id}
             onClick={() => actions.onEdit(r)}
             wrap
+            plain
             who={<When rule={r} />}
             figure={<Count r={r} />}
             className={`${classes.pcard} ${r.matches ? "" : classes.zero}`}
@@ -446,7 +447,11 @@ export function RulePhoneList({
             }
           >
             <Does rule={r} lookups={lookups} />
-            {` · ${accountName(r.matchAccountId) ?? t("assignments.anyAccount")} · ${t(`assignments.usedOn.${usedOn(r)}`)}`}
+            {/* Any account is the default: only an account of its own is said. */}
+            {[accountName(r.matchAccountId), t(`assignments.usedOn.${usedOn(r)}`)]
+              .filter(Boolean)
+              .map((s) => ` · ${s}`)
+              .join("")}
           </PhoneCard>
         ),
       )}
