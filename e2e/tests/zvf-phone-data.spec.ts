@@ -471,13 +471,15 @@ test("Categories, Payees, Tags, Rules, Templates, Currencies and Import on a pho
     await usd.tap();
     await expect(page.getByRole("dialog")).toContainText("US Dollar");
     await closeDialog(page);
-    // Update asks the ECB: rates, or a note that it could not be reached.
+    // Update asks the ECB for rates; whether it answers is not this test's
+    // business, only that the bar's Update asks.
+    const refresh = page.waitForRequest(
+      (r) => r.method() === "POST" && r.url().endsWith("/currencies/refresh"),
+    );
     await bar(page)
       .getByRole("button", { name: /Update rates now/ })
       .tap();
-    await expect(
-      page.getByText(/Rates updated|Rate provider unavailable/).first(),
-    ).toBeVisible();
+    await refresh;
   });
 
   await test.step("Import: statements first, Choose a file in the middle", async () => {

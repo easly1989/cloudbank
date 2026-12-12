@@ -97,6 +97,10 @@
   z-index: 2;
   top: var(--app-shell-header-height);
   margin: 0 calc(-1 * var(--app-shell-padding));
+  /* The mockup's band: 36px, text centred. */
+  align-items: center;
+  min-height: 36px;
+  padding-block: 0;
   border-bottom: 0;
 }
 
