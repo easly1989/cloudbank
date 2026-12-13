@@ -116,6 +116,24 @@ test("desktop filters: chips in the panel, a red ×, no empty ledger", async ({
     );
     expect(columnsHint.y).toBeGreaterThan(filtersTitle.y);
     await expect(page.getByRole("button", { name: "Reset" })).toBeVisible();
+    // Drawn on the ledger's right, but first in the tab order: Tab from the
+    // toolbar reaches the panels before the whole register (#784).
+    const panels = page.getByTestId("register-panel");
+    expect((await box(panels.first())).x).toBeGreaterThan(
+      (await box(ledger)).x,
+    );
+    await toolbar.getByRole("button", { name: "Columns" }).focus();
+    let reached = "";
+    for (let i = 0; i < 30 && !reached; i++) {
+      await page.keyboard.press("Tab");
+      reached = await page.evaluate(() => {
+        const at = document.activeElement;
+        if (at?.closest('[data-testid="register-panel"]')) return "panel";
+        const card = document.querySelector(".cb-ledger")?.parentElement;
+        return card?.contains(at) ? "ledger" : "";
+      });
+    }
+    expect(reached).toBe("panel");
     await toolbar.getByRole("button", { name: "Columns" }).click();
     await expect(
       page.getByText("Only for you, and kept for next time"),

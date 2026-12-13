@@ -1161,6 +1161,18 @@ export function RegisterTable({
     // two panels share it (#535): the filters take what the columns leave.
     // A phone has its own list (RegisterPhoneList, #921).
     <Group align="stretch" wrap="nowrap" gap="md">
+      {(panels.filters || panels.columns) && (
+        // Positioned so that its content, however long, never makes the row
+        // taller than the ledger: the row's height is the ledger's. First in
+        // the page, so Tab reaches it from its toolbar button before the
+        // whole register; drawn on the right by its order.
+        <Box w={300} pos="relative" style={{ flexShrink: 0, order: 1 }}>
+          <Stack gap="md" pos="absolute" style={{ inset: 0 }}>
+            {panels.filters && filtersNode}
+            {panels.columns && columnsNode}
+          </Stack>
+        </Box>
+      )}
       {empty ? (
         <Center
           ref={emptyRef}
@@ -1571,16 +1583,6 @@ export function RegisterTable({
             onBulkEdit={onBulkEdit}
             onBulkDelete={onBulkDelete}
           />
-        </Box>
-      )}
-      {(panels.filters || panels.columns) && (
-        // Positioned so that its content, however long, never makes the row
-        // taller than the ledger: the row's height is the ledger's.
-        <Box w={300} pos="relative" style={{ flexShrink: 0 }}>
-          <Stack gap="md" pos="absolute" style={{ inset: 0 }}>
-            {panels.filters && filtersNode}
-            {panels.columns && columnsNode}
-          </Stack>
         </Box>
       )}
     </Group>
