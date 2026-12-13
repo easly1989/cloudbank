@@ -180,6 +180,79 @@
   font-size: 14px;
 }
 
+.settingsFoot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Add section (#902): two columns of tiles, as P1 draws them. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tile {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--cb-accent);
+  outline-offset: 2px;
+}
+
+.tile svg {
+  flex: none;
+}
+
+.tile b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tileSub {
+  display: block;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* A finger needs 44 px: the item's buttons, the tiles and the settings' fields. */
+@media (pointer: coarse) {
+  .line :global(.mantine-ActionIcon-root) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .tile {
+    min-height: 44px;
+  }
+
+  .settings :global(.mantine-Input-input),
+  .settings :global(.mantine-Button-root) {
+    min-height: 44px;
+  }
+}
+
 .newRow {
   display: grid;
   place-items: center;

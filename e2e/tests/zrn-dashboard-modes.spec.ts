@@ -165,11 +165,15 @@ test("Custom is kept across reloads, and its drawer hides, moves and resets sect
   await page.getByRole("button", { name: "Edit sections" }).click();
   await drawer.getByRole("button", { name: "Move Next 30 days" }).focus();
   await page.keyboard.press("Space");
-  await expect(live(page)).toHaveText(/^(Picked up Next 30 days\.|Next 30 days is over )/);
+  await expect(live(page)).toHaveText(
+    /^(Picked up Next 30 days\.|Next 30 days is over )/,
+  );
   // dnd-kit takes the first arrow only once the pick-up has measured the list.
   await page.waitForTimeout(250);
   await page.keyboard.press("ArrowUp");
-  await expect(live(page)).toContainText("Next 30 days is over Cash flow, Row 1.");
+  await expect(live(page)).toContainText(
+    "Next 30 days is over Cash flow, Row 1.",
+  );
   await page.keyboard.press("Space");
   await expect(live(page)).toContainText("Next 30 days dropped in Row 1.");
   await expect
@@ -179,7 +183,9 @@ test("Custom is kept across reloads, and its drawer hides, moves and resets sect
   // Down into the next row, and down again into a row of its own.
   await drawer.getByRole("button", { name: "Move Next 30 days" }).focus();
   await page.keyboard.press("Space");
-  await expect(live(page)).toHaveText(/^(Picked up Next 30 days\.|Next 30 days is over )/);
+  await expect(live(page)).toHaveText(
+    /^(Picked up Next 30 days\.|Next 30 days is over )/,
+  );
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(150);
@@ -193,7 +199,9 @@ test("Custom is kept across reloads, and its drawer hides, moves and resets sect
 
   await drawer.getByRole("button", { name: "Move Accounts" }).focus();
   await page.keyboard.press("Space");
-  await expect(live(page)).toHaveText(/^(Picked up Accounts\.|Accounts is over )/);
+  await expect(live(page)).toHaveText(
+    /^(Picked up Accounts\.|Accounts is over )/,
+  );
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(150);
@@ -239,6 +247,80 @@ test("Custom is kept across reloads, and its drawer hides, moves and resets sect
     .toBeUndefined();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByTestId("base-latest")).toBeVisible();
+});
+
+test("Custom adds sections from the catalogue, one account twice, kept across a reload until Restore Base", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  // A second account, for the second One account.
+  const walletId = await page.evaluate(() =>
+    localStorage.getItem("cb.currentWalletId"),
+  );
+  await call(page, "POST", `/api/v1/wallets/${walletId}/accounts`, {
+    name: "Savings",
+    type: "savings",
+    initialBalance: 50000,
+  });
+  await setPrefs(page, { dashboardMode: "custom" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Edit sections" }).click();
+  const drawer = page.getByRole("dialog", { name: "Edit sections" });
+  const catalogue = drawer.getByTestId("sections-catalogue");
+  await expect(catalogue).toBeVisible();
+
+  // Goals goes in a new last row, and leaves the catalogue.
+  await catalogue.getByTestId("sections-add-goals").click();
+  await expect(drawer.getByTestId("sections-item-goals")).toBeVisible();
+  await expect(catalogue.getByTestId("sections-add-goals")).toHaveCount(0);
+
+  // One account, twice: each opens on its own account picker.
+  const choose = async (key: string, account: string) => {
+    const item = drawer.getByTestId(`sections-item-${key}`);
+    await expect(item).toBeVisible();
+    await item.getByLabel("Account", { exact: true }).click();
+    await page.getByRole("option", { name: account, exact: true }).click();
+    await expect(
+      item.getByRole("button", { name: `Move ${account}`, exact: true }),
+    ).toBeVisible();
+  };
+  await catalogue.getByTestId("sections-add-account").click();
+  await choose("account-1", "Checking");
+  await catalogue.getByTestId("sections-add-account").click();
+  await choose("account-2", "Savings");
+  await expect
+    .poll(async () => order(page))
+    .toMatch(/\|goals\|account\|account$/);
+
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.reload();
+  await expect(page.getByTestId("base-dashboard")).toBeVisible();
+  await expect(page.getByTestId("base-goals")).toBeVisible();
+  const accounts = page.getByTestId("base-account");
+  await expect(accounts).toHaveCount(2);
+  await expect(
+    accounts.nth(0).getByRole("heading", { name: "Checking" }),
+  ).toBeVisible();
+  await expect(
+    accounts.nth(1).getByRole("heading", { name: "Savings" }),
+  ).toBeVisible();
+
+  // Restore Base takes the added sections away.
+  await page.getByRole("button", { name: "Edit sections" }).click();
+  await drawer.getByRole("button", { name: "Restore Base" }).click();
+  await page
+    .getByRole("dialog", { name: "Restore Base?" })
+    .getByRole("button", { name: "Restore Base" })
+    .click();
+  await expect
+    .poll(async () => (await prefs(page)).dashboardSections)
+    .toBeUndefined();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("base-account")).toHaveCount(0);
+  await expect(page.getByTestId("base-goals")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("base-cashflow")).toBeVisible();
+  await expect(page.getByTestId("base-account")).toHaveCount(0);
 });
 
 test("a user who had arranged the free grid keeps it, and can go to Base and back", async ({

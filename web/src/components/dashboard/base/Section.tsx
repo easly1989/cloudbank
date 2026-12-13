@@ -17,7 +17,7 @@ export function Section({
   testId,
   phone = false,
 }: {
-  title: string;
+  title: ReactNode;
   hint?: string;
   link?: { to: string; label: string };
   children: ReactNode;

@@ -1,0 +1,148 @@
+/* The sections added from the catalogue (#902), in Base's flat style: the
+   budget section's big figure and rows, the cash flow's chart box. */
+
+.big {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+
+.figure {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--mantine-color-text);
+}
+
+.neg {
+  color: var(--cb-negative);
+}
+
+.pos {
+  color: var(--cb-positive);
+}
+
+.late {
+  color: var(--cb-attention);
+  font-weight: 600;
+}
+
+/* A goal: name and figures, its bar, then when it is for. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--cb-shell-border);
+  font-size: 13px;
+}
+
+.row > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.track {
+  grid-column: 1 / 3;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cb-track-bg);
+  overflow: hidden;
+}
+
+.track > i {
+  display: block;
+  height: 100%;
+  background: var(--cb-accent-text);
+}
+
+.track > i.hot {
+  background: var(--cb-attention);
+}
+
+.when {
+  grid-column: 1 / 3;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* The spending map: tiles whose areas are the categories' shares. */
+.map {
+  position: relative;
+  height: 220px;
+}
+
+.tile {
+  position: absolute;
+  overflow: hidden;
+  padding: 6px 8px;
+  border: 1px solid var(--mantine-color-body);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.tileName {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileAmount {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Too small a tile to read: its words stay for a screen reader. */
+.quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The note: the user's own text, as they wrote it. */
+.note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.skeleton {
+  height: 120px;
+  border-radius: 6px;
+  background: var(--cb-track-bg);
+  opacity: 0.5;
+}

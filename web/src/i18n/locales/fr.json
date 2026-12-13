@@ -2855,6 +2855,11 @@
     "goalsThisMonth": "ce mois-ci {{amount}}",
     "goalsNone": "Aucun objectif en cours.",
     "base": {
+      "account": {
+        "choose": "Choisissez le compte dans « Modifier les sections ».",
+        "gone": "Ce compte est clôturé ou supprimé. Choisissez-en un autre dans « Modifier les sections ».",
+        "title": "Un compte"
+      },
       "accounts": {
         "all": "Tous les comptes",
         "empty": "Aucun compte pour l'instant.",
@@ -2894,6 +2899,16 @@
         "summary": "{{period}} : revenus {{income}} · dépenses {{spending}}",
         "title": "Flux de trésorerie"
       },
+      "category": {
+        "average": "{{amount}} par mois en moyenne",
+        "chartLabel": "{{name}} par mois, de {{from}} à {{to}}",
+        "choose": "Choisissez la catégorie dans « Modifier les sections ».",
+        "empty": "Rien dans cette catégorie ces {{months}} derniers mois.",
+        "gone": "Cette catégorie est supprimée. Choisissez-en une autre dans « Modifier les sections ».",
+        "hint": "dépenses, {{months}} derniers mois",
+        "hintIncome": "revenus, {{months}} derniers mois",
+        "title": "Une catégorie"
+      },
       "figures": {
         "due": "À payer en {{month}}",
         "late_one": "{{count}} en retard",
@@ -2925,10 +2940,28 @@
         "open": "Ouvrir Transactions",
         "title": "Dernières transactions"
       },
+      "networth": {
+        "chartLabel": "Patrimoine par mois, de {{from}} à {{to}}",
+        "empty": "Aucun compte à additionner pour l’instant.",
+        "hint": "solde total, {{months}} derniers mois",
+        "series": "Patrimoine",
+        "since": "{{change}} depuis {{month}}",
+        "title": "Patrimoine dans le temps"
+      },
+      "note": {
+        "empty": "Rien d’écrit pour l’instant. Écrivez la note dans « Modifier les sections ».",
+        "title": "Note"
+      },
       "spending": {
         "empty": "Aucune dépense ce mois-ci.",
         "hint": "par catégorie, à ce jour",
         "title": "Dépenses de {{month}}"
+      },
+      "spendingMap": {
+        "empty": "Aucune dépense ces {{months}} derniers mois.",
+        "hint": "par catégorie, {{months}} derniers mois",
+        "title": "Carte des dépenses",
+        "total": "{{amount}} dépensés au total"
       },
       "upcoming": {
         "empty": "Rien de programmé.",
@@ -2953,8 +2986,14 @@
       "monthsCount_other": "{{count}} mois",
       "move": "Déplacer {{name}}",
       "names": {
+        "account": "Un compte",
         "budget": "Budget du mois",
-        "spending": "Dépenses du mois"
+        "category": "Une catégorie",
+        "goals": "Objectifs",
+        "networth": "Patrimoine dans le temps",
+        "note": "Note",
+        "spending": "Dépenses du mois",
+        "spendingMap": "Carte des dépenses"
       },
       "newRow": "Nouvelle ligne",
       "perRow": "Par ligne",
@@ -2966,11 +3005,17 @@
       "settings": "Réglages de {{name}}",
       "show": "Afficher {{name}}",
       "sub": {
+        "account": "solde et mouvements",
         "accounts": "tous, avec leur évolution",
         "budget": "le budget du mois",
+        "category": "dépenses mois par mois",
         "forecast": "un compte, avec le planifié",
+        "goals": "progression et échéances",
         "latest": "les dernières, tous les comptes",
+        "networth": "solde total, 24 mois",
+        "note": "un texte à vous",
         "spending": "par catégorie",
+        "spendingMap": "où va l’argent",
         "upcoming": "les prochaines planifiées"
       },
       "subtitle": "Faites glisser pour changer l'ordre. L'enregistrement est automatique.",
@@ -2981,7 +3026,17 @@
         "instructions": "Appuie sur espace pour prendre une section. Déplace-la avec les flèches, puis appuie sur espace pour la poser ou Échap pour annuler.",
         "over": "{{name}} est sur {{place}}.",
         "picked": "Tu as pris {{name}}."
-      }
+      },
+      "add": "Ajouter une section",
+      "addHint": "va en bas, puis déplacez-la",
+      "chooseAccount": "choisissez le compte",
+      "chooseCategory": "choisissez la catégorie",
+      "pickAccount": "Choisissez un compte",
+      "pickCategory": "Choisissez une catégorie",
+      "category": "Catégorie",
+      "noteText": "Texte",
+      "remove": "Retirer",
+      "removeNamed": "Retirer {{name}}"
     }
   },
   "import": {

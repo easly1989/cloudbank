@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { BASE_SECTIONS, type DashboardSections } from "./sections";
 import {
+  addSection,
   dropEmptyRows,
+  findSection,
   moveSection,
   rowOf,
   setColumns,
   setConfig,
+  removeSection,
   setFiguresHidden,
   toggleHidden,
 } from "./sectionsEdit";
@@ -71,5 +74,34 @@ describe("edits", () => {
     expect("figuresHidden" in setFiguresHidden(setFiguresHidden(BASE_SECTIONS, true), false)).toBe(
       false,
     );
+  });
+});
+
+describe("the catalogue (#902)", () => {
+  it("adds a section in a new last row", () => {
+    const { layout, key } = addSection(BASE_SECTIONS, "goals");
+    expect(key).toBe("goals");
+    expect(layout.rows).toHaveLength(BASE_SECTIONS.rows.length + 1);
+    expect(layout.rows.at(-1)).toEqual({ sections: [{ type: "goals" }] });
+  });
+
+  it("adds one account twice, each with its own id and its own choice", () => {
+    const one = addSection(BASE_SECTIONS, "account");
+    const two = addSection(one.layout, "account");
+    expect([one.key, two.key]).toEqual(["account-1", "account-2"]);
+    let layout = setConfig(two.layout, one.key, "accountId", 4);
+    layout = setConfig(layout, two.key, "accountId", 9);
+    expect(findSection(layout, "account-1")?.config).toEqual({ accountId: 4 });
+    expect(findSection(layout, "account-2")?.config).toEqual({ accountId: 9 });
+    // It moves like any other, by its own id.
+    const moved = dropEmptyRows(moveSection(layout, "account-2", { row: 0 }, 0));
+    expect(moved.rows[0].sections[0].id).toBe("account-2");
+    expect(rowOf(moved, "account-1")).toBe(4);
+    expect(toggleHidden(moved, "account-1").rows[4].sections[0].hidden).toBe(true);
+  });
+
+  it("removes a section, and its row when it was alone", () => {
+    const { layout, key } = addSection(BASE_SECTIONS, "category");
+    expect(removeSection(layout, key)).toEqual(BASE_SECTIONS);
   });
 });

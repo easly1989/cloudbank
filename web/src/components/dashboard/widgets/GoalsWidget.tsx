@@ -1,13 +1,11 @@
 import { Anchor, Card, Group, Text, Title } from "@mantine/core";
-import { useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { type CurrencyInfo, listGoalContributions, listGoals } from "../../../api/client";
+import type { CurrencyInfo } from "../../../api/client";
 import { formatMinor } from "../../../money";
-import { viewOf } from "../../../pages/goals/goalList";
-import { useToday } from "../../../useToday";
 import { baseFmt } from "../../reports/reportUtils";
+import { useGoalsView } from "../useGoalsView";
 
 /**
  * The goals at a glance (#572), built like the budget widget: what is set
@@ -16,29 +14,9 @@ import { baseFmt } from "../../reports/reportUtils";
  */
 export function GoalsWidget({ walletId, base }: { walletId: number; base?: CurrencyInfo }) {
   const { t } = useTranslation();
-  const today = useToday();
   const fmt = baseFmt(base);
   const money = (minor: number) => formatMinor(minor, fmt);
-
-  const goals = useQuery({
-    queryKey: ["goals", walletId],
-    queryFn: () => listGoals(walletId),
-    enabled: walletId > 0,
-  });
-  const live = (goals.data ?? []).filter((g) => g.closedOn == null);
-  const moves = useQueries({
-    queries: live.map((g) => ({
-      queryKey: ["goalContributions", walletId, g.id],
-      queryFn: () => listGoalContributions(walletId, g.id),
-      enabled: walletId > 0,
-    })),
-  });
-  const view = viewOf(
-    goals.data ?? [],
-    new Map(live.map((g, i) => [g.id, moves[i]?.data ?? []])),
-    today,
-    fmt.fracDigits,
-  );
+  const { view } = useGoalsView(walletId, fmt.fracDigits);
 
   return (
     <Card withBorder data-testid="goals-widget">

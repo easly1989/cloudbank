@@ -2855,6 +2855,11 @@
     "goalsThisMonth": "este mês {{amount}}",
     "goalsNone": "Nenhuma meta em andamento.",
     "base": {
+      "account": {
+        "choose": "Escolha a conta em Editar seções.",
+        "gone": "Esta conta está encerrada ou excluída. Escolha outra em Editar seções.",
+        "title": "Uma conta"
+      },
       "accounts": {
         "all": "Todas as contas",
         "empty": "Ainda não há contas.",
@@ -2894,6 +2899,16 @@
         "summary": "{{period}}: receitas {{income}} · despesas {{spending}}",
         "title": "Fluxo de caixa"
       },
+      "category": {
+        "average": "{{amount}} por mês em média",
+        "chartLabel": "{{name}} por mês, de {{from}} a {{to}}",
+        "choose": "Escolha a categoria em Editar seções.",
+        "empty": "Nada nesta categoria nos últimos {{months}} meses.",
+        "gone": "Esta categoria foi excluída. Escolha outra em Editar seções.",
+        "hint": "gastos, últimos {{months}} meses",
+        "hintIncome": "receitas, últimos {{months}} meses",
+        "title": "Uma categoria"
+      },
       "figures": {
         "due": "A pagar em {{month}}",
         "late_one": "{{count}} atrasado",
@@ -2925,10 +2940,28 @@
         "open": "Abrir Transações",
         "title": "Últimas transações"
       },
+      "networth": {
+        "chartLabel": "Patrimônio por mês, de {{from}} a {{to}}",
+        "empty": "Ainda não há contas para somar.",
+        "hint": "saldo total, últimos {{months}} meses",
+        "series": "Patrimônio",
+        "since": "{{change}} desde {{month}}",
+        "title": "Patrimônio ao longo do tempo"
+      },
+      "note": {
+        "empty": "Nada escrito ainda. Escreva a nota em Editar seções.",
+        "title": "Nota"
+      },
       "spending": {
         "empty": "Ainda não há despesas neste mês.",
         "hint": "por categoria, até agora",
         "title": "Despesas de {{month}}"
+      },
+      "spendingMap": {
+        "empty": "Nenhum gasto nos últimos {{months}} meses.",
+        "hint": "por categoria, últimos {{months}} meses",
+        "title": "Mapa de gastos",
+        "total": "{{amount}} gastos no total"
       },
       "upcoming": {
         "empty": "Nada agendado.",
@@ -2953,8 +2986,14 @@
       "monthsCount_other": "{{count}} meses",
       "move": "Mover {{name}}",
       "names": {
+        "account": "Uma conta",
         "budget": "Orçamento do mês",
-        "spending": "Gastos do mês"
+        "category": "Uma categoria",
+        "goals": "Metas",
+        "networth": "Patrimônio ao longo do tempo",
+        "note": "Nota",
+        "spending": "Gastos do mês",
+        "spendingMap": "Mapa de gastos"
       },
       "newRow": "Nova linha",
       "perRow": "Por linha",
@@ -2966,11 +3005,17 @@
       "settings": "Configurações de {{name}}",
       "show": "Mostrar {{name}}",
       "sub": {
+        "account": "saldo e movimentações",
         "accounts": "todas, com a evolução",
         "budget": "o orçamento do mês",
+        "category": "gasto mês a mês",
         "forecast": "uma conta, com as programadas",
+        "goals": "progresso e prazos",
         "latest": "as últimas, todas as contas",
+        "networth": "saldo total, 24 meses",
+        "note": "um texto seu",
         "spending": "por categoria",
+        "spendingMap": "para onde vai o dinheiro",
         "upcoming": "as próximas programadas"
       },
       "subtitle": "Arraste para mudar a ordem. Salva sozinho.",
@@ -2981,7 +3026,17 @@
         "instructions": "Pressione espaço para pegar uma seção. Mova com as setas e pressione espaço para soltar ou Esc para cancelar.",
         "over": "{{name}} está sobre {{place}}.",
         "picked": "Você pegou {{name}}."
-      }
+      },
+      "add": "Adicionar seção",
+      "addHint": "vai para o fim, depois você a move",
+      "chooseAccount": "escolha a conta",
+      "chooseCategory": "escolha a categoria",
+      "pickAccount": "Escolha uma conta",
+      "pickCategory": "Escolha uma categoria",
+      "category": "Categoria",
+      "noteText": "Texto",
+      "remove": "Remover",
+      "removeNamed": "Remover {{name}}"
     }
   },
   "import": {

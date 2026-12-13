@@ -1,17 +1,23 @@
 import type { ReactNode } from "react";
 
 import { WidgetErrorBoundary } from "../WidgetErrorBoundary";
+import { AccountSection } from "./AccountSection";
 import { AccountsSection } from "./AccountsSection";
 import { BaseAttention } from "./BaseAttention";
 import { BaseFigures } from "./BaseFigures";
 import { BudgetSection } from "./BudgetSection";
 import { CashflowSection } from "./CashflowSection";
+import { CategorySection } from "./CategorySection";
 import { ForecastSection } from "./ForecastSection";
+import { GoalsSection } from "./GoalsSection";
 import { LatestSection } from "./LatestSection";
+import { NetWorthSection } from "./NetWorthSection";
+import { NoteSection } from "./NoteSection";
+import { SpendingMapSection } from "./SpendingMapSection";
 import { SpendingSection } from "./SpendingSection";
 import { UpcomingSection } from "./UpcomingSection";
 import classes from "./base.module.css";
-import { type DashboardSections, type PlacedSection, rowColumns } from "./sections";
+import { type DashboardSections, type PlacedSection, keyOf, rowColumns } from "./sections";
 
 /** The props every section gets: the wallet, and its own settings. */
 export interface SectionProps {
@@ -38,6 +44,18 @@ function renderSection(s: PlacedSection, walletId: number): ReactNode {
       return <UpcomingSection {...props} />;
     case "latest":
       return <LatestSection {...props} />;
+    case "goals":
+      return <GoalsSection {...props} />;
+    case "networth":
+      return <NetWorthSection {...props} />;
+    case "spendingMap":
+      return <SpendingMapSection {...props} />;
+    case "note":
+      return <NoteSection {...props} />;
+    case "account":
+      return <AccountSection {...props} />;
+    case "category":
+      return <CategorySection {...props} />;
   }
 }
 
@@ -69,7 +87,7 @@ export function BaseDashboard({
         return (
           <div key={i} className={classes.row} style={{ gridTemplateColumns: rowColumns(row) }}>
             {shown.map((s) => (
-              <WidgetErrorBoundary key={s.type}>{renderSection(s, walletId)}</WidgetErrorBoundary>
+              <WidgetErrorBoundary key={keyOf(s)}>{renderSection(s, walletId)}</WidgetErrorBoundary>
             ))}
           </div>
         );

@@ -2855,6 +2855,11 @@
     "goalsThisMonth": "this month {{amount}}",
     "goalsNone": "No goals under way.",
     "base": {
+      "account": {
+        "choose": "Choose the account in Edit sections.",
+        "gone": "This account is closed or deleted. Choose another in Edit sections.",
+        "title": "One account"
+      },
       "accounts": {
         "all": "All accounts",
         "empty": "No accounts yet.",
@@ -2894,6 +2899,16 @@
         "summary": "{{period}}: income {{income}} · spending {{spending}}",
         "title": "Cash flow"
       },
+      "category": {
+        "average": "{{amount}} a month on average",
+        "chartLabel": "{{name}} by month, {{from}} to {{to}}",
+        "choose": "Choose the category in Edit sections.",
+        "empty": "Nothing in this category in the last {{months}} months.",
+        "gone": "This category is deleted. Choose another in Edit sections.",
+        "hint": "spending, last {{months}} months",
+        "hintIncome": "income, last {{months}} months",
+        "title": "One category"
+      },
       "figures": {
         "due": "Due in {{month}}",
         "late_one": "{{count}} late",
@@ -2925,10 +2940,28 @@
         "open": "Open Transactions",
         "title": "Latest transactions"
       },
+      "networth": {
+        "chartLabel": "Net worth by month, {{from}} to {{to}}",
+        "empty": "No accounts to add up yet.",
+        "hint": "total balance, last {{months}} months",
+        "series": "Net worth",
+        "since": "{{change}} since {{month}}",
+        "title": "Net worth over time"
+      },
+      "note": {
+        "empty": "Nothing written yet. Write the note in Edit sections.",
+        "title": "Note"
+      },
       "spending": {
         "empty": "No spending yet this month.",
         "hint": "by category, so far",
         "title": "Spending in {{month}}"
+      },
+      "spendingMap": {
+        "empty": "No spending in the last {{months}} months.",
+        "hint": "by category, last {{months}} months",
+        "title": "Spending map",
+        "total": "{{amount}} spent in all"
       },
       "upcoming": {
         "empty": "Nothing scheduled.",
@@ -2953,8 +2986,14 @@
       "monthsCount_other": "{{count}} months",
       "move": "Move {{name}}",
       "names": {
+        "account": "One account",
         "budget": "Month's budget",
-        "spending": "Month's spending"
+        "category": "One category",
+        "goals": "Goals",
+        "networth": "Net worth over time",
+        "note": "Note",
+        "spending": "Month's spending",
+        "spendingMap": "Spending map"
       },
       "newRow": "New row",
       "perRow": "Per row",
@@ -2966,11 +3005,17 @@
       "settings": "Settings of {{name}}",
       "show": "Show {{name}}",
       "sub": {
+        "account": "its balance and transactions",
         "accounts": "all, with their trend",
         "budget": "this month's budget",
+        "category": "its spending month by month",
         "forecast": "one account, with scheduled",
+        "goals": "progress and due dates",
         "latest": "the latest, all accounts",
+        "networth": "total balance, 24 months",
+        "note": "a text of your own",
         "spending": "by category",
+        "spendingMap": "where the money goes",
         "upcoming": "the next scheduled"
       },
       "subtitle": "Drag to change the order. It saves by itself.",
@@ -2981,7 +3026,17 @@
         "instructions": "Press space to pick a section up. Move it with the arrow keys, then press space to drop it or Escape to cancel.",
         "over": "{{name}} is over {{place}}.",
         "picked": "Picked up {{name}}."
-      }
+      },
+      "add": "Add section",
+      "addHint": "goes at the bottom, then move it",
+      "chooseAccount": "choose the account",
+      "chooseCategory": "choose the category",
+      "pickAccount": "Choose an account",
+      "pickCategory": "Choose a category",
+      "category": "Category",
+      "noteText": "Text",
+      "remove": "Remove",
+      "removeNamed": "Remove {{name}}"
     }
   },
   "import": {
