@@ -261,7 +261,9 @@ test("sign-in has no bottom bar and fits 320px", async ({ browser }) => {
     page.getByRole("heading", { level: 1, name: "Sign in to CloudBank" }),
   ).toBeVisible();
   await expect(page.locator("[data-phone-bar]")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Sign in", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Links" })).toBeVisible();
   expect(await inside(page)).toEqual([]);
   await expect.poll(() => sideways(page)).toEqual({ doc: 0, inner: [] });
@@ -295,7 +297,7 @@ test("the first wallet has no bottom bar and fits 320px", async ({
   await phone.goto("/login");
   await phone.getByLabel("Username").fill(username);
   await phone.locator('input[type="password"]').fill("supersecret1");
-  await phone.getByRole("button", { name: "Sign in" }).tap();
+  await phone.getByRole("button", { name: "Sign in", exact: true }).tap();
   await expect(
     phone.getByRole("heading", { level: 1, name: "Create your first wallet" }),
   ).toBeVisible();
