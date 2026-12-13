@@ -383,14 +383,19 @@ export function TransactionsPage() {
 
   // Selection (for multi-edit and reconcile) + reconcile mode.
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  // The new-version notice would cover the selection bar: it waits (#784).
-  useHoldUpdateNotice(selected.size > 0);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   // Deliberately not a saved preference: hiding figures is something you turn on
   // for a moment to take a screenshot, not a mode to wake up in.
   const [reconcile, setReconcile] = useState(false);
   // The phone's Select rows (#921): a tap picks a row rather than opening it.
   const [selectMode, setSelectMode] = useState(false);
+  // Picking rows on a phone: Select rows, the reconcile, or rows already picked.
+  const selecting = reconcile || selectMode || selected.size > 0;
+  // The new-version notice would cover the bar at the foot (#784): it waits
+  // while the bar is there. A phone shows the selection bar, or the reconcile
+  // panel, while picking rows; a desktop shows the selection bar for picked
+  // rows outside reconcile, its reconcile panel being above the ledger.
+  useHoldUpdateNotice(!!account && (phone ? selecting : !reconcile && selected.size > 0));
   // Switching account resets transient selection/reconcile state, during render:
   // a selection carried into another account's register is a selection of rows
   // that are no longer on screen.
@@ -780,8 +785,6 @@ export function TransactionsPage() {
     status: (st) => t(`status.${st}`),
     amount: (minor) => formatMinor(minor, fmt),
   });
-  // Picking rows on a phone: Select rows, the reconcile, or rows already picked.
-  const selecting = reconcile || selectMode || selected.size > 0;
   const shownColumn = (id: string) => user?.preferences?.registerColumns?.[id] ?? true;
   const endSelecting = () => {
     clearSelection();

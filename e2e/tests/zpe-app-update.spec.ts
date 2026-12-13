@@ -232,10 +232,25 @@ for (const phone of [false, true]) {
         const notice = page.getByRole("status", { name: /new version/i });
         await expect(notice).toBeVisible();
 
+        const clear = page.getByRole("button", { name: "Clear", exact: true });
         if (phone) {
           const bar = page.getByRole("navigation", { name: "Page actions" });
-          await bar.getByRole("button", { name: "More" }).click();
           const more = page.getByRole("dialog", { name: "More" });
+          // The reconcile panel takes the bar's place: the notice waits too.
+          await bar.getByRole("button", { name: "More" }).click();
+          await more.getByRole("button", { name: "Reconcile" }).click();
+          await expect(more).toBeHidden();
+          await expect(notice).toBeHidden();
+          await page.getByRole("button", { name: "Cancel", exact: true }).click();
+          await expect(notice).toBeVisible();
+          // Select rows shows the bar before any row is picked.
+          await bar.getByRole("button", { name: "More" }).click();
+          await more.getByRole("button", { name: "Select rows" }).click();
+          await expect(more).toBeHidden();
+          await expect(notice).toBeHidden();
+          await clear.click();
+          await expect(notice).toBeVisible();
+          await bar.getByRole("button", { name: "More" }).click();
           await more.getByRole("button", { name: "Select rows" }).click();
           await expect(more).toBeHidden();
           await page.locator("[data-row-id]").nth(0).click();
@@ -245,7 +260,6 @@ for (const phone of [false, true]) {
           await page.getByRole("checkbox", { name: /Row 11/ }).check();
         }
         const count = page.getByText("2 selected");
-        const clear = page.getByRole("button", { name: "Clear", exact: true });
         await expect(notice).toBeHidden();
         await expect(count).toBeInViewport();
         await expect(clear).toBeInViewport();
