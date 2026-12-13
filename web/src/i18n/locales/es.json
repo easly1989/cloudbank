@@ -3041,6 +3041,28 @@
       "remove": "Quitar",
       "removeNamed": "Quitar {{name}}",
       "removeNoteBody": "El texto también se perderá."
+    },
+    "pins": {
+      "title": "Fijados",
+      "count": "{{n}} de {{max}}",
+      "pin": "Fijar en el panel",
+      "unpin": "Quitar del panel",
+      "unpinNamed": "Quitar {{name}} del panel",
+      "pinned": "Fijado. Está en «Fijados», en el panel.",
+      "unpinned": "Quitado del panel.",
+      "full": "El panel admite {{max}} elementos fijados. Quita uno primero, desde el panel o su página.",
+      "failed": "No se pudo cambiar. Inténtalo de nuevo.",
+      "lastYear": "últimos 12 meses",
+      "noBudget": "Sin presupuesto este mes",
+      "reached": "alcanzada",
+      "closed": "cerrada",
+      "gone": "Ya no existe",
+      "kind": {
+        "account": "Cuenta",
+        "budget": "Presupuesto",
+        "goal": "Meta",
+        "report": "Informe"
+      }
     }
   },
   "import": {

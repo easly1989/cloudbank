@@ -15,6 +15,7 @@ import type { GoalLine, GoalsView } from "./goalList";
 import { type GoalActions, type Money, useGoalWords } from "./goalWords";
 import reg from "../RegisterPhone.module.css";
 import classes from "./goals.module.css";
+import { PinMenuItem } from "../../components/dashboard/PinMenuItem";
 
 const stop = (fn: () => void) => (e: MouseEvent) => {
   e.stopPropagation();
@@ -167,6 +168,7 @@ export function GoalMenu({
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+        <PinMenuItem target={{ kind: "goal", id: l.id }} />
         {l.closed ? (
           <>
             <Menu.Item onClick={() => actions.onReopen(l)}>{t("goals.menu.reopen")}</Menu.Item>

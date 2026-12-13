@@ -23,6 +23,7 @@ import classes from "./goals.module.css";
 import { notifyError } from "../../notifyError";
 import { WrapText } from "../../components/WrapText";
 import { useDateFormat } from "../../dates";
+import { PinMenuItem } from "../../components/dashboard/PinMenuItem";
 
 /**
  * A new goal's starting values, from one of the empty page's examples; on a
@@ -188,6 +189,7 @@ export function GoalSheet({
                   {t("goals.menu.giveUp")}
                 </Menu.Item>
               )}
+              <PinMenuItem target={{ kind: "goal", id: goal.id }} />
               <Menu.Divider />
               <Menu.Item color="red" onClick={() => actions.onDelete(goal)}>
                 {t("goals.menu.delete")}

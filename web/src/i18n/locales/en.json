@@ -3041,6 +3041,28 @@
       "remove": "Remove",
       "removeNamed": "Remove {{name}}",
       "removeNoteBody": "Its text is lost with it."
+    },
+    "pins": {
+      "title": "Mine",
+      "count": "{{n}} of {{max}} pinned",
+      "pin": "Pin to dashboard",
+      "unpin": "Unpin from dashboard",
+      "unpinNamed": "Unpin {{name}}",
+      "pinned": "Pinned. It is in Mine, on the dashboard.",
+      "unpinned": "Unpinned from the dashboard.",
+      "full": "The dashboard holds {{max}} pins. Unpin one first, from the dashboard or its page.",
+      "failed": "Could not change the pin. Try again.",
+      "lastYear": "last 12 months",
+      "noBudget": "No budget this month",
+      "reached": "reached",
+      "closed": "closed",
+      "gone": "No longer exists",
+      "kind": {
+        "account": "Account",
+        "budget": "Budget",
+        "goal": "Goal",
+        "report": "Report"
+      }
     }
   },
   "import": {

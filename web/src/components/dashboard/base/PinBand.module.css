@@ -1,0 +1,178 @@
+/* Mine (#903), to the P2 mockup of #814: small cards in a row under the
+   month's figures, three to a row (two rows at most), two on a phone. */
+
+.band {
+  min-width: 0;
+  container: pins / inline-size;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+  background: var(--cb-ledger-surface);
+  transition: border-color 120ms ease;
+}
+
+.card:hover,
+.card:focus-within {
+  border-color: var(--cb-accent);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  /* The unpin button is 28px; the row stays the label's height. */
+  margin: -6px -8px -6px 0;
+}
+
+.kind {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cb-nav-item);
+}
+
+/* Above the card's link, so a tap on it unpins and does not open the item. */
+.unpin {
+  position: relative;
+  z-index: 1;
+}
+
+.name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mantine-color-text);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card[data-gone] .name {
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+}
+
+/* The name is the link, and covers the card: a tap anywhere opens the item. */
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cover:focus-visible {
+  outline: none;
+}
+
+.cover:focus-visible::after {
+  outline: 2px solid var(--cb-accent);
+  outline-offset: 2px;
+}
+
+.figure {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.neg {
+  color: var(--cb-negative);
+}
+
+.viz {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.viz > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--cb-track-bg);
+  overflow: hidden;
+}
+
+.track > i {
+  display: block;
+  height: 100%;
+  background: var(--cb-accent-text);
+}
+
+.track > i.hot {
+  background: var(--cb-attention);
+}
+
+.track > i.done {
+  background: var(--cb-positive);
+}
+
+.caption {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* A phone, or the page beside the sidebar on a tablet: two to a row, smaller. */
+@container pins (max-width: 719px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .card {
+    gap: 4px;
+    padding: 10px 12px;
+  }
+
+  .name {
+    font-size: 14px;
+  }
+
+  .figure {
+    font-size: 16px;
+  }
+
+  .viz {
+    min-height: 24px;
+  }
+}

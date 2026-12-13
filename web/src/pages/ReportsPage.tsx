@@ -27,6 +27,8 @@ import { useSearchParams } from "react-router-dom";
 import { listCategories, listCurrencies, listPayees, listTags } from "../api/client";
 import { FilterChips, type FilterChip } from "../components/FilterChips";
 import { PageHeader } from "../components/PageHeader";
+import { reportPin } from "../components/dashboard/pins";
+import { usePin } from "../components/dashboard/usePin";
 import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { BalancesTab } from "../components/reports/BalancesTab";
 import { CashFlowTab } from "../components/reports/CashFlowTab";
@@ -119,6 +121,9 @@ export function ReportsPage() {
     });
   }, []);
 
+  // Pin to dashboard (#903): the report as it is now, period and filters too.
+  const pin = usePin({ kind: "report", report: reportPin(state) });
+
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewsOpen, setViewsOpen] = useState(false);
   const [spanOpen, setSpanOpen] = useState(false);
@@ -190,6 +195,17 @@ export function ReportsPage() {
       <PageHeader
         tour="reports"
         title={t("reports.title")}
+        actions={
+          <Button
+            variant={pin.pinned ? "light" : "default"}
+            leftSection={<pin.Icon size={16} />}
+            onClick={pin.toggle}
+            disabled={!pin.ready}
+            data-testid="pin-toggle"
+          >
+            {pin.label}
+          </Button>
+        }
         bar={{
           filters: {
             label: t("reports.filters"),
@@ -198,6 +214,7 @@ export function ReportsPage() {
             onClick: () => setFiltersOpen(true),
           },
           more: [
+            { label: pin.label, icon: pin.Icon, onClick: pin.toggle, disabled: !pin.ready },
             {
               label: t("reports.views.menu"),
               icon: IconBookmark,

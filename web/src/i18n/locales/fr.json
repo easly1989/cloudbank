@@ -3041,6 +3041,28 @@
       "remove": "Retirer",
       "removeNamed": "Retirer {{name}}",
       "removeNoteBody": "Le texte sera perdu aussi."
+    },
+    "pins": {
+      "title": "Épinglés",
+      "count": "{{n}} sur {{max}}",
+      "pin": "Épingler au tableau de bord",
+      "unpin": "Désépingler du tableau de bord",
+      "unpinNamed": "Désépingler {{name}}",
+      "pinned": "Épinglé. Il est dans « Épinglés », sur le tableau de bord.",
+      "unpinned": "Désépinglé du tableau de bord.",
+      "full": "Le tableau de bord garde {{max}} éléments épinglés. Désépinglez-en un d'abord, depuis le tableau de bord ou sa page.",
+      "failed": "Échec de la modification. Réessayez.",
+      "lastYear": "12 derniers mois",
+      "noBudget": "Pas de budget ce mois-ci",
+      "reached": "atteint",
+      "closed": "clôturé",
+      "gone": "N'existe plus",
+      "kind": {
+        "account": "Compte",
+        "budget": "Budget",
+        "goal": "Objectif",
+        "report": "Rapport"
+      }
     }
   },
   "import": {

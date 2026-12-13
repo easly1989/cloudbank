@@ -65,3 +65,31 @@ export const getDashboard = (
   const q = params.toString();
   return api.get<Dashboard>(`/api/v1/wallets/${walletId}/dashboard${q ? `?${q}` : ""}`);
 };
+
+// --- Pins (#903) ---
+
+export type PinKind = "account" | "budget" | "goal" | "report";
+
+/** One item the signed-in user pinned to this wallet's dashboard. */
+export interface DashboardPin {
+  id: number;
+  kind: PinKind;
+  accountId?: number;
+  /** A budget line: its category. */
+  categoryId?: number;
+  goalId?: number;
+  /** A report: the Reports page's query string. */
+  report?: string;
+  createdAt: string;
+}
+
+export type DashboardPinInput = Omit<DashboardPin, "id" | "createdAt">;
+
+export const listDashboardPins = (walletId: number) =>
+  api.get<DashboardPin[]>(`/api/v1/wallets/${walletId}/dashboard/pins`);
+
+export const addDashboardPin = (walletId: number, pin: DashboardPinInput) =>
+  api.post<DashboardPin>(`/api/v1/wallets/${walletId}/dashboard/pins`, pin);
+
+export const removeDashboardPin = (walletId: number, id: number) =>
+  api.del<void>(`/api/v1/wallets/${walletId}/dashboard/pins/${id}`);

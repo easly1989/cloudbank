@@ -13,6 +13,7 @@ import { GoalsSection } from "./GoalsSection";
 import { LatestSection } from "./LatestSection";
 import { NetWorthSection } from "./NetWorthSection";
 import { NoteSection } from "./NoteSection";
+import { PinBand } from "./PinBand";
 import { SpendingMapSection } from "./SpendingMapSection";
 import { SpendingSection } from "./SpendingSection";
 import { UpcomingSection } from "./UpcomingSection";
@@ -83,6 +84,10 @@ export function BaseDashboard({
           <BaseFigures walletId={walletId} />
         </WidgetErrorBoundary>
       )}
+      {/* Mine (#903): the user's pins, under the month's figures. */}
+      <WidgetErrorBoundary>
+        <PinBand walletId={walletId} />
+      </WidgetErrorBoundary>
       <WidgetErrorBoundary>
         <BaseAttention walletId={walletId} />
       </WidgetErrorBoundary>
