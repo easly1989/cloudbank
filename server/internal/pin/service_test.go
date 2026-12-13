@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/easly1989/cloudbank/server/internal/store"
@@ -111,6 +113,9 @@ func TestPinsInvalid(t *testing.T) {
 		"report target":   {Kind: KindReport, Report: "tab=cashflow", AccountID: id(f.acc1)},
 		"empty report":    {Kind: KindReport},
 		"bad report":      {Kind: KindReport, Report: "a=%zz"},
+		"unknown key":     {Kind: KindReport, Report: "tab=spending&next=/admin"},
+		"no tab":          {Kind: KindReport, Report: "p=year"},
+		"key twice":       {Kind: KindReport, Report: "tab=spending&tab=cashflow"},
 		"report on goal":  {Kind: KindGoal, GoalID: id(f.goal1), Report: "tab=cashflow"},
 		"zero account id": {Kind: KindAccount, AccountID: id(0)},
 	} {
@@ -146,6 +151,41 @@ func TestPinsCap(t *testing.T) {
 	}
 	if _, _, err := f.s.Add(ctx, f.w2, f.u1, Input{Kind: KindAccount, AccountID: id(f.acc2)}); err != nil {
 		t.Fatalf("other wallet's pin: %v", err)
+	}
+	if got, _ := f.s.List(ctx, f.w1, f.u1); len(got) != MaxPins {
+		t.Fatalf("pins = %d, want %d", len(got), MaxPins)
+	}
+}
+
+// Eight pins asked at once: six land, two are refused as full, none fails otherwise.
+func TestPinsCapUnderRace(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	for i := range errs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			tab := []string{"spending", "cashflow", "balances", "vehicle"}[i%4]
+			per := []string{"month", "year"}[i/4]
+			_, _, errs[i] = f.s.Add(ctx, f.w1, f.u1, Input{Kind: KindReport, Report: fmt.Sprintf("tab=%s&p=%s", tab, per)})
+		}()
+	}
+	wg.Wait()
+	ok, full := 0, 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case errors.Is(err, ErrFull):
+			full++
+		default:
+			t.Fatalf("add: %v", err)
+		}
+	}
+	if ok != MaxPins || full != 2 {
+		t.Fatalf("added %d, refused %d; want %d and 2", ok, full, MaxPins)
 	}
 	if got, _ := f.s.List(ctx, f.w1, f.u1); len(got) != MaxPins {
 		t.Fatalf("pins = %d, want %d", len(got), MaxPins)

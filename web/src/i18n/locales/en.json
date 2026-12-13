@@ -3057,6 +3057,7 @@
       "reached": "reached",
       "closed": "closed",
       "gone": "No longer exists",
+      "unread": "Could not be read",
       "kind": {
         "account": "Account",
         "budget": "Budget",

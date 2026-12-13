@@ -4,12 +4,7 @@ import type { EChartsOption } from "echarts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import {
-  type BalanceSeries,
-  type ReportBucket,
-  getBalanceReport,
-  listAccounts,
-} from "../../api/client";
+import { type BalanceSeries, getBalanceReport, listAccounts } from "../../api/client";
 import { useChartColors } from "../../chartPalette";
 import { toCivilDate } from "../../civilDate";
 import { formatAxisMinor, formatMinor } from "../../money";
@@ -23,18 +18,8 @@ import {
   periodPhrase,
   shortDay,
 } from "./reportContext";
-import type { PeriodKind } from "./reportState";
-import { baseFmt, todayBucketKey } from "./reportUtils";
+import { BALANCE_BUCKET, baseFmt, todayBucketKey } from "./reportUtils";
 import classes from "./reports.module.css";
-
-/** Points per chart: a day a point for a month, a month a point for a year. */
-const BUCKET: Record<PeriodKind, ReportBucket> = {
-  month: "day",
-  quarter: "week",
-  half: "week",
-  year: "month",
-  all: "month",
-};
 
 // Balances (#492): what all the accounts hold today, how that moved over the
 // period, and where the schedules take it by the period's end. Balances move in
@@ -45,7 +30,7 @@ export function BalancesTab({ ctx }: { ctx: ReportContext }) {
   const { t, i18n } = useTranslation();
   const colors = useChartColors();
   const { walletId, state, set, period, fmt, isPhone, setExport } = ctx;
-  const bucket = BUCKET[period.kind];
+  const bucket = BALANCE_BUCKET[period.kind];
   const chartRef = useRef<ChartHandle>(null);
   const today = toCivilDate(new Date());
 

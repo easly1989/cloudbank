@@ -3043,7 +3043,7 @@
       "removeNoteBody": "O texto também será perdido."
     },
     "pins": {
-      "title": "Fixados",
+      "title": "Os meus",
       "count": "{{n}} de {{max}}",
       "pin": "Fixar no painel",
       "unpin": "Remover do painel",
@@ -3057,6 +3057,7 @@
       "reached": "atingida",
       "closed": "encerrada",
       "gone": "Não existe mais",
+      "unread": "Não foi possível ler",
       "kind": {
         "account": "Conta",
         "budget": "Orçamento",

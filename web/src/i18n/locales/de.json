@@ -3043,7 +3043,7 @@
       "removeNoteBody": "Der Text geht dabei verloren."
     },
     "pins": {
-      "title": "Angeheftet",
+      "title": "Meine",
       "count": "{{n}} von {{max}} angeheftet",
       "pin": "An die Übersicht anheften",
       "unpin": "Von der Übersicht lösen",
@@ -3057,6 +3057,7 @@
       "reached": "erreicht",
       "closed": "abgeschlossen",
       "gone": "Existiert nicht mehr",
+      "unread": "Gerade nicht lesbar",
       "kind": {
         "account": "Konto",
         "budget": "Budget",

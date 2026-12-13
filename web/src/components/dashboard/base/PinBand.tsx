@@ -1,6 +1,6 @@
 import { ActionIcon } from "@mantine/core";
 import { IconPinnedOff } from "@tabler/icons-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -11,7 +11,6 @@ import {
   getBudgetReport,
   listCategories,
   listGoals,
-  removeDashboardPin,
 } from "../../../api/client";
 import { useChartColors } from "../../../chartPalette";
 import { formatMinor } from "../../../money";
@@ -19,16 +18,21 @@ import { useToday } from "../../../useToday";
 import { Chart } from "../../Chart";
 import { daysLeft } from "../../../pages/budget/budgetList";
 import { periodName } from "../../reports/reportContext";
-import { effectivePeriod, parseReportState, periodOf } from "../../reports/reportState";
 import { baseFmt } from "../../reports/reportUtils";
 import { monthRange } from "../attention";
 import { dashboardBalancesQuery } from "../dashboardQueries";
 import { MAX_PINS } from "../pins";
-import { pinsQuery } from "../usePin";
+import { useReportHeadline } from "../reportHeadline";
+import { pinsQuery, useUnpin } from "../usePin";
 import { lastTwelveMonths, sparkOption } from "./accountSpark";
 import classes from "./PinBand.module.css";
 
 const pct = (share: number) => `${Math.min(100, Math.max(0, share * 100))}%`;
+
+/** Why a card has no item: still read, the read failed, or it is gone. */
+type Missing = "loading" | "error" | "gone";
+const missing = (q: { isPending: boolean; isError: boolean }): Missing =>
+  q.isPending ? "loading" : q.isError ? "error" : "gone";
 
 /**
  * Mine (#903): what the user pinned from Accounts, Budget, Goals and Reports,
@@ -39,7 +43,7 @@ export function PinBand({ walletId }: { walletId: number }) {
   const { t } = useTranslation();
   const id = useId();
   const pins = useQuery(pinsQuery(walletId));
-  const unpin = useMutation({ mutationFn: (pinId: number) => removeDashboardPin(walletId, pinId) });
+  const unpin = useUnpin(walletId);
   if (!pins.data || pins.data.length === 0) return null;
   return (
     <section className={classes.band} aria-labelledby={id} data-testid="pin-band">
@@ -93,7 +97,7 @@ function AccountPin({ walletId, pin, onUnpin }: CardProps) {
   });
   const a = balances.data?.accounts.find((x) => x.id === pin.accountId);
   const values = report.data?.series.find((s) => s.accountId === pin.accountId)?.values ?? [];
-  if (!a) return <PinCard kind="account" loading={!balances.isSuccess} onUnpin={onUnpin} />;
+  if (!a) return <PinCard kind="account" missing={missing(balances)} onUnpin={onUnpin} />;
   const negative = a.today < 0;
   return (
     <PinCard
@@ -129,7 +133,7 @@ function BudgetPin({ walletId, pin, onUnpin }: CardProps) {
     throwOnError: false,
   });
   const c = categories.data?.find((x) => x.id === pin.categoryId);
-  if (!c) return <PinCard kind="budget" loading={!categories.isSuccess} onUnpin={onUnpin} />;
+  if (!c) return <PinCard kind="budget" missing={missing(categories)} onUnpin={onUnpin} />;
   const parent = c.parentId ? categories.data?.find((x) => x.id === c.parentId)?.name : undefined;
   const row = budget.data?.rows.find((r) => r.categoryId === c.id);
   const cur = budget.data?.currency;
@@ -176,7 +180,7 @@ function GoalPin({ walletId, pin, onUnpin }: CardProps) {
     throwOnError: false,
   });
   const g = goals.data?.find((x) => x.id === pin.goalId);
-  if (!g) return <PinCard kind="goal" loading={!goals.isSuccess} onUnpin={onUnpin} />;
+  if (!g) return <PinCard kind="goal" missing={missing(goals)} onUnpin={onUnpin} />;
   const fmt = baseFmt(balances.data?.baseCurrency ?? undefined);
   const of = t("goals.ofTarget", { amount: formatMinor(g.targetAmount, fmt) });
   const reached = g.saved >= g.targetAmount;
@@ -206,17 +210,17 @@ function GoalPin({ walletId, pin, onUnpin }: CardProps) {
   );
 }
 
-function ReportPin({ pin, onUnpin }: CardProps) {
+function ReportPin({ walletId, pin, onUnpin }: CardProps) {
   const { t, i18n } = useTranslation();
-  const today = useToday();
-  const state = parseReportState(new URLSearchParams(pin.report ?? ""));
-  const period = periodOf(effectivePeriod(state), state.at, new Date(`${today}T12:00:00`));
+  const h = useReportHeadline(walletId, pin.report ?? "");
   return (
     <PinCard
       kind="report"
-      name={t(`reports.tabs.${state.tab}`)}
+      name={t(`reports.tabs.${h.state.tab}`)}
       to={`/reports?${pin.report ?? ""}`}
-      caption={periodName(period, t, i18n.language)}
+      figure={h.figure ?? (h.pending ? undefined : h.failed ? t("dashboard.pins.unread") : "—")}
+      negative={h.negative}
+      caption={periodName(h.period, t, i18n.language)}
       onUnpin={onUnpin}
     />
   );
@@ -235,7 +239,7 @@ function PinCard({
   negative = false,
   viz,
   caption,
-  loading = false,
+  missing = "gone",
   onUnpin,
 }: {
   kind: DashboardPin["kind"];
@@ -246,12 +250,19 @@ function PinCard({
   negative?: boolean;
   viz?: ReactNode;
   caption?: string;
-  loading?: boolean;
+  /** With no name: why the item is not there. */
+  missing?: Missing;
   onUnpin: () => void;
 }) {
   const { t } = useTranslation();
-  const gone = !name && !loading;
-  const label = name ?? (gone ? t("dashboard.pins.gone") : "");
+  const gone = !name && missing !== "loading";
+  const label =
+    name ??
+    (missing === "error"
+      ? t("dashboard.pins.unread")
+      : missing === "gone"
+        ? t("dashboard.pins.gone")
+        : "");
   return (
     <div className={classes.card} data-testid={`pin-${kind}`} data-gone={gone || undefined}>
       <div className={classes.top}>

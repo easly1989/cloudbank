@@ -6025,7 +6025,13 @@ components:
         accountId: { type: integer, format: int64 }
         categoryId: { type: integer, format: int64 }
         goalId: { type: integer, format: int64 }
-        report: { type: string, maxLength: 1000 }
+        report:
+          type: string
+          maxLength: 1000
+          description: >-
+            The Reports page's query string, with tab set. Only the keys that
+            page writes (tab, p, at, xf, st, pe, cat, tg, amin, amax, q, hf, nf,
+            unc, ty, by, b, acc, v), each once; anything else is 400.
       required: [kind]
     Dashboard:
       type: object

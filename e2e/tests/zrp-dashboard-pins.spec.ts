@@ -3,7 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 // Pins (#903): an account, a budget line, a goal or a report pinned from its
 // page shows in the dashboard's "Mine" band, in Base and in Custom, after a
 // reload; it is unpinned from the band or from its page; the seventh pin is
-// refused with a message. Each test makes its own wallet, so the admin's
+// refused with a message. The classic grid shows the band too, and a phone
+// shows it in two columns. Each test makes its own wallet, so the admin's
 // other wallets keep their pins; the admin's preferences are put back.
 
 const H = {
@@ -181,4 +182,38 @@ test("the seventh pin is refused with a message", async ({ page }) => {
   await page.goto("/");
   await expect(band(page).getByText("6 of 6 pinned")).toBeVisible();
   await expect(band(page).getByTestId("pin-account")).toHaveCount(0);
+});
+
+test("the classic grid shows the band, and a phone shows it in two columns", async ({ page }) => {
+  const { base, acc } = await setUp(page);
+  await call(page, "POST", `${base}/dashboard/pins`, { kind: "account", accountId: acc.id });
+  await call(page, "POST", `${base}/dashboard/pins`, { kind: "report", report: "tab=balances" });
+  await call(page, "PATCH", "/api/v1/auth/me", {
+    preferences: {
+      ...(await prefs(page)),
+      dashboardMode: "classic",
+      dashboardLayout: {
+        version: 2,
+        widgets: [{ id: "totals", type: "totals", x: 0, y: 0, w: 6, h: 2 }],
+      },
+    },
+  });
+  await page.goto("/");
+  await expect(page.locator('[data-tour="customize"]')).toBeVisible();
+  await expect(band(page).getByText("2 of 6 pinned")).toBeVisible();
+  // The report card leads with its tab's figure: what the accounts hold today.
+  await expect(band(page).getByTestId("pin-report")).toContainText("10,600.00");
+
+  await call(page, "PATCH", "/api/v1/auth/me", {
+    preferences: { ...(await prefs(page)), dashboardMode: "base" },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const account = band(page).getByTestId("pin-account");
+  const report = band(page).getByTestId("pin-report");
+  await account.scrollIntoViewIfNeeded();
+  const [a, r] = [await account.boundingBox(), await report.boundingBox()];
+  expect(a && r && Math.abs(a.y - r.y) < 1 && r.x > a.x).toBe(true);
+  const unpin = await account.getByRole("button", { name: "Unpin Savings" }).boundingBox();
+  expect(unpin && unpin.width >= 44 && unpin.height >= 44).toBe(true);
 });

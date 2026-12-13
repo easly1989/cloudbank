@@ -170,15 +170,29 @@ func (s *Service) Remove(ctx context.Context, walletID, userID, id int64) error 
 	return nil
 }
 
+// reportKeys are the query keys the Reports page writes (reportStateToParams
+// in web/src/components/reports/reportState.ts, with the tab always set).
+var reportKeys = map[string]bool{
+	"tab": true, "p": true, "at": true, "xf": true, "st": true, "pe": true,
+	"cat": true, "tg": true, "amin": true, "amax": true, "q": true, "hf": true,
+	"nf": true, "unc": true, "ty": true, "by": true, "b": true, "acc": true, "v": true,
+}
+
 // normalReport checks a report's query string and writes it one way, keys
-// sorted, so the same report pinned twice is one pin.
+// sorted, so the same report pinned twice is one pin. A key the Reports page
+// does not write, or one written twice, makes it invalid.
 func normalReport(s string) (string, bool) {
 	if s == "" || len(s) > maxReport {
 		return "", false
 	}
 	v, err := url.ParseQuery(s)
-	if err != nil {
+	if err != nil || v.Get("tab") == "" {
 		return "", false
+	}
+	for k, vals := range v {
+		if !reportKeys[k] || len(vals) != 1 {
+			return "", false
+		}
 	}
 	return v.Encode(), true
 }

@@ -3043,7 +3043,7 @@
       "removeNoteBody": "Le texte sera perdu aussi."
     },
     "pins": {
-      "title": "Épinglés",
+      "title": "Les miens",
       "count": "{{n}} sur {{max}}",
       "pin": "Épingler au tableau de bord",
       "unpin": "Désépingler du tableau de bord",
@@ -3057,6 +3057,7 @@
       "reached": "atteint",
       "closed": "clôturé",
       "gone": "N'existe plus",
+      "unread": "Illisible pour l'instant",
       "kind": {
         "account": "Compte",
         "budget": "Budget",

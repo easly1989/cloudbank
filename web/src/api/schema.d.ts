@@ -6392,6 +6392,7 @@ export interface components {
             categoryId?: number;
             /** Format: int64 */
             goalId?: number;
+            /** @description The Reports page's query string, with tab set. Only the keys that page writes (tab, p, at, xf, st, pe, cat, tg, amin, amax, q, hf, nf, unc, ty, by, b, acc, v), each once; anything else is 400. */
             report?: string;
         };
         Dashboard: {

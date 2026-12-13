@@ -50,6 +50,7 @@ import { OverviewFigures } from "../components/dashboard/OverviewFigures";
 import { pickBalances } from "../components/dashboard/overviewFigureModel";
 import { WidgetErrorBoundary } from "../components/dashboard/WidgetErrorBoundary";
 import { NeedsAttention } from "../components/dashboard/NeedsAttention";
+import { PinBand } from "../components/dashboard/base/PinBand";
 import {
   COLUMNS,
   type DashboardLayoutV2,
@@ -600,6 +601,11 @@ function ClassicDashboard() {
         points={periodQuery.data?.incomeExpense ?? []}
         locale={i18n.resolvedLanguage ?? "en"}
       />
+
+      {/* Pins (#903) sit under the figures here too, outside the grid. */}
+      <WidgetErrorBoundary>
+        <PinBand walletId={walletId} />
+      </WidgetErrorBoundary>
 
       {editingLayout && (
         <Alert variant="light" color="blue" icon={<IconInfoCircle size={16} />} py="xs">

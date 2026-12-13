@@ -52,10 +52,28 @@ func TestDashboardPins(t *testing.T) {
 	if code, out := status(admin, http.MethodPost, pins, map[string]any{"kind": "account"}); code != http.StatusBadRequest {
 		t.Fatalf("pin without target = %d %+v, want 400", code, out)
 	}
-	// Another wallet's account is not this wallet's to pin.
-	_, otherAcc := makeAccount(t, admin)
-	if code, _ := status(admin, http.MethodPost, pins, map[string]any{"kind": "account", "accountId": otherAcc}); code != http.StatusBadRequest {
-		t.Fatalf("foreign account = %d, want 400", code)
+	// Another wallet's account, category or goal is not this wallet's to pin.
+	otherW, otherAcc := makeAccount(t, admin)
+	var otherCat, otherGoal int64
+	if err := admin.st.Write().QueryRow(`INSERT INTO categories (wallet_id, name) VALUES (?, 'Food') RETURNING id`, otherW).Scan(&otherCat); err != nil {
+		t.Fatal(err)
+	}
+	if err := admin.st.Write().QueryRow(`INSERT INTO goals (wallet_id, name, target_amount) VALUES (?, 'Trip', 1000) RETURNING id`, otherW).Scan(&otherGoal); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []map[string]any{
+		{"kind": "account", "accountId": otherAcc},
+		{"kind": "budget", "categoryId": otherCat},
+		{"kind": "goal", "goalId": otherGoal},
+	} {
+		code, out := status(admin, http.MethodPost, pins, body)
+		if e, _ := out["error"].(map[string]any); code != http.StatusBadRequest || e["code"] != "invalid_reference" {
+			t.Fatalf("foreign %v = %d %+v, want 400 invalid_reference", body["kind"], code, out)
+		}
+	}
+	// A report with a key the Reports page does not write is refused.
+	if code, _ := status(admin, http.MethodPost, pins, map[string]any{"kind": "report", "report": "tab=spending&x=1"}); code != http.StatusBadRequest {
+		t.Fatalf("report with unknown key = %d, want 400", code)
 	}
 
 	// Bob, not a member: the wallet does not exist for him.
