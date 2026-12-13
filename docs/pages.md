@@ -92,8 +92,9 @@ way. The choice is yours alone; other people on the wallet keep their own.
   the **IBAN** in place of the account number, and a **BIC/SWIFT**. Both are
   optional. A number that starts like an IBAN (two letters, two digits) has to
   pass its check digits; it is shown in groups of four and saved without
-  spaces, and the copy button beside it copies it that way. A BIC has 8 or 11
-  letters and digits.
+  spaces, and the copy button beside it copies it that way. A BIC is 8 or 11
+  characters: 6 letters (the bank's 4 and the country's 2), then 2 letters or
+  digits for the place, and optionally 3 more for the branch.
 - **Valuations.** Asset and investment accounts, such as a house or a
   portfolio, record what they are worth over time under **⋯ → Valuations**.
 - **Deleting.** Deleting an account deletes its transactions with it. To stop
