@@ -3,9 +3,8 @@ import type { EChartsOption } from "echarts";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getTrend, listCategories } from "../../../api/client";
+import { getStatistics, listCategories } from "../../../api/client";
 import { useChartColors } from "../../../chartPalette";
-import { toCivilDate } from "../../../civilDate";
 import { formatAxisMinor, formatMinor } from "../../../money";
 import { useToday } from "../../../useToday";
 import { Chart } from "../../Chart";
@@ -13,12 +12,16 @@ import classes from "./AddedSections.module.css";
 import type { SectionProps } from "./BaseDashboard";
 import { Section, SectionEmpty } from "./Section";
 import { chosenId } from "./sections";
-import { civilLabel } from "./sectionCharts";
+import { civilLabel, lastMonths } from "./sectionCharts";
 
 const MONTHS = 12;
 const HEIGHT = 180;
 
-/** One category (#902): what went through the chosen category, month by month, over the last twelve. */
+/**
+ * One category (#902): what went through the chosen category and its
+ * subcategories, month by month, over the last twelve. A split counts by its
+ * lines, as the Spending map counts them.
+ */
 export function CategorySection({ walletId, config }: SectionProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -31,29 +34,23 @@ export function CategorySection({ walletId, config }: SectionProps) {
     enabled: walletId > 0,
   });
   const category = categoriesQ.data?.find((c) => c.id === id);
-  const { from, to } = useMemo(() => {
-    const now = new Date();
-    return {
-      from: toCivilDate(new Date(now.getFullYear(), now.getMonth() - (MONTHS - 1), 1)),
-      to: toCivilDate(now),
-    };
-  }, []);
+  const buckets = useMemo(() => lastMonths(today, MONTHS), [today]);
   const params = useMemo(
-    () => ({ from, to, categoryId: String(id ?? 0), transfers: "none" }),
-    [from, to, id],
+    () => ({ from: `${buckets[0]}-01`, to: today, categoryId: String(id ?? 0) }),
+    [buckets, today, id],
   );
   const q = useQuery({
-    queryKey: ["trend", walletId, "month", "none", params],
-    queryFn: () => getTrend(walletId, "month", "none", params),
+    queryKey: ["statistics", walletId, "month", "", params],
+    queryFn: () => getStatistics(walletId, "month", params),
     enabled: walletId > 0 && category != null,
   });
   const base = q.data?.currency ?? undefined;
-  const buckets = useMemo(() => q.data?.buckets ?? [], [q.data]);
   // An expense category shows what went out, an income one what came in; a
-  // refund larger than the month's spending shows below the line.
+  // refund larger than the month's spending shows below the line. A month
+  // with nothing has no group.
   const values = useMemo(() => {
-    const raw = q.data?.series[0]?.values ?? [];
-    return buckets.map((_, i) => (category?.isIncome ? 1 : -1) * (raw[i] ?? 0));
+    const byMonth = new Map((q.data?.groups ?? []).map((g) => [g.key, g.amount]));
+    return buckets.map((b) => (category?.isIncome ? 1 : -1) * (byMonth.get(b) ?? 0));
   }, [q.data, buckets, category]);
 
   const option = useMemo((): EChartsOption => {

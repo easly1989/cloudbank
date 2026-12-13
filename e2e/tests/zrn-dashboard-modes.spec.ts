@@ -165,15 +165,11 @@ test("Custom is kept across reloads, and its drawer hides, moves and resets sect
   await page.getByRole("button", { name: "Edit sections" }).click();
   await drawer.getByRole("button", { name: "Move Next 30 days" }).focus();
   await page.keyboard.press("Space");
-  await expect(live(page)).toHaveText(
-    /^(Picked up Next 30 days\.|Next 30 days is over )/,
-  );
+  await expect(live(page)).toHaveText(/^(Picked up Next 30 days\.|Next 30 days is over )/);
   // dnd-kit takes the first arrow only once the pick-up has measured the list.
   await page.waitForTimeout(250);
   await page.keyboard.press("ArrowUp");
-  await expect(live(page)).toContainText(
-    "Next 30 days is over Cash flow, Row 1.",
-  );
+  await expect(live(page)).toContainText("Next 30 days is over Cash flow, Row 1.");
   await page.keyboard.press("Space");
   await expect(live(page)).toContainText("Next 30 days dropped in Row 1.");
   await expect
@@ -183,9 +179,7 @@ test("Custom is kept across reloads, and its drawer hides, moves and resets sect
   // Down into the next row, and down again into a row of its own.
   await drawer.getByRole("button", { name: "Move Next 30 days" }).focus();
   await page.keyboard.press("Space");
-  await expect(live(page)).toHaveText(
-    /^(Picked up Next 30 days\.|Next 30 days is over )/,
-  );
+  await expect(live(page)).toHaveText(/^(Picked up Next 30 days\.|Next 30 days is over )/);
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(150);
@@ -199,9 +193,7 @@ test("Custom is kept across reloads, and its drawer hides, moves and resets sect
 
   await drawer.getByRole("button", { name: "Move Accounts" }).focus();
   await page.keyboard.press("Space");
-  await expect(live(page)).toHaveText(
-    /^(Picked up Accounts\.|Accounts is over )/,
-  );
+  await expect(live(page)).toHaveText(/^(Picked up Accounts\.|Accounts is over )/);
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(150);

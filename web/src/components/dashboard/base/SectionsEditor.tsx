@@ -142,8 +142,10 @@ function Editor({
   const beforeDrag = useRef<DashboardSections | null>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  // The section just added from the catalogue: it takes the focus when it shows.
+  // The section just added from the catalogue: it takes the focus once, when it shows.
   const [addedKey, setAddedKey] = useState<string | null>(null);
+  // The tile of a section just removed: the focus goes back to it.
+  const [tileFocus, setTileFocus] = useState<AddedType | null>(null);
   // The names a One account or One category section goes by.
   const accountsQ = useQuery({
     queryKey: ["accounts", walletId],
@@ -264,6 +266,24 @@ function Editor({
     setAddedKey(key);
   };
 
+  // Removing a note that holds text asks first: the text goes with it.
+  const remove = async (key: string) => {
+    const s = findSection(layoutRef.current, key);
+    if (!s) return;
+    if (s.type === "note" && noteText(s.config).trim() !== "") {
+      const ok = await confirm({
+        title: t("dashboard.sections.removeNamed", { name: labelOf(key) }),
+        body: t("dashboard.sections.removeNoteBody"),
+        confirmLabel: t("dashboard.sections.remove"),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    edit((l) => removeSection(l, key));
+    setOpenKey(null);
+    setTileFocus(s.type as AddedType);
+  };
+
   // dnd-kit reads its own ids aloud by default ("sec:cashflow"): say names and rows instead.
   const labelIn = (from: DashboardSections, key: string) => {
     const s = findSection(from, key);
@@ -372,10 +392,11 @@ function Editor({
                       walletId={walletId}
                       open={openKey === key}
                       focus={addedKey === key}
+                      onFocused={() => setAddedKey(null)}
                       onOpen={() => setOpenKey(openKey === key ? null : key)}
                       onToggle={() => edit((l) => toggleHidden(l, key))}
                       onConfig={(k, value) => edit((l) => setConfig(l, key, k, value))}
-                      onRemove={() => edit((l) => removeSection(l, key))}
+                      onRemove={() => void remove(key)}
                     />
                   );
                 })}
@@ -394,7 +415,12 @@ function Editor({
             ) : null}
           </DragOverlay>
         </DndContext>
-        <Catalogue layout={layout} onAdd={add} />
+        <Catalogue
+          layout={layout}
+          onAdd={add}
+          focusType={tileFocus}
+          onFocused={() => setTileFocus(null)}
+        />
       </div>
       <div className={classes.foot}>
         <Button variant="default" onClick={reset}>
@@ -436,7 +462,8 @@ const categoryName = (c: Category, all: Category[]) => {
 function sectionLabel(t: T, s: PlacedSection, choices: Choices): { name: string; sub: string } {
   if (s.type === "account") {
     const id = chosenId(s.config, "accountId");
-    const account = choices.accounts.find((a) => a.id === id);
+    // A closed account is no choice: the page says it is gone, the picker leaves it out.
+    const account = choices.accounts.find((a) => a.id === id && !a.closed);
     return account
       ? { name: account.name, sub: t("dashboard.sections.names.account") }
       : { name: t("dashboard.sections.names.account"), sub: t("dashboard.sections.chooseAccount") };
@@ -481,15 +508,28 @@ function sectionLabel(t: T, s: PlacedSection, choices: Choices): { name: string;
 function Catalogue({
   layout,
   onAdd,
+  focusType,
+  onFocused,
 }: {
   layout: DashboardSections;
   onAdd: (type: AddedType) => void;
+  /** A section of this type was just removed: its tile takes the focus. */
+  focusType: AddedType | null;
+  onFocused: () => void;
 }) {
   const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusType) return;
+    ref.current
+      ?.querySelector<HTMLButtonElement>(`[data-testid="sections-add-${focusType}"]`)
+      ?.focus();
+    onFocused();
+  }, [focusType, onFocused]);
   const placed = new Set(layout.rows.flatMap((r) => r.sections.map((s) => s.type)));
   const types = ADDED_TYPES.filter((type) => REPEATABLE.includes(type) || !placed.has(type));
   return (
-    <div className={classes.group} data-testid="sections-catalogue">
+    <div ref={ref} className={classes.group} data-testid="sections-catalogue">
       <div className={classes.groupHead}>
         {t("dashboard.sections.add")}
         <span className={classes.perRow}>{t("dashboard.sections.addHint")}</span>
@@ -579,6 +619,7 @@ function SectionItem({
   walletId,
   open,
   focus,
+  onFocused,
   onOpen,
   onToggle,
   onConfig,
@@ -590,6 +631,7 @@ function SectionItem({
   open: boolean;
   /** Just added: scrolled to, and its settings button takes the focus. */
   focus: boolean;
+  onFocused: () => void;
   onOpen: () => void;
   onToggle: () => void;
   onConfig: (key: string, value: unknown) => void;
@@ -609,7 +651,9 @@ function SectionItem({
     if (!focus) return;
     settingsRef.current?.scrollIntoView({ block: "nearest" });
     settingsRef.current?.focus({ preventScroll: true });
-  }, [focus]);
+    // Once: a later move of the section must not pull the focus back.
+    onFocused();
+  }, [focus, onFocused]);
   const fieldId = useId();
 
   return (

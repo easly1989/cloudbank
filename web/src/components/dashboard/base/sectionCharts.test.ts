@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { BudgetReport } from "../../../api/client";
-import { monthElapsed, splitMonths, summariseBudget } from "./sectionCharts";
+import { lastMonths, monthElapsed, splitMonths, summariseBudget } from "./sectionCharts";
+
+describe("lastMonths", () => {
+  it("counts back across a year, ending with today's month", () => {
+    expect(lastMonths("2026-02-28", 3)).toEqual(["2025-12", "2026-01", "2026-02"]);
+    expect(lastMonths("2026-12-13", 12)[0]).toBe("2026-01");
+  });
+});
 
 describe("splitMonths", () => {
   it("separates the running month", () => {

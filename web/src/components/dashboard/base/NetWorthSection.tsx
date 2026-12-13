@@ -5,34 +5,44 @@ import { useTranslation } from "react-i18next";
 
 import { getBalanceReport } from "../../../api/client";
 import { useChartColors } from "../../../chartPalette";
-import { toCivilDate } from "../../../civilDate";
 import { formatAxisMinor, formatMinor } from "../../../money";
+import { useToday } from "../../../useToday";
 import { Chart } from "../../Chart";
+import { dashboardBalancesQuery } from "../dashboardQueries";
 import classes from "./AddedSections.module.css";
 import type { SectionProps } from "./BaseDashboard";
 import { Section, SectionEmpty } from "./Section";
-import { civilLabel } from "./sectionCharts";
+import { civilLabel, lastMonths } from "./sectionCharts";
 
 const MONTHS = 24;
 // The cash flow's frame: the plot 44 px in, in a 220 px box.
 const HEIGHT = 220;
 
-/** Net worth over time (#902): every account's balance together, month by month, as a step line. */
+/**
+ * Net worth over time (#902): the balance of the accounts the dashboard's
+ * totals count (open, not left out of the summary) together, month by month,
+ * as a step line.
+ */
 export function NetWorthSection({ walletId }: SectionProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const colors = useChartColors();
-  const { from, to } = useMemo(() => {
-    const now = new Date();
-    return {
-      from: toCivilDate(new Date(now.getFullYear(), now.getMonth() - (MONTHS - 1), 1)),
-      to: toCivilDate(now),
-    };
-  }, []);
+  const today = useToday();
+  const from = `${lastMonths(today, MONTHS)[0]}-01`;
+  const balances = useQuery(dashboardBalancesQuery(walletId));
+  const ids = useMemo(
+    () =>
+      (balances.data?.accounts ?? [])
+        .filter((a) => !a.closed && !a.noSummary)
+        .map((a) => a.id)
+        .sort((a, b) => a - b),
+    [balances.data],
+  );
   const q = useQuery({
-    queryKey: ["balance", walletId, "month", "all", from, to],
-    queryFn: () => getBalanceReport(walletId, "month", [], from, to),
-    enabled: walletId > 0,
+    queryKey: ["balance", walletId, "month", ids.join(","), from, today],
+    // No ids would ask for every account: the empty state answers that instead.
+    queryFn: () => getBalanceReport(walletId, "month", ids, from, today, { asOf: today }),
+    enabled: walletId > 0 && ids.length > 0,
   });
   const base = q.data?.currency ?? undefined;
   const buckets = useMemo(() => q.data?.buckets ?? [], [q.data]);
@@ -89,14 +99,14 @@ export function NetWorthSection({ walletId }: SectionProps) {
     hint: t("dashboard.base.networth.hint", { months: MONTHS }),
     testId: "base-networth",
   };
-  if (q.isPending) {
+  if (balances.isPending || (ids.length > 0 && q.isPending)) {
     return (
       <Section {...head}>
         <div className={classes.skeleton} style={{ height: HEIGHT }} />
       </Section>
     );
   }
-  if (!base || buckets.length === 0 || q.data?.series.length === 0) {
+  if (ids.length === 0 || !base || buckets.length === 0 || q.data?.series.length === 0) {
     return (
       <Section {...head}>
         <SectionEmpty>{t("dashboard.base.networth.empty")}</SectionEmpty>
@@ -104,7 +114,8 @@ export function NetWorthSection({ walletId }: SectionProps) {
     );
   }
   const now = total[total.length - 1] ?? 0;
-  const change = now - (total[0] ?? 0);
+  // From the balance before the first month's first day, so the first month's own change counts.
+  const change = now - (q.data?.startTotal ?? 0);
   const first = civilLabel(buckets[0], lang, { month: "short", year: "numeric" });
   return (
     <Section {...head}>

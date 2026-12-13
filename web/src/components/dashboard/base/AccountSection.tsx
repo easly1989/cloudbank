@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { listTransactions } from "../../../api/client";
+import { getRegisterWindow } from "../../../api/client";
 import { formatMinor } from "../../../money";
 import { useToday } from "../../../useToday";
 import { dashboardBalancesQuery } from "../dashboardQueries";
@@ -14,8 +14,6 @@ import { Section, SectionEmpty } from "./Section";
 import { chosenId } from "./sections";
 
 const ROWS = 5;
-// The register lists future rows first; enough of them to find five up to today.
-const PAGE = 20;
 
 /** One account (#902): the account the user chose, its balance and its latest transactions. */
 export function AccountSection({ walletId, config }: SectionProps) {
@@ -26,8 +24,9 @@ export function AccountSection({ walletId, config }: SectionProps) {
   const account = balances.data?.accounts.find((a) => a.id === id && !a.closed);
   const rowsQ = useQuery({
     // Under "register": refreshed by every save that refreshes the register.
-    queryKey: ["register", walletId, "dashboardAccount", id, PAGE],
-    queryFn: () => listTransactions(walletId, id!, PAGE),
+    // The server keeps the rows up to today, newest first, however many are later.
+    queryKey: ["register", walletId, "dashboardAccount", id, today],
+    queryFn: () => getRegisterWindow(walletId, id!, 0, ROWS, `to=${today}&today=${today}`),
     enabled: walletId > 0 && account != null,
   });
 
@@ -45,7 +44,7 @@ export function AccountSection({ walletId, config }: SectionProps) {
     );
   }
 
-  const rows = (rowsQ.data?.transactions ?? []).filter((r) => r.date <= today).slice(0, ROWS);
+  const rows = rowsQ.data?.rows ?? [];
   return (
     <Section
       title={<span data-cb-sensitive>{account.name}</span>}

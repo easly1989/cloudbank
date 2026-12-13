@@ -3036,7 +3036,8 @@
       "category": "Kategorie",
       "noteText": "Text",
       "remove": "Entfernen",
-      "removeNamed": "{{name}} entfernen"
+      "removeNamed": "{{name}} entfernen",
+      "removeNoteBody": "Der Text geht dabei verloren."
     }
   },
   "import": {

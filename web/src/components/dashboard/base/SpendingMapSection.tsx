@@ -4,12 +4,13 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { categoryColor, useChartColors } from "../../../chartPalette";
-import { toCivilDate } from "../../../civilDate";
 import { formatMinor } from "../../../money";
+import { useToday } from "../../../useToday";
 import { dashboardSpendingQuery } from "../dashboardQueries";
 import classes from "./AddedSections.module.css";
 import type { SectionProps } from "./BaseDashboard";
 import { Section, SectionEmpty } from "./Section";
+import { lastMonths } from "./sectionCharts";
 import { squarify } from "./spendingMap";
 
 const MONTHS = 12;
@@ -25,13 +26,8 @@ export function SpendingMapSection({ walletId }: SectionProps) {
   const { t } = useTranslation();
   const colors = useChartColors();
   const { ref, width } = useElementSize();
-  const { from, to } = useMemo(() => {
-    const now = new Date();
-    return {
-      from: toCivilDate(new Date(now.getFullYear(), now.getMonth() - (MONTHS - 1), 1)),
-      to: toCivilDate(now),
-    };
-  }, []);
+  const to = useToday();
+  const from = `${lastMonths(to, MONTHS)[0]}-01`;
   const q = useQuery(dashboardSpendingQuery(walletId, from, to, "category"));
   const base = q.data?.baseCurrency ?? undefined;
   const slices = useMemo(
