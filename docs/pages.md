@@ -14,6 +14,13 @@ blur on every page, and charts keep their shapes but lose their figures; dates,
 categories and account names stay readable. **Shift+H** does the same. It stays
 on, on that device, until you turn it off.
 
+On a phone, a bar at the bottom of every page holds what the header and the
+sidebar hold on a wider screen. **Menu** opens the navigation; **Search** opens
+the wallet's search (on a list page it is **Find**, its own search field); the
+raised button in the middle is the page's main action, **Add** unless the page
+has its own; the next slot is the page's, **Filters** on the register; **More**
+has the page's other actions, then **Hide amounts** and the page's tour.
+
 - [Dashboard](#dashboard)
 - [Accounts](#accounts)
 - [Transactions (the register)](#transactions-the-register)
@@ -81,6 +88,12 @@ way. The choice is yours alone; other people on the wallet keep their own.
   [Getting started](getting-started.md#4-add-your-accounts), the sheet can
   leave the account out of the totals (here and on the dashboard), the budget
   or the reports, and keeps notes.
+- **IBAN and BIC.** On a bank, checking or savings account the sheet asks for
+  the **IBAN** in place of the account number, and a **BIC/SWIFT**. Both are
+  optional. A number that starts like an IBAN (two letters, two digits) has to
+  pass its check digits; it is shown in groups of four and saved without
+  spaces, and the copy button beside it copies it that way. A BIC has 8 or 11
+  letters and digits.
 - **Valuations.** Asset and investment accounts, such as a house or a
   portfolio, record what they are worth over time under **⋯ → Valuations**.
 - **Deleting.** Deleting an account deletes its transactions with it. To stop
@@ -103,6 +116,15 @@ switches between them.
 - **Several rows at once.** Tick rows to select them, then **Edit** sets a
   category, payee, payment mode, tags or status on all of them. **Delete**
   removes them.
+- **Merging two rows.** With two rows of the same account selected, **Merge**
+  makes them one: the same movement entered by hand and brought in by the bank,
+  say. Transfers and split rows cannot be merged. The dialog shows the two side
+  by side and you pick each field (date, payee, category, memo, tags, status,
+  amount) from one or the other. The row that stays is the bank's (else the
+  older one); it keeps the bank's reference, so a sync does not import the
+  movement again, and the other row's attachments move to it. **Undo merge**
+  in the message that follows puts both rows back, for the wallet's last merge
+  only, and only while the merged row has not changed.
 - **Filters.**
   - The **Filters** button opens a panel beside the register (a sheet on a
     phone) that narrows it by:
@@ -115,8 +137,14 @@ switches between them.
   - The button shows how many filters are on, and its red **×** clears them
     all. At the top of the panel, each active filter is a chip you can remove
     on its own.
-- **Columns.** The columns button chooses which columns show. Drag a column's
-  edge to resize it. CloudBank remembers your choice.
+- **Columns.** The columns button chooses which columns show and their order.
+  Drag a column's edge to resize it. CloudBank remembers your choice.
+  - One text column (payee, category or note) takes the width the others
+    leave; payee does unless you turn on the **↔** beside another. A column
+    you have dragged to a width keeps it and no longer grows.
+  - When the row is wider than the register, the amount and the balance stay
+    at its right edge while the rest scrolls under them, as long as they are
+    the last columns. Moved into the middle, they scroll with the others.
 - **⋯ (More actions).**
   - **Reconcile.** Tick off a statement against the register. See
     [Getting started](getting-started.md#7-keep-it-matching-the-bank).
@@ -689,3 +717,18 @@ it changes. Each page ends with related settings. Its sections:
 | **Notifications** | Which events reach you, in the bell, by push on this device, by email, in Matrix, Telegram, Discord or Slack, through ntfy or Gotify, or through a webhook, a page per channel; thresholds and wallets; timing, digest and how long a review waits ([the guide](notifications.md)); the bell itself sits in every page header |
 | **AI** | The optional AI, with your own key: the provider; which jobs it does (monthly reports, ask your data, budget, subscription, savings, goal and rule proposals, payee cleanup, CSV columns, unusual transactions, category suggestions, quick entry, receipts, reading [bank mails](bank-mails.md)), each saying what it sends; on which wallets; the monthly request limit; the moving colours of the AI box; and the last 90 days of what was sent, word for word. See [the AI guide](ai.md) |
 | **Administration** | Administrators only: the people who can sign in, single sign-on, whether a newer CloudBank is out and the switch for the daily check ([Upgrading](backup.md#upgrading)), the full database backup |
+
+**Settings › Wallet** is about the wallet that is open. **Name and owner** are
+the wallet's name and its owner's, as in a HomeBank file. **Default account** is
+yours alone: the account every new transaction starts on. **Scheduled
+transactions** sets how far ahead schedules are recorded before they are due,
+and which category counts as bills in the Bills widget and in reminders.
+**Import** and **Export** bring statements in and take a CSV out. **Backup &
+integrity** downloads the wallet as one JSON file, restores one into a new
+wallet (never over this one) and checks the wallet for anomalies. **Delete
+wallet**, there for its owner only, asks you to type the wallet's name first.
+Only the owner can change the name or the schedules.
+
+On a phone, the section's name at the top of Settings opens the list of
+sections, **Find** in the bottom bar searches every setting, and **More** has
+the page's tour and **Back to CloudBank**.
