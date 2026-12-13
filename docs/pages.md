@@ -16,8 +16,8 @@ on, on that device, until you turn it off.
 
 On a phone, a bar at the bottom of every page holds what the header and the
 sidebar hold on a wider screen. **Menu** opens the navigation; **Search** opens
-the wallet's search (on a list page it is **Find**, its own search field); the
-raised button in the middle is the page's main action, **Add** unless the page
+the wallet's search (in the register, the filters' search field; on a list page
+it is **Find**, the list's own search field); the raised button in the middle is the page's main action, **Add** unless the page
 has its own; the next slot is the page's, **Filters** on the register; **More**
 has the page's other actions, then **Hide amounts** and the page's tour.
 
@@ -723,7 +723,8 @@ the wallet's name and its owner's, as in a HomeBank file. **Default account** is
 yours alone: the account every new transaction starts on. **Scheduled
 transactions** sets how far ahead schedules are recorded before they are due,
 and which category counts as bills in the Bills widget and in reminders.
-**Import** and **Export** bring statements in and take a CSV out. **Backup &
+**Import** brings statements in; **Export** takes one account or the whole
+wallet out as CSV or QIF. **Backup &
 integrity** downloads the wallet as one JSON file, restores one into a new
 wallet (never over this one) and checks the wallet for anomalies. **Delete
 wallet**, there for its owner only, asks you to type the wallet's name first.
