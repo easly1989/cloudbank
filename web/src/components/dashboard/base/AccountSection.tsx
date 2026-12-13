@@ -10,13 +10,13 @@ import classes from "./base.module.css";
 import type { SectionProps } from "./BaseDashboard";
 import lists from "./ListSections.module.css";
 import { categoryOf, shortDay } from "./listModel";
-import { Section, SectionEmpty } from "./Section";
+import { Section, SectionEmpty, SectionEmptyEdit } from "./Section";
 import { chosenId } from "./sections";
 
 const ROWS = 5;
 
 /** One account (#902): the account the user chose, its balance and its latest transactions. */
-export function AccountSection({ walletId, config }: SectionProps) {
+export function AccountSection({ walletId, config, onEdit }: SectionProps) {
   const { t, i18n } = useTranslation();
   const today = useToday();
   const id = chosenId(config, "accountId");
@@ -36,9 +36,10 @@ export function AccountSection({ walletId, config }: SectionProps) {
         {balances.isPending ? (
           <div className={added.skeleton} />
         ) : (
-          <SectionEmpty>
-            {t(id == null ? "dashboard.base.account.choose" : "dashboard.base.account.gone")}
-          </SectionEmpty>
+          <SectionEmptyEdit
+            i18nKey={id == null ? "dashboard.base.account.choose" : "dashboard.base.account.gone"}
+            onEdit={onEdit}
+          />
         )}
       </Section>
     );

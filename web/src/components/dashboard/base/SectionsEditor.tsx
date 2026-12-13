@@ -32,7 +32,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { User } from "../../../api/auth";
@@ -99,6 +99,8 @@ export function SectionsEditor(props: {
   onClose: () => void;
   layout: DashboardSections;
   walletId: number;
+  /** Open on this section's settings: an empty section's "Edit sections" (#902). */
+  startKey?: string | null;
 }) {
   const { t } = useTranslation();
   const narrow = useMediaQuery("(max-width: 47.99em)");
@@ -128,10 +130,12 @@ function Editor({
   layout: initial,
   walletId,
   onClose,
+  startKey = null,
 }: {
   layout: DashboardSections;
   walletId: number;
   onClose: () => void;
+  startKey?: string | null;
 }) {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -141,9 +145,10 @@ function Editor({
   const layoutRef = useRef(layout);
   const beforeDrag = useRef<DashboardSections | null>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  // The section just added from the catalogue: it takes the focus once, when it shows.
-  const [addedKey, setAddedKey] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(startKey);
+  // The section just added from the catalogue, or the one the drawer opened
+  // for: it takes the focus once, when it shows.
+  const [addedKey, setAddedKey] = useState<string | null>(startKey);
   // The tile of a section just removed: the focus goes back to it.
   const [tileFocus, setTileFocus] = useState<AddedType | null>(null);
   // The names a One account or One category section goes by.
@@ -392,6 +397,7 @@ function Editor({
                       walletId={walletId}
                       open={openKey === key}
                       focus={addedKey === key}
+                      first={startKey === key}
                       onFocused={() => setAddedKey(null)}
                       onOpen={() => setOpenKey(openKey === key ? null : key)}
                       onToggle={() => edit((l) => toggleHidden(l, key))}
@@ -619,6 +625,7 @@ function SectionItem({
   walletId,
   open,
   focus,
+  first,
   onFocused,
   onOpen,
   onToggle,
@@ -631,6 +638,8 @@ function SectionItem({
   open: boolean;
   /** Just added: scrolled to, and its settings button takes the focus. */
   focus: boolean;
+  /** The section the drawer opened for: the drawer's focus trap starts on it. */
+  first: boolean;
   onFocused: () => void;
   onOpen: () => void;
   onToggle: () => void;
@@ -688,6 +697,8 @@ function SectionItem({
             aria-expanded={open}
             onClick={onOpen}
             ref={settingsRef}
+            // The drawer's first focus, when it opens for this section.
+            data-autofocus={first || undefined}
           >
             <IconAdjustmentsHorizontal size={18} />
           </ActionIcon>
@@ -775,6 +786,9 @@ function SectionItem({
               variant="subtle"
               color="red"
               size="compact-sm"
+              className={classes.remove}
+              // The app's destructive colour, in both schemes.
+              style={{ "--button-color": "var(--cb-error)" } as CSSProperties}
               onClick={onRemove}
               aria-label={t("dashboard.sections.removeNamed", { name })}
             >

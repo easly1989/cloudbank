@@ -191,6 +191,10 @@
   justify-content: flex-end;
 }
 
+.remove {
+  color: var(--cb-error);
+}
+
 /* Add section (#902): two columns of tiles, as P1 draws them. */
 .tiles {
   display: grid;
@@ -200,10 +204,10 @@
 
 .tile {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-start;
   min-width: 0;
-  padding: 10px;
+  padding: 8px;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 8px;
   background: var(--mantine-color-body);
@@ -256,6 +260,12 @@
   .settings :global(.mantine-Input-input),
   .settings :global(.mantine-Button-root) {
     min-height: 44px;
+  }
+
+  .settings .remove {
+    height: 44px;
+    min-width: 44px;
+    padding-inline: 12px;
   }
 }
 

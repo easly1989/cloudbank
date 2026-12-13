@@ -2856,8 +2856,8 @@
     "goalsNone": "Keine laufenden Sparziele.",
     "base": {
       "account": {
-        "choose": "Wähle das Konto unter „Bereiche bearbeiten“.",
-        "gone": "Dieses Konto ist geschlossen oder gelöscht. Wähle ein anderes unter „Bereiche bearbeiten“.",
+        "choose": "Wähle das Konto unter „<edit>Bereiche bearbeiten</edit>“.",
+        "gone": "Dieses Konto ist geschlossen oder gelöscht. Wähle ein anderes unter „<edit>Bereiche bearbeiten</edit>“.",
         "title": "Ein Konto"
       },
       "accounts": {
@@ -2902,9 +2902,9 @@
       "category": {
         "average": "im Schnitt {{amount}} pro Monat",
         "chartLabel": "{{name}} pro Monat, {{from}} bis {{to}}",
-        "choose": "Wähle die Kategorie unter „Bereiche bearbeiten“.",
+        "choose": "Wähle die Kategorie unter „<edit>Bereiche bearbeiten</edit>“.",
         "empty": "Nichts in dieser Kategorie in den letzten {{months}} Monaten.",
-        "gone": "Diese Kategorie ist gelöscht. Wähle eine andere unter „Bereiche bearbeiten“.",
+        "gone": "Diese Kategorie ist gelöscht. Wähle eine andere unter „<edit>Bereiche bearbeiten</edit>“.",
         "hint": "Ausgaben, letzte {{months}} Monate",
         "hintIncome": "Einnahmen, letzte {{months}} Monate",
         "title": "Eine Kategorie"
@@ -2934,6 +2934,9 @@
         "title": "Nächste 30 Tage",
         "today": "Heute"
       },
+      "goals": {
+        "thisMonth": "{{amount}} diesen Monat zurückzulegen"
+      },
       "latest": {
         "empty": "Noch keine Buchungen.",
         "noPayee": "Kein Zahlungsempfänger",
@@ -2949,7 +2952,7 @@
         "title": "Vermögen im Zeitverlauf"
       },
       "note": {
-        "empty": "Noch nichts geschrieben. Schreibe die Notiz unter „Bereiche bearbeiten“.",
+        "empty": "Noch nichts geschrieben. Schreibe die Notiz unter „<edit>Bereiche bearbeiten</edit>“.",
         "title": "Notiz"
       },
       "spending": {

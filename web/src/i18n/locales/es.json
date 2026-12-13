@@ -2856,8 +2856,8 @@
     "goalsNone": "No hay metas en curso.",
     "base": {
       "account": {
-        "choose": "Elige la cuenta en Editar secciones.",
-        "gone": "Esta cuenta está cerrada o eliminada. Elige otra en Editar secciones.",
+        "choose": "Elige la cuenta en <edit>Editar secciones</edit>.",
+        "gone": "Esta cuenta está cerrada o eliminada. Elige otra en <edit>Editar secciones</edit>.",
         "title": "Una cuenta"
       },
       "accounts": {
@@ -2902,9 +2902,9 @@
       "category": {
         "average": "{{amount}} al mes de media",
         "chartLabel": "{{name}} por mes, de {{from}} a {{to}}",
-        "choose": "Elige la categoría en Editar secciones.",
+        "choose": "Elige la categoría en <edit>Editar secciones</edit>.",
         "empty": "Nada en esta categoría en los últimos {{months}} meses.",
-        "gone": "Esta categoría está eliminada. Elige otra en Editar secciones.",
+        "gone": "Esta categoría está eliminada. Elige otra en <edit>Editar secciones</edit>.",
         "hint": "gastos, últimos {{months}} meses",
         "hintIncome": "ingresos, últimos {{months}} meses",
         "title": "Una categoría"
@@ -2934,6 +2934,9 @@
         "title": "Próximos 30 días",
         "today": "Hoy"
       },
+      "goals": {
+        "thisMonth": "{{amount}} por reservar este mes"
+      },
       "latest": {
         "empty": "Aún no hay transacciones.",
         "noPayee": "Sin beneficiario",
@@ -2949,7 +2952,7 @@
         "title": "Patrimonio en el tiempo"
       },
       "note": {
-        "empty": "Aún no hay nada escrito. Escribe la nota en Editar secciones.",
+        "empty": "Aún no hay nada escrito. Escribe la nota en <edit>Editar secciones</edit>.",
         "title": "Nota"
       },
       "spending": {

@@ -10,7 +10,7 @@ import { useToday } from "../../../useToday";
 import { Chart } from "../../Chart";
 import classes from "./AddedSections.module.css";
 import type { SectionProps } from "./BaseDashboard";
-import { Section, SectionEmpty } from "./Section";
+import { Section, SectionEmpty, SectionEmptyEdit } from "./Section";
 import { chosenId } from "./sections";
 import { civilLabel, lastMonths } from "./sectionCharts";
 
@@ -22,7 +22,7 @@ const HEIGHT = 180;
  * subcategories, month by month, over the last twelve. A split counts by its
  * lines, as the Spending map counts them.
  */
-export function CategorySection({ walletId, config }: SectionProps) {
+export function CategorySection({ walletId, config, onEdit }: SectionProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const colors = useChartColors();
@@ -107,9 +107,10 @@ export function CategorySection({ walletId, config }: SectionProps) {
         {categoriesQ.isPending ? (
           <div className={classes.skeleton} />
         ) : (
-          <SectionEmpty>
-            {t(id == null ? "dashboard.base.category.choose" : "dashboard.base.category.gone")}
-          </SectionEmpty>
+          <SectionEmptyEdit
+            i18nKey={id == null ? "dashboard.base.category.choose" : "dashboard.base.category.gone"}
+            onEdit={onEdit}
+          />
         )}
       </Section>
     );

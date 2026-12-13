@@ -2,11 +2,11 @@ import { useTranslation } from "react-i18next";
 
 import classes from "./AddedSections.module.css";
 import type { SectionProps } from "./BaseDashboard";
-import { Section, SectionEmpty } from "./Section";
+import { Section, SectionEmptyEdit } from "./Section";
 import { noteText } from "./sections";
 
 /** Note (#902): a text of the user's own, written in the drawer. */
-export function NoteSection({ config }: SectionProps) {
+export function NoteSection({ config, onEdit }: SectionProps) {
   const { t } = useTranslation();
   const text = noteText(config).trim();
   return (
@@ -17,7 +17,7 @@ export function NoteSection({ config }: SectionProps) {
           {text}
         </p>
       ) : (
-        <SectionEmpty>{t("dashboard.base.note.empty")}</SectionEmpty>
+        <SectionEmptyEdit i18nKey="dashboard.base.note.empty" onEdit={onEdit} />
       )}
     </Section>
   );

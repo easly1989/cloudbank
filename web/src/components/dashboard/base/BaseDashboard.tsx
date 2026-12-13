@@ -25,10 +25,12 @@ export interface SectionProps {
   config?: Record<string, unknown>;
   /** On the phone's dashboard (#922): its content as a card of two-line rows. */
   phone?: boolean;
+  /** Opens Edit sections on this section's settings (Custom only). */
+  onEdit?: () => void;
 }
 
-function renderSection(s: PlacedSection, walletId: number): ReactNode {
-  const props: SectionProps = { walletId, config: s.config };
+function renderSection(s: PlacedSection, walletId: number, onEdit?: () => void): ReactNode {
+  const props: SectionProps = { walletId, config: s.config, onEdit };
   switch (s.type) {
     case "cashflow":
       return <CashflowSection {...props} />;
@@ -67,9 +69,12 @@ function renderSection(s: PlacedSection, walletId: number): ReactNode {
 export function BaseDashboard({
   walletId,
   layout,
+  onEditSection,
 }: {
   walletId: number;
   layout: DashboardSections;
+  /** Custom: open Edit sections on one section's settings, by its key. */
+  onEditSection?: (key: string) => void;
 }) {
   return (
     <div className={classes.page} data-testid="base-dashboard">
@@ -87,7 +92,9 @@ export function BaseDashboard({
         return (
           <div key={i} className={classes.row} style={{ gridTemplateColumns: rowColumns(row) }}>
             {shown.map((s) => (
-              <WidgetErrorBoundary key={keyOf(s)}>{renderSection(s, walletId)}</WidgetErrorBoundary>
+              <WidgetErrorBoundary key={keyOf(s)}>
+                {renderSection(s, walletId, onEditSection && (() => onEditSection(keyOf(s))))}
+              </WidgetErrorBoundary>
             ))}
           </div>
         );

@@ -53,7 +53,7 @@ export function GoalsSection({ walletId }: SectionProps) {
         </span>
         {view.need > 0 && (
           <span data-cb-sensitive>
-            {t("dashboard.goalsThisMonth", { amount: money(view.need) })}
+            {t("dashboard.base.goals.thisMonth", { amount: money(view.need) })}
           </span>
         )}
       </div>

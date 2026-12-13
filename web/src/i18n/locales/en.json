@@ -2856,8 +2856,8 @@
     "goalsNone": "No goals under way.",
     "base": {
       "account": {
-        "choose": "Choose the account in Edit sections.",
-        "gone": "This account is closed or deleted. Choose another in Edit sections.",
+        "choose": "Choose the account in <edit>Edit sections</edit>.",
+        "gone": "This account is closed or deleted. Choose another in <edit>Edit sections</edit>.",
         "title": "One account"
       },
       "accounts": {
@@ -2902,9 +2902,9 @@
       "category": {
         "average": "{{amount}} a month on average",
         "chartLabel": "{{name}} by month, {{from}} to {{to}}",
-        "choose": "Choose the category in Edit sections.",
+        "choose": "Choose the category in <edit>Edit sections</edit>.",
         "empty": "Nothing in this category in the last {{months}} months.",
-        "gone": "This category is deleted. Choose another in Edit sections.",
+        "gone": "This category is deleted. Choose another in <edit>Edit sections</edit>.",
         "hint": "spending, last {{months}} months",
         "hintIncome": "income, last {{months}} months",
         "title": "One category"
@@ -2934,6 +2934,9 @@
         "title": "Next 30 days",
         "today": "Today"
       },
+      "goals": {
+        "thisMonth": "{{amount}} to set aside this month"
+      },
       "latest": {
         "empty": "No transactions yet.",
         "noPayee": "No payee",
@@ -2949,7 +2952,7 @@
         "title": "Net worth over time"
       },
       "note": {
-        "empty": "Nothing written yet. Write the note in Edit sections.",
+        "empty": "Nothing written yet. Write the note in <edit>Edit sections</edit>.",
         "title": "Note"
       },
       "spending": {

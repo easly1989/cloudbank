@@ -85,7 +85,6 @@ export function NetWorthSection({ walletId }: SectionProps) {
           type: "line",
           step: "end",
           symbol: "none",
-          areaStyle: {},
           lineStyle: { color: colors.accent, width: 2 },
           itemStyle: { color: colors.accent },
           data: total,

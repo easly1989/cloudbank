@@ -2856,8 +2856,8 @@
     "goalsNone": "Aucun objectif en cours.",
     "base": {
       "account": {
-        "choose": "Choisissez le compte dans « Modifier les sections ».",
-        "gone": "Ce compte est clôturé ou supprimé. Choisissez-en un autre dans « Modifier les sections ».",
+        "choose": "Choisissez le compte dans « <edit>Modifier les sections</edit> ».",
+        "gone": "Ce compte est clôturé ou supprimé. Choisissez-en un autre dans « <edit>Modifier les sections</edit> ».",
         "title": "Un compte"
       },
       "accounts": {
@@ -2902,9 +2902,9 @@
       "category": {
         "average": "{{amount}} par mois en moyenne",
         "chartLabel": "{{name}} par mois, de {{from}} à {{to}}",
-        "choose": "Choisissez la catégorie dans « Modifier les sections ».",
+        "choose": "Choisissez la catégorie dans « <edit>Modifier les sections</edit> ».",
         "empty": "Rien dans cette catégorie ces {{months}} derniers mois.",
-        "gone": "Cette catégorie est supprimée. Choisissez-en une autre dans « Modifier les sections ».",
+        "gone": "Cette catégorie est supprimée. Choisissez-en une autre dans « <edit>Modifier les sections</edit> ».",
         "hint": "dépenses, {{months}} derniers mois",
         "hintIncome": "revenus, {{months}} derniers mois",
         "title": "Une catégorie"
@@ -2934,6 +2934,9 @@
         "title": "30 prochains jours",
         "today": "Aujourd'hui"
       },
+      "goals": {
+        "thisMonth": "{{amount}} à mettre de côté ce mois-ci"
+      },
       "latest": {
         "empty": "Aucune transaction pour l'instant.",
         "noPayee": "Sans bénéficiaire",
@@ -2949,7 +2952,7 @@
         "title": "Patrimoine dans le temps"
       },
       "note": {
-        "empty": "Rien d’écrit pour l’instant. Écrivez la note dans « Modifier les sections ».",
+        "empty": "Rien d’écrit pour l’instant. Écrivez la note dans « <edit>Modifier les sections</edit> ».",
         "title": "Note"
       },
       "spending": {

@@ -2856,8 +2856,8 @@
     "goalsNone": "Nenhuma meta em andamento.",
     "base": {
       "account": {
-        "choose": "Escolha a conta em Editar seções.",
-        "gone": "Esta conta está encerrada ou excluída. Escolha outra em Editar seções.",
+        "choose": "Escolha a conta em <edit>Editar seções</edit>.",
+        "gone": "Esta conta está encerrada ou excluída. Escolha outra em <edit>Editar seções</edit>.",
         "title": "Uma conta"
       },
       "accounts": {
@@ -2902,9 +2902,9 @@
       "category": {
         "average": "{{amount}} por mês em média",
         "chartLabel": "{{name}} por mês, de {{from}} a {{to}}",
-        "choose": "Escolha a categoria em Editar seções.",
+        "choose": "Escolha a categoria em <edit>Editar seções</edit>.",
         "empty": "Nada nesta categoria nos últimos {{months}} meses.",
-        "gone": "Esta categoria foi excluída. Escolha outra em Editar seções.",
+        "gone": "Esta categoria foi excluída. Escolha outra em <edit>Editar seções</edit>.",
         "hint": "gastos, últimos {{months}} meses",
         "hintIncome": "receitas, últimos {{months}} meses",
         "title": "Uma categoria"
@@ -2934,6 +2934,9 @@
         "title": "Próximos 30 dias",
         "today": "Hoje"
       },
+      "goals": {
+        "thisMonth": "{{amount}} a guardar este mês"
+      },
       "latest": {
         "empty": "Ainda não há transações.",
         "noPayee": "Sem beneficiário",
@@ -2949,7 +2952,7 @@
         "title": "Patrimônio ao longo do tempo"
       },
       "note": {
-        "empty": "Nada escrito ainda. Escreva a nota em Editar seções.",
+        "empty": "Nada escrito ainda. Escreva a nota em <edit>Editar seções</edit>.",
         "title": "Nota"
       },
       "spending": {

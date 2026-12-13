@@ -67,42 +67,63 @@ export function SpendingMapSection({ walletId }: SectionProps) {
     );
   }
   const total = slices.reduce((s, x) => s + x.amount, 0);
+  const shown =
+    width > 0
+      ? slices.map((s, i) => {
+          const tile = tiles[i];
+          return {
+            key: `${s.categoryId}-${s.name}`,
+            tile,
+            color: s.categoryId === 0 ? colors.other : categoryColor(colors, i),
+            readable: tile.w >= READABLE.w && tile.h >= READABLE.h,
+            name: s.categoryId === 0 ? t("dashboard.other") : s.name,
+            amount: formatMinor(s.amount, base),
+          };
+        })
+      : [];
+  // The tiles too small to carry their words: named under the map instead.
+  const small = shown.filter((x) => !x.readable);
   return (
     <Section {...head}>
       <div ref={ref} className={classes.map} role="list" data-cb-sensitive>
-        {width > 0 &&
-          slices.map((s, i) => {
-            const tile = tiles[i];
-            const color = s.categoryId === 0 ? colors.other : categoryColor(colors, i);
-            const readable = tile.w >= READABLE.w && tile.h >= READABLE.h;
-            const amount = formatMinor(s.amount, base);
-            return (
-              <div
-                key={`${s.categoryId}-${s.name}`}
-                role="listitem"
-                className={classes.tile}
-                data-sliver={!readable || undefined}
-                style={{
-                  left: tile.x,
-                  top: tile.y,
-                  width: tile.w,
-                  height: tile.h,
-                  background: `color-mix(in srgb, ${color} 22%, var(--mantine-color-body))`,
-                  boxShadow: `inset 3px 0 0 ${color}`,
-                }}
+        {shown.map(({ key, tile, color, readable, name, amount }) => {
+          return (
+            <div
+              key={key}
+              role="listitem"
+              className={classes.tile}
+              title={`${name}: ${amount}`}
+              data-sliver={!readable || undefined}
+              style={{
+                left: tile.x,
+                top: tile.y,
+                width: tile.w,
+                height: tile.h,
+                background: `color-mix(in srgb, ${color} 22%, var(--mantine-color-body))`,
+                boxShadow: `inset 3px 0 0 ${color}`,
+              }}
+            >
+              <span className={readable ? classes.tileName : classes.quiet}>{name}</span>
+              <span
+                className={readable && fits(amount, tile.w) ? classes.tileAmount : classes.quiet}
               >
-                <span className={readable ? classes.tileName : classes.quiet}>
-                  {s.categoryId === 0 ? t("dashboard.other") : s.name}
-                </span>
-                <span
-                  className={readable && fits(amount, tile.w) ? classes.tileAmount : classes.quiet}
-                >
-                  {amount}
-                </span>
-              </div>
-            );
-          })}
+                {amount}
+              </span>
+            </div>
+          );
+        })}
       </div>
+      {small.length > 0 && (
+        // The map's list already reads every category aloud: this is for the eye.
+        <div className={classes.legend} aria-hidden="true" data-cb-sensitive>
+          {small.map(({ key, color, name, amount }) => (
+            <span key={key} className={classes.key}>
+              <i style={{ background: color }} />
+              {name} <span className={classes.keyAmount}>{amount}</span>
+            </span>
+          ))}
+        </div>
+      )}
       <div className={classes.legend}>
         <span data-cb-sensitive>
           {t("dashboard.base.spendingMap.total", { amount: formatMinor(total, base) })}

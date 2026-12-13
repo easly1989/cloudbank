@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { Trans } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import classes from "./base.module.css";
@@ -52,4 +53,25 @@ export function Section({
 /** The line a section shows when it has nothing to show. */
 export function SectionEmpty({ children }: { children: ReactNode }) {
   return <p className={classes.empty}>{children}</p>;
+}
+
+/**
+ * An empty line that sends the reader to the section's settings (#902): its
+ * "<edit>Edit sections</edit>" opens the drawer on them.
+ */
+export function SectionEmptyEdit({ i18nKey, onEdit }: { i18nKey: string; onEdit?: () => void }) {
+  return (
+    <SectionEmpty>
+      <Trans
+        i18nKey={i18nKey}
+        components={{
+          edit: onEdit ? (
+            <button type="button" className={classes.emptyLink} onClick={onEdit} />
+          ) : (
+            <span />
+          ),
+        }}
+      />
+    </SectionEmpty>
+  );
 }
