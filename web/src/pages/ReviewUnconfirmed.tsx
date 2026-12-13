@@ -23,7 +23,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { useMutation } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -43,7 +43,6 @@ import { useConfirm } from "../components/confirmContext";
 import { useDateFormat } from "../dates";
 import { formatMinor, type MoneyFormat } from "../money";
 import { notifyError } from "../notifyError";
-import { useShortDate } from "./schedules/labels";
 
 const RULE = "1px solid var(--mantine-color-default-border)";
 const DASHED = "1px dashed var(--mantine-color-default-border)";
@@ -78,7 +77,7 @@ function SnoozeMenu({
   rowKey: number;
 }) {
   const { t } = useTranslation();
-  const short = useShortDate();
+  const fmtDate = useDateFormat();
   const [opened, setOpened] = useState(false);
   const [picking, setPicking] = useState(false);
   const [date, setDate] = useState("");
@@ -148,7 +147,7 @@ function SnoozeMenu({
                 onClick={() => pick(inDays(n))}
                 rightSection={
                   <Text size="xs" c="dimmed">
-                    {short(inDays(n))}
+                    {fmtDate(inDays(n))}
                   </Text>
                 }
               >
@@ -199,25 +198,10 @@ export function ReviewUnconfirmed({
   categoryName: (id?: number | null) => string;
   onChanged: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const confirm = useConfirm();
   const fmtDate = useDateFormat();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
-  const short = useShortDate();
-  // The fold's return days carry the year when it is not this one.
-  const withYear = useMemo(() => {
-    const f = new Intl.DateTimeFormat(i18n.language, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-    return (date: string) =>
-      date.slice(0, 4) === String(new Date().getFullYear())
-        ? short(date)
-        : f.format(new Date(`${date}T00:00:00Z`));
-  }, [i18n.language, short]);
   const allSnoozed = unconfirmed.length + reversals.length === 0 && snoozed.length > 0;
   // null: the reader has not touched the fold, so it follows the state.
   const [foldOpen, setFoldOpen] = useState<boolean | null>(null);
@@ -263,7 +247,7 @@ export function ReviewUnconfirmed({
         message: (
           <Group gap="sm" wrap="nowrap" data-testid="review-snoozed-toast">
             <Text size="sm" style={{ flex: 1, minWidth: 0 }}>
-              {t("review.snooze.done", { date: short(v.until) })}
+              {t("review.snooze.done", { date: fmtDate(v.until) })}
             </Text>
             <Button
               size="compact-sm"
@@ -377,7 +361,7 @@ export function ReviewUnconfirmed({
               <Text size="sm" c="dimmed" maw={720}>
                 {t("review.snooze.allSnoozed", {
                   count: snoozed.length,
-                  date: withYear(snoozed.map((z) => z.until).sort()[0]),
+                  date: fmtDate(snoozed.map((z) => z.until).sort()[0]),
                 })}
               </Text>
             </>
@@ -575,7 +559,7 @@ export function ReviewUnconfirmed({
                     >
                       {t("review.snooze.now")}
                     </Button>,
-                    t("review.snooze.back", { date: withYear(z.until) }),
+                    t("review.snooze.back", { date: fmtDate(z.until) }),
                   ),
                 )}
               </Stack>

@@ -1070,10 +1070,10 @@
       "done": "Snoozed until {{date}}",
       "undo": "Undo",
       "list": "Snoozed ({{count}})",
-      "back": "back {{date}}",
+      "back": "back on {{date}}",
       "now": "Bring back now",
-      "allSnoozed_one": "Nothing to review. {{count}} snoozed, it comes back {{date}}.",
-      "allSnoozed_other": "Nothing to review. {{count}} snoozed, the next comes back {{date}}."
+      "allSnoozed_one": "Nothing to review. {{count}} snoozed, it comes back on {{date}}.",
+      "allSnoozed_other": "Nothing to review. {{count}} snoozed, the next comes back on {{date}}."
     },
     "propose": {
       "button": "Propose categories",

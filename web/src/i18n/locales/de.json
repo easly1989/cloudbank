@@ -1072,8 +1072,8 @@
       "list": "Verschoben ({{count}})",
       "back": "zurück am {{date}}",
       "now": "Jetzt zurückholen",
-      "allSnoozed_one": "Nichts zu prüfen. {{count}} verschoben, sie kommt {{date}} zurück.",
-      "allSnoozed_other": "Nichts zu prüfen. {{count}} verschoben, die nächste kommt {{date}} zurück."
+      "allSnoozed_one": "Nichts zu prüfen. {{count}} verschoben, sie kommt am {{date}} zurück.",
+      "allSnoozed_other": "Nichts zu prüfen. {{count}} verschoben, die nächste kommt am {{date}} zurück."
     },
     "propose": {
       "button": "Kategorien vorschlagen",
