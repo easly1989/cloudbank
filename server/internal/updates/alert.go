@@ -32,32 +32,32 @@ var alertTexts = map[string]alertText{
 	"en": {
 		title:   "CloudBank %s is out",
 		nightly: "A newer nightly is out",
-		body:    "You're on %s. Open About to see what's new and how to update.",
+		body:    "You're on %s. Open Settings › Administration to see what's new and how to update.",
 	},
 	"it": {
 		title:   "È uscito CloudBank %s",
 		nightly: "È uscita una nightly più recente",
-		body:    "Stai usando %s. Apri Informazioni per vedere le novità e come aggiornare.",
+		body:    "Stai usando %s. Apri Impostazioni › Amministrazione per vedere le novità e come aggiornare.",
 	},
 	"es": {
 		title:   "Ya está aquí CloudBank %s",
 		nightly: "Hay una nightly más reciente",
-		body:    "Tienes la %s. Abre Acerca de para ver las novedades y cómo actualizar.",
+		body:    "Tienes la %s. Abre Ajustes › Administración para ver las novedades y cómo actualizar.",
 	},
 	"fr": {
 		title:   "CloudBank %s est sorti",
 		nightly: "Une nightly plus récente est sortie",
-		body:    "Vous êtes en %s. Ouvrez À propos pour voir les nouveautés et comment mettre à jour.",
+		body:    "Vous êtes en %s. Ouvrez Paramètres › Administration pour voir les nouveautés et comment mettre à jour.",
 	},
 	"de": {
 		title:   "CloudBank %s ist da",
 		nightly: "Ein neuerer Nightly-Build ist da",
-		body:    "Du hast %s. Öffne Über, um die Neuerungen und das Update zu sehen.",
+		body:    "Du hast %s. Öffne Einstellungen › Verwaltung, um die Neuerungen und das Update zu sehen.",
 	},
 	"pt-BR": {
 		title:   "Saiu o CloudBank %s",
 		nightly: "Saiu uma nightly mais recente",
-		body:    "Você está na %s. Abra Sobre para ver as novidades e como atualizar.",
+		body:    "Você está na %s. Abra Configurações › Administração para ver as novidades e como atualizar.",
 	},
 }
 

@@ -81,7 +81,7 @@ exception: it is switched on per device, and its boxes can be set before.
 | AI report ready | Your AI wrote a scheduled report ([AI insights](pages.md#ai-insights)): the period and the wallet, never the amounts. Also when one was skipped at this month's AI limit. | The report, or Settings → AI |
 | AI proposal ready | Your AI proposed budgets from what you really spend ([Budget](pages.md#budget)), found subscriptions to look at ([Schedules](pages.md#schedules)), savings ([AI insights](pages.md#ai-insights)), goals ([Goals](pages.md#goals)) or rules ([Rules](pages.md#rules)), once a month each. The wallet, never the amounts. | Budget, Schedules, AI insights, Goals or Rules |
 | Unusual transaction | Your AI found an expense out of scale for its payee, a new payee with a large amount, or a double charge ([Review](pages.md#review)). On in the bell, off elsewhere. | The transaction in the register |
-| A new CloudBank version | A newer release is out on the channel the server follows. Administrators only. | About |
+| A new CloudBank version | A newer release is out on the channel the server follows. Administrators only. | Settings › Administration |
 
 The three security events always reach the bell, even with every other channel
 turned off: a sign-in you did not make should not go unnoticed. Their other

@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { AppUpdate } from "../appUpdate";
 import i18n from "../i18n";
 import { UpdateNotice } from "./UpdateNotice";
+import { useHoldUpdateNotice } from "./updateNoticeHold";
 
 function fakeUpdate() {
   const listeners = new Set<() => void>();
@@ -25,9 +26,15 @@ function fakeUpdate() {
   return { update, set };
 }
 
-const wrap = (update: AppUpdate | null) =>
+function Hold({ on }: { on: boolean }) {
+  useHoldUpdateNotice(on);
+  return null;
+}
+
+const wrap = (update: AppUpdate | null, hold = false) =>
   render(
     <MantineProvider>
+      <Hold on={hold} />
       <UpdateNotice update={update} />
     </MantineProvider>,
   );
@@ -53,6 +60,20 @@ describe("UpdateNotice", () => {
     expect(update.update).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Later" }));
     expect(update.later).toHaveBeenCalled();
+  });
+
+  it("steps aside while register rows are picked, and comes back after", () => {
+    const { update, set } = fakeUpdate();
+    const { rerender } = wrap(update, true);
+    set(true);
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(
+      <MantineProvider>
+        <Hold on={false} />
+        <UpdateNotice update={update} />
+      </MantineProvider>,
+    );
+    expect(screen.getByRole("status")).toBeInTheDocument();
   });
 
   it("renders nothing without a service worker", () => {

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AppUpdate } from "../appUpdate";
 import classes from "./UpdateNotice.module.css";
+import { useUpdateNoticeHeld } from "./updateNoticeHold";
 
 const never = () => () => {};
 const hidden = () => false;
@@ -19,8 +20,10 @@ export function UpdateNotice({ update }: { update: AppUpdate | null }) {
     update?.visible ?? hidden,
     hidden,
   );
+  // Out of the way while register rows are picked: the selection bar is there.
+  const held = useUpdateNoticeHeld();
   const ref = useRef<HTMLDivElement>(null);
-  const shown = !!update && visible;
+  const shown = !!update && visible && !held;
   // The room the notice takes at the bottom of the screen (its height plus the
   // gap under it), so the page and the ledger can scroll their last lines clear.
   useEffect(() => {
@@ -36,7 +39,7 @@ export function UpdateNotice({ update }: { update: AppUpdate | null }) {
       root.removeProperty("--cb-update-room");
     };
   }, [shown]);
-  if (!update || !visible) return null;
+  if (!update || !shown) return null;
 
   return (
     <div ref={ref} className={classes.notice} role="status" aria-label={t("appUpdate.title")}>

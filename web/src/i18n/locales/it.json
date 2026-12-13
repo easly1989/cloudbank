@@ -1067,13 +1067,13 @@
       "pick": "Scegli una data…",
       "date": "Torna il",
       "forWallet": "Vale per tutti nel portafoglio",
-      "done": "Rimandata a {{date}}",
+      "done": "Rimandata al {{date}}",
       "undo": "Annulla",
       "list": "Rimandate ({{count}})",
-      "back": "torna {{date}}",
+      "back": "torna il {{date}}",
       "now": "Riporta ora",
-      "allSnoozed_one": "Niente da rivedere. {{count}} rimandata, torna {{date}}.",
-      "allSnoozed_other": "Niente da rivedere. {{count}} rimandate, la prossima torna {{date}}."
+      "allSnoozed_one": "Niente da rivedere. {{count}} rimandata, torna il {{date}}.",
+      "allSnoozed_other": "Niente da rivedere. {{count}} rimandate, la prossima torna il {{date}}."
     },
     "propose": {
       "button": "Proponi categorie",
