@@ -288,11 +288,13 @@ export function ReviewUnconfirmed({
 
   const money = (tx: ReviewTxn) => formatMinor(tx.amount, fmtFor(accountById.get(tx.accountId)));
 
+  // Grey like Snooze beside it: a red one on every row made a short card red
+  // three times. The confirmation that follows is the red one.
   const deleteButton = (ids: number[], label: string, title: string) => (
     <Button
       size="xs"
       variant="subtle"
-      color="red"
+      color="gray"
       leftSection={<IconTrash size={14} />}
       loading={remove.isPending && remove.variables?.[0] === ids[0]}
       style={{ flexShrink: 0 }}
