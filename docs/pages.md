@@ -61,8 +61,16 @@ way. The choice is yours alone; other people on the wallet keep their own.
 - **Custom.** **Edit sections** opens a panel where you hide sections, drag
   them (or move them with the keyboard: Space, the arrows, Space) within a row,
   to another row or to a new one, choose how many share a row, and set the cash
-  flow's months and the forecast's account. Every change saves by itself;
-  **Restore Base** puts Base back.
+  flow's months and the forecast's account. **Add section**, at the foot of the
+  panel, adds a section in a new last row, from where it moves like any other:
+  **Goals** (what each goal has, and by when), **Net worth over time** (every
+  account together, 24 months), **Spending map** (the last 12 months' spending,
+  a tile per category sized by its share), **Note** (your own text, written in
+  the panel), **One account** (its balance and latest transactions) and **One
+  category** (what went through it month by month). One account and One
+  category can be added more than once, each set to its own account or
+  category; an added section's settings also hold **Remove**. Every change
+  saves by itself; **Restore Base** puts Base back, without the added sections.
 - **Classic grid.** If you had arranged the dashboard's widgets before Base
   existed, you keep that grid, and Settings offers it as a third choice. There,
   **Customise** still moves, resizes, hides and adds widgets.
@@ -518,8 +526,9 @@ balance, and the account a goal is kept in is only a reference.
   told never to say where to keep or invest the money.
 
 Outside the page, the **Accounts** page and the register say how much an account
-holds for goals, in amber when it holds less, and the classic grid can carry a
-**Goals** widget from **Customise**.
+holds for goals, in amber when it holds less; the Custom dashboard can carry a
+**Goals** section from **Add section**, and the classic grid a **Goals** widget
+from **Customise**.
 
 ## Reports
 
