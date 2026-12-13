@@ -16,7 +16,7 @@ func (f *fakeNotifier) NotifyAdmins(_ context.Context, build func(string) notify
 }
 
 // A newer build is announced to the admins with a ref per build, leading to
-// About; an up-to-date one is not.
+// Settings › Administration; an up-to-date one is not.
 func TestNewVersionIsAnnounced(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct{ version, ref, title string }{
@@ -34,7 +34,7 @@ func TestNewVersionIsAnnounced(t *testing.T) {
 		}
 		e := n.got[0]
 		if e.Kind != notify.KindNewVersion || e.Ref != c.ref || e.Title != c.title || e.URL != aboutURL ||
-			e.Body != "Stai usando "+c.version+". Apri Informazioni per vedere le novità e come aggiornare." {
+			e.Body != "Stai usando "+c.version+". Apri Impostazioni › Amministrazione per vedere le novità e come aggiornare." {
 			t.Fatalf("%s: event = %+v", c.version, e)
 		}
 	}
