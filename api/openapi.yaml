@@ -4233,6 +4233,38 @@ paths:
         "200": { description: The dashboard., content: { application/json: { schema: { $ref: "#/components/schemas/Dashboard" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/wallets/{walletId}/dashboard/pins:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: listDashboardPins
+      summary: The items the signed-in user pinned to this wallet's dashboard, oldest first
+      responses:
+        "200": { description: Pins., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/DashboardPin" } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      operationId: addDashboardPin
+      summary: Pin an account, a budget line, a goal or a report to the dashboard (at most 6 per user and wallet)
+      description: "Pinning an item already pinned answers 200 with that pin and does not count again."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DashboardPinInput" } } }
+      responses:
+        "200": { description: Already pinned., content: { application/json: { schema: { $ref: "#/components/schemas/DashboardPin" } } } }
+        "201": { description: Pinned., content: { application/json: { schema: { $ref: "#/components/schemas/DashboardPin" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The user has 6 pins in this wallet already (code pins_full).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/wallets/{walletId}/dashboard/pins/{pinId}:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: pinId, in: path, required: true, schema: { type: integer, format: int64 } }
+    delete:
+      operationId: deleteDashboardPin
+      summary: Unpin one of the signed-in user's pins
+      responses:
+        "204": { description: Unpinned. }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/bills:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -5974,6 +6006,27 @@ components:
         income: { type: integer, format: int64, description: "positive magnitude, base currency" }
         expense: { type: integer, format: int64, description: "positive magnitude, base currency" }
       required: [month, income, expense]
+    DashboardPin:
+      type: object
+      description: "One pinned item. Exactly one of accountId, categoryId (a budget line), goalId and report is set, the one kind names. A deleted account, category or goal takes its pins with it."
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [account, budget, goal, report] }
+        accountId: { type: integer, format: int64 }
+        categoryId: { type: integer, format: int64 }
+        goalId: { type: integer, format: int64 }
+        report: { type: string, description: "the report's query string, as the Reports page puts it in its URL" }
+        createdAt: { type: string, description: "UTC RFC3339" }
+      required: [id, kind, createdAt]
+    DashboardPinInput:
+      type: object
+      properties:
+        kind: { type: string, enum: [account, budget, goal, report] }
+        accountId: { type: integer, format: int64 }
+        categoryId: { type: integer, format: int64 }
+        goalId: { type: integer, format: int64 }
+        report: { type: string, maxLength: 1000 }
+      required: [kind]
     Dashboard:
       type: object
       properties:

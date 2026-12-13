@@ -322,6 +322,18 @@ type Currency struct {
 	RateUpdatedAt sql.NullString
 }
 
+type DashboardPin struct {
+	ID         int64
+	WalletID   int64
+	UserID     int64
+	Kind       string
+	AccountID  sql.NullInt64
+	CategoryID sql.NullInt64
+	GoalID     sql.NullInt64
+	Report     sql.NullString
+	CreatedAt  string
+}
+
 type DataRevision struct {
 	ID       int64
 	Revision int64
