@@ -95,10 +95,16 @@
   outline-offset: 1px;
 }
 
-/* A finger needs more than the 24 px the design draws. */
+/* A finger needs more than the 24 px the design draws: 44 px each way. */
 @media (pointer: coarse) {
+  .groupHead {
+    height: auto;
+    min-height: 32px;
+  }
+
   .seg button {
-    height: 32px;
+    height: 44px;
+    min-width: 44px;
   }
 }
 

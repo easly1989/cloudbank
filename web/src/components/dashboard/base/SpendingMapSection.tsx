@@ -16,6 +16,9 @@ const MONTHS = 12;
 const HEIGHT = 220;
 // A tile smaller than this keeps its words for a screen reader only.
 const READABLE = { w: 64, h: 40 };
+// The amount shows only where it fits: 12 px monospace is 0.6 em a character,
+// plus the tile's padding and border.
+const fits = (text: string, w: number) => text.length * 7.2 + 18 <= w;
 
 /** Spending map (#902): the last twelve months' spending, a tile per category sized by its share. */
 export function SpendingMapSection({ walletId }: SectionProps) {
@@ -76,11 +79,13 @@ export function SpendingMapSection({ walletId }: SectionProps) {
             const tile = tiles[i];
             const color = s.categoryId === 0 ? colors.other : categoryColor(colors, i);
             const readable = tile.w >= READABLE.w && tile.h >= READABLE.h;
+            const amount = formatMinor(s.amount, base);
             return (
               <div
                 key={`${s.categoryId}-${s.name}`}
                 role="listitem"
                 className={classes.tile}
+                data-sliver={!readable || undefined}
                 style={{
                   left: tile.x,
                   top: tile.y,
@@ -93,8 +98,10 @@ export function SpendingMapSection({ walletId }: SectionProps) {
                 <span className={readable ? classes.tileName : classes.quiet}>
                   {s.categoryId === 0 ? t("dashboard.other") : s.name}
                 </span>
-                <span className={readable ? classes.tileAmount : classes.quiet}>
-                  {formatMinor(s.amount, base)}
+                <span
+                  className={readable && fits(amount, tile.w) ? classes.tileAmount : classes.quiet}
+                >
+                  {amount}
                 </span>
               </div>
             );

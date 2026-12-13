@@ -93,6 +93,7 @@
 .map {
   position: relative;
   height: 220px;
+  overflow: hidden;
 }
 
 .tile {
@@ -106,6 +107,11 @@
   gap: 2px;
   font-size: 12px;
   line-height: 1.25;
+}
+
+/* A sliver has no words to pad: padding would widen it past its share. */
+.tile[data-sliver] {
+  padding: 0;
 }
 
 .tileName {
