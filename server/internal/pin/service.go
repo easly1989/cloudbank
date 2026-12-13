@@ -29,11 +29,11 @@ const (
 )
 
 var (
-	// ErrInvalid: an unknown kind, or not the one target that kind needs.
+	// ErrInvalid is an unknown kind, or not the one target that kind needs.
 	ErrInvalid = errors.New("pin: invalid pin")
-	// ErrFull: the user has MaxPins in this wallet already.
+	// ErrFull means the user has MaxPins in this wallet already.
 	ErrFull = errors.New("pin: the dashboard's pins are full")
-	// ErrNotFound: no pin of this user in this wallet by that id.
+	// ErrNotFound means no pin of this user in this wallet by that id.
 	ErrNotFound = errors.New("pin: not found")
 )
 

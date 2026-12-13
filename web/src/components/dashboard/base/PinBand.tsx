@@ -215,7 +215,6 @@ function ReportPin({ pin, onUnpin }: CardProps) {
     <PinCard
       kind="report"
       name={t(`reports.tabs.${state.tab}`)}
-      plainName
       to={`/reports?${pin.report ?? ""}`}
       caption={periodName(period, t, i18n.language)}
       onUnpin={onUnpin}
@@ -231,7 +230,6 @@ function ReportPin({ pin, onUnpin }: CardProps) {
 function PinCard({
   kind,
   name,
-  plainName = false,
   to,
   figure,
   negative = false,
@@ -241,9 +239,8 @@ function PinCard({
   onUnpin,
 }: {
   kind: DashboardPin["kind"];
+  /** Not blurred in privacy mode, as on the item's own page: amounts are. */
   name?: string;
-  /** Not the user's own words (a report's name): not blurred in privacy mode. */
-  plainName?: boolean;
   to?: string;
   figure?: string;
   negative?: boolean;
@@ -262,7 +259,6 @@ function PinCard({
         <ActionIcon
           variant="subtle"
           color="gray"
-          size={28}
           className={classes.unpin}
           aria-label={t("dashboard.pins.unpinNamed", {
             name: label || t(`dashboard.pins.kind.${kind}`),
@@ -273,12 +269,7 @@ function PinCard({
         </ActionIcon>
       </div>
       {to && name ? (
-        <Link
-          to={to}
-          className={`${classes.name} ${classes.cover}`}
-          data-truncate-ok
-          data-cb-sensitive={!plainName || undefined}
-        >
+        <Link to={to} className={`${classes.name} ${classes.cover}`} data-truncate-ok>
           {name}
         </Link>
       ) : (

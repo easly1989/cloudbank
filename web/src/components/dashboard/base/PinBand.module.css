@@ -69,6 +69,14 @@
   z-index: 1;
 }
 
+/* Two classes, to outrank ActionIcon's own size rule. */
+.card .unpin {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+}
+
 .name {
   font-size: 15px;
   font-weight: 600;
@@ -162,6 +170,18 @@
   .card {
     gap: 4px;
     padding: 10px 12px;
+  }
+
+  /* A finger's 44px, as every press target on a phone. */
+  .top {
+    margin: -10px -12px -10px 0;
+  }
+
+  .card .unpin {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .name {

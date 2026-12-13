@@ -168,10 +168,10 @@ export function GoalMenu({
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-        <PinMenuItem target={{ kind: "goal", id: l.id }} />
         {l.closed ? (
           <>
             <Menu.Item onClick={() => actions.onReopen(l)}>{t("goals.menu.reopen")}</Menu.Item>
+            <PinMenuItem target={{ kind: "goal", id: l.id }} />
             <Menu.Divider />
             {remove}
           </>
@@ -180,6 +180,7 @@ export function GoalMenu({
             <Menu.Item onClick={() => actions.onClose(l)}>{t("goals.menu.close")}</Menu.Item>
             {takeOut}
             <Menu.Item onClick={() => actions.onOpen(l)}>{t("goals.menu.edit")}</Menu.Item>
+            <PinMenuItem target={{ kind: "goal", id: l.id }} />
             <Menu.Divider />
             {remove}
           </>
@@ -188,6 +189,7 @@ export function GoalMenu({
             <Menu.Item onClick={() => actions.onPutIn(l)}>{t("goals.menu.putIn")}</Menu.Item>
             {takeOut}
             <Menu.Item onClick={() => actions.onOpen(l)}>{t("goals.menu.edit")}</Menu.Item>
+            <PinMenuItem target={{ kind: "goal", id: l.id }} />
             <Menu.Divider />
             <Menu.Item onClick={() => actions.onGiveUp(l)}>{t("goals.menu.giveUp")}</Menu.Item>
             {remove}
