@@ -175,6 +175,94 @@ async function startProxy(target: string) {
   };
 }
 
+// The notice sits at the bottom of the screen, where the register's selection
+// bar is: the bar keeps clear of it, on a desktop and on a phone (#784).
+for (const phone of [false, true]) {
+  test.describe(phone ? "on a phone" : "on a desktop", () => {
+    if (phone)
+      test.use({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      });
+
+    test("the selection bar stays clear of the notice", async ({
+      page,
+      baseURL,
+    }) => {
+      const proxy = await startProxy(baseURL ?? "http://localhost:8080");
+      try {
+        await signIn(page, proxy.origin);
+        // Enough rows that the phone's bar sticks to the bottom of the screen.
+        const account = await page.evaluate(async (h) => {
+          const call = async (url: string, body: unknown) =>
+            (
+              await fetch(url, {
+                method: "POST",
+                headers: h,
+                body: JSON.stringify(body),
+              })
+            ).json();
+          const wallet = (await (await fetch("/api/v1/wallets")).json())[0];
+          localStorage.setItem("cb.currentWalletId", String(wallet.id));
+          const base = `/api/v1/wallets/${wallet.id}`;
+          const acc = await call(`${base}/accounts`, {
+            name: `Update room ${Date.now()}`,
+            type: "bank",
+          });
+          for (let d = 1; d <= 12; d++)
+            await call(`${base}/transactions`, {
+              accountId: acc.id,
+              date: `2026-02-${String(d).padStart(2, "0")}`,
+              amount: -100 * d,
+              memo: `Row ${d}`,
+            });
+          return acc.id as number;
+        }, H);
+        await page.goto(`${proxy.origin}/transactions?account=${account}`);
+        await page.evaluate(() => navigator.serviceWorker.ready);
+        await page.reload();
+        await page.waitForLoadState("networkidle");
+
+        proxy.release();
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event("visibilitychange")),
+        );
+        const notice = page.getByRole("status", { name: /new version/i });
+        await expect(notice).toBeVisible();
+
+        if (phone) {
+          const bar = page.getByRole("navigation", { name: "Page actions" });
+          await bar.getByRole("button", { name: "More" }).click();
+          const more = page.getByRole("dialog", { name: "More" });
+          await more.getByRole("button", { name: "Select rows" }).click();
+          await expect(more).toBeHidden();
+          await page.locator("[data-row-id]").nth(0).click();
+          await page.locator("[data-row-id]").nth(1).click();
+        } else {
+          await page.getByRole("checkbox", { name: /Row 12/ }).check();
+          await page.getByRole("checkbox", { name: /Row 11/ }).check();
+        }
+        const count = page.getByText("2 selected");
+        await expect(count).toBeVisible();
+        // The whole bar, its last buttons included, ends above the notice.
+        const clear = page.getByRole("button", { name: "Clear", exact: true });
+        await expect
+          .poll(async () => {
+            const n = (await notice.boundingBox())!;
+            const c = (await count.boundingBox())!;
+            const b = (await clear.boundingBox())!;
+            return Math.max(c.y + c.height, b.y + b.height) <= n.y;
+          })
+          .toBe(true);
+      } finally {
+        await page.close();
+        await proxy.close();
+      }
+    });
+  });
+}
+
 test("a new build is offered, and switched to only when chosen", async ({
   page,
   baseURL,

@@ -1363,6 +1363,15 @@ body {
 .cb-ledger {
   padding-bottom: var(--cb-update-room, 0px);
 }
+/* The selection bar at the foot of the ledger's card would sit under it: the
+   card keeps that room below the bar while the bar is there, and the rows
+   above it need none of their own. */
+.cb-ledger-foot:not(:empty) {
+  padding-bottom: var(--cb-update-room, 0px);
+}
+.cb-ledger:has(~ .cb-ledger-foot:not(:empty)) {
+  padding-bottom: 0;
+}
 
 /* The report link under a broken page's message (#518) is text, not a button,
    but a finger still needs the 44px floor to hit it. */
