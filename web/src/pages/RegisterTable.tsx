@@ -297,8 +297,7 @@ export function RegisterTable({
     measure();
     const ro = new ResizeObserver(measure);
     if (fillRef.current) ro.observe(fillRef.current);
-    // Its border box: the room it keeps for the update notice is padding.
-    if (footRef.current) ro.observe(footRef.current, { box: "border-box" });
+    if (footRef.current) ro.observe(footRef.current);
     window.addEventListener("resize", measure);
     return () => {
       ro.disconnect();
@@ -1567,9 +1566,7 @@ export function RegisterTable({
               what you have picked and what it comes to never scroll away. It is
               outside the ledger, so on a phone, where the rows scroll sideways,
               the selection's buttons do not go with them. */}
-          <div ref={footRef} className="cb-ledger-foot">
-            {bulkBar}
-          </div>
+          <div ref={footRef}>{bulkBar}</div>
 
           {tip.node}
           {/* Right-click context menu, anchored at the cursor. */}

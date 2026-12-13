@@ -69,6 +69,7 @@ import { useConfirm } from "../components/confirmContext";
 import { BulkEditModal } from "../components/BulkEditModal";
 import { TransactionForm } from "../components/TransactionForm";
 import { TransferForm } from "../components/TransferForm";
+import { useHoldUpdateNotice } from "../components/updateNoticeHold";
 import { useWallet } from "../wallet/WalletProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { RegisterGoalsFigure } from "./goals/RegisterGoalsFigure";
@@ -382,6 +383,8 @@ export function TransactionsPage() {
 
   // Selection (for multi-edit and reconcile) + reconcile mode.
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  // The new-version notice would cover the selection bar: it waits (#784).
+  useHoldUpdateNotice(selected.size > 0);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   // Deliberately not a saved preference: hiding figures is something you turn on
   // for a moment to take a screenshot, not a mode to wake up in.

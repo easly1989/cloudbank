@@ -176,7 +176,8 @@ async function startProxy(target: string) {
 }
 
 // The notice sits at the bottom of the screen, where the register's selection
-// bar is: the bar keeps clear of it, on a desktop and on a phone (#784).
+// bar is: while rows are picked it steps aside, and comes back once the
+// selection is cleared, on a desktop and on a phone (#784).
 for (const phone of [false, true]) {
   test.describe(phone ? "on a phone" : "on a desktop", () => {
     if (phone)
@@ -186,7 +187,7 @@ for (const phone of [false, true]) {
         hasTouch: true,
       });
 
-    test("the selection bar stays clear of the notice", async ({
+    test("the notice steps aside while rows are picked", async ({
       page,
       baseURL,
     }) => {
@@ -244,17 +245,14 @@ for (const phone of [false, true]) {
           await page.getByRole("checkbox", { name: /Row 11/ }).check();
         }
         const count = page.getByText("2 selected");
-        await expect(count).toBeVisible();
-        // The whole bar, its last buttons included, ends above the notice.
         const clear = page.getByRole("button", { name: "Clear", exact: true });
-        await expect
-          .poll(async () => {
-            const n = (await notice.boundingBox())!;
-            const c = (await count.boundingBox())!;
-            const b = (await clear.boundingBox())!;
-            return Math.max(c.y + c.height, b.y + b.height) <= n.y;
-          })
-          .toBe(true);
+        await expect(notice).toBeHidden();
+        await expect(count).toBeInViewport();
+        await expect(clear).toBeInViewport();
+
+        await clear.click();
+        await expect(count).toHaveCount(0);
+        await expect(notice).toBeVisible();
       } finally {
         await page.close();
         await proxy.close();

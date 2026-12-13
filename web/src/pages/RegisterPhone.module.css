@@ -394,12 +394,12 @@
   border-bottom: 0;
 }
 
-/* The selection bar and the reconcile panel stay above the bottom bar, and
-   above the update notice while it is up, while the list scrolls under them. */
+/* The selection bar and the reconcile panel stay above the bottom bar while
+   the list scrolls under them. */
 .foot {
   position: sticky;
   z-index: 3;
-  bottom: calc(var(--cb-phone-bar) + var(--cb-update-room, 0px));
+  bottom: var(--cb-phone-bar);
   background: var(--cb-ledger-surface);
   border-top: 1px solid var(--cb-ledger-border);
 }
