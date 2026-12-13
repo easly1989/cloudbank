@@ -2855,6 +2855,11 @@
     "goalsThisMonth": "questo mese {{amount}}",
     "goalsNone": "Nessun obiettivo in corso.",
     "base": {
+      "account": {
+        "choose": "Scegli il conto in <edit>Modifica sezioni</edit>.",
+        "gone": "Questo conto è chiuso o eliminato. Scegline un altro in <edit>Modifica sezioni</edit>.",
+        "title": "Un conto"
+      },
       "accounts": {
         "all": "Tutti i conti",
         "empty": "Ancora nessun conto.",
@@ -2894,6 +2899,16 @@
         "summary": "{{period}}: entrate {{income}} · uscite {{spending}}",
         "title": "Flusso di cassa"
       },
+      "category": {
+        "average": "in media {{amount}} al mese",
+        "chartLabel": "{{name}} per mese, da {{from}} a {{to}}",
+        "choose": "Scegli la categoria in <edit>Modifica sezioni</edit>.",
+        "empty": "Niente in questa categoria negli ultimi {{months}} mesi.",
+        "gone": "Questa categoria è stata eliminata. Scegline un'altra in <edit>Modifica sezioni</edit>.",
+        "hint": "spesa, ultimi {{months}} mesi",
+        "hintIncome": "entrate, ultimi {{months}} mesi",
+        "title": "Una categoria"
+      },
       "figures": {
         "due": "Da pagare a {{month}}",
         "late_one": "{{count}} in ritardo",
@@ -2919,16 +2934,37 @@
         "title": "Prossimi 30 giorni",
         "today": "Oggi"
       },
+      "goals": {
+        "thisMonth": "{{amount}} da mettere da parte questo mese"
+      },
       "latest": {
         "empty": "Ancora nessuna transazione.",
         "noPayee": "Senza beneficiario",
         "open": "Apri Transazioni",
         "title": "Ultime transazioni"
       },
+      "networth": {
+        "chartLabel": "Patrimonio per mese, da {{from}} a {{to}}",
+        "empty": "Ancora nessun conto da sommare.",
+        "hint": "saldo totale, ultimi {{months}} mesi",
+        "series": "Patrimonio",
+        "since": "{{change}} da {{month}}",
+        "title": "Patrimonio nel tempo"
+      },
+      "note": {
+        "empty": "Ancora niente di scritto. Scrivi la nota in <edit>Modifica sezioni</edit>.",
+        "title": "Note"
+      },
       "spending": {
         "empty": "Nessuna spesa questo mese.",
         "hint": "per categoria, finora",
         "title": "Spese di {{month}}"
+      },
+      "spendingMap": {
+        "empty": "Nessuna spesa negli ultimi {{months}} mesi.",
+        "hint": "per categoria, ultimi {{months}} mesi",
+        "title": "Mappa delle spese",
+        "total": "{{amount}} spesi in tutto"
       },
       "upcoming": {
         "empty": "Nessuna programmata.",
@@ -2953,8 +2989,14 @@
       "monthsCount_other": "{{count}} mesi",
       "move": "Sposta {{name}}",
       "names": {
+        "account": "Un conto",
         "budget": "Budget del mese",
-        "spending": "Spese del mese"
+        "category": "Una categoria",
+        "goals": "Obiettivi",
+        "networth": "Patrimonio nel tempo",
+        "note": "Note",
+        "spending": "Spese del mese",
+        "spendingMap": "Mappa delle spese"
       },
       "newRow": "Nuova riga",
       "perRow": "Per riga",
@@ -2966,11 +3008,17 @@
       "settings": "Impostazioni di {{name}}",
       "show": "Mostra {{name}}",
       "sub": {
+        "account": "saldo e movimenti",
         "accounts": "tutti, con l'andamento",
         "budget": "il budget del mese",
+        "category": "spesa mese per mese",
         "forecast": "un conto, con le programmate",
+        "goals": "avanzamento e scadenze",
         "latest": "le ultime, tutti i conti",
+        "networth": "saldo totale, 24 mesi",
+        "note": "un testo tuo",
         "spending": "per categoria",
+        "spendingMap": "dove vanno i soldi",
         "upcoming": "le prossime programmate"
       },
       "subtitle": "Trascina per cambiare l'ordine. Si salva da solo.",
@@ -2981,7 +3029,18 @@
         "instructions": "Premi spazio per prendere una sezione. Spostala con le frecce, poi premi spazio per lasciarla o Esc per annullare.",
         "over": "{{name}} è su {{place}}.",
         "picked": "Hai preso {{name}}."
-      }
+      },
+      "add": "Aggiungi sezione",
+      "addHint": "va in fondo, poi la sposti",
+      "chooseAccount": "scegli il conto",
+      "chooseCategory": "scegli la categoria",
+      "pickAccount": "Scegli un conto",
+      "pickCategory": "Scegli una categoria",
+      "category": "Categoria",
+      "noteText": "Testo",
+      "remove": "Rimuovi",
+      "removeNamed": "Rimuovi {{name}}",
+      "removeNoteBody": "Anche il testo andrà perso."
     }
   },
   "import": {

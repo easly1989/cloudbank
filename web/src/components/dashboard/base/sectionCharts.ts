@@ -12,6 +12,14 @@ export function civilLabel(civil: string, lang: string, opts: Intl.DateTimeForma
   );
 }
 
+/** The `n` months ending with today's, oldest first ("2026-01" … "2026-12" for 12 on 2026-12-13). */
+export function lastMonths(today: string, n: number): string[] {
+  const [y, m] = today.split("-").map(Number);
+  return Array.from({ length: n }, (_, i) =>
+    new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7),
+  );
+}
+
 /** The months that are over, and the one still running (today's), if the series has it. */
 export function splitMonths(
   points: readonly MonthPoint[],

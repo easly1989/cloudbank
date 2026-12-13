@@ -1,17 +1,23 @@
 import type { ReactNode } from "react";
 
 import { WidgetErrorBoundary } from "../WidgetErrorBoundary";
+import { AccountSection } from "./AccountSection";
 import { AccountsSection } from "./AccountsSection";
 import { BaseAttention } from "./BaseAttention";
 import { BaseFigures } from "./BaseFigures";
 import { BudgetSection } from "./BudgetSection";
 import { CashflowSection } from "./CashflowSection";
+import { CategorySection } from "./CategorySection";
 import { ForecastSection } from "./ForecastSection";
+import { GoalsSection } from "./GoalsSection";
 import { LatestSection } from "./LatestSection";
+import { NetWorthSection } from "./NetWorthSection";
+import { NoteSection } from "./NoteSection";
+import { SpendingMapSection } from "./SpendingMapSection";
 import { SpendingSection } from "./SpendingSection";
 import { UpcomingSection } from "./UpcomingSection";
 import classes from "./base.module.css";
-import { type DashboardSections, type PlacedSection, rowColumns } from "./sections";
+import { type DashboardSections, type PlacedSection, keyOf, rowColumns } from "./sections";
 
 /** The props every section gets: the wallet, and its own settings. */
 export interface SectionProps {
@@ -19,10 +25,12 @@ export interface SectionProps {
   config?: Record<string, unknown>;
   /** On the phone's dashboard (#922): its content as a card of two-line rows. */
   phone?: boolean;
+  /** Opens Edit sections on this section's settings (Custom only). */
+  onEdit?: () => void;
 }
 
-function renderSection(s: PlacedSection, walletId: number): ReactNode {
-  const props: SectionProps = { walletId, config: s.config };
+function renderSection(s: PlacedSection, walletId: number, onEdit?: () => void): ReactNode {
+  const props: SectionProps = { walletId, config: s.config, onEdit };
   switch (s.type) {
     case "cashflow":
       return <CashflowSection {...props} />;
@@ -38,6 +46,18 @@ function renderSection(s: PlacedSection, walletId: number): ReactNode {
       return <UpcomingSection {...props} />;
     case "latest":
       return <LatestSection {...props} />;
+    case "goals":
+      return <GoalsSection {...props} />;
+    case "networth":
+      return <NetWorthSection {...props} />;
+    case "spendingMap":
+      return <SpendingMapSection {...props} />;
+    case "note":
+      return <NoteSection {...props} />;
+    case "account":
+      return <AccountSection {...props} />;
+    case "category":
+      return <CategorySection {...props} />;
   }
 }
 
@@ -49,9 +69,12 @@ function renderSection(s: PlacedSection, walletId: number): ReactNode {
 export function BaseDashboard({
   walletId,
   layout,
+  onEditSection,
 }: {
   walletId: number;
   layout: DashboardSections;
+  /** Custom: open Edit sections on one section's settings, by its key. */
+  onEditSection?: (key: string) => void;
 }) {
   return (
     <div className={classes.page} data-testid="base-dashboard">
@@ -69,7 +92,9 @@ export function BaseDashboard({
         return (
           <div key={i} className={classes.row} style={{ gridTemplateColumns: rowColumns(row) }}>
             {shown.map((s) => (
-              <WidgetErrorBoundary key={s.type}>{renderSection(s, walletId)}</WidgetErrorBoundary>
+              <WidgetErrorBoundary key={keyOf(s)}>
+                {renderSection(s, walletId, onEditSection && (() => onEditSection(keyOf(s))))}
+              </WidgetErrorBoundary>
             ))}
           </div>
         );

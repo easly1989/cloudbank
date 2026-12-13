@@ -138,6 +138,12 @@ function BasePage({ custom }: { custom: boolean }) {
   const walletId = currentWallet?.id ?? 0;
   const quick = useQuickEntry(walletId);
   const [editing, setEditing] = useState(false);
+  // The section an empty section's "Edit sections" opened the drawer for.
+  const [editKey, setEditKey] = useState<string | null>(null);
+  const openEditor = (key: string | null = null) => {
+    setEditKey(key);
+    setEditing(true);
+  };
   const review = useReviewSlot(walletId);
   // Read before the first paint, so a phone never draws the desktop's sections.
   const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
@@ -154,7 +160,7 @@ function BasePage({ custom }: { custom: boolean }) {
             custom && {
               label: t("dashboard.sections.edit"),
               icon: IconAdjustmentsHorizontal,
-              onClick: () => setEditing(true),
+              onClick: () => openEditor(),
             },
           ],
         }}
@@ -163,7 +169,7 @@ function BasePage({ custom }: { custom: boolean }) {
             <Button
               variant="default"
               leftSection={<IconAdjustmentsHorizontal size={16} />}
-              onClick={() => setEditing(true)}
+              onClick={() => openEditor()}
             >
               {t("dashboard.sections.edit")}
             </Button>
@@ -192,7 +198,11 @@ function BasePage({ custom }: { custom: boolean }) {
       {phone && !custom ? (
         <PhoneDashboard walletId={walletId} />
       ) : (
-        <BaseDashboard walletId={walletId} layout={layout} />
+        <BaseDashboard
+          walletId={walletId}
+          layout={layout}
+          onEditSection={custom ? (key) => openEditor(key) : undefined}
+        />
       )}
       {custom && (
         <SectionsEditor
@@ -200,6 +210,7 @@ function BasePage({ custom }: { custom: boolean }) {
           onClose={() => setEditing(false)}
           layout={layout}
           walletId={walletId}
+          startKey={editKey}
         />
       )}
     </Stack>

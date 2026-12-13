@@ -2855,6 +2855,11 @@
     "goalsThisMonth": "diesen Monat {{amount}}",
     "goalsNone": "Keine laufenden Sparziele.",
     "base": {
+      "account": {
+        "choose": "Wähle das Konto unter „<edit>Bereiche bearbeiten</edit>“.",
+        "gone": "Dieses Konto ist geschlossen oder gelöscht. Wähle ein anderes unter „<edit>Bereiche bearbeiten</edit>“.",
+        "title": "Ein Konto"
+      },
       "accounts": {
         "all": "Alle Konten",
         "empty": "Noch keine Konten.",
@@ -2894,6 +2899,16 @@
         "summary": "{{period}}: Einnahmen {{income}} · Ausgaben {{spending}}",
         "title": "Cashflow"
       },
+      "category": {
+        "average": "im Schnitt {{amount}} pro Monat",
+        "chartLabel": "{{name}} pro Monat, {{from}} bis {{to}}",
+        "choose": "Wähle die Kategorie unter „<edit>Bereiche bearbeiten</edit>“.",
+        "empty": "Nichts in dieser Kategorie in den letzten {{months}} Monaten.",
+        "gone": "Diese Kategorie ist gelöscht. Wähle eine andere unter „<edit>Bereiche bearbeiten</edit>“.",
+        "hint": "Ausgaben, letzte {{months}} Monate",
+        "hintIncome": "Einnahmen, letzte {{months}} Monate",
+        "title": "Eine Kategorie"
+      },
       "figures": {
         "due": "Fällig im {{month}}",
         "late_one": "{{count}} überfällig",
@@ -2919,16 +2934,37 @@
         "title": "Nächste 30 Tage",
         "today": "Heute"
       },
+      "goals": {
+        "thisMonth": "{{amount}} diesen Monat zurückzulegen"
+      },
       "latest": {
         "empty": "Noch keine Buchungen.",
         "noPayee": "Kein Zahlungsempfänger",
         "open": "Buchungen öffnen",
         "title": "Letzte Buchungen"
       },
+      "networth": {
+        "chartLabel": "Vermögen pro Monat, {{from}} bis {{to}}",
+        "empty": "Noch keine Konten zum Zusammenzählen.",
+        "hint": "Gesamtsaldo, letzte {{months}} Monate",
+        "series": "Vermögen",
+        "since": "{{change}} seit {{month}}",
+        "title": "Vermögen im Zeitverlauf"
+      },
+      "note": {
+        "empty": "Noch nichts geschrieben. Schreibe die Notiz unter „<edit>Bereiche bearbeiten</edit>“.",
+        "title": "Notiz"
+      },
       "spending": {
         "empty": "Diesen Monat noch keine Ausgaben.",
         "hint": "nach Kategorie, bisher",
         "title": "Ausgaben im {{month}}"
+      },
+      "spendingMap": {
+        "empty": "Keine Ausgaben in den letzten {{months}} Monaten.",
+        "hint": "nach Kategorie, letzte {{months}} Monate",
+        "title": "Ausgabenkarte",
+        "total": "{{amount}} insgesamt ausgegeben"
       },
       "upcoming": {
         "empty": "Nichts geplant.",
@@ -2953,8 +2989,14 @@
       "monthsCount_other": "{{count}} Monate",
       "move": "{{name}} verschieben",
       "names": {
+        "account": "Ein Konto",
         "budget": "Budget des Monats",
-        "spending": "Ausgaben des Monats"
+        "category": "Eine Kategorie",
+        "goals": "Sparziele",
+        "networth": "Vermögen im Zeitverlauf",
+        "note": "Notiz",
+        "spending": "Ausgaben des Monats",
+        "spendingMap": "Ausgabenkarte"
       },
       "newRow": "Neue Zeile",
       "perRow": "Pro Zeile",
@@ -2966,11 +3008,17 @@
       "settings": "Einstellungen für {{name}}",
       "show": "{{name}} anzeigen",
       "sub": {
+        "account": "Saldo und Buchungen",
         "accounts": "alle, mit Verlauf",
         "budget": "das Budget des Monats",
+        "category": "Ausgaben Monat für Monat",
         "forecast": "ein Konto, mit Geplantem",
+        "goals": "Fortschritt und Fälligkeiten",
         "latest": "die neuesten, alle Konten",
+        "networth": "Gesamtsaldo, 24 Monate",
+        "note": "ein eigener Text",
         "spending": "nach Kategorie",
+        "spendingMap": "wohin das Geld geht",
         "upcoming": "die nächsten geplanten"
       },
       "subtitle": "Zum Ändern der Reihenfolge ziehen. Wird automatisch gespeichert.",
@@ -2981,7 +3029,18 @@
         "instructions": "Drücke die Leertaste, um einen Bereich aufzunehmen. Verschiebe ihn mit den Pfeiltasten, dann Leertaste zum Ablegen oder Escape zum Abbrechen.",
         "over": "{{name}} ist über {{place}}.",
         "picked": "{{name}} aufgenommen."
-      }
+      },
+      "add": "Bereich hinzufügen",
+      "addHint": "kommt ans Ende, dann verschieben",
+      "chooseAccount": "Konto wählen",
+      "chooseCategory": "Kategorie wählen",
+      "pickAccount": "Konto wählen",
+      "pickCategory": "Kategorie wählen",
+      "category": "Kategorie",
+      "noteText": "Text",
+      "remove": "Entfernen",
+      "removeNamed": "{{name}} entfernen",
+      "removeNoteBody": "Der Text geht dabei verloren."
     }
   },
   "import": {
