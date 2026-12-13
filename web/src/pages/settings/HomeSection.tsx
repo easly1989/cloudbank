@@ -1,13 +1,18 @@
 import { Anchor, Button, Text } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import {
   IconBook,
   IconBrandGithub,
+  IconBuildingBank,
   IconChevronRight,
   IconCoffee,
+  IconDatabase,
   IconDownload,
   IconHome,
+  IconInfoCircle,
   IconLicense,
   IconMail,
+  IconRefresh,
   IconShieldLock,
   IconApi,
   type Icon,
@@ -73,6 +78,36 @@ function Tile({
   );
 }
 
+/** A phone's tile (#926): the whole card is the link, one line says how it stands. */
+function PhoneTile({
+  icon: TileIcon,
+  title,
+  parts,
+  to,
+}: {
+  icon: Icon;
+  title: string;
+  /** The line's parts, joined by a dot; only a part that needs you is amber. */
+  parts: (readonly [text: string, warn: boolean] | false)[];
+  to: string;
+}) {
+  const shown = parts.filter((p) => p !== false);
+  return (
+    <Link to={to} className={classes.phoneTile}>
+      <TileIcon size={20} stroke={1.75} aria-hidden />
+      <span className={classes.phoneTileTitle}>{title}</span>
+      <span className={classes.phoneTileLine}>
+        {shown.map(([text, warn], i) => (
+          <span key={text} data-tone={warn ? "warn" : undefined}>
+            {i > 0 && " · "}
+            {text}
+          </span>
+        ))}
+      </span>
+    </Link>
+  );
+}
+
 /**
  * Settings › Home (#800): how security, the connections and the data stand,
  * what is worth doing now, and what this installation is. The last part was
@@ -87,6 +122,7 @@ export function HomeSection() {
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
   const version = useVersion();
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   const ssoOnly = config?.passwordLogin === false;
   const showPasskeys = !__DEMO__ && !!config?.passkeys;
   const passkeys = useQuery({
@@ -144,107 +180,163 @@ export function HomeSection() {
 
   const stale = backupStale(days);
   const showTwoFactor = !__DEMO__ && !ssoOnly && !twoFactor;
+  const checking = !!st && st.enabled && st.allowed && st.channel !== "";
+  const updateTone = !st
+    ? "off"
+    : st.available
+      ? "warn"
+      : st.error
+        ? "error"
+        : checking
+          ? "ok"
+          : "off";
+  const updateText = !st
+    ? ""
+    : st.available
+      ? t("settings.home.updateOut")
+      : st.error
+        ? t("updates.noAnswer")
+        : checking
+          ? t("settings.home.upToDate")
+          : t("settings.home.notChecked");
+
+  const tiles = phone ? (
+    // A phone (#926, the #824 mockup): four tiles two by two, each one line.
+    <div className={classes.tiles}>
+      {!__DEMO__ && !ssoOnly && (
+        <PhoneTile
+          icon={IconShieldLock}
+          title={t("settings.home.security")}
+          parts={[
+            [
+              t(twoFactor ? "settings.home.tileTwoFactorOn" : "settings.home.tileTwoFactorOff"),
+              !twoFactor,
+            ],
+          ]}
+          to="/settings/account#two-factor"
+        />
+      )}
+      <PhoneTile
+        icon={IconBuildingBank}
+        title={t("settings.home.banks")}
+        parts={[
+          [t("settings.home.banksLinked", { count: banks.count }), false],
+          mail.available &&
+            mail.review > 0 && [t("settings.home.toReview", { count: mail.review }), true],
+        ]}
+        to="/settings/connections"
+      />
+      <PhoneTile
+        icon={IconDatabase}
+        title={t("settings.home.data")}
+        parts={[
+          // How old the backup is; Recommended asks for a new one when it is due.
+          [t("settings.home.tileBackup", { when: backupAgeText(t, days) }), false],
+          issues > 0 && [t("settings.home.issues", { count: issues }), true],
+        ]}
+        to="/settings/wallet"
+      />
+      {st && !__DEMO__ ? (
+        <PhoneTile
+          icon={IconRefresh}
+          title={t("settings.row.updates")}
+          parts={[[updateText, updateTone === "warn" || updateTone === "error"]]}
+          to="/settings/admin#updates"
+        />
+      ) : (
+        <PhoneTile
+          icon={IconInfoCircle}
+          title={t("settings.about")}
+          parts={[[`${t("app.name")} ${version ?? "…"}`, false]]}
+          to="/settings/home#about"
+        />
+      )}
+    </div>
+  ) : (
+    <div className={classes.tiles}>
+      {!__DEMO__ && security.length > 0 && (
+        <Tile
+          title={t("settings.home.security")}
+          lines={security}
+          to="/settings/account#password"
+          action={t("settings.sections.account")}
+        />
+      )}
+      <Tile
+        title={t("settings.sections.connections")}
+        lines={[
+          [
+            t("settings.home.banks"),
+            <SettingState key="b" tone={banks.count > 0 ? "ok" : "off"}>
+              {t("settings.home.banksLinked", { count: banks.count })}
+            </SettingState>,
+          ],
+          [t("settings.home.lastSync"), banks.last ? sinceNow(banks.last, i18n.language) : "—"],
+          ...(mail.available
+            ? ([
+                [
+                  t("mail.title"),
+                  <SettingState key="m" tone={mail.review > 0 ? "warn" : "ok"}>
+                    {mail.review > 0
+                      ? t("settings.home.toReview", { count: mail.review })
+                      : t("settings.home.mailboxes", { count: mail.mailboxes })}
+                  </SettingState>,
+                ],
+              ] as [string, ReactNode][])
+            : []),
+        ]}
+        to="/settings/connections"
+        action={t("settings.sections.connections")}
+      />
+      <Tile
+        title={t("settings.home.data")}
+        lines={[
+          [
+            t("settings.home.lastBackup"),
+            <SettingState key="b" tone={stale ? "warn" : "ok"}>
+              {backupAgeText(t, days)}
+            </SettingState>,
+          ],
+          [
+            t("integrity.title"),
+            integrity.data ? (
+              <SettingState key="i" tone={issues > 0 ? "warn" : "ok"}>
+                {issues > 0 ? t("settings.home.issues", { count: issues }) : t("settings.home.ok")}
+              </SettingState>
+            ) : (
+              "…"
+            ),
+          ],
+        ]}
+        to="/settings/wallet"
+        action={t("settings.wallet")}
+      />
+      <Tile
+        title={t("settings.about")}
+        testId="about-version"
+        lines={[
+          [t("app.name"), version ?? "…"],
+          ...(st && !__DEMO__
+            ? ([
+                [
+                  t("settings.row.updates"),
+                  <SettingState key="u" tone={updateTone}>
+                    {updateText}
+                  </SettingState>,
+                ],
+              ] as [string, ReactNode][])
+            : []),
+          [t("settings.home.licence"), "AGPL-3.0"],
+        ]}
+        to={st && !__DEMO__ ? "/settings/admin#updates" : "/settings/home#about"}
+        action={st && !__DEMO__ ? t("settings.sections.admin") : t("settings.about")}
+      />
+    </div>
+  );
 
   return (
     <>
-      <div className={classes.tiles}>
-        {!__DEMO__ && security.length > 0 && (
-          <Tile
-            title={t("settings.home.security")}
-            lines={security}
-            to="/settings/account#password"
-            action={t("settings.sections.account")}
-          />
-        )}
-        <Tile
-          title={t("settings.sections.connections")}
-          lines={[
-            [
-              t("settings.home.banks"),
-              <SettingState key="b" tone={banks.count > 0 ? "ok" : "off"}>
-                {t("settings.home.banksLinked", { count: banks.count })}
-              </SettingState>,
-            ],
-            [t("settings.home.lastSync"), banks.last ? sinceNow(banks.last, i18n.language) : "—"],
-            ...(mail.available
-              ? ([
-                  [
-                    t("mail.title"),
-                    <SettingState key="m" tone={mail.review > 0 ? "warn" : "ok"}>
-                      {mail.review > 0
-                        ? t("settings.home.toReview", { count: mail.review })
-                        : t("settings.home.mailboxes", { count: mail.mailboxes })}
-                    </SettingState>,
-                  ],
-                ] as [string, ReactNode][])
-              : []),
-          ]}
-          to="/settings/connections"
-          action={t("settings.sections.connections")}
-        />
-        <Tile
-          title={t("settings.home.data")}
-          lines={[
-            [
-              t("settings.home.lastBackup"),
-              <SettingState key="b" tone={stale ? "warn" : "ok"}>
-                {backupAgeText(t, days)}
-              </SettingState>,
-            ],
-            [
-              t("integrity.title"),
-              integrity.data ? (
-                <SettingState key="i" tone={issues > 0 ? "warn" : "ok"}>
-                  {issues > 0
-                    ? t("settings.home.issues", { count: issues })
-                    : t("settings.home.ok")}
-                </SettingState>
-              ) : (
-                "…"
-              ),
-            ],
-          ]}
-          to="/settings/wallet"
-          action={t("settings.wallet")}
-        />
-        <Tile
-          title={t("settings.about")}
-          testId="about-version"
-          lines={[
-            [t("app.name"), version ?? "…"],
-            ...(st && !__DEMO__
-              ? ([
-                  [
-                    t("settings.row.updates"),
-                    <SettingState
-                      key="u"
-                      tone={
-                        st.available
-                          ? "warn"
-                          : st.error
-                            ? "error"
-                            : st.enabled && st.allowed && st.channel !== ""
-                              ? "ok"
-                              : "off"
-                      }
-                    >
-                      {st.available
-                        ? t("settings.home.updateOut")
-                        : st.error
-                          ? t("updates.noAnswer")
-                          : st.enabled && st.allowed && st.channel !== ""
-                            ? t("settings.home.upToDate")
-                            : t("settings.home.notChecked")}
-                    </SettingState>,
-                  ],
-                ] as [string, ReactNode][])
-              : []),
-            [t("settings.home.licence"), "AGPL-3.0"],
-          ]}
-          to={st && !__DEMO__ ? "/settings/admin#updates" : "/settings/home#about"}
-          action={st && !__DEMO__ ? t("settings.sections.admin") : t("settings.about")}
-        />
-      </div>
+      {tiles}
 
       <SettingsGroup title={t("settings.home.recommended")}>
         {stale && (
@@ -256,10 +348,18 @@ export function HomeSection() {
                 ? t("settings.home.backupNever")
                 : t("settings.home.backupOld", { count: days })
             }
+            // On a phone the row is the way in, as the mockup draws it (#926).
+            to={phone ? "/settings/wallet/backup" : undefined}
             control={
-              <Button variant="default" loading={backup.isPending} onClick={() => backup.mutate()}>
-                {t("backup.download")}
-              </Button>
+              !phone && (
+                <Button
+                  variant="default"
+                  loading={backup.isPending}
+                  onClick={() => backup.mutate()}
+                >
+                  {t("backup.download")}
+                </Button>
+              )
             }
           />
         )}
@@ -268,10 +368,13 @@ export function HomeSection() {
             icon={IconMail}
             title={t("settings.home.mailTitle", { count: mail.review })}
             description={t("settings.home.mailHint")}
+            to={phone ? "/settings/connections/mail" : undefined}
             control={
-              <Button component={Link} to="/settings/connections/mail" variant="default">
-                {t("settings.open")}
-              </Button>
+              !phone && (
+                <Button component={Link} to="/settings/connections/mail" variant="default">
+                  {t("settings.open")}
+                </Button>
+              )
             }
           />
         )}
@@ -280,10 +383,13 @@ export function HomeSection() {
             icon={IconShieldLock}
             title={t("settings.home.twoFactorTitle")}
             description={t("twofa.hint")}
+            to={phone ? "/settings/account#two-factor" : undefined}
             control={
-              <Button component={Link} to="/settings/account#two-factor" variant="default">
-                {t("settings.open")}
-              </Button>
+              !phone && (
+                <Button component={Link} to="/settings/account#two-factor" variant="default">
+                  {t("settings.open")}
+                </Button>
+              )
             }
           />
         )}

@@ -8,6 +8,36 @@ async function nav(page: Page, label: string) {
   await page.getByRole("link", { name: label, exact: true }).click();
 }
 
+/**
+ * The screens before the app on a 320px phone (#926): no bottom bar, nothing
+ * past the edge. Checked here because only a fresh instance shows them.
+ */
+async function fitsPhone(page: Page) {
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 700 });
+  // The phone's layout, not the desktop's card made narrow: the form fills
+  // the screen.
+  await expect(page.locator(".mantine-Card-root")).toHaveCount(0);
+  await expect(page.locator("[data-phone-bar]")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => [
+        document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+        ...Array.from(document.querySelectorAll<HTMLElement>("main *"))
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && (r.left < -0.5 || r.right > 320.5);
+          })
+          .map((el) => el.className || el.tagName),
+      ]),
+    )
+    .toEqual([0]);
+  await page.setViewportSize(desktop);
+  // The desktop's card is back before the form is typed into.
+  await expect(page.locator(".mantine-Card-root")).toHaveCount(1);
+}
+
 test("full journey: setup → wallet → account → transaction → import → report → backup", async ({
   page,
 }) => {
@@ -18,6 +48,7 @@ test("full journey: setup → wallet → account → transaction → import → 
     await expect(
       page.getByRole("heading", { name: "Welcome to CloudBank" }),
     ).toBeVisible();
+    await fitsPhone(page);
     await page.getByLabel("Username").fill("admin");
     const pw = page.locator('input[type="password"]');
     await pw.first().fill("supersecret1");
@@ -29,6 +60,7 @@ test("full journey: setup → wallet → account → transaction → import → 
     await expect(
       page.getByRole("heading", { name: "Create your first wallet" }),
     ).toBeVisible();
+    await fitsPhone(page);
     await page.getByLabel("Wallet name").fill("Test Wallet");
     await page.getByRole("button", { name: "Create wallet" }).click();
     await expect(page.getByRole("button", { name: /^Wallet/ })).toContainText(
@@ -57,7 +89,9 @@ test("full journey: setup → wallet → account → transaction → import → 
     await nav(page, "Transactions");
     // The way in is the first line of the register, where the transaction will
     // land; it opens the entry sheet beside the rows.
-    await page.getByRole("button", { name: /start typing, or press N/ }).click();
+    await page
+      .getByRole("button", { name: /start typing, or press N/ })
+      .click();
     const sheet = page.getByRole("dialog");
     await sheet.getByLabel("Date", { exact: true }).fill("2026-02-01");
     await sheet.getByLabel("Amount", { exact: true }).fill("12.50");

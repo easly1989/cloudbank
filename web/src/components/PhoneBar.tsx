@@ -94,7 +94,13 @@ export function SettingsPhoneBar({ base }: { base: PhoneBarSpec }) {
   const { t } = useTranslation();
   const phone = usePhone();
   if (!phone) return null;
-  const back: BarAction = { label: t("settings.back"), icon: IconArrowLeft, to: "/" };
+  // The settings tour's last step points at the way back: here, More.
+  const back: BarAction = {
+    label: t("settings.back"),
+    icon: IconArrowLeft,
+    to: "/",
+    tour: "settings-back",
+  };
   return <Bar base={{ main: null, ...base }} end={[back]} />;
 }
 

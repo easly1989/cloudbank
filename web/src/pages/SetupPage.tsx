@@ -1,21 +1,10 @@
-import {
-  Alert,
-  Button,
-  Card,
-  Center,
-  PasswordInput,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from "@mantine/core";
+import { Alert, Button, PasswordInput, TextInput } from "@mantine/core";
 import { IconLogin2 } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuthConfig, useSetup } from "../auth/AuthProvider";
-import { ColorSchemeToggle } from "../components/ColorSchemeToggle";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { AuthCard } from "../components/AuthCard";
 import { ErrorMessage } from "../components/ErrorMessage";
 
 // First-run wizard: creates the administrator account when no users exist yet.
@@ -36,38 +25,20 @@ function SsoSetup({ provider }: { provider: string }) {
   // handed the login page; "account" means CB_OIDC_ADMIN_EMAIL is someone else.
   const ssoError = new URLSearchParams(window.location.search).get("sso_error");
   return (
-    <Center mih="100vh">
-      <Card withBorder w={400} p="lg">
-        <Stack>
-          <div>
-            <Title order={3}>{t("setup.title")}</Title>
-            <Text c="dimmed" size="sm">
-              {t("setup.ssoSubtitle")}
-            </Text>
-          </div>
-          {ssoError && (
-            <Alert color="red">
-              {ssoError === "unavailable"
-                ? t("login.ssoUnavailable", { provider })
-                : ssoError === "account"
-                  ? t("setup.ssoReserved")
-                  : t("login.ssoFailedOnly", { provider })}
-            </Alert>
-          )}
-          <Button
-            component="a"
-            href="/api/v1/auth/oidc/start"
-            leftSection={<IconLogin2 size={16} />}
-          >
-            {t("login.ssoSignIn", { provider })}
-          </Button>
-          <Stack gap="xs" align="center">
-            <LanguageSwitcher />
-            <ColorSchemeToggle />
-          </Stack>
-        </Stack>
-      </Card>
-    </Center>
+    <AuthCard title={t("setup.title")} subtitle={t("setup.ssoSubtitle")} w={400}>
+      {ssoError && (
+        <Alert color="red">
+          {ssoError === "unavailable"
+            ? t("login.ssoUnavailable", { provider })
+            : ssoError === "account"
+              ? t("setup.ssoReserved")
+              : t("login.ssoFailedOnly", { provider })}
+        </Alert>
+      )}
+      <Button component="a" href="/api/v1/auth/oidc/start" leftSection={<IconLogin2 size={16} />}>
+        {t("login.ssoSignIn", { provider })}
+      </Button>
+    </AuthCard>
   );
 }
 
@@ -97,48 +68,34 @@ function PasswordSetup() {
   const error = localError || serverError;
 
   return (
-    <Center mih="100vh">
-      <Card withBorder w={400} p="lg">
-        <Stack>
-          <div>
-            <Title order={3}>{t("setup.title")}</Title>
-            <Text c="dimmed" size="sm">
-              {t("setup.subtitle")}
-            </Text>
-          </div>
-          {error && <Alert color="red">{error}</Alert>}
-          <TextInput
-            label={t("setup.username")}
-            required
-            value={username}
-            onChange={(e) => setUsername(e.currentTarget.value)}
-          />
-          <TextInput
-            label={t("setup.email")}
-            value={email}
-            onChange={(e) => setEmail(e.currentTarget.value)}
-          />
-          <PasswordInput
-            label={t("setup.password")}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.currentTarget.value)}
-          />
-          <PasswordInput
-            label={t("setup.confirmPassword")}
-            required
-            value={confirm}
-            onChange={(e) => setConfirm(e.currentTarget.value)}
-          />
-          <Button onClick={submit} loading={setup.isPending} disabled={!username || !password}>
-            {t("setup.submit")}
-          </Button>
-          <Stack gap="xs" align="center">
-            <LanguageSwitcher />
-            <ColorSchemeToggle />
-          </Stack>
-        </Stack>
-      </Card>
-    </Center>
+    <AuthCard title={t("setup.title")} subtitle={t("setup.subtitle")} w={400}>
+      {error && <Alert color="red">{error}</Alert>}
+      <TextInput
+        label={t("setup.username")}
+        required
+        value={username}
+        onChange={(e) => setUsername(e.currentTarget.value)}
+      />
+      <TextInput
+        label={t("setup.email")}
+        value={email}
+        onChange={(e) => setEmail(e.currentTarget.value)}
+      />
+      <PasswordInput
+        label={t("setup.password")}
+        required
+        value={password}
+        onChange={(e) => setPassword(e.currentTarget.value)}
+      />
+      <PasswordInput
+        label={t("setup.confirmPassword")}
+        required
+        value={confirm}
+        onChange={(e) => setConfirm(e.currentTarget.value)}
+      />
+      <Button onClick={submit} loading={setup.isPending} disabled={!username || !password}>
+        {t("setup.submit")}
+      </Button>
+    </AuthCard>
   );
 }

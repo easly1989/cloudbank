@@ -1241,7 +1241,8 @@
     },
     "confirmRemoveTitle": "„{{name}}“ entfernen?",
     "confirmRemoveBody": "Bereits importierte Buchungen bleiben erhalten. Von dieser Bank wird nichts mehr abgerufen.",
-    "emptyHint": "Wähle oben einen Anbieter, um eine Bank zu verbinden."
+    "emptyHint": "Wähle oben einen Anbieter, um eine Bank zu verbinden.",
+    "connectShort": "Verbinden"
   },
   "mail": {
     "title": "Bank-E-Mails",
@@ -2390,7 +2391,8 @@
     "removePasskeysTitle": "Passkeys von {{username}} entfernen?",
     "removePasskeysBody_one": "{{username}} hat {{count}} Passkey. Danach geht die Anmeldung mit dem Passwort oder einem Wiederherstellungscode, und neue Passkeys lassen sich hinzufügen.",
     "removePasskeysBody_other": "{{username}} hat {{count}} Passkeys. Danach geht die Anmeldung mit dem Passwort oder einem Wiederherstellungscode, und neue Passkeys lassen sich hinzufügen.",
-    "ownPasskeys": "Deine eigenen Passkeys verwaltest du unter Einstellungen › Konto."
+    "ownPasskeys": "Deine eigenen Passkeys verwaltest du unter Einstellungen › Konto.",
+    "createShort": "Hinzufügen"
   },
   "wallet": {
     "firstTitle": "Lege dein erstes Haushaltsbuch an",
@@ -3214,7 +3216,10 @@
       "mailTitle_other": "{{count}} Bankmails zu prüfen",
       "mailHint": "Mails, aus denen CloudBank keine Buchung machen konnte.",
       "twoFactorTitle": "Zwei-Faktor-Authentifizierung einschalten",
-      "nothing": "Gerade gibt es nichts zu tun."
+      "nothing": "Gerade gibt es nichts zu tun.",
+      "tileTwoFactorOn": "Zwei-Faktor an",
+      "tileTwoFactorOff": "Zwei-Faktor aus",
+      "tileBackup": "Sicherung: {{when}}"
     },
     "row": {
       "languageHint": "Die Sprache der App und ihrer Benachrichtigungen.",
@@ -3242,10 +3247,14 @@
     },
     "actionOn": "{{action}}: {{row}}",
     "breadcrumb": "Navigationspfad",
-    "sectionsMenu": "Bereiche: {{current}}",
     "searchCount_one": "{{count}} Einstellung gefunden",
     "searchCount_other": "{{count}} Einstellungen gefunden",
-    "registerGroup": "Buchungen"
+    "registerGroup": "Buchungen",
+    "phoneSub_one": "Einstellungen · {{count}} Bereich",
+    "phoneSub_other": "Einstellungen · {{count}} Bereiche",
+    "backToSection": "Zurück zu {{section}}",
+    "pickHint": "(Bereich wechseln)",
+    "notSetUp": "Nicht eingerichtet"
   },
   "apiTokens": {
     "hint": "Greif aus Skripten und Integrationen ohne Browser auf die API zu, mit einem Header Authorization: Bearer <token>. Ein Lese-Token kann nur lesen; ein Lese- und Schreib-Token kann auch Änderungen vornehmen. Tokens handeln in deinem Namen – halte sie geheim.",

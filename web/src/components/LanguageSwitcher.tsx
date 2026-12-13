@@ -26,7 +26,12 @@ export function LanguageSwitcher() {
   return (
     <Menu position="bottom" width={240} withinPortal>
       <Menu.Target>
-        <UnstyledButton aria-label={t("actions.language")} px={8} py={4}>
+        <UnstyledButton
+          aria-label={`${t("actions.language")}: ${current.name}`}
+          px={8}
+          py={4}
+          className="cb-language"
+        >
           <Group gap={6} wrap="nowrap">
             <IconWorld size={18} stroke={1.6} />
             <Text size="sm">{current.name}</Text>

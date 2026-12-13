@@ -1241,7 +1241,8 @@
     },
     "confirmRemoveTitle": "¿Quitar «{{name}}»?",
     "confirmRemoveBody": "Los movimientos ya importados se conservan. No se recibe nada más de este banco.",
-    "emptyHint": "Elige un proveedor arriba para conectar uno."
+    "emptyHint": "Elige un proveedor arriba para conectar uno.",
+    "connectShort": "Conectar"
   },
   "mail": {
     "title": "Correos del banco",
@@ -2390,7 +2391,8 @@
     "removePasskeysTitle": "¿Quitar las llaves de acceso de {{username}}?",
     "removePasskeysBody_one": "{{username}} tiene {{count}} llave de acceso. Después entra con la contraseña o con un código de recuperación, y puede añadir otras nuevas.",
     "removePasskeysBody_other": "{{username}} tiene {{count}} llaves de acceso. Después entra con la contraseña o con un código de recuperación, y puede añadir otras nuevas.",
-    "ownPasskeys": "Tus propias llaves de acceso se gestionan en Ajustes › Cuenta."
+    "ownPasskeys": "Tus propias llaves de acceso se gestionan en Ajustes › Cuenta.",
+    "createShort": "Añadir"
   },
   "wallet": {
     "firstTitle": "Crea tu primera cartera",
@@ -3214,7 +3216,10 @@
       "mailTitle_other": "{{count}} correos del banco por revisar",
       "mailHint": "Correos que CloudBank no pudo convertir en un movimiento.",
       "twoFactorTitle": "Activa la autenticación en dos pasos",
-      "nothing": "Ahora mismo no hay nada que hacer."
+      "nothing": "Ahora mismo no hay nada que hacer.",
+      "tileTwoFactorOn": "Verificación en dos pasos activada",
+      "tileTwoFactorOff": "Verificación en dos pasos desactivada",
+      "tileBackup": "Copia: {{when}}"
     },
     "row": {
       "languageHint": "El idioma de la aplicación y de sus avisos.",
@@ -3242,10 +3247,14 @@
     },
     "actionOn": "{{action}}: {{row}}",
     "breadcrumb": "Ruta de navegación",
-    "sectionsMenu": "Secciones: {{current}}",
     "searchCount_one": "{{count}} ajuste encontrado",
     "searchCount_other": "{{count}} ajustes encontrados",
-    "registerGroup": "Registro"
+    "registerGroup": "Registro",
+    "phoneSub_one": "Ajustes · {{count}} sección",
+    "phoneSub_other": "Ajustes · {{count}} secciones",
+    "backToSection": "Volver a {{section}}",
+    "pickHint": "(cambiar sección)",
+    "notSetUp": "Sin configurar"
   },
   "apiTokens": {
     "hint": "Accede a la API desde scripts e integraciones sin navegador, con una cabecera Authorization: Bearer <token>. Un token de lectura solo puede leer; uno de lectura y escritura también puede hacer cambios. Los tokens actúan en tu nombre: mantenlos en secreto.",

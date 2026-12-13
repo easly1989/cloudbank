@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { small } from "../phoneTargets";
+
 // The public demo build (#420): its front door, what it tells the reader, and
 // what it leaves out. Runs only against a demo image (npm run test:demo).
 
@@ -85,6 +87,46 @@ test("the pretend bank syncs", async ({ page }) => {
   await expect(page.getByText("SimpleFIN")).toHaveCount(0);
   await page.getByRole("button", { name: "Sync now" }).first().click();
   await expect(page.getByText(/^Imported [1-9]\d*, reconciled/)).toBeVisible();
+});
+
+// Bank sync on a phone (#926): the middle button connects one pretend bank a
+// press, and the connected bank's controls (its days, Sync now, the bin) are
+// pressed with a finger.
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test("Connect a bank connects one bank, and every target is 44px", async ({
+    page,
+  }) => {
+    await startDemo(page);
+    await page.goto("/settings/connections/bank-sync");
+    const banks = page.getByRole("button", { name: "Sync now" });
+    await expect(banks.first()).toBeVisible();
+    const before = await banks.count();
+    await page
+      .getByRole("navigation", { name: "Page actions" })
+      .getByRole("button", { name: "Connect a bank" })
+      .tap();
+    await expect(banks).toHaveCount(before + 1);
+    await page.waitForLoadState("networkidle");
+    await expect(banks).toHaveCount(before + 1);
+    expect(await small(page)).toEqual([]);
+
+    // From Connections, its own Connect a bank lands here and connects once.
+    await page.goto("/settings/connections");
+    await page
+      .getByRole("navigation", { name: "Page actions" })
+      .getByRole("button", { name: "Connect a bank" })
+      .tap();
+    await expect(page).toHaveURL(/\/settings\/connections\/bank-sync$/);
+    await expect(banks).toHaveCount(before + 2);
+    await page.waitForLoadState("networkidle");
+    await expect(banks).toHaveCount(before + 2);
+  });
 });
 
 // The demo has no AI: no page asks for its settings, which answer 404 there,

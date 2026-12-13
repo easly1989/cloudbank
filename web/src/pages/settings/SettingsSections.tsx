@@ -1,6 +1,8 @@
+import { useMediaQuery } from "@mantine/hooks";
+import { IconPlus } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 
 import { listApiTokens } from "../../api/client";
 import { useAuth, useAuthConfig } from "../../auth/AuthProvider";
@@ -10,6 +12,7 @@ import { NavLayoutEditor } from "../../components/NavLayoutEditor";
 import { OidcSettingsGroup } from "../../components/OidcSettingsGroup";
 import { PasskeysCard } from "../../components/PasskeysCard";
 import { PasswordCard } from "../../components/PasswordCard";
+import { usePhoneBar } from "../../components/phoneBarSpec";
 import { TwoFactorCard } from "../../components/TwoFactorCard";
 import { UpdateStatusCard } from "../../components/updates/UpdateStatusCard";
 import { ApiTokensPage } from "../ApiTokensPage";
@@ -92,14 +95,18 @@ export function ApiTokensSection() {
 
 export function PersonalizationSection() {
   const { t } = useTranslation();
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   return (
     <>
       <SettingsGroup title={t("settings.appearance")}>
         <AppearanceRows />
       </SettingsGroup>
-      <SettingsGroup title={t("settings.registerGroup")}>
-        <RegisterTipRows />
-      </SettingsGroup>
+      {/* A phone has no pointer to rest on a row: no tips to set (#926). */}
+      {!phone && (
+        <SettingsGroup title={t("settings.registerGroup")}>
+          <RegisterTipRows />
+        </SettingsGroup>
+      )}
       <SettingsGroup title={t("settings.layoutGroup")}>
         <SettingRow id="navigation">
           <NavLayoutEditor />
@@ -115,8 +122,19 @@ export function PersonalizationSection() {
 
 export function ConnectionsSection() {
   const { t } = useTranslation();
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
+  const navigate = useNavigate();
   const banks = useBankConnections();
   const mail = useMailStatus();
+  // The phone's middle button (#926): Bank sync, with the bank's dialog open.
+  usePhoneBar({
+    main: {
+      label: t("banksync.connect"),
+      short: t("banksync.connectShort"),
+      icon: IconPlus,
+      onClick: () => navigate("/settings/connections/bank-sync", { state: { connect: true } }),
+    },
+  });
   return (
     <>
       <SettingsGroup title={t("settings.connectionsGroup")}>
@@ -134,12 +152,15 @@ export function ConnectionsSection() {
           <SettingRow
             id="mail"
             control={
-              mail.available && (
+              mail.available ? (
                 <SettingState tone={mail.review > 0 ? "warn" : mail.mailboxes > 0 ? "ok" : "off"}>
                   {mail.review > 0
                     ? t("settings.home.toReview", { count: mail.review })
                     : t("settings.home.mailboxes", { count: mail.mailboxes })}
                 </SettingState>
+              ) : (
+                // On a phone each row says how it stands beside its chevron (#926).
+                phone && <SettingState tone="off">{t("settings.notSetUp")}</SettingState>
               )
             }
           />
@@ -184,7 +205,18 @@ function useAdmin() {
 
 export function AdminSection() {
   const { t } = useTranslation();
-  if (!useAdmin()) return <Navigate to="/settings/home" replace />;
+  const navigate = useNavigate();
+  const admin = useAdmin();
+  // The phone's middle button (#926): People, with Add user open.
+  usePhoneBar({
+    main: {
+      label: t("admin.create"),
+      short: t("admin.createShort"),
+      icon: IconPlus,
+      onClick: () => navigate("/settings/admin/people", { state: { create: true } }),
+    },
+  });
+  if (!admin) return <Navigate to="/settings/home" replace />;
   return (
     <>
       <SettingsGroup title={t("settings.adminAccess")}>

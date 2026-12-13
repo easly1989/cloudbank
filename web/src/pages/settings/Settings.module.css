@@ -347,45 +347,261 @@ a.row:hover,
   }
 }
 
-/* A phone: the nav is the search and the current section, which opens the
- * rest; a row's control goes under its words. */
+/* A phone (#926, Settings of the #824 mockup, its numbers): the app's top bar
+ * with the section as its title, then one card per setting, 16px in from the
+ * edges. A row's words take the width; what you set (a select, a button, a
+ * choice) goes under them, and what only says or flips (a state, a switch, a
+ * chevron) stays on the right. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 16px;
+  background: var(--mantine-color-body);
+  border-bottom: 1px solid var(--cb-shell-border);
+}
+.top:has(.topBack) {
+  padding-left: 4px;
+}
+.topTitle.topTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.topName {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  max-width: 100%;
+  height: 48px;
+  font: inherit;
+}
+.pickName {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.pickName > svg {
+  flex: none;
+}
+.pickSub {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--mantine-color-dimmed);
+}
+.pick:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+.phoneFind {
+  width: 100%;
+  margin: 0 0 12px;
+}
+/* Out of sight until the bar's Find focuses it (as the lists' own, #925). */
+.phoneFind[data-shown="no"]:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @media (max-width: 47.99em) {
   .screen {
     flex-direction: column;
   }
-  .nav {
-    width: auto;
-    padding: 10px 12px 4px;
-    position: static;
-    height: auto;
-  }
-  .me {
-    display: none;
-  }
-  .sections:not([data-open]) {
-    display: none;
-  }
-  /* The bottom bar (#825) has 64px of it. */
+  /* The bottom bar (#825) has 64px of it, and its disc 23px more. */
   .main {
-    padding: 8px 12px calc(36px + var(--cb-phone-bar));
+    padding: 12px 16px calc(36px + var(--cb-phone-bar));
   }
-  .h1,
-  .crumbs {
-    font-size: 24px;
+  .groupHead {
+    margin: 16px 0 8px;
   }
+  /* The page's first heading stands 16px under the top bar, its tiles 12. */
+  .inner > .group:first-child > .groupHead {
+    margin-top: 4px;
+  }
+  .title {
+    font-weight: 500;
+  }
+  /* The icon, the words, then three places on the right: a state, a switch
+     (or a ring), a chevron. A control under the words takes the words'
+     column; two of them stack. */
   .row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto auto auto;
+    align-items: start;
+    gap: 0;
     padding: 12px 14px;
   }
-  .control {
-    width: 100%;
-    justify-content: flex-end;
-    flex-wrap: wrap;
+  .icon {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    margin-top: 2px;
   }
-  a.row .control {
-    width: auto;
+  .text {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .control {
+    display: contents;
+  }
+  .control > * {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+    margin-top: 8px;
+  }
+  .control > :is(.state, :global(.mantine-Badge-root)) {
+    grid-column: 3;
+  }
+  .control > :is(:global(.mantine-Switch-root), :global(.mantine-RingProgress-root)) {
+    grid-column: 4;
+  }
+  .control > .chevron {
+    grid-column: 5;
+  }
+  .control
+    > :is(
+      .state,
+      .chevron,
+      :global(.mantine-Badge-root),
+      :global(.mantine-Switch-root),
+      :global(.mantine-RingProgress-root)
+    ) {
+    grid-row: 1 / span 2;
+    align-self: center;
+    margin: 0 0 0 12px;
+  }
+  .control > .chevron {
+    margin-left: 4px;
+  }
+  /* A field or a choice under the words is as wide as they are. */
+  .control > :global(.mantine-InputWrapper-root) {
+    justify-self: stretch;
+    /* Over the width the desktop's row gives it, written on the element. */
+    width: auto !important;
+  }
+  .control > :global(.mantine-SegmentedControl-root) {
+    justify-self: stretch;
+    display: flex;
+  }
+  .control > :global(.mantine-SegmentedControl-root) :global(.mantine-SegmentedControl-label) {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* An expander's chevron is a 44px button; its icon keeps the row's edge. */
+  .control > button.chevron {
+    width: 44px;
+    height: 44px;
+    margin-right: -14px;
+    align-items: center;
+    justify-content: center;
   }
   .sub {
     padding-left: 14px;
+  }
+  /* Chips (the balances, the accounts, Bank sync's days) and icon buttons are
+     pressed with a finger too. */
+  .main :global(.mantine-Chip-label) {
+    min-height: 44px;
+  }
+  .main :global(:is(.mantine-ActionIcon-root, .mantine-CloseButton-root)) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* The demo's band lines up its words with the cards' (#926). */
+  .inner > :global(.cb-demo-inline) :global(.cb-demo-banner) {
+    padding-inline: 14px;
+  }
+  /* Home's four tiles, two by two. */
+  .tiles {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0;
+  }
+  .phoneTile {
+    font-size: 14px;
+    line-height: 1.4;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 88px;
+    min-width: 0;
+    padding: 12px;
+    background: var(--cb-ledger-surface);
+    border: 1px solid var(--cb-ledger-border);
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .phoneTile:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+  .phoneTileTitle {
+    margin-top: 6px;
+    font-weight: 600;
+  }
+  .phoneTileLine {
+    font-size: 12px;
+    color: var(--mantine-color-dimmed);
+    overflow-wrap: anywhere;
+  }
+  /* Only the part that needs you is amber, at the line's own weight. */
+  .phoneTileLine [data-tone="warn"] {
+    color: var(--cb-attention);
+  }
+  /* An odd tile out (no security tile in the demo or with SSO only) takes the
+     row, so the grid has no hole. */
+  .tiles > .phoneTile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The narrowest phones: a state ("Off", "None", "0 tokens") goes under the
+   words, as a control does, so the words keep the width. */
+@media (max-width: 22.5em) {
+  .control > :is(.state, :global(.mantine-Badge-root)) {
+    grid-column: 2;
+    grid-row: auto;
+    align-self: start;
+    justify-self: start;
+    margin: 8px 0 0;
+  }
+}
+
+/* A switch on a phone is pressed on its track: an invisible strip above and
+   below takes it to 44px. */
+@media (max-width: 47.99em) and (pointer: coarse) {
+  .main :global(.mantine-Switch-track) {
+    position: relative;
+  }
+  .main :global(.mantine-Switch-track)::after {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
   }
 }

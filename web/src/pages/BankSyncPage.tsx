@@ -39,7 +39,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { errorColor } from "../amountTone";
@@ -76,6 +76,7 @@ import { localScheduleToUtc, utcScheduleToLocal } from "../schedule";
 import { useWallet } from "../wallet/WalletProvider";
 import { type BankReconnected, RECONNECTING_KEY, showSyncResult } from "../bankSyncNotice";
 import { EmptyState } from "../components/EmptyState";
+import { usePhoneBar } from "../components/phoneBarSpec";
 import { notifyError } from "../notifyError";
 
 // The Enable Banking redirect target — must be whitelisted in the user's app.
@@ -102,19 +103,48 @@ export function BankSyncSettings() {
   const walletId = currentWallet?.id ?? 0;
   const qc = useQueryClient();
   const [addOpen, setAddOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const connections = useQuery({
     queryKey: ["bankConnections", walletId],
     queryFn: () => listBankConnections(walletId),
     enabled: walletId > 0,
   });
+  // The demo's one provider, a pretend bank, connects with a press.
+  const { mutate: connectDemo, isPending: demoPending } = useMutation({
+    mutationFn: () => connectDemoBank(walletId, t("demo.bankName")),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["bankConnections", walletId] }),
+    onError: (err: unknown) => notifyError(err),
+  });
+  /** The page's Connect a bank: SimpleFIN's, or the demo's pretend bank. */
+  const connect = useCallback(() => (__DEMO__ ? connectDemo() : setAddOpen(true)), [connectDemo]);
+
+  // The phone's middle button (#926) is the page's Connect a bank; Connections'
+  // own leads here with it pressed, once.
+  usePhoneBar({
+    main: {
+      label: t("banksync.connect"),
+      short: t("banksync.connectShort"),
+      icon: IconPlus,
+      onClick: connect,
+    },
+  });
+  const asked = !!(location.state as { connect?: boolean } | null)?.connect;
+  const handled = useRef(false);
+  useEffect(() => {
+    if (!asked || !currentWallet || handled.current) return;
+    handled.current = true;
+    navigate(location.pathname, { replace: true, state: null });
+    connect();
+  }, [asked, currentWallet, navigate, location.pathname, connect]);
 
   if (!currentWallet) return null;
 
   return (
     <Stack>
       {__DEMO__ ? (
-        <DemoBankPanel walletId={walletId} />
+        <DemoBankPanel onConnect={connect} pending={demoPending} />
       ) : (
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md" data-tour="banksync-providers">
           <Card withBorder>
@@ -169,14 +199,8 @@ export function BankSyncSettings() {
  * makes up a few days of card payments each sync. It stands where the real
  * providers' panels stand, so the page reads the same.
  */
-function DemoBankPanel({ walletId }: { walletId: number }) {
+function DemoBankPanel({ onConnect, pending }: { onConnect: () => void; pending: boolean }) {
   const { t } = useTranslation();
-  const qc = useQueryClient();
-  const connect = useMutation({
-    mutationFn: () => connectDemoBank(walletId, t("demo.bankName")),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["bankConnections", walletId] }),
-    onError: (err: unknown) => notifyError(err),
-  });
   return (
     <Card withBorder data-tour="banksync-providers" maw={560}>
       <Group gap="xs" mb="xs">
@@ -190,10 +214,10 @@ function DemoBankPanel({ walletId }: { walletId: number }) {
         {/* On the narrowest phone the label takes two lines rather than losing its end. */}
         <Button
           leftSection={<IconPlus size={16} />}
-          onClick={() => connect.mutate()}
-          loading={connect.isPending}
+          onClick={onConnect}
+          loading={pending}
           h="auto"
-          mih={36}
+          mih={{ base: 44, sm: 36 }}
           py={6}
           styles={{ label: { whiteSpace: "normal", textAlign: "center" } }}
         >

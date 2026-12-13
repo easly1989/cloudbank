@@ -9,6 +9,7 @@ const user: RowContext = {
   ssoOnly: false,
   passkeys: true,
   isOwner: true,
+  phone: false,
 };
 const ids = (c: RowContext) => visibleSections(c).map((s) => s.id);
 

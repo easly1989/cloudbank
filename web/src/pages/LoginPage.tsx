@@ -2,15 +2,12 @@ import {
   Alert,
   Anchor,
   Button,
-  Card,
   Center,
   Divider,
   Loader,
   PasswordInput,
-  Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconKey, IconLogin2 } from "@tabler/icons-react";
@@ -20,8 +17,7 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, isTotpChallenge } from "../api/client";
 import { useAuthConfig, useLogin, useRecoveryLogin } from "../auth/AuthProvider";
-import { ColorSchemeToggle } from "../components/ColorSchemeToggle";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { AuthCard } from "../components/AuthCard";
 import { ErrorMessage } from "../components/ErrorMessage";
 import {
   conditionalPasskeys,
@@ -53,26 +49,17 @@ export function LoginPage() {
   const ssoOnly = authConfig.data?.passwordLogin === false && !!sso?.enabled;
 
   return (
-    <Center mih="100vh">
-      <Card withBorder w={360} p="lg">
-        <Stack>
-          <Title order={3}>{t("login.title")}</Title>
-          {ssoOnly ? (
-            <SsoOnlyForm provider={sso.name} ssoError={ssoError} />
-          ) : (
-            <PasswordForm
-              sso={sso}
-              ssoError={ssoError}
-              passkeys={!!authConfig.data?.passkeys && passkeysSupported()}
-            />
-          )}
-          <Stack gap="xs" align="center">
-            <LanguageSwitcher />
-            <ColorSchemeToggle />
-          </Stack>
-        </Stack>
-      </Card>
-    </Center>
+    <AuthCard title={t("login.title")} w={360}>
+      {ssoOnly ? (
+        <SsoOnlyForm provider={sso.name} ssoError={ssoError} />
+      ) : (
+        <PasswordForm
+          sso={sso}
+          ssoError={ssoError}
+          passkeys={!!authConfig.data?.passkeys && passkeysSupported()}
+        />
+      )}
+    </AuthCard>
   );
 }
 

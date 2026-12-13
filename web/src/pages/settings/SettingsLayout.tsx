@@ -1,21 +1,24 @@
 import {
-  Box,
+  ActionIcon,
   Group,
   Loader,
   TextInput,
+  Title,
   UnstyledButton,
   VisuallyHidden,
   useMantineColorScheme,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowLeft, IconChevronDown, IconSearch, IconX } from "@tabler/icons-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../auth/AuthProvider";
 import { NotificationBell } from "../../components/NotificationBell";
 import { PageErrorBoundary } from "../../components/PageErrorBoundary";
 import { SettingsPhoneBar } from "../../components/PhoneBar";
+import { PhoneChoiceSheet } from "../../components/PhoneChoiceSheet";
 import { focusField } from "../../components/phoneBarSpec";
 import { DemoChrome } from "../../demo/DemoChrome";
 import { loadFallbackLanguage } from "../../i18n";
@@ -45,7 +48,6 @@ const PAGE_TOURS: Partial<Record<string, TourId>> = {
   "connections/mail": "mail",
 };
 
-const SECTIONS_ID = "settings-sections";
 const FIND_ID = "settings-find";
 
 /**
@@ -83,19 +85,25 @@ export function SettingsLayout() {
   const ctx = useRowContext();
   const sections = visibleSections(ctx);
   const [query, setQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
+  const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
+  // The phone's section picker (#926), a sheet from the top bar's title.
+  const [picking, setPicking] = useState(false);
+  // On a phone the find field is out of sight until the bar's Find focuses
+  // it; once found it stays, so the page does not jump under the finger.
+  const [findShown, setFindShown] = useState(false);
 
   const path = pathname.replace(/^\/settings\/?/, "").replace(/\/$/, "");
   const current = sections.find((s) => path === s.id || path.startsWith(`${s.id}/`));
   const sub = current && path !== current.id ? SETTING_ROWS.find((r) => r.to === path) : undefined;
   const tour = PAGE_TOURS[path];
 
-  // A new page closes the phone's menu and the search.
+  // A new page closes the search.
   const [seenPath, setSeenPath] = useState(pathname);
   if (pathname !== seenPath) {
     setSeenPath(pathname);
-    setMenuOpen(false);
     setQuery("");
+    setFindShown(false);
   }
 
   // `#row`: scroll to the row once its page has drawn it, and mark it.
@@ -132,134 +140,161 @@ export function SettingsLayout() {
     ? searchRows(query, ctx, (r) => `${t(r.titleKey)} ${t(r.hintKey, HINT_VALUES)}`)
     : [];
 
+  const find = (
+    <TextInput
+      id={FIND_ID}
+      className={phone ? `${classes.search} ${classes.phoneFind}` : classes.search}
+      classNames={{ input: classes.searchInput }}
+      wrapperProps={{ "data-shown": phone && !findShown && !query ? "no" : undefined }}
+      type="search"
+      value={query}
+      onFocus={() => setFindShown(true)}
+      onChange={(e) => setQuery(e.currentTarget.value)}
+      onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+      placeholder={t("settings.search")}
+      aria-label={t("settings.search")}
+      rightSection={
+        searching ? (
+          <UnstyledButton
+            aria-label={t("settings.searchClear")}
+            onClick={() => setQuery("")}
+            style={{ display: "flex" }}
+          >
+            <IconX size={16} />
+          </UnstyledButton>
+        ) : (
+          <IconSearch size={16} />
+        )
+      }
+    />
+  );
+
   return (
     <div className={classes.screen}>
-      <nav aria-label={t("settings.title")} className={classes.nav} data-tour="settings-rail">
-        {/* One way out, and it says where it goes. */}
-        <Link to="/" className={classes.back} data-tour="settings-back">
-          <IconArrowLeft size={14} />
-          {t("settings.back")}
-        </Link>
-        <div className={classes.me}>
-          <span className={classes.avatar} aria-hidden>
-            {(user?.username ?? "?").slice(0, 1).toUpperCase()}
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <div className={classes.meName}>{user?.username}</div>
-            <div className={classes.meRole}>
-              {[
-                user?.isAdmin ? t("settings.roleAdmin") : t("settings.roleUser"),
-                currentWallet?.title,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+      {phone ? (
+        // A phone (#926, the #824 mockup): the app's top bar, its title the
+        // section you are in, which opens the others; a sub-page has a way
+        // back to its section instead. The way out is in the bar's More.
+        <header className={classes.top}>
+          {sub && current && (
+            <ActionIcon
+              component={Link}
+              to={`/settings/${current.id}`}
+              variant="subtle"
+              color="gray"
+              size={44}
+              className={classes.topBack}
+              aria-label={t("settings.backToSection", { section: label(current) })}
+            >
+              <IconArrowLeft size={22} />
+            </ActionIcon>
+          )}
+          <Title order={1} className={classes.topTitle}>
+            {searching || sub ? (
+              <span className={classes.topName}>
+                {searching ? t("settings.searchTitle") : title}
+              </span>
+            ) : (
+              <UnstyledButton
+                className={classes.pick}
+                data-tour="settings-rail"
+                aria-haspopup="dialog"
+                aria-expanded={picking}
+                onClick={() => setPicking(true)}
+              >
+                <span className={classes.pickName}>
+                  <span className={classes.topName}>
+                    {current ? label(current) : t("settings.title")}
+                  </span>
+                  <IconChevronDown size={18} stroke={2} aria-hidden />
+                </span>
+                <span className={classes.pickSub}>
+                  {/* The wallet's settings are this wallet's: its name says which. */}
+                  {current?.id === "wallet" && currentWallet
+                    ? currentWallet.title
+                    : t("settings.phoneSub", { count: sections.length })}
+                </span>
+                {/* Said after what it shows, so the name keeps the words on screen. */}
+                <VisuallyHidden>{t("settings.pickHint")}</VisuallyHidden>
+              </UnstyledButton>
+            )}
+          </Title>
+          <NotificationBell size={40} variant="subtle" />
+        </header>
+      ) : (
+        <nav aria-label={t("settings.title")} className={classes.nav} data-tour="settings-rail">
+          {/* One way out, and it says where it goes. */}
+          <Link to="/" className={classes.back} data-tour="settings-back">
+            <IconArrowLeft size={14} />
+            {t("settings.back")}
+          </Link>
+          <div className={classes.me}>
+            <span className={classes.avatar} aria-hidden>
+              {(user?.username ?? "?").slice(0, 1).toUpperCase()}
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div className={classes.meName}>{user?.username}</div>
+              <div className={classes.meRole}>
+                {[
+                  user?.isAdmin ? t("settings.roleAdmin") : t("settings.roleUser"),
+                  currentWallet?.title,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
             </div>
           </div>
-        </div>
-        <TextInput
-          id={FIND_ID}
-          className={classes.search}
-          classNames={{ input: classes.searchInput }}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.currentTarget.value)}
-          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-          placeholder={t("settings.search")}
-          aria-label={t("settings.search")}
-          rightSection={
-            searching ? (
-              <UnstyledButton
-                aria-label={t("settings.searchClear")}
+          {find}
+          <div className={classes.sections}>
+            {sections.map((s) => (
+              <NavLink
+                key={s.id}
+                to={`/settings/${s.id}`}
+                className={classes.navItem}
+                aria-current={current?.id === s.id ? "page" : undefined}
                 onClick={() => setQuery("")}
-                style={{ display: "flex" }}
               >
-                <IconX size={16} />
-              </UnstyledButton>
-            ) : (
-              <IconSearch size={16} />
-            )
-          }
-        />
-        {/* On a phone the list folds under the section you are in. */}
-        {current && (
-          <UnstyledButton
-            hiddenFrom="sm"
-            className={classes.navItem}
-            aria-expanded={menuOpen}
-            aria-controls={SECTIONS_ID}
-            aria-label={t("settings.sectionsMenu", { current: label(current) })}
-            onClick={() => setMenuOpen((o) => !o)}
-            data-current
-            style={{ background: "var(--cb-ledger-surface)" }}
-          >
-            <current.icon size={18} />
-            <span style={{ flex: 1, minWidth: 0, textAlign: "start" }}>{label(current)}</span>
-            <IconChevronDown
-              size={16}
-              className={classes.chevron}
-              data-open={menuOpen || undefined}
-            />
-          </UnstyledButton>
-        )}
-        <div
-          id={SECTIONS_ID}
-          className={classes.sections}
-          data-open={menuOpen || !current || undefined}
-        >
-          {sections.map((s) => (
-            <NavLink
-              key={s.id}
-              to={`/settings/${s.id}`}
-              className={classes.navItem}
-              aria-current={current?.id === s.id ? "page" : undefined}
-              onClick={() => setQuery("")}
-            >
-              <s.icon size={18} />
-              <span style={{ flex: 1, minWidth: 0 }}>{label(s)}</span>
-            </NavLink>
-          ))}
-        </div>
-      </nav>
+                <s.icon size={18} />
+                <span style={{ flex: 1, minWidth: 0 }}>{label(s)}</span>
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
 
       <main className={classes.main}>
+        {phone && find}
         <div className={classes.inner}>
           {__DEMO__ && (
             <div className="cb-demo-inline">
               <DemoChrome />
             </div>
           )}
-          <div className={classes.head}>
-            <div className={classes.titleLine}>
-              {/* A sub-page names its section first, a link back to it. */}
-              {!searching && sub && current && (
-                <nav aria-label={t("settings.breadcrumb")} className={classes.crumbs}>
-                  <Link to={`/settings/${current.id}`} className={classes.crumb}>
-                    {label(current)}
-                  </Link>
-                  <span className={classes.crumb} aria-hidden>
-                    ›
-                  </span>
-                </nav>
-              )}
-              <h1 className={classes.h1}>{searching ? t("settings.searchTitle") : title}</h1>
+          {/* On a phone the title and the bell are in the top bar. */}
+          {!phone && (
+            <div className={classes.head}>
+              <div className={classes.titleLine}>
+                {/* A sub-page names its section first, a link back to it. */}
+                {!searching && sub && current && (
+                  <nav aria-label={t("settings.breadcrumb")} className={classes.crumbs}>
+                    <Link to={`/settings/${current.id}`} className={classes.crumb}>
+                      {label(current)}
+                    </Link>
+                    <span className={classes.crumb} aria-hidden>
+                      ›
+                    </span>
+                  </nav>
+                )}
+                <h1 className={classes.h1}>{searching ? t("settings.searchTitle") : title}</h1>
+              </div>
+              {/* Settings has its own header, so the bell is here too (#685). */}
+              <Group gap="xs" wrap="nowrap">
+                <NotificationBell size={40} />
+                {/* On a phone the tour is in the bottom bar's More (#825). */}
+                {tour && !searching && <TourButton id={tour} size={40} />}
+              </Group>
             </div>
-            {/* Settings has its own header, so the bell is here too (#685). */}
-            <Group gap="xs" wrap="nowrap">
-              <NotificationBell size={40} />
-              {/* On a phone the tour is in the bottom bar's More (#825). */}
-              {tour && !searching && (
-                <Box visibleFrom="sm">
-                  <TourButton id={tour} size={40} />
-                </Box>
-              )}
-            </Group>
-          </div>
-          {/* Said aloud as the results change; the list itself is not. */}
-          <VisuallyHidden aria-live="polite">
-            {searching && found.length > 0
-              ? t("settings.searchCount", { count: found.length })
-              : ""}
-          </VisuallyHidden>
+          )}
           {searching ? (
             <SearchResults query={query} found={found} onPick={() => setQuery("")} />
           ) : (
@@ -270,6 +305,13 @@ export function SettingsLayout() {
               </Suspense>
             </PageErrorBoundary>
           )}
+          {/* Said aloud as the results change; the list itself is not. After
+              the page, so the page's first card is the first thing in it. */}
+          <VisuallyHidden aria-live="polite">
+            {searching && found.length > 0
+              ? t("settings.searchCount", { count: found.length })
+              : ""}
+          </VisuallyHidden>
         </div>
       </main>
       <SettingsPhoneBar
@@ -283,6 +325,19 @@ export function SettingsLayout() {
           tour: searching ? undefined : tour,
         }}
       />
+      {phone && (
+        <PhoneChoiceSheet
+          opened={picking}
+          onClose={() => setPicking(false)}
+          title={t("settings.title")}
+          options={sections.map((s) => ({ value: s.id, label: label(s) }))}
+          value={current?.id ?? ""}
+          onChange={(id) => {
+            setQuery("");
+            navigate(`/settings/${id}`);
+          }}
+        />
+      )}
     </div>
   );
 }

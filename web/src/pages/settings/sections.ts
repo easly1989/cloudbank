@@ -82,6 +82,8 @@ export interface RowContext {
   passkeys: boolean;
   /** The reader owns the open wallet. */
   isOwner: boolean;
+  /** A phone (under 768px), which has no register tips to set (#926). */
+  phone: boolean;
 }
 
 type When = (c: RowContext) => boolean;
@@ -137,6 +139,7 @@ export interface SettingRowDef {
 }
 
 const notDemo: When = (c) => !c.demo;
+const notPhone: When = (c) => !c.phone;
 const signsIn: When = (c) => !c.demo && !c.ssoOnly;
 
 /** The notification channels (#688), in the order their list shows them. */
@@ -242,6 +245,7 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
     IconTooltip,
     "preferences.registerTip",
     "preferences.registerTipHint",
+    { when: notPhone },
   ),
   row(
     "personalization",
@@ -249,6 +253,7 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
     IconHourglass,
     "preferences.registerTipWait",
     "preferences.registerTipWaitHint",
+    { when: notPhone },
   ),
   row(
     "personalization",
@@ -256,6 +261,7 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
     IconKeyboard,
     "preferences.registerTipKeys",
     "preferences.registerTipKeysHint",
+    { when: notPhone },
   ),
   row("personalization", "navigation", IconMenu2, "settings.navigation", "settings.navigationHint"),
   row("personalization", "entry-fields", IconForms, "entryFields.title", "settings.row.entryHint"),
