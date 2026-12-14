@@ -73,6 +73,9 @@ type Querier interface {
 	CountNotificationCodeAttempt(ctx context.Context, arg CountNotificationCodeAttemptParams) (int64, error)
 	CountOIDCIdentitiesForIssuer(ctx context.Context, issuer string) (int64, error)
 	CountOIDCIdentitiesForUser(ctx context.Context, userID int64) (int64, error)
+	// How many links of other Enable Banking connections feed the account: their
+	// rows share its ref prefix, so a sync cannot tell them from its own (#916).
+	CountOtherEBLinksForAccount(ctx context.Context, arg CountOtherEBLinksForAccountParams) (int64, error)
 	CountPasskeys(ctx context.Context, userID int64) (int64, error)
 	CountPasskeysByUser(ctx context.Context) ([]CountPasskeysByUserRow, error)
 	// How many transactions, of any date and sign, each payee of a wallet has.

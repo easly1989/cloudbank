@@ -56,3 +56,11 @@ WHERE account_id = sqlc.arg(account_id) AND amount = sqlc.arg(amount)
   AND date >= sqlc.arg(since)
   AND import_ref LIKE 'enablebanking:%'
 ORDER BY id;
+
+-- name: CountOtherEBLinksForAccount :one
+-- How many links of other Enable Banking connections feed the account: their
+-- rows share its ref prefix, so a sync cannot tell them from its own (#916).
+SELECT COUNT(*) FROM bank_links l
+JOIN bank_connections c ON c.id = l.connection_id
+WHERE l.account_id = sqlc.arg(account_id) AND l.connection_id <> sqlc.arg(connection_id)
+  AND c.provider = 'enablebanking';

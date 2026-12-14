@@ -584,6 +584,17 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		if !complete {
 			continue
 		}
+		// Rows another Enable Banking connection imports into the account look
+		// like this connection's own, so its rows could be taken for changed ones.
+		others, err := s.q.CountOtherEBLinksForAccount(ctx, db.CountOtherEBLinksForAccountParams{
+			AccountID: accountID, ConnectionID: c.ID,
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		if others > 0 {
+			continue
+		}
 		if err := s.ebRekeyChangedRefs(ctx, c.WalletID, accountID, txns, start); err != nil {
 			return nil, nil, err
 		}

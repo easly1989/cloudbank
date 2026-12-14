@@ -9,6 +9,27 @@ import (
 	"context"
 )
 
+const countOtherEBLinksForAccount = `-- name: CountOtherEBLinksForAccount :one
+SELECT COUNT(*) FROM bank_links l
+JOIN bank_connections c ON c.id = l.connection_id
+WHERE l.account_id = ?1 AND l.connection_id <> ?2
+  AND c.provider = 'enablebanking'
+`
+
+type CountOtherEBLinksForAccountParams struct {
+	AccountID    int64
+	ConnectionID int64
+}
+
+// How many links of other Enable Banking connections feed the account: their
+// rows share its ref prefix, so a sync cannot tell them from its own (#916).
+func (q *Queries) CountOtherEBLinksForAccount(ctx context.Context, arg CountOtherEBLinksForAccountParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOtherEBLinksForAccount, arg.AccountID, arg.ConnectionID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteEBankingAuth = `-- name: DeleteEBankingAuth :exec
 DELETE FROM bank_ebanking_auth WHERE state = ?
 `
