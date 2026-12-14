@@ -157,6 +157,30 @@ test.describe("on a 320px phone", () => {
   });
 });
 
+test("a window too narrow for the footer's line puts it at the end of the page (#912)", async ({
+  page,
+}) => {
+  await setUp(page);
+  // Wide: the fixed bar, every link inside the window.
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto("/accounts");
+  const bar = page.locator("footer.mantine-AppShell-footer");
+  await expect(bar).toBeVisible();
+  const vh = page.viewportSize()!.height;
+  for (const link of await bar.getByRole("link").all()) {
+    const box = (await link.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(vh);
+  }
+
+  // Narrow, with a mouse: no fixed bar; the compact footer ends the page.
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(bar).toHaveCount(0);
+  const toggle = page.getByRole("button", { name: "Links" });
+  await toggle.scrollIntoViewIfNeeded();
+  await toggle.click();
+  await expect(page.getByRole("link", { name: "Source code" })).toBeVisible();
+});
+
 test("a footer turned off is gone from a desktop, and About keeps the source", async ({
   page,
 }) => {

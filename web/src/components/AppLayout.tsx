@@ -64,7 +64,12 @@ export function AppLayout() {
   // line off. At the end of the page it costs nothing until it is reached.
   // A phone's bottom bar (#825) takes the bottom edge, so there the footer is
   // at the end of the page whatever the pointer.
-  const touch = useMediaQuery("(pointer: coarse)") || isDesktop === false;
+  // The fixed bar also needs its one line to fit: the longest locale's links
+  // (French, about 900px) beside the full sidebar need a 1280px window. In a
+  // narrower one the line wrapped past the 36px bar and was cut off (#912).
+  const fitsBar = useMediaQuery("(min-width: 80em)");
+  const inlineFooter =
+    useMediaQuery("(pointer: coarse)") || isDesktop === false || fitsBar === false;
   // The reader can turn the footer off (Settings › Appearance, #513); what it
   // carries is also in Settings › About, so nothing becomes unreachable.
   const showFooter = user?.preferences?.showFooter ?? true;
@@ -109,7 +114,7 @@ export function AppLayout() {
           // On a phone the navigation is the bottom bar's Menu (#825).
           collapsed: { mobile: true },
         }}
-        footer={{ height: 36, collapsed: !!touch || !showFooter }}
+        footer={{ height: 36, collapsed: !!inlineFooter || !showFooter }}
         padding="md"
       >
         <AppShell.Header>
@@ -154,14 +159,14 @@ export function AppLayout() {
               <Outlet />
             </Suspense>
           </PageErrorBoundary>
-          {touch && showFooter && (
+          {inlineFooter && showFooter && (
             <Box component="footer" mt="xl" className="cb-footer-inline">
               <AppFooter compact />
             </Box>
           )}
         </AppShell.Main>
 
-        {!touch && showFooter && (
+        {!inlineFooter && showFooter && (
           <AppShell.Footer>
             <AppFooter />
           </AppShell.Footer>
