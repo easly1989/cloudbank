@@ -58,13 +58,19 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(() => user?.preferences?.sidebarCollapsed ?? false);
   const isDesktop = useMediaQuery("(min-width: 48em)");
   const railMode = collapsed && !!isDesktop;
-  // On a touch screen the footer leaves the fixed bar for the end of the page.
-  // Its links need 44px for a finger (#465), and five of them wrap to two lines
-  // on a phone — 88px of permanent bar, where 36 was already cutting the second
-  // line off. At the end of the page it costs nothing until it is reached.
-  // A phone's bottom bar (#825) takes the bottom edge, so there the footer is
-  // at the end of the page whatever the pointer.
-  const touch = useMediaQuery("(pointer: coarse)") || isDesktop === false;
+  // The footer leaves the fixed bar for the end of the page on a touch screen,
+  // on a phone, and in a window too narrow for its one line. A finger needs
+  // 44px links (#465), five of which wrap to two lines: 88px of permanent bar.
+  // A phone's bottom bar (#825) takes the bottom edge. And the 36px bar holds
+  // one line only: the longest locale's (French) needs a 1280px window beside
+  // the full sidebar, 1120px beside the rail; narrower, its last links were cut
+  // off (#912). At the end of the page it costs nothing until it is reached.
+  // Read on the first render, so a narrow window never flashes the fixed bar.
+  const fitsBar = useMediaQuery(railMode ? "(min-width: 70em)" : "(min-width: 80em)", false, {
+    getInitialValueInEffect: false,
+  });
+  const coarse = useMediaQuery("(pointer: coarse)", false, { getInitialValueInEffect: false });
+  const inlineFooter = coarse || isDesktop === false || !fitsBar;
   // The reader can turn the footer off (Settings › Appearance, #513); what it
   // carries is also in Settings › About, so nothing becomes unreachable.
   const showFooter = user?.preferences?.showFooter ?? true;
@@ -109,7 +115,7 @@ export function AppLayout() {
           // On a phone the navigation is the bottom bar's Menu (#825).
           collapsed: { mobile: true },
         }}
-        footer={{ height: 36, collapsed: !!touch || !showFooter }}
+        footer={{ height: 36, collapsed: !!inlineFooter || !showFooter }}
         padding="md"
       >
         <AppShell.Header>
@@ -154,14 +160,14 @@ export function AppLayout() {
               <Outlet />
             </Suspense>
           </PageErrorBoundary>
-          {touch && showFooter && (
+          {inlineFooter && showFooter && (
             <Box component="footer" mt="xl" className="cb-footer-inline">
               <AppFooter compact />
             </Box>
           )}
         </AppShell.Main>
 
-        {!touch && showFooter && (
+        {!inlineFooter && showFooter && (
           <AppShell.Footer>
             <AppFooter />
           </AppShell.Footer>
