@@ -6,6 +6,110 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.19.0] — 2026-12-14
+
+CloudBank now has a phone layout on every page, with a bottom bar. The Custom
+dashboard gains a catalogue of sections to add and a Mine band of pinned
+accounts, budget lines, goals and reports. Charts, list pages and the entry
+form got a new look, and the first-run cards are gone.
+
+### Upgrading
+
+- One migration runs at start. 0079 adds the table behind the dashboard pins
+  and the triggers that give a wallet's ETag a new revision when a pin
+  changes. Back up the data volume first: migrations only go forward.
+- Building from source needs Go 1.27.5 (`server/go.mod`). The container image
+  already pulls the latest 1.27 patch. 1.27.5 fixes GO-2026-7052 in
+  `net/http`'s HTTP/2 code (#928).
+- The API gains `GET payees/{payeeId}/last?to=YYYY-MM-DD`, and `GET`, `POST`
+  and `DELETE` for `dashboard/pins`, all under the wallet. Nothing existing
+  changes.
+- No `CB_*` variable is added or changed.
+- Settings › Account no longer has "Offer each page's tour" and "Show all
+  tours again". Values saved for them stay on the server and are ignored.
+
+### Added
+
+- **The phone layout.** Below 768 px every page of the app has a bottom bar:
+  Menu, Search, a raised + for the page's main action (Settings has none),
+  Filters where the page has any, and More. The top bar keeps the title and
+  the bell. Pages follow the picked mockup: the register as day-grouped cards
+  with a filter sheet (#921); the Base dashboard with the figures first, then
+  the things to look at (#922); Accounts, Review and Schedules (#923); Budget,
+  Goals, Reports, AI insights and Vehicles (#924); Categories, Payees, Tags,
+  Rules, Templates, Currencies and Import as two-line cards (#925); Settings
+  as one screen per group (#926). Sign-in and setup fill the screen without
+  the bar. From 768 px up the layout is the same, apart from the changes
+  below (#825).
+- **Add section on the Custom dashboard.** Edit sections lists six sections
+  to add: Goals, Net worth over time, Spending map, Note, One account and
+  One category. The last two can be added more than once. Restore Base
+  drops every added section (#902).
+- **A Mine band on the dashboard.** An account, a budget line, a goal or a
+  report can be pinned from its ⋯ menu, its sheet or the Reports header, up
+  to 6 per user and wallet. The band sits under the month's figures in Base,
+  Custom and the classic grid. Deleting an account, category or goal removes
+  its pin; a card whose item is no longer shown says "No longer exists"
+  (#903).
+- **Last time on a new entry.** Picking a payee shows what it cost last time
+  and when, with a "Use" link that fills in the amount. It is hidden when the
+  payee has no transaction yet or the last one is in another currency (#819).
+- **Search on Templates and Rules**, and the 12-month note on Templates
+  (#818).
+
+### Changed
+
+- **Charts move and compare.** Every chart draws in one style: bars rise,
+  lines draw from the left, a new period moves the series, and the tooltip
+  compares each figure with the previous month or day. Base's cash flow,
+  forecast and account sparklines are now ECharts, as every other chart, and
+  the classic grid's widgets follow the dark scheme. Reduced motion shows
+  them whole (#815, #816).
+- **One frame for the five list pages.** Payees, Tags, Categories, Templates
+  and Rules share a toolbar with search and filters, a "?" for the tour and
+  one card layout (#817, #818).
+- **The entry form opens on the payee**, then the amount, Category and Date,
+  Account and Status. Memo, payment mode, info, vehicle, tags and the split
+  sit under More details, which opens when a rule fills one of them. A payee
+  fills an empty category with its default, and rules run as soon as it is
+  picked. Status is a labelled select here, in schedule occurrences and in
+  Settings. Fields you had moved in Settings stay where you put them (#819).
+- **Tours start only from a page's "?"** (on a phone, from More), which
+  Payees, Categories, Tags, Templates and Rules now have. The first-visit
+  card is gone. The demo band is one line, and the demo notice opens from it
+  instead of by itself (#821).
+- **Consistent wording**, mostly in Italian: Elimina and Rimuovi, Inserimento
+  rapido, Importi smart, modulo transazione; "movimento" and "voce" no longer
+  name a transaction. English drops "Please" from two error messages. Five
+  page hints that restated the title are gone (Budget, Goals, Schedules,
+  Reports, Currencies) (#822).
+- **Small fixes.** Dates follow the date format in Payees, Tags, Vehicles,
+  Schedules and the sheets. Schedules hides Mode when two or more rows all
+  have the same one. On Accounts a group with one account has no subtotal,
+  unless that account is in another currency. Vehicles' "Per 100 km" is
+  "Consumption", with its unit in the cell, and Hide amounts now hides the
+  odometer. The goal sheet shows the pace and the projected month on a
+  desktop too (#823, #924).
+- **The page keeps room for the scrollbar** from 768 px up, so content no
+  longer shifts between pages that scroll and pages that do not (#823).
+- **Dependency updates**, including TypeScript 6 and Playwright 1.66 (#899,
+  #900, #928).
+
+### Fixed
+
+- **The footer in a narrow window.** With a mouse, below 1280 px (1120 px
+  with the sidebar as a rail), the fixed footer cut off its last links.
+  There it now ends the page, with a Links menu (#912).
+- **Screen readers.** A register row's Edit, Delete and select box name the
+  transaction. Sort buttons are named by their column, and a goal's bar
+  reads both figures. Amount and Balance headings sit over their figures.
+  The Notifications drawer and Categories' sections have proper roles (#820).
+- **Review and the register.** In Review › Not confirmed, Delete is grey and
+  snooze dates follow the date format. Tab reaches the register's Filters
+  and Columns panels before the ledger. The new-version card no longer
+  covers the register's foot bar, and the update notification now points to
+  Settings › Administration (#784).
+
 ## [3.18.0] — 2026-12-09
 
 The dashboard opens on Base, the same page for everyone, under a new bar and
@@ -1528,7 +1632,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.18.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.19.0...HEAD
+[3.19.0]: https://github.com/easly1989/cloudbank/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/easly1989/cloudbank/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/easly1989/cloudbank/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/easly1989/cloudbank/compare/v3.15.1...v3.16.0
