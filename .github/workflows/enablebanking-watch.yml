@@ -1,0 +1,105 @@
+name: Enable Banking watch
+
+# Weekly check of the two public Enable Banking sources: the latest changelog
+# post and the OpenAPI spec version. Opens a compatibility-review issue when
+# either differs from .github/enablebanking-version. Like the HomeBank watch it
+# only opens issues: whoever handles the issue bumps the file. Duplicates are
+# skipped by exact issue title (open or closed). A network error or a changed
+# page layout fails the run and opens nothing.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays, 06:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check Enable Banking for a new changelog post or API spec
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGE_URL: https://enablebanking.com/blog/tag/Changelog
+          SPEC_URL: https://enablebanking.com/docs/api/reference/enablebanking-api.yaml
+        run: |
+          set -uo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          curl_get() { curl -fsSL --max-time 30 --retry 2 "$1"; }
+
+          last_post="$(sed -n 's/^post=//p' .github/enablebanking-version | tr -d '[:space:]')"
+          last_spec="$(sed -n 's/^spec=//p' .github/enablebanking-version | tr -d '[:space:]')"
+          [ -n "$last_post" ] && [ -n "$last_spec" ] || fail ".github/enablebanking-version needs post= and spec= lines"
+
+          # Latest changelog post: the Squarespace RSS feed (newest first), else the HTML page.
+          post_url=""
+          feed="$(curl_get "$PAGE_URL?format=rss" 2>/dev/null || true)"
+          item="$(printf '%s' "$feed" | tr '\n' ' ' | grep -oE '<item><title>[^<]*</title>.{0,800}' | sed -n 1p)"
+          if [ -n "$item" ]; then
+            post_title="$(printf '%s' "$item" | sed -E 's|^<item><title>([^<]*)</title>.*|\1|; s|&amp;|\&|g')"
+            post_url="$(printf '%s' "$item" | grep -oE '<link>[^<]*</link>' | sed -n 's|<link>\(.*\)</link>|\1|p' | sed -n 1p)"
+          fi
+          if [ -z "$post_url" ]; then
+            echo "RSS feed unusable, falling back to the HTML page."
+            page="$(curl_get "$PAGE_URL")" || fail "Cannot fetch $PAGE_URL (network error or site down)"
+            path="$(printf '%s' "$page" | tr ' ' '\n' | grep -oE 'href="/blog/20[0-9]{2}/[^"]*changelog[^"]*"' | sed -n 1p | cut -d'"' -f2)"
+            [ -n "$path" ] || fail "No changelog posts found on $PAGE_URL: the page layout changed, update this workflow"
+            post_url="https://enablebanking.com$path"
+            post_title="Enable Banking changelog $path"
+          fi
+
+          # API spec version: info.version of the OpenAPI document.
+          spec="$(curl_get "$SPEC_URL")" || fail "Cannot fetch $SPEC_URL (network error or site down)"
+          spec_version="$(printf '%s\n' "$spec" | awk '/^info:/{i=1;next} i&&/^[^ ]/{exit} i&&/^  version:/{gsub(/["\047 \r]/,"",$2); print $2; exit}')"
+          [ -n "$spec_version" ] || fail "No info.version found in $SPEC_URL: the spec layout changed, update this workflow"
+
+          echo "Latest post: $post_url (stored: $last_post)"
+          echo "Spec version: $spec_version (stored: $last_spec)"
+
+          titles="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 500 --json title --jq '.[].title')" \
+            || fail "Cannot list issues"
+
+          if [ "$post_url" != "$last_post" ]; then
+            title="Enable Banking: $post_title"
+            if printf '%s\n' "$titles" | grep -Fxq -- "$title"; then
+              echo "An issue for this post already exists."
+            else
+              body="$(printf '%s\n' \
+                "Enable Banking published a new changelog post: [$post_title]($post_url)" \
+                "" \
+                "Read it for anything CloudBank's Enable Banking integration (server/internal/banksync) should follow: new fields, changed guarantees, bank-specific fixes." \
+                "" \
+                "When handled, set post= in .github/enablebanking-version to $post_url so this watch stops flagging it." \
+                "" \
+                "_Opened automatically by the Enable Banking watch workflow._")"
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label compatibility --body "$body" \
+                || fail "Cannot open the issue for $post_url"
+              echo "Opened an issue for $post_url."
+            fi
+          fi
+
+          if [ "$spec_version" != "$last_spec" ]; then
+            title="Enable Banking API spec $spec_version published"
+            if printf '%s\n' "$titles" | grep -Fxq -- "$title"; then
+              echo "An issue for spec $spec_version already exists."
+            else
+              body="$(printf '%s\n' \
+                "The Enable Banking OpenAPI spec changed: **$last_spec** -> **$spec_version**." \
+                "" \
+                "Spec: $SPEC_URL" \
+                "" \
+                "Diff it against what server/internal/banksync uses and check whether anything needs to follow." \
+                "" \
+                "When handled, set spec= in .github/enablebanking-version to $spec_version so this watch stops flagging it." \
+                "" \
+                "_Opened automatically by the Enable Banking watch workflow._")"
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label compatibility --body "$body" \
+                || fail "Cannot open the issue for spec $spec_version"
+              echo "Opened an issue for spec $spec_version."
+            fi
+          fi
