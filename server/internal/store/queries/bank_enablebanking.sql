@@ -51,16 +51,18 @@ WHERE id = ? AND provider = 'enablebanking';
 -- its booking or value date, no earlier than the fetched window.
 SELECT id, import_ref
 FROM transactions
-WHERE account_id = sqlc.arg(account_id) AND amount = sqlc.arg(amount)
+WHERE wallet_id = sqlc.arg(wallet_id) AND account_id = sqlc.arg(account_id)
+  AND amount = sqlc.arg(amount)
   AND date IN (sqlc.arg(booking_date), sqlc.arg(value_date))
   AND date >= sqlc.arg(since)
   AND import_ref LIKE 'enablebanking:%'
 ORDER BY id;
 
--- name: CountOtherEBLinksForAccount :one
--- How many links of other Enable Banking connections feed the account: their
--- rows share its ref prefix, so a sync cannot tell them from its own (#916).
-SELECT COUNT(*) FROM bank_links l
+-- name: ListOtherEBConsentsForAccount :many
+-- The consent end of every other Enable Banking connection that feeds the
+-- account: their rows share its ref prefix, so a sync cannot tell them from
+-- its own (#916).
+SELECT c.valid_until FROM bank_links l
 JOIN bank_connections c ON c.id = l.connection_id
-WHERE l.account_id = sqlc.arg(account_id) AND l.connection_id <> sqlc.arg(connection_id)
-  AND c.provider = 'enablebanking';
+WHERE c.wallet_id = sqlc.arg(wallet_id) AND l.account_id = sqlc.arg(account_id)
+  AND l.connection_id <> sqlc.arg(connection_id) AND c.provider = 'enablebanking';

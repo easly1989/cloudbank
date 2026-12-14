@@ -971,6 +971,104 @@ func TestEnableBankingChangedReference(t *testing.T) {
 	}
 }
 
+// ebLiveSessionJSON is ebSessionJSON with a consent that has not ended.
+var ebLiveSessionJSON = strings.Replace(ebSessionJSON, "2024-09-30", "2099-09-30", 1)
+
+// TestEnableBankingRekeyNeedsWholeBatch covers when the #916 rekey runs: only
+// on a batch that holds every row the account's live feeds could send. Each
+// case imports a coffee, changes the setup, then syncs it back under a new
+// reference; want is how many rows that second sync imports (0 = rekeyed).
+func TestEnableBankingRekeyNeedsWholeBatch(t *testing.T) {
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02")
+	coffee := func(ref string) ebTxn {
+		return ebTxn{
+			EntryReference: ref, Status: "BOOK", BookingDate: yesterday, ValueDate: yesterday,
+			TransactionAmount: ebAmount{Amount: "3.50", Currency: "EUR"}, CreditDebitIndicator: "DBIT",
+		}
+	}
+	cases := []struct {
+		name    string
+		prepare func(t *testing.T, svc *Service, connect func(session string) int64, wid, conn, acc int64)
+		cut     bool // the second fetch hits the page cap
+		want    int
+	}{
+		{"sole link", nil, false, 0},
+		{"stale uid left by a re-authorisation", func(t *testing.T, svc *Service, _ func(string) int64, wid, conn, acc int64) {
+			// #868: the old uid stays linked until the sync ends.
+			if err := svc.Link(context.Background(), wid, conn, "lost-uid", acc); err != nil {
+				t.Fatalf("Link: %v", err)
+			}
+		}, false, 0},
+		{"second link whose fetch fails", func(t *testing.T, svc *Service, _ func(string) int64, wid, conn, acc int64) {
+			svc.hc.(*ebMockDoer).failTxnAccount = "acc-uid-2"
+			if err := svc.Link(context.Background(), wid, conn, "acc-uid-2", acc); err != nil {
+				t.Fatalf("Link: %v", err)
+			}
+		}, false, 1},
+		{"fetch cut by the page cap", nil, true, 1},
+		{"another live connection", func(_ *testing.T, _ *Service, connect func(string) int64, _, _, _ int64) {
+			connect(ebLiveSessionJSON)
+		}, false, 1},
+		{"another connection whose consent ended", func(_ *testing.T, _ *Service, connect func(string) int64, _, _, _ int64) {
+			connect(ebSessionJSON)
+		}, false, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, q, wid, acc, pemStr := newEBFixture(t)
+			ctx := context.Background()
+			mock := svc.hc.(*ebMockDoer)
+			if err := svc.SetEBankingConfig(ctx, wid, "app-123", pemStr, "sandbox"); err != nil {
+				t.Fatalf("SetEBankingConfig: %v", err)
+			}
+			connect := func(session string) int64 {
+				t.Helper()
+				mock.sessionJSON = session
+				_, state, err := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "My Intesa", "https://cb.example/bank-sync/callback")
+				if err != nil {
+					t.Fatalf("StartAuth: %v", err)
+				}
+				conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "the-code")
+				if err != nil {
+					t.Fatalf("CompleteAuth: %v", err)
+				}
+				if err := svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc); err != nil {
+					t.Fatalf("Link: %v", err)
+				}
+				return conn.ID
+			}
+			conn := connect(ebLiveSessionJSON)
+			sync := func(page ebTxnPage) SyncResult {
+				t.Helper()
+				js, _ := json.Marshal(page)
+				mock.txnsJSON = string(js)
+				res, err := svc.Sync(ctx, wid, conn)
+				if err != nil {
+					t.Fatalf("Sync: %v", err)
+				}
+				return res
+			}
+			if res := sync(ebTxnPage{Transactions: []ebTxn{coffee("e1")}}); res.Imported != 1 {
+				t.Fatalf("first sync imported %d, want 1", res.Imported)
+			}
+			if tc.prepare != nil {
+				tc.prepare(t, svc, connect, wid, conn, acc)
+			}
+			second := ebTxnPage{Transactions: []ebTxn{coffee("e1-new")}}
+			if tc.cut {
+				second.ContinuationKey = "more"
+			}
+			if res := sync(second); res.Imported != tc.want {
+				t.Fatalf("second sync imported %d, want %d", res.Imported, tc.want)
+			}
+			rows, _ := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+			if len(rows) != 1+tc.want {
+				t.Fatalf("account has %d transactions, want %d", len(rows), 1+tc.want)
+			}
+		})
+	}
+}
+
 // TestEnableBankingChangedReferenceTwoConnections checks that a sync never
 // rekeys a row another Enable Banking connection imported into the same
 // account (#916): both coffees stay, and later syncs add nothing.
@@ -978,6 +1076,7 @@ func TestEnableBankingChangedReferenceTwoConnections(t *testing.T) {
 	svc, q, wid, acc, pemStr := newEBFixture(t)
 	ctx := context.Background()
 	mock := svc.hc.(*ebMockDoer)
+	mock.sessionJSON = ebLiveSessionJSON // both consents still run
 	if err := svc.SetEBankingConfig(ctx, wid, "app-123", pemStr, "sandbox"); err != nil {
 		t.Fatalf("SetEBankingConfig: %v", err)
 	}

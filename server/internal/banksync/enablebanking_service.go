@@ -530,9 +530,11 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 	}
 	out := make(map[string][]importio.Row)
 	txnsByAccount := map[int64][]ebTxn{} // every fetched transaction a CloudBank account gets
+	truncated := map[int64]bool{}        // CloudBank accounts a fetch the page cap cut short feeds
 	var failures []accountFetchError
 	debugPending := bankSyncDebugPending()
-	for _, a := range parseStoredAccounts(c.AccountsJson) {
+	stored := parseStoredAccounts(c.AccountsJson)
+	for _, a := range stored {
 		if _, linked := linkByExt[a.UID]; !linked {
 			continue
 		}
@@ -540,7 +542,7 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		if strings.TrimSpace(name) == "" {
 			name = a.IBAN
 		}
-		txns, err := cl.transactions(ctx, a.UID, start)
+		txns, cut, err := cl.transactions(ctx, a.UID, start)
 		if err != nil {
 			failures = append(failures, accountFetchError{ExternalID: a.UID, Name: name, Err: err})
 			continue
@@ -548,6 +550,9 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		rows := ebRowsFromTxns(txns, a.Card)
 		out[a.UID] = rows
 		txnsByAccount[linkByExt[a.UID]] = append(txnsByAccount[linkByExt[a.UID]], txns...)
+		if cut {
+			truncated[linkByExt[a.UID]] = true
+		}
 
 		// Diagnostics for #351: break down what the default (unfiltered) call
 		// returned. This costs no extra provider call. If pending == 0 the ASPSP
@@ -563,7 +568,7 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		// response. Off by default because the extra call spends the small PSD2
 		// daily budget; enable it for a single manual sync to diagnose.
 		if debugPending {
-			if pend, perr := cl.transactionsByStatus(ctx, a.UID, start, "PDNG"); perr != nil {
+			if pend, _, perr := cl.transactionsByStatus(ctx, a.UID, start, "PDNG"); perr != nil {
 				slog.Warn("bank sync: PDNG probe failed",
 					"connection", c.ID, "account", name, "error", perr)
 			} else {
@@ -572,27 +577,29 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 			}
 		}
 	}
+	held := make(map[string]bool, len(stored))
+	for _, a := range stored {
+		held[a.UID] = true
+	}
 	for accountID, txns := range txnsByAccount {
-		// An account fed by a bank account that was not fetched has an
-		// incomplete batch: its stored rows would look gone when they are not.
-		complete := true
+		// A batch the page cap cut short, or one missing a session account
+		// that also feeds the account (its fetch failed), lacks rows: the
+		// stored ones would look gone when they are not. A link to a uid the
+		// session no longer holds (#868) feeds nothing and does not count.
+		complete := !truncated[accountID]
 		for ext, id := range linkByExt {
-			if _, fetched := out[ext]; id == accountID && !fetched {
+			if _, fetched := out[ext]; id == accountID && held[ext] && !fetched {
 				complete = false
 			}
 		}
 		if !complete {
 			continue
 		}
-		// Rows another Enable Banking connection imports into the account look
-		// like this connection's own, so its rows could be taken for changed ones.
-		others, err := s.q.CountOtherEBLinksForAccount(ctx, db.CountOtherEBLinksForAccountParams{
-			AccountID: accountID, ConnectionID: c.ID,
-		})
+		shared, err := s.ebAccountShared(ctx, c, accountID)
 		if err != nil {
 			return nil, nil, err
 		}
-		if others > 0 {
+		if shared {
 			continue
 		}
 		if err := s.ebRekeyChangedRefs(ctx, c.WalletID, accountID, txns, start); err != nil {
@@ -600,6 +607,26 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		}
 	}
 	return out, failures, nil
+}
+
+// ebAccountShared reports whether another live Enable Banking connection feeds
+// the account. Its rows carry the same ref prefix, so this sync could take one
+// of them for its own row under a changed reference. A connection whose
+// consent has ended syncs nothing more and is left out; one whose consent end
+// is missing or unreadable counts, to stay on the safe side.
+func (s *Service) ebAccountShared(ctx context.Context, c db.BankConnection, accountID int64) (bool, error) {
+	ends, err := s.q.ListOtherEBConsentsForAccount(ctx, db.ListOtherEBConsentsForAccountParams{
+		WalletID: c.WalletID, AccountID: accountID, ConnectionID: c.ID,
+	})
+	if err != nil {
+		return false, err
+	}
+	for _, e := range ends {
+		if end, perr := time.Parse(time.RFC3339, e); perr != nil || end.After(time.Now()) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // ebRekeyChangedRefs moves stored rows to the entry_reference the bank now
@@ -612,6 +639,15 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 // stored row takes at most one, so two equal coffees on one day both import.
 // Only the reference changes: the shared pipeline then sees the transaction
 // as imported (or settles a pending row up to it), and the user's edits stay.
+//
+// Limits, on purpose:
+//   - A row whose amount or date the user edited is not matched, so the
+//     transaction is imported again. Review's duplicate finder flags the pair
+//     when the amounts still agree; either way nothing is lost.
+//   - A pending transaction whose reference flips is not handled; pending
+//     rows are provisional until they book.
+//   - The old reference is not kept as imported: Enable Banking can give it
+//     to another transaction later, which would then be dropped.
 func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID int64, txns []ebTxn, since time.Time) error {
 	known := map[string]bool{}
 	refs, err := s.q.ListImportRefsForAccount(ctx, accountID)
@@ -651,7 +687,7 @@ func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID in
 			continue
 		}
 		cands, err := s.q.FindEBRekeyCandidates(ctx, db.FindEBRekeyCandidatesParams{
-			AccountID: accountID, Amount: importio.RescaleAmount(amt, int(frac)),
+			WalletID: walletID, AccountID: accountID, Amount: importio.RescaleAmount(amt, int(frac)),
 			BookingDate: booking, ValueDate: value, Since: since.UTC().Format("2006-01-02"),
 		})
 		if err != nil {

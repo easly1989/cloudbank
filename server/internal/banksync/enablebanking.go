@@ -373,14 +373,15 @@ func (c *enableBankingClient) balance(ctx context.Context, accountUID string) (s
 // triggers the ASPSP rate limit (HTTP 429). Most banks (Intesa included) only
 // expose booked transactions over PSD2 anyway, so whatever pending the ASPSP does
 // return already comes back in this default call.
-func (c *enableBankingClient) transactions(ctx context.Context, accountUID string, dateFrom time.Time) ([]ebTxn, error) {
+func (c *enableBankingClient) transactions(ctx context.Context, accountUID string, dateFrom time.Time) ([]ebTxn, bool, error) {
 	return c.transactionsByStatus(ctx, accountUID, dateFrom, "")
 }
 
 // transactionsByStatus fetches all transactions for an account since dateFrom,
 // following continuation keys. A non-empty status filters by that
-// transaction_status (e.g. "PDNG" for pending).
-func (c *enableBankingClient) transactionsByStatus(ctx context.Context, accountUID string, dateFrom time.Time, status string) ([]ebTxn, error) {
+// transaction_status (e.g. "PDNG" for pending). truncated reports that the page
+// cap stopped it before the provider's last page.
+func (c *enableBankingClient) transactionsByStatus(ctx context.Context, accountUID string, dateFrom time.Time, status string) (txns []ebTxn, truncated bool, err error) {
 	base := "/accounts/" + url.PathEscape(accountUID) + "/transactions"
 	q := url.Values{}
 	if !dateFrom.IsZero() {
@@ -389,7 +390,6 @@ func (c *enableBankingClient) transactionsByStatus(ctx context.Context, accountU
 	if status != "" {
 		q.Set("transaction_status", status)
 	}
-	var all []ebTxn
 	for page := 0; page < 100; page++ { // hard cap against a misbehaving provider
 		path := base
 		if enc := q.Encode(); enc != "" {
@@ -397,15 +397,15 @@ func (c *enableBankingClient) transactionsByStatus(ctx context.Context, accountU
 		}
 		var out ebTxnPage
 		if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
-			return nil, err
+			return nil, false, err
 		}
-		all = append(all, out.Transactions...)
+		txns = append(txns, out.Transactions...)
 		if out.ContinuationKey == "" {
-			break
+			return txns, false, nil
 		}
 		q.Set("continuation_key", out.ContinuationKey)
 	}
-	return all, nil
+	return txns, true, nil
 }
 
 // signedAmount turns Enable Banking's unsigned amount + indicator into a signed

@@ -73,9 +73,6 @@ type Querier interface {
 	CountNotificationCodeAttempt(ctx context.Context, arg CountNotificationCodeAttemptParams) (int64, error)
 	CountOIDCIdentitiesForIssuer(ctx context.Context, issuer string) (int64, error)
 	CountOIDCIdentitiesForUser(ctx context.Context, userID int64) (int64, error)
-	// How many links of other Enable Banking connections feed the account: their
-	// rows share its ref prefix, so a sync cannot tell them from its own (#916).
-	CountOtherEBLinksForAccount(ctx context.Context, arg CountOtherEBLinksForAccountParams) (int64, error)
 	CountPasskeys(ctx context.Context, userID int64) (int64, error)
 	CountPasskeysByUser(ctx context.Context) ([]CountPasskeysByUserRow, error)
 	// How many transactions, of any date and sign, each payee of a wallet has.
@@ -414,6 +411,10 @@ type Querier interface {
 	// The expenses flagged and not handled, flagged since a moment, newest first.
 	// A double whose pair was merged or marked not a duplicate on Review is gone.
 	ListOpenAIUnusual(ctx context.Context, arg ListOpenAIUnusualParams) ([]ListOpenAIUnusualRow, error)
+	// The consent end of every other Enable Banking connection that feeds the
+	// account: their rows share its ref prefix, so a sync cannot tell them from
+	// its own (#916).
+	ListOtherEBConsentsForAccount(ctx context.Context, arg ListOtherEBConsentsForAccountParams) ([]string, error)
 	ListPasskeys(ctx context.Context, userID int64) ([]Passkey, error)
 	ListPasskeysByHandle(ctx context.Context, arg ListPasskeysByHandleParams) ([]Passkey, error)
 	// How many of the wallet's transactions since a day each payee has in each
