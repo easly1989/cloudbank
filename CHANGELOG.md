@@ -6,6 +6,32 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.19.1] — 2026-12-14
+
+A bank sync fix for Enable Banking.
+
+### Upgrading
+
+- No migration, no API change and no `CB_*` change.
+
+### Fixed
+
+- **Enable Banking no longer imports a transaction twice when the bank corrects
+  it.** Enable Banking can give a booked transaction a new `entry_reference`
+  after the bank changes its date or order. The next sync now gives the stored
+  row the new reference when the account, the signed amount and the booking or
+  value date match, one stored row per incoming transaction. Two real
+  transactions of the same amount on the same day still import as two. The
+  match is skipped when the batch may be incomplete: a bank account feeding the
+  CloudBank account was not read, the fetch stopped at its page limit, or
+  another live Enable Banking connection feeds the same account (#916).
+
+### Added
+
+- A weekly workflow opens a `compatibility` issue when Enable Banking publishes
+  a changelog post or a new version of its API spec. The last values seen are
+  in `.github/enablebanking-version` (#917).
+
 ## [3.19.0] — 2026-12-14
 
 CloudBank now has a phone layout on every page, with a bottom bar. The Custom
@@ -1632,7 +1658,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.19.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.19.1...HEAD
+[3.19.1]: https://github.com/easly1989/cloudbank/compare/v3.19.0...v3.19.1
 [3.19.0]: https://github.com/easly1989/cloudbank/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/easly1989/cloudbank/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/easly1989/cloudbank/compare/v3.16.0...v3.17.0
