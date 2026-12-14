@@ -14,6 +14,12 @@ A bank sync fix for Enable Banking.
 
 - No migration, no API change and no `CB_*` change.
 
+### Added
+
+- A weekly workflow opens a `compatibility` issue when Enable Banking publishes
+  a changelog post or a new version of its API spec. The last values seen are
+  in `.github/enablebanking-version` (#917).
+
 ### Fixed
 
 - **Enable Banking no longer imports a transaction twice when the bank corrects
@@ -24,13 +30,8 @@ A bank sync fix for Enable Banking.
   transactions of the same amount on the same day still import as two. The
   match is skipped when the batch may be incomplete: a bank account feeding the
   CloudBank account was not read, the fetch stopped at its page limit, or
-  another live Enable Banking connection feeds the same account (#916).
-
-### Added
-
-- A weekly workflow opens a `compatibility` issue when Enable Banking publishes
-  a changelog post or a new version of its API spec. The last values seen are
-  in `.github/enablebanking-version` (#917).
+  another Enable Banking connection whose consent has not ended, or whose end
+  date is unknown, feeds the same account (#916).
 
 ## [3.19.0] — 2026-12-14
 
