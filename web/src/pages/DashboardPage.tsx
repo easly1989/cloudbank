@@ -604,7 +604,7 @@ function ClassicDashboard() {
 
       {/* Pins (#903) sit under the figures here too, outside the grid. */}
       <WidgetErrorBoundary>
-        <PinBand walletId={walletId} />
+        <PinBand walletId={walletId} classic />
       </WidgetErrorBoundary>
 
       {editingLayout && (

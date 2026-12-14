@@ -1,12 +1,14 @@
-import { ActionIcon } from "@mantine/core";
+import { ActionIcon, Button, Group, Text } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { IconPinnedOff } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useId, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import {
   type DashboardPin,
+  addDashboardPin,
   getBalanceReport,
   getBudgetReport,
   listCategories,
@@ -17,13 +19,12 @@ import { formatMinor } from "../../../money";
 import { useToday } from "../../../useToday";
 import { Chart } from "../../Chart";
 import { daysLeft } from "../../../pages/budget/budgetList";
-import { periodName } from "../../reports/reportContext";
 import { baseFmt } from "../../reports/reportUtils";
 import { monthRange } from "../attention";
 import { dashboardBalancesQuery } from "../dashboardQueries";
-import { MAX_PINS } from "../pins";
+import { MAX_PINS, pinInput, pinTargetOf } from "../pins";
 import { useReportHeadline } from "../reportHeadline";
-import { pinsQuery, useUnpin } from "../usePin";
+import { pinsQuery, unpinPin } from "../usePin";
 import { lastTwelveMonths, sparkOption } from "./accountSpark";
 import classes from "./PinBand.module.css";
 
@@ -39,29 +40,100 @@ const missing = (q: { isPending: boolean; isError: boolean }): Missing =>
  * under the month's figures, each small with a link back to it. Absent with
  * no pins. Each card reads what its page reads, under the same keys.
  */
-export function PinBand({ walletId }: { walletId: number }) {
+export function PinBand({
+  walletId,
+  classic = false,
+}: {
+  walletId: number;
+  /** In the classic grid's page, which stacks its parts closer. */
+  classic?: boolean;
+}) {
   const { t } = useTranslation();
   const id = useId();
   const pins = useQuery(pinsQuery(walletId));
   const unpin = useUnpin(walletId);
+  const grid = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Where focus goes once an unpinned card has left: the unpin button of the
+  // card now in its place (the one before it, if it was last), else the heading.
+  const refocus = useRef<number | null>(null);
+  useEffect(() => {
+    const at = refocus.current;
+    if (at === null) return;
+    refocus.current = null;
+    const buttons = grid.current?.querySelectorAll<HTMLElement>("[data-unpin]");
+    (buttons?.[Math.min(at, buttons.length - 1)] ?? heading.current)?.focus();
+  }, [pins.data]);
   if (!pins.data || pins.data.length === 0) return null;
+  const onUnpin = (p: DashboardPin, at: number) => {
+    refocus.current = at;
+    unpin.mutate(p, { onError: () => (refocus.current = null) });
+  };
   return (
-    <section className={classes.band} aria-labelledby={id} data-testid="pin-band">
+    <section
+      className={classes.band}
+      aria-labelledby={id}
+      data-testid="pin-band"
+      data-classic={classic || undefined}
+    >
       <div className={classes.head}>
-        <h2 id={id} className={classes.title}>
+        <h2 id={id} ref={heading} tabIndex={-1} className={classes.title}>
           {t("dashboard.pins.title")}
         </h2>
         <span className={classes.hint}>
           {t("dashboard.pins.count", { n: pins.data.length, max: MAX_PINS })}
         </span>
       </div>
-      <div className={classes.grid}>
-        {pins.data.map((p) => (
-          <PinCardFor key={p.id} walletId={walletId} pin={p} onUnpin={() => unpin.mutate(p.id)} />
+      <div className={classes.grid} ref={grid}>
+        {pins.data.map((p, i) => (
+          <PinCardFor key={p.id} walletId={walletId} pin={p} onUnpin={() => onUnpin(p, i)} />
         ))}
       </div>
     </section>
   );
+}
+
+/**
+ * Unpinning from the band. It says so with an undo, which pins the same item
+ * again (last in the band, as a new pin is). A failure says so too; either way
+ * the pins are read again, so a card another device removed leaves.
+ */
+function useUnpin(walletId: number) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const reread = () => qc.invalidateQueries({ queryKey: ["pins", walletId] });
+  const failed = () => notifications.show({ color: "red", message: t("dashboard.pins.failed") });
+  return useMutation({
+    mutationFn: (p: DashboardPin) => unpinPin(walletId, p.id),
+    onError: failed,
+    onSuccess: (_, p) => {
+      const nid = `unpin-${p.id}`;
+      notifications.show({
+        id: nid,
+        color: "teal",
+        autoClose: 7000,
+        message: (
+          <Group gap="sm" wrap="nowrap" data-testid="unpin-toast">
+            <Text size="sm" style={{ flex: 1, minWidth: 0 }}>
+              {t("dashboard.pins.unpinned")}
+            </Text>
+            <Button
+              size="compact-sm"
+              variant="subtle"
+              color="gray"
+              onClick={() => {
+                notifications.hide(nid);
+                addDashboardPin(walletId, pinInput(pinTargetOf(p))).then(reread, failed);
+              }}
+            >
+              {t("dashboard.pins.undo")}
+            </Button>
+          </Group>
+        ),
+      });
+    },
+    onSettled: reread,
+  });
 }
 
 interface CardProps {
@@ -155,15 +227,25 @@ function BudgetPin({ walletId, pin, onUnpin }: CardProps) {
         )
       }
       caption={
-        !budget.data
-          ? undefined
-          : plan > 0 && cur
-            ? `${t("dashboard.base.figures.of", { amount: formatMinor(plan, cur) })}${
-                days == null
-                  ? ""
-                  : ` · ${days === 0 ? t("budget.lastDay") : t("budget.daysToGo", { count: days })}`
-              }`
-            : t("dashboard.pins.noBudget")
+        !budget.data ? undefined : plan > 0 && cur ? (
+          <>
+            {/* Over: the Budget page's words, in its amber, before the plan. */}
+            {over && (
+              <>
+                <span className={classes.over}>
+                  {t("budget.over", { amount: formatMinor(spent - plan, cur) })}
+                </span>
+                {" · "}
+              </>
+            )}
+            {t("dashboard.base.figures.of", { amount: formatMinor(plan, cur) })}
+            {!over &&
+              days != null &&
+              ` · ${days === 0 ? t("budget.lastDay") : t("budget.daysToGo", { count: days })}`}
+          </>
+        ) : (
+          t("dashboard.pins.noBudget")
+        )
       }
       onUnpin={onUnpin}
     />
@@ -211,7 +293,7 @@ function GoalPin({ walletId, pin, onUnpin }: CardProps) {
 }
 
 function ReportPin({ walletId, pin, onUnpin }: CardProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const h = useReportHeadline(walletId, pin.report ?? "");
   return (
     <PinCard
@@ -220,7 +302,7 @@ function ReportPin({ walletId, pin, onUnpin }: CardProps) {
       to={`/reports?${pin.report ?? ""}`}
       figure={h.figure ?? (h.pending ? undefined : h.failed ? t("dashboard.pins.unread") : "—")}
       negative={h.negative}
-      caption={periodName(h.period, t, i18n.language)}
+      caption={h.label}
       onUnpin={onUnpin}
     />
   );
@@ -249,7 +331,7 @@ function PinCard({
   figure?: string;
   negative?: boolean;
   viz?: ReactNode;
-  caption?: string;
+  caption?: ReactNode;
   /** With no name: why the item is not there. */
   missing?: Missing;
   onUnpin: () => void;
@@ -264,13 +346,19 @@ function PinCard({
         ? t("dashboard.pins.gone")
         : "");
   return (
-    <div className={classes.card} data-testid={`pin-${kind}`} data-gone={gone || undefined}>
+    <div
+      className={classes.card}
+      data-testid={`pin-${kind}`}
+      data-kind={kind}
+      data-gone={gone || undefined}
+    >
       <div className={classes.top}>
         <span className={classes.kind}>{t(`dashboard.pins.kind.${kind}`)}</span>
         <ActionIcon
           variant="subtle"
           color="gray"
           className={classes.unpin}
+          data-unpin
           aria-label={t("dashboard.pins.unpinNamed", {
             name: label || t(`dashboard.pins.kind.${kind}`),
           })}
@@ -280,11 +368,11 @@ function PinCard({
         </ActionIcon>
       </div>
       {to && name ? (
-        <Link to={to} className={`${classes.name} ${classes.cover}`} data-truncate-ok>
+        <Link to={to} title={name} className={`${classes.name} ${classes.cover}`} data-truncate-ok>
           {name}
         </Link>
       ) : (
-        <span className={classes.name} data-truncate-ok>
+        <span className={classes.name} title={label || undefined} data-truncate-ok>
           {label}
         </span>
       )}

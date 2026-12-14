@@ -33,6 +33,13 @@ export function pinTargetId(p: DashboardPin): number | undefined {
   return p.kind === "account" ? p.accountId : p.kind === "budget" ? p.categoryId : p.goalId;
 }
 
+/** What a pin points at, to pin it again (an unpin undone). */
+export function pinTargetOf(p: DashboardPin): PinTarget {
+  return p.kind === "report"
+    ? { kind: "report", report: p.report ?? "" }
+    : { kind: p.kind, id: pinTargetId(p) ?? 0 };
+}
+
 /** The user's pin of this item, if there is one. */
 export function findPin(
   pins: readonly DashboardPin[],

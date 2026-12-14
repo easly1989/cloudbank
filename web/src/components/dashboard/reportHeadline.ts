@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 import {
   getBalanceReport,
@@ -12,20 +13,30 @@ import {
 import { toCivilDate } from "../../civilDate";
 import { type MoneyFormat, formatMinor } from "../../money";
 import { useToday } from "../../useToday";
+import { periodName, periodPhrase } from "../reports/reportContext";
 import {
   type Period,
   type ReportState,
   defaultBucket,
   effectivePeriod,
+  isCurrentPeriod,
   parseReportState,
   periodOf,
   reportApiParams,
 } from "../reports/reportState";
 import { BALANCE_BUCKET, baseFmt } from "../reports/reportUtils";
 
+/** The keys that narrow what a report counts (the register's filters, and Balances' accounts). */
+const FILTER_KEYS = ["st", "pe", "cat", "tg", "amin", "amax", "q", "hf", "nf", "unc", "xf", "acc"];
+
 export interface ReportHeadline {
   state: ReportState;
   period: Period;
+  /**
+   * What the figure measures, over when, as the tab's own first card names it
+   * ("Spent so far in December 2026"), and how many filters the pin keeps.
+   */
+  label: string;
   /** The figure the report's first card shows; undefined while read, or when it has none. */
   figure?: string;
   negative: boolean;
@@ -40,6 +51,7 @@ export interface ReportHeadline {
  * Balances: today's balance, or the period's end; Vehicle: the cost per km.
  */
 export function useReportHeadline(walletId: number, report: string): ReportHeadline {
+  const { t, i18n } = useTranslation();
   const today = useToday();
   const state = useMemo(() => parseReportState(new URLSearchParams(report)), [report]);
   const kind = effectivePeriod(state);
@@ -55,6 +67,29 @@ export function useReportHeadline(walletId: number, report: string): ReportHeadl
   const tab = state.tab;
   // The tabs' own "today" for their keys.
   const now = toCivilDate(new Date());
+  const lang = i18n.language;
+  const current = isCurrentPeriod(period, new Date(`${today}T12:00:00`));
+  const when = periodPhrase(period, t, lang, "in");
+  const measured =
+    tab === "spending"
+      ? t(`reports.spending.total.${state.type}${current ? "SoFar" : ""}`, { when })
+      : tab === "cashflow"
+        ? t(current ? "reports.cashflow.keptSoFar" : "reports.cashflow.keptIn", { when })
+        : tab === "balances"
+          ? !!period.to && period.to < now
+            ? periodPhrase(period, t, lang, "atEnd")
+            : !!period.from && period.from > now
+              ? periodPhrase(period, t, lang, "byEnd")
+              : t(
+                  state.accounts.length > 0
+                    ? "reports.balances.pickedToday"
+                    : "reports.balances.allToday",
+                )
+          : `${t("reports.fuel.costPerKm")} · ${periodName(period, t, lang)}`;
+  const params0 = new URLSearchParams(report);
+  const filters = FILTER_KEYS.filter((k) => params0.has(k)).length;
+  const label =
+    filters > 0 ? `${measured} · ${t("dashboard.pins.filters", { count: filters })}` : measured;
 
   const currencies = useQuery({
     queryKey: ["currencies", walletId],
@@ -118,7 +153,7 @@ export function useReportHeadline(walletId: number, report: string): ReportHeadl
     throwOnError: false,
   });
 
-  const out = { state, period, negative: false };
+  const out = { state, period, label, negative: false };
   switch (tab) {
     case "spending": {
       if (!spending.data) return { ...out, pending: spending.isPending, failed: spending.isError };

@@ -2,10 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 
 // Pins (#903): an account, a budget line, a goal or a report pinned from its
 // page shows in the dashboard's "Mine" band, in Base and in Custom, after a
-// reload; it is unpinned from the band or from its page; the seventh pin is
-// refused with a message. The classic grid shows the band too, and a phone
-// shows it in two columns. Each test makes its own wallet, so the admin's
-// other wallets keep their pins; the admin's preferences are put back.
+// reload; it is unpinned from the band (with an undo) or from its page; with
+// six pinned, Pin is off and says why, and the server refuses a seventh. The
+// classic grid shows the band too, and a phone shows it in two columns. Each
+// test makes its own wallet, so the admin's other wallets keep their pins; the
+// admin's preferences are put back.
 
 const H = {
   "Content-Type": "application/json",
@@ -73,10 +74,19 @@ const UNPINNED = "Unpinned from the dashboard.";
 async function pinFromMenu(page: Page, name: string, label: string, says?: string) {
   await page.getByRole("button", { name: `Actions for ${name}` }).first().click();
   await page.getByRole("menuitem", { name: label }).click();
-  if (says) await expect(page.getByText(says)).toBeVisible();
+  if (says) await expect(page.getByText(says).last()).toBeVisible();
 }
 
 const band = (page: Page) => page.getByTestId("pin-band");
+
+/** Asks the server for a seventh pin and gives back its error code. */
+async function pins7(page: Page, base: string) {
+  const r = await call(page, "POST", `${base}/dashboard/pins`, {
+    kind: "report",
+    report: "tab=cashflow&p=month",
+  });
+  return r?.error?.code as string | undefined;
+}
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -143,9 +153,16 @@ test("items pinned from their pages show in Mine, in Base and Custom, and unpin 
   await page.reload();
   await expect(band(page).getByText("4 of 6 pinned")).toBeVisible();
 
-  // Unpinned from the band.
+  // Unpinned from the band: focus moves to the next card's unpin button, and
+  // the undo pins it again, last.
   await band(page).getByRole("button", { name: "Unpin Savings" }).click();
   await expect(band(page).getByTestId("pin-account")).toHaveCount(0);
+  await expect(band(page).getByText("3 of 6 pinned")).toBeVisible();
+  await expect(band(page).getByRole("button", { name: "Unpin Groceries" })).toBeFocused();
+  await page.getByTestId("unpin-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(band(page).getByText("4 of 6 pinned")).toBeVisible();
+  await expect(band(page).getByTestId("pin-account").last()).toBeVisible();
+  await band(page).getByRole("button", { name: "Unpin Savings" }).click();
   await expect(band(page).getByText("3 of 6 pinned")).toBeVisible();
 
   // Unpinned from its page: the action toggles.
@@ -163,7 +180,7 @@ test("items pinned from their pages show in Mine, in Base and Custom, and unpin 
   await expect(band(page)).toHaveCount(0);
 });
 
-test("the seventh pin is refused with a message", async ({ page }) => {
+test("with six pinned, Pin is off and says why; the server refuses a seventh", async ({ page }) => {
   const { base } = await setUp(page);
   for (const tab of ["spending", "cashflow", "balances", "vehicle"])
     await call(page, "POST", `${base}/dashboard/pins`, { kind: "report", report: `tab=${tab}` });
@@ -172,12 +189,24 @@ test("the seventh pin is refused with a message", async ({ page }) => {
   await page.goto("/goals");
   await pinFromMenu(page, "Concert tickets", "Pin to dashboard", PINNED);
   await page.goto("/accounts");
-  await pinFromMenu(
-    page,
-    "Savings",
-    "Pin to dashboard",
-    "The dashboard holds 6 pins. Unpin one first, from the dashboard or its page.",
+  await page.getByRole("button", { name: "Actions for Savings" }).first().click();
+  const item = page.getByRole("menuitem", { name: /Pin to dashboard/ });
+  await expect(item).toBeDisabled();
+  await expect(item).toContainText("You can pin at most 6 items.");
+  await page.keyboard.press("Escape");
+  // A pinned item still unpins from its page.
+  await page.goto("/goals");
+  await page.getByRole("button", { name: "Actions for Concert tickets" }).first().click();
+  await expect(page.getByRole("menuitem", { name: "Unpin from dashboard" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  // The Reports button is off too.
+  await page.goto("/reports?tab=balances&p=year");
+  await expect(page.getByRole("button", { name: "Pin to dashboard" })).toHaveAttribute(
+    "data-disabled",
+    "true",
   );
+  // A seventh asked of the server directly is refused.
+  expect(await pins7(page, base)).toBe("pins_full");
 
   await page.goto("/");
   await expect(band(page).getByText("6 of 6 pinned")).toBeVisible();

@@ -17,26 +17,12 @@ export const pinsQuery = (walletId: number) => ({
 });
 
 /** A pin already gone (unpinned on another device) is as good as unpinned. */
-async function unpin(walletId: number, pinId: number) {
+export async function unpinPin(walletId: number, pinId: number) {
   try {
     await removeDashboardPin(walletId, pinId);
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
-}
-
-/**
- * Unpinning from the band. A failure says so; either way the pins are read
- * again, so a card another device removed leaves.
- */
-export function useUnpin(walletId: number) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (pinId: number) => unpin(walletId, pinId),
-    onError: () => notifications.show({ color: "red", message: t("dashboard.pins.failed") }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["pins", walletId] }),
-  });
 }
 
 /**
@@ -53,7 +39,7 @@ export function usePin(target: PinTarget) {
   const pin = pins.data ? findPin(pins.data, target) : undefined;
   const toggle = useMutation({
     mutationFn: async () => {
-      if (pin) await unpin(walletId, pin.id);
+      if (pin) await unpinPin(walletId, pin.id);
       else await addDashboardPin(walletId, pinInput(target));
       return !pin;
     },
@@ -74,8 +60,12 @@ export function usePin(target: PinTarget) {
     // shows on the page.
     onSettled: () => qc.invalidateQueries({ queryKey: ["pins", walletId] }),
   });
+  // Six pinned: this item cannot join them, though a pinned one still leaves.
+  const full = !pin && (pins.data?.length ?? 0) >= MAX_PINS;
   return {
     pinned: !!pin,
+    full,
+    fullHint: t("dashboard.pins.fullHint", { max: MAX_PINS }),
     // With the list unread (it failed) the toggle still pins: the server
     // answers an item already pinned with its pin.
     ready: !pins.isPending && !toggle.isPending,

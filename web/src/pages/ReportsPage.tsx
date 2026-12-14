@@ -7,6 +7,7 @@ import {
   SegmentedControl,
   Stack,
   Tabs,
+  Tooltip,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import {
@@ -196,15 +197,21 @@ export function ReportsPage() {
         tour="reports"
         title={t("reports.title")}
         actions={
-          <Button
-            variant={pin.pinned ? "light" : "default"}
-            leftSection={<pin.Icon size={16} />}
-            onClick={pin.toggle}
-            disabled={!pin.ready}
-            data-testid="pin-toggle"
-          >
-            {pin.label}
-          </Button>
+          // Six pinned: off, and the tooltip says why. Mantine's data-disabled
+          // keeps it focusable, so the tooltip shows from the keyboard too.
+          <Tooltip label={pin.fullHint} disabled={!pin.full}>
+            <Button
+              variant={pin.pinned ? "light" : "default"}
+              leftSection={<pin.Icon size={16} />}
+              onClick={pin.full ? undefined : pin.toggle}
+              disabled={!pin.ready}
+              data-disabled={pin.full || undefined}
+              aria-disabled={pin.full || undefined}
+              data-testid="pin-toggle"
+            >
+              {pin.label}
+            </Button>
+          </Tooltip>
         }
         bar={{
           filters: {
@@ -214,7 +221,13 @@ export function ReportsPage() {
             onClick: () => setFiltersOpen(true),
           },
           more: [
-            { label: pin.label, icon: pin.Icon, onClick: pin.toggle, disabled: !pin.ready },
+            {
+              label: pin.label,
+              icon: pin.Icon,
+              onClick: pin.toggle,
+              disabled: !pin.ready || pin.full,
+              hint: pin.full ? pin.fullHint : undefined,
+            },
             {
               label: t("reports.views.menu"),
               icon: IconBookmark,
