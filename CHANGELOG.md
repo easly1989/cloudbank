@@ -84,9 +84,9 @@ form got a new look, and the first-run cards are gone.
 
 ### Fixed
 
-- The footer in a narrow window. Below 1280 px with a mouse the fixed
-  footer cut off its last links. It now ends the page, with a Links menu
-  (#912, #939).
+- The footer in a narrow window. With a mouse, below 1280 px (1120 px with
+  the sidebar as a rail), the fixed footer cut off its last links. There it
+  now ends the page, with a Links menu (#912, #939).
 - Screen readers. A register row's Edit, Delete and select box name the
   transaction. Sort buttons are named by their column, and a goal's bar
   reads both figures. The Notifications drawer and Categories' sections have
