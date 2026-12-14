@@ -229,7 +229,7 @@ func TestExportRoundTrip(t *testing.T) {
 		t.Fatalf("re-parsed rows = %d, want 2", len(reparsed))
 	}
 	// Oldest-first; the -12.34 expense (Jan 15) sorts before salary (Jan 16).
-	if rescaleAmount(reparsed[0].Amount, 2) != -1234 || reparsed[0].Category != "Food:Groceries" {
+	if RescaleAmount(reparsed[0].Amount, 2) != -1234 || reparsed[0].Category != "Food:Groceries" {
 		t.Fatalf("round-trip row0 = %+v", reparsed[0])
 	}
 }

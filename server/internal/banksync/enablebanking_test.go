@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
@@ -100,6 +101,10 @@ type ebMockDoer struct {
 	// sessionJSON, when set, replaces the POST /sessions answer (a later
 	// authorisation that names the same accounts with new uids).
 	sessionJSON string
+	// txnsJSON, when set, replaces the transactions answer; dateFrom records the
+	// date_from of the last transactions call.
+	txnsJSON string
+	dateFrom string
 }
 
 func (m *ebMockDoer) Do(r *http.Request) (*http.Response, error) {
@@ -129,6 +134,10 @@ func (m *ebMockDoer) Do(r *http.Request) (*http.Response, error) {
 			return jsonResp(http.StatusInternalServerError, `{"error":"transactions not available for this account"}`), nil
 		}
 		m.txnFetches++
+		m.dateFrom = r.URL.Query().Get("date_from")
+		if m.txnsJSON != "" {
+			return jsonResp(200, m.txnsJSON), nil
+		}
 		return jsonResp(200, ebTxnsJSON), nil
 	case strings.HasSuffix(p, "/balances"):
 		m.balFetches++
@@ -801,6 +810,315 @@ func TestEBRowsFromTxnsPaymode(t *testing.T) {
 				t.Errorf("card=%v: payment mode = %d, want %d", tc.card, r.PaymentMode, tc.want)
 			}
 		}
+	}
+}
+
+// TestEnableBankingChangedReference covers #916: a booked transaction that
+// comes back under a new entry_reference (or none) is not imported again, while
+// two equal coffees on one day still both are. Each case syncs twice, then a
+// third time to check that the overlap window adds nothing.
+func TestEnableBankingChangedReference(t *testing.T) {
+	today := time.Now().UTC().Format("2006-01-02")
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02")
+	coffee := func(ref, status, booking, value, memo string) ebTxn {
+		return ebTxn{
+			EntryReference: ref, Status: status, BookingDate: booking, ValueDate: value,
+			TransactionAmount: ebAmount{Amount: "3.50", Currency: "EUR"}, CreditDebitIndicator: "DBIT",
+			RemittanceInformation: []string{memo},
+		}
+	}
+	refund := coffee("r1", "BOOK", yesterday, yesterday, "Coffee")
+	refund.CreditDebitIndicator = "CRDT"
+	cases := []struct {
+		name          string
+		first, second []ebTxn
+		firstImported int
+		imported      int // by the second sync
+		reconciled    int // by the second sync
+		rows          int
+		memoKept      bool // the stored rows keep their memo
+	}{
+		{"changed reference", []ebTxn{coffee("e1", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("e1-new", "BOOK", yesterday, yesterday, "Coffee bar")}, 1, 0, 0, 1, true},
+		{"new booking date, same value date", []ebTxn{coffee("e1", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("e1-new", "BOOK", today, yesterday, "Coffee")}, 1, 0, 0, 1, true},
+		{"reference dropped", []ebTxn{coffee("e1", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("", "BOOK", yesterday, yesterday, "Coffee")}, 1, 0, 0, 1, true},
+		{"reference added", []ebTxn{coffee("", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("e1", "BOOK", yesterday, yesterday, "Coffee")}, 1, 0, 0, 1, true},
+		{"two coffees", []ebTxn{coffee("c1", "BOOK", yesterday, yesterday, "Coffee"), coffee("c2", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("c1", "BOOK", yesterday, yesterday, "Coffee"), coffee("c2", "BOOK", yesterday, yesterday, "Coffee")}, 2, 0, 0, 2, true},
+		{"second coffee arrives", []ebTxn{coffee("c1", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("c1", "BOOK", yesterday, yesterday, "Coffee"), coffee("c2", "BOOK", yesterday, yesterday, "Coffee")}, 1, 1, 0, 2, true},
+		{"two coffees both re-referenced", []ebTxn{coffee("c1", "BOOK", yesterday, yesterday, "Coffee"), coffee("c2", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("c1-new", "BOOK", yesterday, yesterday, "Coffee"), coffee("c2-new", "BOOK", yesterday, yesterday, "Coffee")}, 2, 0, 0, 2, true},
+		{"re-referenced while a second coffee arrives", []ebTxn{coffee("c1", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("c1-new", "BOOK", yesterday, yesterday, "Coffee"), coffee("c2", "BOOK", yesterday, yesterday, "Coffee")}, 1, 1, 0, 2, true},
+		// Without a reference two equal coffees share one hash key, so the
+		// pipeline drops the second as a repeat. This predates #916 and is
+		// pinned here so a change to it is deliberate.
+		{"two refless coffees with one memo", []ebTxn{coffee("", "BOOK", yesterday, yesterday, "Coffee"), coffee("", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("", "BOOK", yesterday, yesterday, "Coffee"), coffee("", "BOOK", yesterday, yesterday, "Coffee")}, 1, 0, 0, 1, true},
+		{"refund of the same amount", []ebTxn{coffee("e1", "BOOK", yesterday, yesterday, "Coffee")},
+			[]ebTxn{refund}, 1, 1, 0, 2, true},
+		{"pending books under a new reference", []ebTxn{coffee("p1", "PDNG", yesterday, yesterday, "Coffee")},
+			[]ebTxn{coffee("b1", "BOOK", yesterday, yesterday, "Coffee")}, 1, 0, 1, 1, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, q, wid, acc, pemStr := newEBFixture(t)
+			ctx := context.Background()
+			mock := svc.hc.(*ebMockDoer)
+			if err := svc.SetEBankingConfig(ctx, wid, "app-123", pemStr, "sandbox"); err != nil {
+				t.Fatalf("SetEBankingConfig: %v", err)
+			}
+			_, state, err := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "My Intesa", "https://cb.example/bank-sync/callback")
+			if err != nil {
+				t.Fatalf("StartAuth: %v", err)
+			}
+			conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "the-code")
+			if err != nil {
+				t.Fatalf("CompleteAuth: %v", err)
+			}
+			if err := svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc); err != nil {
+				t.Fatalf("Link: %v", err)
+			}
+			sync := func(txns []ebTxn) SyncResult {
+				t.Helper()
+				js, _ := json.Marshal(ebTxnPage{Transactions: txns})
+				mock.txnsJSON = string(js)
+				res, err := svc.Sync(ctx, wid, conn.ID)
+				if err != nil {
+					t.Fatalf("Sync: %v", err)
+				}
+				return res
+			}
+			list := func() []db.ListTransactionsForAccountRow {
+				t.Helper()
+				rows, err := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+				if err != nil {
+					t.Fatalf("list: %v", err)
+				}
+				return rows
+			}
+
+			if res := sync(tc.first); res.Imported != tc.firstImported {
+				t.Fatalf("first sync imported %d, want %d", res.Imported, tc.firstImported)
+			}
+			// The user files the stored rows under a category.
+			cat, err := q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Bar"})
+			if err != nil {
+				t.Fatalf("InsertCategory: %v", err)
+			}
+			before := map[int64]string{}
+			for _, r := range list() {
+				before[r.ID] = r.Memo
+				if err := q.SetTransactionCategory(ctx, db.SetTransactionCategoryParams{
+					CategoryID: sql.NullInt64{Int64: cat.ID, Valid: true}, ID: r.ID,
+				}); err != nil {
+					t.Fatalf("SetTransactionCategory: %v", err)
+				}
+			}
+			connRow, _ := q.GetBankConnection(ctx, conn.ID)
+			last, err := time.Parse(time.RFC3339, connRow.LastSyncedAt.String)
+			if err != nil {
+				t.Fatalf("last_synced_at %q: %v", connRow.LastSyncedAt.String, err)
+			}
+
+			res := sync(tc.second)
+			if res.Imported != tc.imported || res.Reconciled != tc.reconciled {
+				t.Fatalf("second sync = imported %d / reconciled %d, want %d / %d", res.Imported, res.Reconciled, tc.imported, tc.reconciled)
+			}
+			// It re-read the days before the last sync.
+			if want := last.AddDate(0, 0, -resyncOverlapDays).UTC().Format("2006-01-02"); mock.dateFrom != want {
+				t.Errorf("second sync date_from = %q, want %q", mock.dateFrom, want)
+			}
+			rows := list()
+			if len(rows) != tc.rows {
+				t.Fatalf("account has %d transactions, want %d", len(rows), tc.rows)
+			}
+			refs := map[string]bool{}
+			for _, r := range rows {
+				refs[r.ImportRef] = true
+				memo, stored := before[r.ID]
+				if !stored {
+					continue
+				}
+				if !r.CategoryID.Valid || r.CategoryID.Int64 != cat.ID {
+					t.Errorf("row %d lost its category", r.ID)
+				}
+				if tc.memoKept && r.Memo != memo {
+					t.Errorf("row %d memo = %q, want the stored %q", r.ID, r.Memo, memo)
+				}
+				if r.Status != 2 {
+					t.Errorf("row %d status = %d, want 2 (booked)", r.ID, r.Status)
+				}
+			}
+			// Every transaction of the second batch is stored under its new ref.
+			for _, tx := range tc.second {
+				if !refs[tx.importRef()] {
+					t.Errorf("no row carries %q; refs %v", tx.importRef(), refs)
+				}
+			}
+
+			if res := sync(tc.second); res.Imported != 0 || res.Reconciled != 0 {
+				t.Fatalf("third sync = imported %d / reconciled %d, want 0 / 0", res.Imported, res.Reconciled)
+			}
+			if n := len(list()); n != tc.rows {
+				t.Fatalf("after the third sync the account has %d transactions, want %d", n, tc.rows)
+			}
+		})
+	}
+}
+
+// ebLiveSessionJSON is ebSessionJSON with a consent that has not ended.
+var ebLiveSessionJSON = strings.Replace(ebSessionJSON, "2024-09-30", "2099-09-30", 1)
+
+// TestEnableBankingRekeyNeedsWholeBatch covers when the #916 rekey runs: only
+// on a batch that holds every row the account's live feeds could send. Each
+// case imports a coffee, changes the setup, then syncs it back under a new
+// reference; want is how many rows that second sync imports (0 = rekeyed).
+func TestEnableBankingRekeyNeedsWholeBatch(t *testing.T) {
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02")
+	coffee := func(ref string) ebTxn {
+		return ebTxn{
+			EntryReference: ref, Status: "BOOK", BookingDate: yesterday, ValueDate: yesterday,
+			TransactionAmount: ebAmount{Amount: "3.50", Currency: "EUR"}, CreditDebitIndicator: "DBIT",
+		}
+	}
+	cases := []struct {
+		name    string
+		prepare func(t *testing.T, svc *Service, connect func(session string) int64, wid, conn, acc int64)
+		cut     bool // the second fetch hits the page cap
+		want    int
+	}{
+		{"sole link", nil, false, 0},
+		{"stale uid left by a re-authorisation", func(t *testing.T, svc *Service, _ func(string) int64, wid, conn, acc int64) {
+			// #868: the old uid stays linked until the sync ends.
+			if err := svc.Link(context.Background(), wid, conn, "lost-uid", acc); err != nil {
+				t.Fatalf("Link: %v", err)
+			}
+		}, false, 0},
+		{"second link whose fetch fails", func(t *testing.T, svc *Service, _ func(string) int64, wid, conn, acc int64) {
+			svc.hc.(*ebMockDoer).failTxnAccount = "acc-uid-2"
+			if err := svc.Link(context.Background(), wid, conn, "acc-uid-2", acc); err != nil {
+				t.Fatalf("Link: %v", err)
+			}
+		}, false, 1},
+		{"fetch cut by the page cap", nil, true, 1},
+		{"another live connection", func(_ *testing.T, _ *Service, connect func(string) int64, _, _, _ int64) {
+			connect(ebLiveSessionJSON)
+		}, false, 1},
+		{"another connection whose consent ended", func(_ *testing.T, _ *Service, connect func(string) int64, _, _, _ int64) {
+			connect(ebSessionJSON)
+		}, false, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, q, wid, acc, pemStr := newEBFixture(t)
+			ctx := context.Background()
+			mock := svc.hc.(*ebMockDoer)
+			if err := svc.SetEBankingConfig(ctx, wid, "app-123", pemStr, "sandbox"); err != nil {
+				t.Fatalf("SetEBankingConfig: %v", err)
+			}
+			connect := func(session string) int64 {
+				t.Helper()
+				mock.sessionJSON = session
+				_, state, err := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "My Intesa", "https://cb.example/bank-sync/callback")
+				if err != nil {
+					t.Fatalf("StartAuth: %v", err)
+				}
+				conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "the-code")
+				if err != nil {
+					t.Fatalf("CompleteAuth: %v", err)
+				}
+				if err := svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc); err != nil {
+					t.Fatalf("Link: %v", err)
+				}
+				return conn.ID
+			}
+			conn := connect(ebLiveSessionJSON)
+			sync := func(page ebTxnPage) SyncResult {
+				t.Helper()
+				js, _ := json.Marshal(page)
+				mock.txnsJSON = string(js)
+				res, err := svc.Sync(ctx, wid, conn)
+				if err != nil {
+					t.Fatalf("Sync: %v", err)
+				}
+				return res
+			}
+			if res := sync(ebTxnPage{Transactions: []ebTxn{coffee("e1")}}); res.Imported != 1 {
+				t.Fatalf("first sync imported %d, want 1", res.Imported)
+			}
+			if tc.prepare != nil {
+				tc.prepare(t, svc, connect, wid, conn, acc)
+			}
+			second := ebTxnPage{Transactions: []ebTxn{coffee("e1-new")}}
+			if tc.cut {
+				second.ContinuationKey = "more"
+			}
+			if res := sync(second); res.Imported != tc.want {
+				t.Fatalf("second sync imported %d, want %d", res.Imported, tc.want)
+			}
+			rows, _ := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+			if len(rows) != 1+tc.want {
+				t.Fatalf("account has %d transactions, want %d", len(rows), 1+tc.want)
+			}
+		})
+	}
+}
+
+// TestEnableBankingChangedReferenceTwoConnections checks that a sync never
+// rekeys a row another Enable Banking connection imported into the same
+// account (#916): both coffees stay, and later syncs add nothing.
+func TestEnableBankingChangedReferenceTwoConnections(t *testing.T) {
+	svc, q, wid, acc, pemStr := newEBFixture(t)
+	ctx := context.Background()
+	mock := svc.hc.(*ebMockDoer)
+	mock.sessionJSON = ebLiveSessionJSON // both consents still run
+	if err := svc.SetEBankingConfig(ctx, wid, "app-123", pemStr, "sandbox"); err != nil {
+		t.Fatalf("SetEBankingConfig: %v", err)
+	}
+	connect := func() int64 {
+		t.Helper()
+		_, state, err := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "My Intesa", "https://cb.example/bank-sync/callback")
+		if err != nil {
+			t.Fatalf("StartAuth: %v", err)
+		}
+		conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "the-code")
+		if err != nil {
+			t.Fatalf("CompleteAuth: %v", err)
+		}
+		if err := svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc); err != nil {
+			t.Fatalf("Link: %v", err)
+		}
+		return conn.ID
+	}
+	a, b := connect(), connect()
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02")
+	sync := func(connID int64, ref string, want int) {
+		t.Helper()
+		js, _ := json.Marshal(ebTxnPage{Transactions: []ebTxn{{
+			EntryReference: ref, Status: "BOOK", BookingDate: yesterday, ValueDate: yesterday,
+			TransactionAmount: ebAmount{Amount: "3.50", Currency: "EUR"}, CreditDebitIndicator: "DBIT",
+		}}})
+		mock.txnsJSON = string(js)
+		res, err := svc.Sync(ctx, wid, connID)
+		if err != nil {
+			t.Fatalf("Sync: %v", err)
+		}
+		if res.Imported != want {
+			t.Fatalf("sync of %s imported %d, want %d", ref, res.Imported, want)
+		}
+	}
+	sync(a, "a1", 1)
+	sync(b, "b1", 1)
+	sync(a, "a1", 0)
+	sync(b, "b1", 0)
+	rows, _ := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+	if len(rows) != 2 {
+		t.Fatalf("account has %d transactions, want 2", len(rows))
 	}
 }
 

@@ -171,6 +171,10 @@ type Querier interface {
 	FillAccountNumber(ctx context.Context, arg FillAccountNumberParams) error
 	FindDashboardPin(ctx context.Context, arg FindDashboardPinParams) (DashboardPin, error)
 	FindDuplicateTransactions(ctx context.Context, arg FindDuplicateTransactionsParams) ([]Transaction, error)
+	// Enable Banking rows of an account that a booked transaction coming back
+	// under a new entry_reference may be (#916): the same signed amount, dated on
+	// its booking or value date, no earlier than the fetched window.
+	FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error)
 	FindMailboxByAddress(ctx context.Context, arg FindMailboxByAddressParams) (Mailbox, error)
 	FindNotificationCode(ctx context.Context, arg FindNotificationCodeParams) (FindNotificationCodeRow, error)
 	FindTransactionByImportRef(ctx context.Context, arg FindTransactionByImportRefParams) (int64, error)
@@ -407,6 +411,10 @@ type Querier interface {
 	// The expenses flagged and not handled, flagged since a moment, newest first.
 	// A double whose pair was merged or marked not a duplicate on Review is gone.
 	ListOpenAIUnusual(ctx context.Context, arg ListOpenAIUnusualParams) ([]ListOpenAIUnusualRow, error)
+	// The consent end of every other Enable Banking connection that feeds the
+	// account: their rows share its ref prefix, so a sync cannot tell them from
+	// its own (#916).
+	ListOtherEBConsentsForAccount(ctx context.Context, arg ListOtherEBConsentsForAccountParams) ([]string, error)
 	ListPasskeys(ctx context.Context, userID int64) ([]Passkey, error)
 	ListPasskeysByHandle(ctx context.Context, arg ListPasskeysByHandleParams) ([]Passkey, error)
 	// How many of the wallet's transactions since a day each payee has in each

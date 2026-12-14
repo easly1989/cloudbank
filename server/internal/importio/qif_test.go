@@ -89,11 +89,11 @@ func TestFormatQIFRoundTrip(t *testing.T) {
 	if len(parsed) != 2 {
 		t.Fatalf("parsed = %d, want 2", len(parsed))
 	}
-	if rescaleAmount(parsed[0].Amount, 2) != -1234 || parsed[0].Category != "Food:Groceries" ||
+	if RescaleAmount(parsed[0].Amount, 2) != -1234 || parsed[0].Category != "Food:Groceries" ||
 		parsed[0].Payee != "Grocer" || parsed[0].Info != "123" {
 		t.Fatalf("round-trip row0 = %+v", parsed[0])
 	}
-	if rescaleAmount(parsed[1].Amount, 2) != 150000 {
+	if RescaleAmount(parsed[1].Amount, 2) != 150000 {
 		t.Fatalf("round-trip row1 amount = %d", parsed[1].Amount)
 	}
 }

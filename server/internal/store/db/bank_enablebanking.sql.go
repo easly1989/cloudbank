@@ -40,6 +40,64 @@ func (q *Queries) DeleteStaleEBankingAuth(ctx context.Context, walletID int64) e
 	return err
 }
 
+const findEBRekeyCandidates = `-- name: FindEBRekeyCandidates :many
+SELECT id, import_ref
+FROM transactions
+WHERE wallet_id = ?1 AND account_id = ?2
+  AND amount = ?3
+  AND date IN (?4, ?5)
+  AND date >= ?6
+  AND import_ref LIKE 'enablebanking:%'
+ORDER BY id
+`
+
+type FindEBRekeyCandidatesParams struct {
+	WalletID    int64
+	AccountID   int64
+	Amount      int64
+	BookingDate string
+	ValueDate   string
+	Since       string
+}
+
+type FindEBRekeyCandidatesRow struct {
+	ID        int64
+	ImportRef string
+}
+
+// Enable Banking rows of an account that a booked transaction coming back
+// under a new entry_reference may be (#916): the same signed amount, dated on
+// its booking or value date, no earlier than the fetched window.
+func (q *Queries) FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error) {
+	rows, err := q.db.QueryContext(ctx, findEBRekeyCandidates,
+		arg.WalletID,
+		arg.AccountID,
+		arg.Amount,
+		arg.BookingDate,
+		arg.ValueDate,
+		arg.Since,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindEBRekeyCandidatesRow{}
+	for rows.Next() {
+		var i FindEBRekeyCandidatesRow
+		if err := rows.Scan(&i.ID, &i.ImportRef); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getEBankingAuth = `-- name: GetEBankingAuth :one
 SELECT state, wallet_id, aspsp_name, aspsp_country, name, redirect_url, created_at, connection_id FROM bank_ebanking_auth WHERE state = ? LIMIT 1
 `
@@ -154,6 +212,45 @@ func (q *Queries) InsertEBankingConnection(ctx context.Context, arg InsertEBanki
 		&i.SyncDays,
 	)
 	return i, err
+}
+
+const listOtherEBConsentsForAccount = `-- name: ListOtherEBConsentsForAccount :many
+SELECT c.valid_until FROM bank_links l
+JOIN bank_connections c ON c.id = l.connection_id
+WHERE c.wallet_id = ?1 AND l.account_id = ?2
+  AND l.connection_id <> ?3 AND c.provider = 'enablebanking'
+`
+
+type ListOtherEBConsentsForAccountParams struct {
+	WalletID     int64
+	AccountID    int64
+	ConnectionID int64
+}
+
+// The consent end of every other Enable Banking connection that feeds the
+// account: their rows share its ref prefix, so a sync cannot tell them from
+// its own (#916).
+func (q *Queries) ListOtherEBConsentsForAccount(ctx context.Context, arg ListOtherEBConsentsForAccountParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listOtherEBConsentsForAccount, arg.WalletID, arg.AccountID, arg.ConnectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var valid_until string
+		if err := rows.Scan(&valid_until); err != nil {
+			return nil, err
+		}
+		items = append(items, valid_until)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const refreshEBankingConnectionSession = `-- name: RefreshEBankingConnectionSession :one

@@ -264,7 +264,7 @@ func (s *Service) processRows(ctx context.Context, walletID, accountID int64, fr
 			out = append(out, pr)
 			continue
 		}
-		pr.Amount = rescaleAmount(r.Amount, frac)
+		pr.Amount = RescaleAmount(r.Amount, frac)
 
 		if applyRules {
 			subj := assignment.Subject{Memo: r.Memo, Payee: r.Payee, Tags: pr.Tags, AccountID: accountID}

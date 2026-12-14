@@ -98,8 +98,8 @@ func TestRescaleAmount(t *testing.T) {
 		{1234560000, 3, 1234560},
 	}
 	for _, c := range cases {
-		if got := rescaleAmount(c.in, c.frac); got != c.want {
-			t.Fatalf("rescaleAmount(%d,%d) = %d, want %d", c.in, c.frac, got, c.want)
+		if got := RescaleAmount(c.in, c.frac); got != c.want {
+			t.Fatalf("RescaleAmount(%d,%d) = %d, want %d", c.in, c.frac, got, c.want)
 		}
 	}
 }
@@ -122,7 +122,7 @@ func TestFormatHomeBankRoundTrip(t *testing.T) {
 		t.Fatalf("parsed rows = %d", len(parsed))
 	}
 	p := parsed[0]
-	if p.Payee != "Grocer; Inc" || p.Category != "Food:Groceries" || rescaleAmount(p.Amount, 2) != -1234 {
+	if p.Payee != "Grocer; Inc" || p.Category != "Food:Groceries" || RescaleAmount(p.Amount, 2) != -1234 {
 		t.Fatalf("round-trip row = %+v", p)
 	}
 }
