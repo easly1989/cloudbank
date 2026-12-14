@@ -3041,6 +3041,33 @@
       "remove": "Entfernen",
       "removeNamed": "{{name}} entfernen",
       "removeNoteBody": "Der Text geht dabei verloren."
+    },
+    "pins": {
+      "title": "Meine",
+      "count": "{{n}} von {{max}} angeheftet",
+      "pin": "An die Übersicht anheften",
+      "unpin": "Von der Übersicht lösen",
+      "unpinNamed": "{{name}} lösen",
+      "pinned": "Angeheftet. Es steht unter „Angeheftet“ auf der Übersicht.",
+      "unpinned": "Von der Übersicht gelöst.",
+      "undo": "Rückgängig",
+      "full": "Du kannst höchstens {{max}} Elemente anheften. Löse zuerst eines, auf der Übersicht oder seiner Seite.",
+      "fullHint": "Du kannst höchstens {{max}} Elemente anheften.",
+      "failed": "Änderung fehlgeschlagen. Bitte erneut versuchen.",
+      "lastYear": "letzte 12 Monate",
+      "noBudget": "Kein Budget in diesem Monat",
+      "reached": "erreicht",
+      "closed": "abgeschlossen",
+      "gone": "Existiert nicht mehr",
+      "unread": "Gerade nicht lesbar",
+      "filters_one": "{{count}} Filter",
+      "filters_other": "{{count}} Filter",
+      "kind": {
+        "account": "Konto",
+        "budget": "Budget",
+        "goal": "Sparziel",
+        "report": "Bericht"
+      }
     }
   },
   "import": {

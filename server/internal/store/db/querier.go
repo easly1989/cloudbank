@@ -66,6 +66,7 @@ type Querier interface {
 	CountAccountsInWallet(ctx context.Context, arg CountAccountsInWalletParams) (int64, error)
 	CountCategoriesInWallet(ctx context.Context, arg CountCategoriesInWalletParams) (int64, error)
 	CountCurrencyAccounts(ctx context.Context, currencyID int64) (int64, error)
+	CountGoalsInWallet(ctx context.Context, arg CountGoalsInWalletParams) (int64, error)
 	// How many rows ListImportedUncategorized lists (#832).
 	CountImportedUncategorized(ctx context.Context, walletID int64) (int64, error)
 	CountKnownDevices(ctx context.Context, userID int64) (int64, error)
@@ -113,6 +114,7 @@ type Querier interface {
 	DeleteCategoryBudget(ctx context.Context, arg DeleteCategoryBudgetParams) error
 	DeleteContribution(ctx context.Context, id int64) error
 	DeleteCurrency(ctx context.Context, id int64) error
+	DeleteDashboardPin(ctx context.Context, arg DeleteDashboardPinParams) (int64, error)
 	DeleteEBankingAuth(ctx context.Context, state string) error
 	DeleteEBankingConfig(ctx context.Context, walletID int64) (int64, error)
 	DeleteExpiredSessions(ctx context.Context, expiresAt string) error
@@ -167,6 +169,7 @@ type Querier interface {
 	// A bank account linked to a provider takes the IBAN the bank gave, only when
 	// it has no number yet (#775).
 	FillAccountNumber(ctx context.Context, arg FillAccountNumberParams) error
+	FindDashboardPin(ctx context.Context, arg FindDashboardPinParams) (DashboardPin, error)
 	FindDuplicateTransactions(ctx context.Context, arg FindDuplicateTransactionsParams) ([]Transaction, error)
 	FindMailboxByAddress(ctx context.Context, arg FindMailboxByAddressParams) (Mailbox, error)
 	FindNotificationCode(ctx context.Context, arg FindNotificationCodeParams) (FindNotificationCodeRow, error)
@@ -250,6 +253,9 @@ type Querier interface {
 	InsertCategory(ctx context.Context, arg InsertCategoryParams) (Category, error)
 	InsertContribution(ctx context.Context, arg InsertContributionParams) (GoalContribution, error)
 	InsertCurrency(ctx context.Context, arg InsertCurrencyParams) (Currency, error)
+	// The cap and the insert in one statement: two pins at once cannot both
+	// squeeze under it. No row back means the user's pins are full.
+	InsertDashboardPin(ctx context.Context, arg InsertDashboardPinParams) (DashboardPin, error)
 	InsertDuplicateDismissal(ctx context.Context, arg InsertDuplicateDismissalParams) error
 	InsertEBankingAuth(ctx context.Context, arg InsertEBankingAuthParams) error
 	InsertEBankingConnection(ctx context.Context, arg InsertEBankingConnectionParams) (BankConnection, error)
@@ -342,6 +348,9 @@ type Querier interface {
 	ListConsentConnections(ctx context.Context) ([]ListConsentConnectionsRow, error)
 	ListContributionsForGoal(ctx context.Context, goalID int64) ([]GoalContribution, error)
 	ListCurrenciesForWallet(ctx context.Context, walletID int64) ([]Currency, error)
+	// Pins (#903): every query names the wallet and the user, so a pin is only
+	// ever read or removed by the user who made it, in the wallet they made it in.
+	ListDashboardPins(ctx context.Context, arg ListDashboardPinsParams) ([]DashboardPin, error)
 	ListDigestKinds(ctx context.Context, userID int64) ([]string, error)
 	ListDueNotificationDeliveries(ctx context.Context, arg ListDueNotificationDeliveriesParams) ([]NotificationDelivery, error)
 	// Every transaction of the wallet, reduced to what the duplicate finder compares

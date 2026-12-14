@@ -36,6 +36,7 @@ import classes from "./accounts.module.css";
 import { compactCode, groupIban, isBankType, looksLikeIban, validBic, validIban } from "./iban";
 import { notifyError } from "../../notifyError";
 import { WrapText } from "../../components/WrapText";
+import { PinMenuItem } from "../../components/dashboard/PinMenuItem";
 
 /**
  * An account in the sheet beside the page (#564): new, or opened from its ⋯.
@@ -202,7 +203,8 @@ export function AccountSheet({
                   {t("valuations.manage")}
                 </Menu.Item>
               )}
-              {hasValuations(editing) && <Menu.Divider />}
+              <PinMenuItem target={{ kind: "account", id: editing.id }} />
+              <Menu.Divider />
               <Menu.Item color="red" onClick={() => actions.onDelete(editing)}>
                 {t("accounts.confirmDeleteAction")}
               </Menu.Item>

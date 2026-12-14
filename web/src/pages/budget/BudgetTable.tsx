@@ -26,6 +26,7 @@ import { Kpi, KpiStrip } from "../../components/KpiStrip";
 import { usePrivacy } from "../../privacy";
 import reg from "../RegisterPhone.module.css";
 import classes from "./budget.module.css";
+import { PinMenuItem } from "../../components/dashboard/PinMenuItem";
 
 export interface BudgetActions {
   /** Open the sheet on a category: its budget, or a new one. */
@@ -376,6 +377,7 @@ function LineMenu({
         >
           {t("budget.menu.transactions")}
         </Menu.Item>
+        <PinMenuItem target={{ kind: "budget", id: l.id }} />
         <Menu.Divider />
         <Menu.Item
           color="red"

@@ -3041,6 +3041,33 @@
       "remove": "Rimuovi",
       "removeNamed": "Rimuovi {{name}}",
       "removeNoteBody": "Anche il testo andrà perso."
+    },
+    "pins": {
+      "title": "I miei",
+      "count": "{{n}} fissati su {{max}}",
+      "pin": "Fissa al cruscotto",
+      "unpin": "Rimuovi dal cruscotto",
+      "unpinNamed": "Rimuovi {{name}} dal cruscotto",
+      "pinned": "Fissato. Lo trovi in «I miei», sul cruscotto.",
+      "unpinned": "Rimosso dal cruscotto.",
+      "undo": "Annulla",
+      "full": "Puoi fissare al massimo {{max}} elementi. Rimuovine uno prima, dal cruscotto o dalla sua pagina.",
+      "fullHint": "Puoi fissare al massimo {{max}} elementi.",
+      "failed": "Modifica non riuscita. Riprova.",
+      "lastYear": "ultimi 12 mesi",
+      "noBudget": "Nessun budget questo mese",
+      "reached": "raggiunto",
+      "closed": "chiuso",
+      "gone": "Non esiste più",
+      "unread": "Non leggibile ora",
+      "filters_one": "{{count}} filtro",
+      "filters_other": "{{count}} filtri",
+      "kind": {
+        "account": "Conto",
+        "budget": "Budget",
+        "goal": "Obiettivo",
+        "report": "Report"
+      }
     }
   },
   "import": {

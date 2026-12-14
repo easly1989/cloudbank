@@ -15,3 +15,6 @@ SELECT COUNT(*) FROM vehicles WHERE wallet_id = sqlc.arg(wallet_id) AND id IN (s
 
 -- name: CountTemplatesInWallet :one
 SELECT COUNT(*) FROM templates WHERE wallet_id = sqlc.arg(wallet_id) AND id IN (sqlc.slice(ids));
+
+-- name: CountGoalsInWallet :one
+SELECT COUNT(*) FROM goals WHERE wallet_id = sqlc.arg(wallet_id) AND id IN (sqlc.slice(ids));

@@ -28,6 +28,7 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/mailingest"
 	"github.com/easly1989/cloudbank/server/internal/notify"
 	"github.com/easly1989/cloudbank/server/internal/payee"
+	"github.com/easly1989/cloudbank/server/internal/pin"
 	"github.com/easly1989/cloudbank/server/internal/report"
 	"github.com/easly1989/cloudbank/server/internal/schedule"
 	"github.com/easly1989/cloudbank/server/internal/tag"
@@ -58,6 +59,7 @@ type walletHandlers struct {
 	notifications *notify.Service
 	transfers     *transfer.Service
 	dashboard     *dashboard.Service
+	pins          *pin.Service
 	bills         *bills.Service
 	ai            *ai.Service
 	insights      *insight.Service
@@ -147,6 +149,9 @@ func (h *walletHandlers) routes(r chi.Router) {
 		}
 		if h.dashboard != nil {
 			(&dashboardHandlers{svc: h.dashboard, schedules: h.schedules}).walletRoutes(r)
+		}
+		if h.pins != nil {
+			(&pinHandlers{svc: h.pins}).walletRoutes(r)
 		}
 		if h.bills != nil {
 			(&billsHandlers{svc: h.bills}).walletRoutes(r)

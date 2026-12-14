@@ -3,6 +3,7 @@ import type { ReportBucket } from "../../api/client";
 import type { MoneyFormat } from "../../money";
 import { toCivilDate } from "../../civilDate";
 import { type Filters, dateBounds } from "../../pages/registerFilterModel";
+import type { PeriodKind } from "./reportState";
 
 export function baseFmt(
   currency:
@@ -80,3 +81,12 @@ export function filterToParams(f: Filters, now = new Date()): Record<string, str
   if (f.text.trim()) out.text = f.text.trim();
   return out;
 }
+
+/** Balances' points per chart: a day a point for a month, a month a point for a year. */
+export const BALANCE_BUCKET: Record<PeriodKind, ReportBucket> = {
+  month: "day",
+  quarter: "week",
+  half: "week",
+  year: "month",
+  all: "month",
+};

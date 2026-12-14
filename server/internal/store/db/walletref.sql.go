@@ -67,6 +67,33 @@ func (q *Queries) CountCategoriesInWallet(ctx context.Context, arg CountCategori
 	return count, err
 }
 
+const countGoalsInWallet = `-- name: CountGoalsInWallet :one
+SELECT COUNT(*) FROM goals WHERE wallet_id = ?1 AND id IN (/*SLICE:ids*/?)
+`
+
+type CountGoalsInWalletParams struct {
+	WalletID int64
+	Ids      []int64
+}
+
+func (q *Queries) CountGoalsInWallet(ctx context.Context, arg CountGoalsInWalletParams) (int64, error) {
+	query := countGoalsInWallet
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.WalletID)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	row := q.db.QueryRowContext(ctx, query, queryParams...)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPayeesInWallet = `-- name: CountPayeesInWallet :one
 SELECT COUNT(*) FROM payees WHERE wallet_id = ?1 AND id IN (/*SLICE:ids*/?)
 `

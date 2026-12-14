@@ -4094,6 +4094,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/dashboard/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        /** The items the signed-in user pinned to this wallet's dashboard, oldest first */
+        get: operations["listDashboardPins"];
+        put?: never;
+        /**
+         * Pin an account, a budget line, a goal or a report to the dashboard (at most 6 per user and wallet)
+         * @description Pinning an item already pinned answers 200 with that pin and does not count again.
+         */
+        post: operations["addDashboardPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wallets/{walletId}/dashboard/pins/{pinId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                pinId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unpin one of the signed-in user's pins */
+        delete: operations["deleteDashboardPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/bills": {
         parameters: {
             query?: never;
@@ -6322,6 +6365,35 @@ export interface components {
              * @description positive magnitude, base currency
              */
             expense: number;
+        };
+        /** @description One pinned item. Exactly one of accountId, categoryId (a budget line), goalId and report is set, the one kind names. A deleted account, category or goal takes its pins with it. */
+        DashboardPin: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "account" | "budget" | "goal" | "report";
+            /** Format: int64 */
+            accountId?: number;
+            /** Format: int64 */
+            categoryId?: number;
+            /** Format: int64 */
+            goalId?: number;
+            /** @description the report's query string, as the Reports page puts it in its URL */
+            report?: string;
+            /** @description UTC RFC3339 */
+            createdAt: string;
+        };
+        DashboardPinInput: {
+            /** @enum {string} */
+            kind: "account" | "budget" | "goal" | "report";
+            /** Format: int64 */
+            accountId?: number;
+            /** Format: int64 */
+            categoryId?: number;
+            /** Format: int64 */
+            goalId?: number;
+            /** @description The Reports page's query string, with tab set. Only the keys that page writes (tab, p, at, xf, st, pe, cat, tg, amin, amax, q, hf, nf, unc, ty, by, b, acc, v), each once; anything else is 400. */
+            report?: string;
         };
         Dashboard: {
             accounts: components["schemas"]["AccountSummary"][];
@@ -15071,6 +15143,97 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDashboardPins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pins. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardPin"][];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addDashboardPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardPinInput"];
+            };
+        };
+        responses: {
+            /** @description Already pinned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardPin"];
+                };
+            };
+            /** @description Pinned. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardPin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description The user has 6 pins in this wallet already (code pins_full). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDashboardPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                pinId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unpinned. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             404: components["responses"]["NotFound"];
         };
     };

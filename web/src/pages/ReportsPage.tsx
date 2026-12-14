@@ -7,6 +7,7 @@ import {
   SegmentedControl,
   Stack,
   Tabs,
+  Tooltip,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import {
@@ -27,6 +28,8 @@ import { useSearchParams } from "react-router-dom";
 import { listCategories, listCurrencies, listPayees, listTags } from "../api/client";
 import { FilterChips, type FilterChip } from "../components/FilterChips";
 import { PageHeader } from "../components/PageHeader";
+import { reportPin } from "../components/dashboard/pins";
+import { usePin } from "../components/dashboard/usePin";
 import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { BalancesTab } from "../components/reports/BalancesTab";
 import { CashFlowTab } from "../components/reports/CashFlowTab";
@@ -119,6 +122,9 @@ export function ReportsPage() {
     });
   }, []);
 
+  // Pin to dashboard (#903): the report as it is now, period and filters too.
+  const pin = usePin({ kind: "report", report: reportPin(state) });
+
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewsOpen, setViewsOpen] = useState(false);
   const [spanOpen, setSpanOpen] = useState(false);
@@ -190,6 +196,23 @@ export function ReportsPage() {
       <PageHeader
         tour="reports"
         title={t("reports.title")}
+        actions={
+          // Six pinned: off, and the tooltip says why. Mantine's data-disabled
+          // keeps it focusable, so the tooltip shows from the keyboard too.
+          <Tooltip label={pin.fullHint} disabled={!pin.full}>
+            <Button
+              variant={pin.pinned ? "light" : "default"}
+              leftSection={<pin.Icon size={16} />}
+              onClick={pin.full ? undefined : pin.toggle}
+              disabled={!pin.ready}
+              data-disabled={pin.full || undefined}
+              aria-disabled={pin.full || undefined}
+              data-testid="pin-toggle"
+            >
+              {pin.label}
+            </Button>
+          </Tooltip>
+        }
         bar={{
           filters: {
             label: t("reports.filters"),
@@ -198,6 +221,13 @@ export function ReportsPage() {
             onClick: () => setFiltersOpen(true),
           },
           more: [
+            {
+              label: pin.label,
+              icon: pin.Icon,
+              onClick: pin.toggle,
+              disabled: !pin.ready || pin.full,
+              hint: pin.full ? pin.fullHint : undefined,
+            },
             {
               label: t("reports.views.menu"),
               icon: IconBookmark,

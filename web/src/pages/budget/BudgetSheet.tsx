@@ -22,6 +22,7 @@ import { type BudgetLine, historyStats, lastTwelve, type Plan, planFor } from ".
 import type { Money } from "./BudgetTable";
 import classes from "./budget.module.css";
 import { notifyError } from "../../notifyError";
+import { PinMenuItem } from "../../components/dashboard/PinMenuItem";
 
 /** What the sheet opens on: a category (with its line, when it has one), or a
  *  new budget whose category is still to choose. */
@@ -239,6 +240,7 @@ export function BudgetSheet({
               <Menu.Item onClick={() => onTransactions(id)}>
                 {t("budget.menu.transactions")}
               </Menu.Item>
+              <PinMenuItem target={{ kind: "budget", id }} />
               <Menu.Divider />
               <Menu.Item color="red" onClick={() => onRemove(id)}>
                 {t("budget.menu.remove")}

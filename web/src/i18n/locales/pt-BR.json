@@ -3041,6 +3041,33 @@
       "remove": "Remover",
       "removeNamed": "Remover {{name}}",
       "removeNoteBody": "O texto também será perdido."
+    },
+    "pins": {
+      "title": "Os meus",
+      "count": "{{n}} de {{max}} fixados",
+      "pin": "Fixar no painel",
+      "unpin": "Remover do painel",
+      "unpinNamed": "Remover {{name}} do painel",
+      "pinned": "Fixado. Está em “Fixados”, no painel.",
+      "unpinned": "Removido do painel.",
+      "undo": "Desfazer",
+      "full": "Você pode fixar no máximo {{max}} itens. Remova um primeiro, no painel ou na página dele.",
+      "fullHint": "Você pode fixar no máximo {{max}} itens.",
+      "failed": "Não foi possível alterar. Tente de novo.",
+      "lastYear": "últimos 12 meses",
+      "noBudget": "Sem orçamento neste mês",
+      "reached": "atingida",
+      "closed": "encerrada",
+      "gone": "Não existe mais",
+      "unread": "Não foi possível ler",
+      "filters_one": "{{count}} filtro",
+      "filters_other": "{{count}} filtros",
+      "kind": {
+        "account": "Conta",
+        "budget": "Orçamento",
+        "goal": "Meta",
+        "report": "Relatório"
+      }
     }
   },
   "import": {

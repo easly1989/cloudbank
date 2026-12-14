@@ -3041,6 +3041,33 @@
       "remove": "Retirer",
       "removeNamed": "Retirer {{name}}",
       "removeNoteBody": "Le texte sera perdu aussi."
+    },
+    "pins": {
+      "title": "Les miens",
+      "count": "{{n}} sur {{max}} épinglés",
+      "pin": "Épingler au tableau de bord",
+      "unpin": "Désépingler du tableau de bord",
+      "unpinNamed": "Désépingler {{name}}",
+      "pinned": "Épinglé. Il est dans « Épinglés », sur le tableau de bord.",
+      "unpinned": "Désépinglé du tableau de bord.",
+      "undo": "Annuler",
+      "full": "Vous pouvez épingler au plus {{max}} éléments. Désépinglez-en un d'abord, depuis le tableau de bord ou sa page.",
+      "fullHint": "Vous pouvez épingler au plus {{max}} éléments.",
+      "failed": "Échec de la modification. Réessayez.",
+      "lastYear": "12 derniers mois",
+      "noBudget": "Pas de budget ce mois-ci",
+      "reached": "atteint",
+      "closed": "clôturé",
+      "gone": "N'existe plus",
+      "unread": "Illisible pour l'instant",
+      "filters_one": "{{count}} filtre",
+      "filters_other": "{{count}} filtres",
+      "kind": {
+        "account": "Compte",
+        "budget": "Budget",
+        "goal": "Objectif",
+        "report": "Rapport"
+      }
     }
   },
   "import": {

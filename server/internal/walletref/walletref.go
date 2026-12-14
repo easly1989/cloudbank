@@ -1,7 +1,7 @@
 // Package walletref checks that the records a request names by id belong to the
 // wallet it acts on (#543). A service calls Check before it stores an id it was
 // handed, so a transaction, template, rule, payee or goal can only point at its
-// own wallet's accounts, categories, payees and vehicles.
+// own wallet's accounts, categories, payees, vehicles and goals.
 package walletref
 
 import (
@@ -22,7 +22,7 @@ const chunk = 500
 // Refs collects the ids to check, by kind. Nil pointers are skipped, so a
 // service can add every optional field as it is.
 type Refs struct {
-	accounts, categories, payees, vehicles, templates []int64
+	accounts, categories, payees, vehicles, templates, goals []int64
 }
 
 // Account adds an account id.
@@ -39,6 +39,9 @@ func (r *Refs) Vehicle(id *int64) *Refs { r.vehicles = appendID(r.vehicles, id);
 
 // Template adds a template id.
 func (r *Refs) Template(id *int64) *Refs { r.templates = appendID(r.templates, id); return r }
+
+// Goal adds a goal id.
+func (r *Refs) Goal(id *int64) *Refs { r.goals = appendID(r.goals, id); return r }
 
 func appendID(ids []int64, id *int64) []int64 {
 	if id == nil {
@@ -70,6 +73,9 @@ func Check(ctx context.Context, q *db.Queries, walletID int64, r *Refs) error {
 		}},
 		{r.templates, func(ctx context.Context, w int64, ids []int64) (int64, error) {
 			return q.CountTemplatesInWallet(ctx, db.CountTemplatesInWalletParams{WalletID: w, Ids: ids})
+		}},
+		{r.goals, func(ctx context.Context, w int64, ids []int64) (int64, error) {
+			return q.CountGoalsInWallet(ctx, db.CountGoalsInWalletParams{WalletID: w, Ids: ids})
 		}},
 	}
 	for _, k := range kinds {

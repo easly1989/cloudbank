@@ -14,6 +14,7 @@ import {
   type Figures,
 } from "./accountList";
 import classes from "./accounts.module.css";
+import { PinMenuItem } from "../../components/dashboard/PinMenuItem";
 
 export interface AccountActions {
   onOpen: (a: Account) => void;
@@ -132,6 +133,7 @@ export function AccountMenu({
         {hasValuations(a) && (
           <Menu.Item onClick={() => actions.onValuations(a)}>{t("valuations.manage")}</Menu.Item>
         )}
+        <PinMenuItem target={{ kind: "account", id: a.id }} />
         <Menu.Divider />
         <Menu.Item color="red" onClick={() => actions.onDelete(a)}>
           {t("accounts.confirmDeleteAction")}

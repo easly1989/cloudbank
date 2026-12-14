@@ -15,6 +15,7 @@ import type { GoalLine, GoalsView } from "./goalList";
 import { type GoalActions, type Money, useGoalWords } from "./goalWords";
 import reg from "../RegisterPhone.module.css";
 import classes from "./goals.module.css";
+import { PinMenuItem } from "../../components/dashboard/PinMenuItem";
 
 const stop = (fn: () => void) => (e: MouseEvent) => {
   e.stopPropagation();
@@ -170,6 +171,7 @@ export function GoalMenu({
         {l.closed ? (
           <>
             <Menu.Item onClick={() => actions.onReopen(l)}>{t("goals.menu.reopen")}</Menu.Item>
+            <PinMenuItem target={{ kind: "goal", id: l.id }} />
             <Menu.Divider />
             {remove}
           </>
@@ -178,6 +180,7 @@ export function GoalMenu({
             <Menu.Item onClick={() => actions.onClose(l)}>{t("goals.menu.close")}</Menu.Item>
             {takeOut}
             <Menu.Item onClick={() => actions.onOpen(l)}>{t("goals.menu.edit")}</Menu.Item>
+            <PinMenuItem target={{ kind: "goal", id: l.id }} />
             <Menu.Divider />
             {remove}
           </>
@@ -186,6 +189,7 @@ export function GoalMenu({
             <Menu.Item onClick={() => actions.onPutIn(l)}>{t("goals.menu.putIn")}</Menu.Item>
             {takeOut}
             <Menu.Item onClick={() => actions.onOpen(l)}>{t("goals.menu.edit")}</Menu.Item>
+            <PinMenuItem target={{ kind: "goal", id: l.id }} />
             <Menu.Divider />
             <Menu.Item onClick={() => actions.onGiveUp(l)}>{t("goals.menu.giveUp")}</Menu.Item>
             {remove}

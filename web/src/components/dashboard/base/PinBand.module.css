@@ -1,0 +1,248 @@
+/* Mine (#903), to the P2 mockup of #814: small cards in a row under the
+   month's figures, three to a row (two rows at most), two on a phone. Spacing
+   on the 4px grid, and less inside the band than around it. */
+
+.band {
+  min-width: 0;
+  container: pins / inline-size;
+}
+
+/* The phone's page and the classic grid stack their parts closer than Base's
+   24px: the band keeps 24px around it there too. */
+:global([data-phone]) .band {
+  margin-block: 12px;
+}
+
+.band[data-classic] {
+  margin-block: 8px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--cb-accent);
+  outline-offset: 2px;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+  background: var(--cb-ledger-surface);
+  transition: background-color 140ms ease;
+}
+
+/* A step of the surface on hover; the accent ring is the keyboard's alone. */
+.card:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  /* The unpin button is 28px; the row stays near the label's height. */
+  margin: -4px -8px -4px 0;
+}
+
+.kind {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cb-nav-item);
+}
+
+/* Above the card's link, so a tap on it unpins and does not open the item. */
+.unpin {
+  position: relative;
+  z-index: 1;
+}
+
+/* Two classes, to outrank ActionIcon's own size and colour rules. Quiet until
+   the card is pointed at or focused; always full where nothing hovers. */
+.card .unpin {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  color: var(--mantine-color-dimmed);
+  transition: color 140ms ease;
+}
+
+.card:hover .unpin,
+.card:focus-within .unpin {
+  color: var(--mantine-color-text);
+}
+
+@media (hover: none) {
+  .card .unpin {
+    color: var(--mantine-color-text);
+  }
+}
+
+.name {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--mantine-color-text);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card[data-gone] .name {
+  color: var(--mantine-color-dimmed);
+}
+
+/* The name is the link, and covers the card: a tap anywhere opens the item. */
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cover:focus-visible {
+  outline: none;
+}
+
+.cover:focus-visible::after {
+  outline: 2px solid var(--cb-accent);
+  outline-offset: 2px;
+}
+
+.figure {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.neg {
+  color: var(--cb-negative);
+}
+
+.viz {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.viz > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--cb-track-bg);
+  overflow: hidden;
+}
+
+.track > i {
+  display: block;
+  height: 100%;
+  background: var(--cb-accent-text);
+}
+
+.track > i.hot {
+  background: var(--cb-attention);
+}
+
+.track > i.done {
+  background: var(--cb-positive);
+}
+
+.caption {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* A report has no picture: its caption, what the figure measures, sits under it. */
+.card[data-kind="report"] .caption {
+  margin-top: 0;
+}
+
+/* The Budget page's over, in its amber. */
+.over {
+  color: var(--cb-attention);
+}
+
+/* A phone, or the page beside the sidebar on a tablet: two to a row, smaller. */
+@container pins (max-width: 719px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .card {
+    gap: 4px;
+    padding: 12px;
+  }
+
+  /* A finger's 44px, as every press target on a phone. */
+  .top {
+    margin: -12px -12px -12px 0;
+  }
+
+  .card .unpin {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Half the width: a long name ("Home › Groceries") gets a second line. */
+  .name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .figure {
+    font-size: 16px;
+  }
+
+  .viz {
+    min-height: 24px;
+  }
+}

@@ -192,6 +192,8 @@ describe("App routing", () => {
         body: { from: "", to: "", baseCurrency: eur, bills: [], totalDue: 0, overdue: 0, due: 0 },
       },
       "/api/v1/wallets/1/goals": { body: [] },
+      // No pins: the Mine band (#903) is not drawn.
+      "/api/v1/wallets/1/dashboard/pins": { body: [] },
       // Widgets on the default dashboard ask for these; empty lists are enough,
       // but leaving them out would put those widgets into an error state.
       "/api/v1/wallets/1/accounts": { body: [] },

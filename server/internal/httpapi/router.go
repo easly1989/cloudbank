@@ -35,6 +35,7 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/notify"
 	"github.com/easly1989/cloudbank/server/internal/oidc"
 	"github.com/easly1989/cloudbank/server/internal/payee"
+	"github.com/easly1989/cloudbank/server/internal/pin"
 	"github.com/easly1989/cloudbank/server/internal/push"
 	"github.com/easly1989/cloudbank/server/internal/report"
 	"github.com/easly1989/cloudbank/server/internal/schedule"
@@ -90,6 +91,8 @@ type Options struct {
 	Transfers *transfer.Service
 	// Dashboard, if non-nil, mounts the dashboard endpoint (requires Wallets).
 	Dashboard *dashboard.Service
+	// Pins, if non-nil, mounts the dashboard's pins (#903) (requires Wallets).
+	Pins *pin.Service
 	// Bills, if non-nil, mounts the Bills view endpoint (requires Wallets).
 	Bills *bills.Service
 	// Push, if non-nil, mounts the Web Push subscription endpoints.
@@ -283,7 +286,7 @@ func New(opts Options) http.Handler {
 						assetVals:  opts.AssetValuations,
 						categories: opts.Categories, payees: opts.Payees, transactions: opts.Transactions,
 						tags: opts.Tags, vehicles: opts.Vehicles, goals: opts.Goals, notifications: opts.Notifications,
-						transfers: opts.Transfers, dashboard: opts.Dashboard, bills: opts.Bills, ai: opts.AI, insights: opts.Insights, bankSync: opts.BankSync, mail: opts.Mail, templates: opts.Templates,
+						transfers: opts.Transfers, dashboard: opts.Dashboard, pins: opts.Pins, bills: opts.Bills, ai: opts.AI, insights: opts.Insights, bankSync: opts.BankSync, mail: opts.Mail, templates: opts.Templates,
 						schedules: opts.Schedules, assignments: opts.Assignments, budgets: opts.Budgets,
 						reports: opts.Reports, csv: opts.CSV, rateProvider: opts.RateProvider,
 						integrity: opts.Integrity, backup: opts.Backup, attachments: opts.Attachments,

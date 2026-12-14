@@ -3041,6 +3041,33 @@
       "remove": "Quitar",
       "removeNamed": "Quitar {{name}}",
       "removeNoteBody": "El texto también se perderá."
+    },
+    "pins": {
+      "title": "Los míos",
+      "count": "{{n}} de {{max}} fijados",
+      "pin": "Fijar en el panel",
+      "unpin": "Quitar del panel",
+      "unpinNamed": "Quitar {{name}} del panel",
+      "pinned": "Fijado. Está en «Fijados», en el panel.",
+      "unpinned": "Quitado del panel.",
+      "undo": "Deshacer",
+      "full": "Puedes fijar como máximo {{max}} elementos. Quita uno primero, desde el panel o su página.",
+      "fullHint": "Puedes fijar como máximo {{max}} elementos.",
+      "failed": "No se pudo cambiar. Inténtalo de nuevo.",
+      "lastYear": "últimos 12 meses",
+      "noBudget": "Sin presupuesto este mes",
+      "reached": "alcanzada",
+      "closed": "cerrada",
+      "gone": "Ya no existe",
+      "unread": "No se pudo leer",
+      "filters_one": "{{count}} filtro",
+      "filters_other": "{{count}} filtros",
+      "kind": {
+        "account": "Cuenta",
+        "budget": "Presupuesto",
+        "goal": "Meta",
+        "report": "Informe"
+      }
     }
   },
   "import": {

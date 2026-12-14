@@ -40,6 +40,7 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/notify"
 	"github.com/easly1989/cloudbank/server/internal/oidc"
 	"github.com/easly1989/cloudbank/server/internal/payee"
+	"github.com/easly1989/cloudbank/server/internal/pin"
 	"github.com/easly1989/cloudbank/server/internal/push"
 	"github.com/easly1989/cloudbank/server/internal/report"
 	"github.com/easly1989/cloudbank/server/internal/schedule"
@@ -198,6 +199,7 @@ func run() error {
 	// their heavy aggregation queries no longer serialize behind writers (WAL
 	// allows concurrent readers).
 	dashboardSvc := dashboard.NewService(st.Read())
+	pinSvc := pin.NewServiceWithRead(st.Read(), st.Write())
 	billsSvc := bills.NewService(st.Read())
 	aiSvc := ai.NewService(st.Read(), st.Write())
 	templateSvc := template.NewServiceWithRead(st.Read(), st.Write())
@@ -300,6 +302,7 @@ func run() error {
 		Goals:             goalSvc,
 		Transfers:         transferSvc,
 		Dashboard:         dashboardSvc,
+		Pins:              pinSvc,
 		Bills:             billsSvc,
 		Push:              pushSvc,
 		Notifications:     notifySvc,

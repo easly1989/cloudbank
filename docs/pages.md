@@ -49,6 +49,16 @@ way. The choice is yours alone; other people on the wallet keep their own.
   month against last month, what is left in the budget and what is still to pay
   this month. The balance's label says how many accounts it adds up ("4 of 6
   accounts" when some are closed or set to stay out of the totals).
+- **Mine.** Under the figures, the things you pinned: **Pin to dashboard** is in
+  the ⋯ menu of an account, a budget line or a goal, and in the bar of
+  **Reports** (in **More** on a phone), where it pins the report as it is, period
+  and filters included. Each pin is a small card that opens its item; its pin
+  button, or the same menu entry on the item's page, unpins it. A report's card
+  shows the figure its tab leads with, for the pinned period: the total spent,
+  what was kept, the balance, or the cost per km. You can pin six things in each
+  wallet, and your pins are yours alone. Something deleted leaves the band by
+  itself. With nothing pinned the band is not there. It shows in Base, Custom
+  and the classic grid.
 - **What to look at.** An overdue bill, bank transactions to review, a goal
   reached, a [budget proposal](#budget), a [savings proposal](#ai-insights)
   or [unusual transactions](#review): one line each, with a link. It shows
