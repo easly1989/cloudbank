@@ -16,6 +16,10 @@ permissions:
   issues: write
   contents: read
 
+concurrency:
+  group: enablebanking-watch
+  cancel-in-progress: false
+
 jobs:
   watch:
     runs-on: ubuntu-latest
@@ -41,17 +45,21 @@ jobs:
           feed="$(curl_get "$PAGE_URL?format=rss" 2>/dev/null || true)"
           item="$(printf '%s' "$feed" | tr '\n' ' ' | grep -oE '<item><title>[^<]*</title>.{0,800}' | sed -n 1p)"
           if [ -n "$item" ]; then
-            post_title="$(printf '%s' "$item" | sed -E 's|^<item><title>([^<]*)</title>.*|\1|; s|&amp;|\&|g')"
+            post_title="$(printf '%s' "$item" | sed -E 's|^<item><title>([^<]*)</title>.*|\1|; s|&amp;|\&|g' | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')"
             post_url="$(printf '%s' "$item" | grep -oE '<link>[^<]*</link>' | sed -n 's|<link>\(.*\)</link>|\1|p' | sed -n 1p)"
           fi
           if [ -z "$post_url" ]; then
-            echo "RSS feed unusable, falling back to the HTML page."
+            echo "::warning::RSS feed unusable, falling back to the HTML page."
             page="$(curl_get "$PAGE_URL")" || fail "Cannot fetch $PAGE_URL (network error or site down)"
             path="$(printf '%s' "$page" | tr ' ' '\n' | grep -oE 'href="/blog/20[0-9]{2}/[^"]*changelog[^"]*"' | sed -n 1p | cut -d'"' -f2)"
             [ -n "$path" ] || fail "No changelog posts found on $PAGE_URL: the page layout changed, update this workflow"
             post_url="https://enablebanking.com$path"
             post_title="Enable Banking changelog $path"
           fi
+          case "$post_url" in
+            https://enablebanking.com/blog/*) ;;
+            *) fail "Unexpected changelog post URL '$post_url': the feed layout changed, update this workflow" ;;
+          esac
 
           # API spec version: info.version of the OpenAPI document.
           spec="$(curl_get "$SPEC_URL")" || fail "Cannot fetch $SPEC_URL (network error or site down)"
@@ -61,16 +69,17 @@ jobs:
           echo "Latest post: $post_url (stored: $last_post)"
           echo "Spec version: $spec_version (stored: $last_spec)"
 
-          titles="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 500 --json title --jq '.[].title')" \
+          titles="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --label compatibility --limit 1000 --json title --jq '.[].title' \
+            | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//')" \
             || fail "Cannot list issues"
 
           if [ "$post_url" != "$last_post" ]; then
-            title="Enable Banking: $post_title"
-            if printf '%s\n' "$titles" | grep -Fxq -- "$title"; then
+            title="Enable Banking changelog: $post_url"
+            if grep -Fxq -- "$title" <<<"$titles"; then
               echo "An issue for this post already exists."
             else
               body="$(printf '%s\n' \
-                "Enable Banking published a new changelog post: [$post_title]($post_url)" \
+                "Enable Banking published a new changelog post: \`$post_title\`: $post_url" \
                 "" \
                 "Read it for anything CloudBank's Enable Banking integration (server/internal/banksync) should follow: new fields, changed guarantees, bank-specific fixes." \
                 "" \
@@ -85,7 +94,7 @@ jobs:
 
           if [ "$spec_version" != "$last_spec" ]; then
             title="Enable Banking API spec $spec_version published"
-            if printf '%s\n' "$titles" | grep -Fxq -- "$title"; then
+            if grep -Fxq -- "$title" <<<"$titles"; then
               echo "An issue for spec $spec_version already exists."
             else
               body="$(printf '%s\n' \
