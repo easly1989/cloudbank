@@ -44,3 +44,15 @@ RETURNING *;
 UPDATE bank_connections
 SET accounts_json = ?
 WHERE id = ? AND provider = 'enablebanking';
+
+-- name: FindEBRekeyCandidates :many
+-- Enable Banking rows of an account that a booked transaction coming back
+-- under a new entry_reference may be (#916): the same signed amount, dated on
+-- its booking or value date, no earlier than the fetched window.
+SELECT id, import_ref
+FROM transactions
+WHERE account_id = sqlc.arg(account_id) AND amount = sqlc.arg(amount)
+  AND date IN (sqlc.arg(booking_date), sqlc.arg(value_date))
+  AND date >= sqlc.arg(since)
+  AND import_ref LIKE 'enablebanking:%'
+ORDER BY id;

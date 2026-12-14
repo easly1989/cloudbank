@@ -432,14 +432,27 @@ func (t ebTxn) signedAmount() string {
 // preferring the booking date.
 func (t ebTxn) date() string {
 	for _, d := range []string{t.BookingDate, t.ValueDate, t.TransactionDate} {
-		if len(d) >= 10 {
-			return d[:10]
+		if s := civilDay(d); s != "" {
+			return s
 		}
 	}
 	return ""
 }
 
-// dedupID is a stable per-transaction key. Enable Banking does not guarantee a
+// civilDay cuts a provider date to YYYY-MM-DD, or "" when it is too short.
+func civilDay(d string) string {
+	if len(d) >= 10 {
+		return d[:10]
+	}
+	return ""
+}
+
+// importRef is the row's import ref: the provider prefix and its dedup key.
+func (t ebTxn) importRef() string { return "enablebanking:" + t.dedupID() }
+
+// dedupID is the per-transaction key. A booked transaction's entry_reference can
+// change when its bank corrects it, so ebRekeyChangedRefs moves the stored row
+// to the new key (#916). Enable Banking does not guarantee a
 // unique id across ASPSPs, so fall back to a hash of stable fields. The hash uses
 // the value/transaction date (not the booking date, which changes when a pending
 // transaction later books) so a pending row and its booked form share a key.

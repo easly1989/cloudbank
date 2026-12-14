@@ -171,6 +171,10 @@ type Querier interface {
 	FillAccountNumber(ctx context.Context, arg FillAccountNumberParams) error
 	FindDashboardPin(ctx context.Context, arg FindDashboardPinParams) (DashboardPin, error)
 	FindDuplicateTransactions(ctx context.Context, arg FindDuplicateTransactionsParams) ([]Transaction, error)
+	// Enable Banking rows of an account that a booked transaction coming back
+	// under a new entry_reference may be (#916): the same signed amount, dated on
+	// its booking or value date, no earlier than the fetched window.
+	FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error)
 	FindMailboxByAddress(ctx context.Context, arg FindMailboxByAddressParams) (Mailbox, error)
 	FindNotificationCode(ctx context.Context, arg FindNotificationCodeParams) (FindNotificationCodeRow, error)
 	FindTransactionByImportRef(ctx context.Context, arg FindTransactionByImportRefParams) (int64, error)

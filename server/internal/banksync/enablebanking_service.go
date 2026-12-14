@@ -529,6 +529,7 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		return nil, nil, err
 	}
 	out := make(map[string][]importio.Row)
+	txnsByAccount := map[int64][]ebTxn{} // every fetched transaction a CloudBank account gets
 	var failures []accountFetchError
 	debugPending := bankSyncDebugPending()
 	for _, a := range parseStoredAccounts(c.AccountsJson) {
@@ -546,6 +547,7 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		}
 		rows := ebRowsFromTxns(txns, a.Card)
 		out[a.UID] = rows
+		txnsByAccount[linkByExt[a.UID]] = append(txnsByAccount[linkByExt[a.UID]], txns...)
 
 		// Diagnostics for #351: break down what the default (unfiltered) call
 		// returned. This costs no extra provider call. If pending == 0 the ASPSP
@@ -570,7 +572,95 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 			}
 		}
 	}
+	for accountID, txns := range txnsByAccount {
+		// An account fed by a bank account that was not fetched has an
+		// incomplete batch: its stored rows would look gone when they are not.
+		complete := true
+		for ext, id := range linkByExt {
+			if _, fetched := out[ext]; id == accountID && !fetched {
+				complete = false
+			}
+		}
+		if !complete {
+			continue
+		}
+		if err := s.ebRekeyChangedRefs(ctx, c.WalletID, accountID, txns, start); err != nil {
+			return nil, nil, err
+		}
+	}
 	return out, failures, nil
+}
+
+// ebRekeyChangedRefs moves stored rows to the entry_reference the bank now
+// gives them (#916). Enable Banking may change a booked transaction's
+// reference after the bank corrects it, and matched by reference alone the
+// transaction would be imported a second time. A booked transaction whose
+// reference is not stored takes over a stored Enable Banking row of the same
+// account with the same signed amount, dated on its booking or value date
+// within the fetched window, whose own reference is not in this batch. Each
+// stored row takes at most one, so two equal coffees on one day both import.
+// Only the reference changes: the shared pipeline then sees the transaction
+// as imported (or settles a pending row up to it), and the user's edits stay.
+func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID int64, txns []ebTxn, since time.Time) error {
+	known := map[string]bool{}
+	refs, err := s.q.ListImportRefsForAccount(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	for _, r := range refs {
+		known[r] = true
+	}
+	merged, err := s.q.ListMergedImportRefs(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	for _, m := range merged {
+		known[m.ImportRef] = true
+	}
+	batch := make(map[string]bool, len(txns))
+	for _, t := range txns {
+		batch[t.importRef()] = true
+	}
+	frac, err := s.q.GetAccountFracDigits(ctx, db.GetAccountFracDigitsParams{ID: accountID, WalletID: walletID})
+	if err != nil {
+		return err
+	}
+	claimed := map[int64]bool{}
+	for _, t := range txns {
+		ref := t.importRef()
+		if known[ref] || strings.EqualFold(t.Status, "PDNG") {
+			continue
+		}
+		booking, value := civilDay(t.BookingDate), civilDay(t.ValueDate)
+		if booking == "" && value == "" {
+			continue
+		}
+		amt, err := money.Parse(t.signedAmount(), 6, ".")
+		if err != nil {
+			continue
+		}
+		cands, err := s.q.FindEBRekeyCandidates(ctx, db.FindEBRekeyCandidatesParams{
+			AccountID: accountID, Amount: importio.RescaleAmount(amt, int(frac)),
+			BookingDate: booking, ValueDate: value, Since: since.UTC().Format("2006-01-02"),
+		})
+		if err != nil {
+			return err
+		}
+		for _, c := range cands {
+			if batch[c.ImportRef] || claimed[c.ID] {
+				continue
+			}
+			if err := s.q.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{
+				ImportRef: ref, ID: c.ID, WalletID: walletID,
+			}); err != nil {
+				return err
+			}
+			claimed[c.ID] = true
+			known[ref] = true
+			break
+		}
+	}
+	return nil
 }
 
 // txnStatusStats breaks a fetched transaction set down by status, and counts how
@@ -640,7 +730,7 @@ func ebRowsFromTxns(txns []ebTxn, card bool) []importio.Row {
 			Memo:        tx.memo(),
 			PaymentMode: paymode,
 			Status:      status,
-			FITID:       "enablebanking:" + tx.dedupID(),
+			FITID:       tx.importRef(),
 		})
 	}
 	return rows

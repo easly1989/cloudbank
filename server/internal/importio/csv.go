@@ -218,9 +218,9 @@ func Parse(content string, opts ParseOptions) ([]Row, error) {
 	return rows, nil
 }
 
-// rescaleAmount is used by Parse callers: amounts are parsed at 6 fraction
+// RescaleAmount is used by Parse callers: amounts are parsed at 6 fraction
 // digits, then rescaled to the account currency's fraction digits.
-func rescaleAmount(amount6 int64, frac int) int64 {
+func RescaleAmount(amount6 int64, frac int) int64 {
 	if frac >= 6 {
 		return amount6 * pow10(frac-6)
 	}

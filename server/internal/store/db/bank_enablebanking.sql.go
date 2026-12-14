@@ -40,6 +40,61 @@ func (q *Queries) DeleteStaleEBankingAuth(ctx context.Context, walletID int64) e
 	return err
 }
 
+const findEBRekeyCandidates = `-- name: FindEBRekeyCandidates :many
+SELECT id, import_ref
+FROM transactions
+WHERE account_id = ?1 AND amount = ?2
+  AND date IN (?3, ?4)
+  AND date >= ?5
+  AND import_ref LIKE 'enablebanking:%'
+ORDER BY id
+`
+
+type FindEBRekeyCandidatesParams struct {
+	AccountID   int64
+	Amount      int64
+	BookingDate string
+	ValueDate   string
+	Since       string
+}
+
+type FindEBRekeyCandidatesRow struct {
+	ID        int64
+	ImportRef string
+}
+
+// Enable Banking rows of an account that a booked transaction coming back
+// under a new entry_reference may be (#916): the same signed amount, dated on
+// its booking or value date, no earlier than the fetched window.
+func (q *Queries) FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error) {
+	rows, err := q.db.QueryContext(ctx, findEBRekeyCandidates,
+		arg.AccountID,
+		arg.Amount,
+		arg.BookingDate,
+		arg.ValueDate,
+		arg.Since,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindEBRekeyCandidatesRow{}
+	for rows.Next() {
+		var i FindEBRekeyCandidatesRow
+		if err := rows.Scan(&i.ID, &i.ImportRef); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getEBankingAuth = `-- name: GetEBankingAuth :one
 SELECT state, wallet_id, aspsp_name, aspsp_country, name, redirect_url, created_at, connection_id FROM bank_ebanking_auth WHERE state = ? LIMIT 1
 `

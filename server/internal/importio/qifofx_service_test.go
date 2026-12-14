@@ -103,7 +103,7 @@ func TestExportQIFThroughService(t *testing.T) {
 	if len(reparsed) != 2 {
 		t.Fatalf("re-parsed rows = %d, want 2", len(reparsed))
 	}
-	if rescaleAmount(reparsed[0].Amount, 2) != -1234 || reparsed[0].Category != "Food:Groceries" {
+	if RescaleAmount(reparsed[0].Amount, 2) != -1234 || reparsed[0].Category != "Food:Groceries" {
 		t.Fatalf("round-trip row0 = %+v", reparsed[0])
 	}
 }
