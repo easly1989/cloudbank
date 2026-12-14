@@ -155,8 +155,9 @@ Added since:
   donation and HomeBank links. It exists so that the switch the app adds to
   Appearance, "Show the footer", hides nothing the AGPL needs in reach. On a
   touch screen the footer at the end of the page is one 44px line, the version
-  and licence with a "Links" toggle that opens the links one per row; the fixed
-  bar a mouse gets is unchanged.
+  and licence with a "Links" toggle that opens the links one per row. A mouse
+  keeps the fixed bar where its one line fits (a 1280px window, 1120px with
+  the sidebar as a rail) and gets the end-of-page footer below that (#912).
 - **Bank sync, Bank mails and AI are three sections** (#655). The settings
   board has one section, "Bank sync & AI". Reading the bank's mails (#654)
   added a third thing to it, and the three are set up separately, so the app

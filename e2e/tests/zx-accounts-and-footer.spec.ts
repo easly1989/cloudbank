@@ -161,21 +161,22 @@ test("a window too narrow for the footer's line puts it at the end of the page (
   page,
 }) => {
   await setUp(page);
-  // Wide: the fixed bar, every link inside the window.
-  await page.setViewportSize({ width: 1440, height: 800 });
+  // From 1280px: the fixed bar, every link inside the window.
+  await page.setViewportSize({ width: 1281, height: 800 });
   await page.goto("/accounts");
   const bar = page.locator("footer.mantine-AppShell-footer");
   await expect(bar).toBeVisible();
-  const vh = page.viewportSize()!.height;
   for (const link of await bar.getByRole("link").all()) {
     const box = (await link.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(vh);
+    expect(box.y + box.height).toBeLessThanOrEqual(800);
   }
 
-  // Narrow, with a mouse: no fixed bar; the compact footer ends the page.
+  // Narrower, with a mouse: no fixed bar; the compact footer ends the page.
+  await page.setViewportSize({ width: 1279, height: 800 });
+  await expect(bar).toHaveCount(0);
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(bar).toHaveCount(0);
-  const toggle = page.getByRole("button", { name: "Links" });
+  const toggle = page.getByRole("button", { name: "Links", exact: true });
   await toggle.scrollIntoViewIfNeeded();
   await toggle.click();
   await expect(page.getByRole("link", { name: "Source code" })).toBeVisible();
