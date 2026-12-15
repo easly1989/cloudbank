@@ -77,7 +77,8 @@ Added since:
   Currencies). A group's label is 12/500 in the nav label colour, with 8px at the
   sides and 6px under. Its items are 32px high, 1px apart, with a 7px radius,
   an 18px icon 10px from the label, and 14px type; the current page is 500 on
-  the active tint.  - Data starts closed. Its label then shows the number of pages it holds, 12/600
+  the active tint.
+  - Data starts closed. Its label then shows the number of pages it holds, 12/600
     in the mono face, before the chevron. A closed group that holds the page you
     are on opens by itself. The choice is kept on the device.
   - Review sits between Transactions and Scheduled. It shows the rows waiting
