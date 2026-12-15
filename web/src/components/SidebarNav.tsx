@@ -302,7 +302,7 @@ function NavItemLink({ item, onNavigate }: { item: NavItemDef; onNavigate?: () =
         waiting > 0 ? (
           <>
             <span className="cb-nav-count">{waiting}</span>
-            <VisuallyHidden>{" " + t("nav.waitingSuffix")}</VisuallyHidden>
+            <VisuallyHidden>{" " + t("nav.waitingSuffix", { count: waiting })}</VisuallyHidden>
           </>
         ) : undefined
       }

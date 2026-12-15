@@ -81,7 +81,6 @@ export function MonthCalendar({
                   className={classes.chip}
                   data-state={o.state}
                   data-paid={isPaid(o) || undefined}
-                  data-outside={outside || undefined}
                   onClick={() => onOpen(o)}
                   title={`${o.name}, ${format(o.amount, o.accountId)}`}
                 >
@@ -205,23 +204,16 @@ export function OccurrenceRow({
   format,
   meta,
   onOpen,
-  quiet = false,
   upcoming = false,
 }: {
   o: ScheduleOccurrence;
   format: Format;
   meta: string;
   onOpen: (o: ScheduleOccurrence) => void;
-  quiet?: boolean;
   upcoming?: boolean;
 }) {
   return (
-    <UnstyledButton
-      className={classes.item}
-      data-state={o.state}
-      data-quiet={quiet || undefined}
-      onClick={() => onOpen(o)}
-    >
+    <UnstyledButton className={classes.item} data-state={o.state} onClick={() => onOpen(o)}>
       <OccurrenceIcon o={o} size={16} upcoming={upcoming} />
       <div style={{ minWidth: 0 }}>
         <div className={classes.itemName}>{o.name}</div>
@@ -364,7 +356,6 @@ export function NeedsYou({
               format={format}
               meta={upcomingMeta(o)}
               onOpen={onOpen}
-              quiet
               upcoming
             />
           ))}
