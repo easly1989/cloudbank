@@ -9,6 +9,7 @@ import {
   Text,
   Tooltip,
   UnstyledButton,
+  VisuallyHidden,
 } from "@mantine/core";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -295,13 +296,14 @@ function NavItemLink({ item, onNavigate }: { item: NavItemDef; onNavigate?: () =
       end={item.end}
       onClick={onNavigate}
       label={t(item.labelKey)}
-      aria-label={waiting > 0 ? t("nav.reviewWaiting", { count: waiting }) : undefined}
       leftSection={<item.icon size={18} />}
       rightSection={
+        // The name is the visible text, so it holds the count (axe label-content-name-mismatch).
         waiting > 0 ? (
-          <span className="cb-nav-count" aria-hidden>
-            {waiting}
-          </span>
+          <>
+            <span className="cb-nav-count">{waiting}</span>
+            <VisuallyHidden>{" " + t("nav.waitingSuffix")}</VisuallyHidden>
+          </>
         ) : undefined
       }
       data-tour={item.to === "/settings" ? "settings" : undefined}

@@ -19,6 +19,7 @@
     "review": "Da rivedere",
     "reviewWaiting_one": "Da rivedere, {{count}} in attesa",
     "reviewWaiting_other": "Da rivedere, {{count}} in attesa",
+    "waitingSuffix": "in attesa",
     "templates": "Modelli",
     "tags": "Tag",
     "vehicles": "Veicoli",

@@ -96,8 +96,9 @@
   border-radius: 12px;
   color: var(--mantine-color-dimmed);
 }
-.day[data-outside] .dayNumber {
-  opacity: 0.45;
+.day[data-outside] {
+  /* Outside the month: hatched cells, text at full contrast (#915, B). */
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--cb-ledger-border) 6px 7px);
 }
 .day[data-today] .dayNumber {
   background: var(--mantine-primary-color-filled);
@@ -170,10 +171,6 @@
 .chip[data-state="overdue"] svg {
   color: var(--cb-attention);
 }
-.chip[data-outside] {
-  opacity: 0.75;
-}
-
 .legend {
   display: flex;
   gap: 16px;
@@ -231,9 +228,6 @@ button.item:hover {
 }
 .item[data-state="overdue"] > svg {
   color: var(--cb-attention);
-}
-.item[data-quiet] {
-  opacity: 0.85;
 }
 .itemName {
   font-size: 14px;
@@ -293,7 +287,8 @@ button.item:hover {
   padding-top: 4px;
 }
 .miniDay[data-outside] {
-  opacity: 0.4;
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--cb-ledger-border) 5px 6px);
+  border-radius: 6px;
 }
 .miniDay[data-today] > span:first-child {
   background: var(--mantine-primary-color-filled);
@@ -478,7 +473,7 @@ button.item:hover {
   border-radius: 6px;
 }
 .phoneMonth .miniDay[data-outside] {
-  opacity: 1;
+  background: none;
   color: var(--mantine-color-dimmed);
 }
 .phoneMonth .miniDay[data-today] {

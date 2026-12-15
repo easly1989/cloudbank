@@ -19,6 +19,7 @@
     "review": "Revisão",
     "reviewWaiting_one": "Revisão, {{count}} aguardando",
     "reviewWaiting_other": "Revisão, {{count}} aguardando",
+    "waitingSuffix": "aguardando",
     "templates": "Modelos",
     "tags": "Tags",
     "vehicles": "Veículos",

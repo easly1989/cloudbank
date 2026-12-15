@@ -79,7 +79,7 @@ test("the menu is Money, Planning and Data, with Review and its count", async ({
   );
   const waiting = counts.needsCategory + counts.duplicates;
   const review = nav.getByRole("link", {
-    name: waiting > 0 ? `Review, ${waiting} waiting` : "Review",
+    name: waiting > 0 ? `Review ${waiting} waiting` : "Review",
   });
   await expect(review).toBeVisible();
   await expect(review.locator(".cb-nav-count")).toHaveCount(

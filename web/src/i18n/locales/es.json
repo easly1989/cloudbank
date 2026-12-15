@@ -19,6 +19,7 @@
     "review": "Revisar",
     "reviewWaiting_one": "Revisar, {{count}} pendiente",
     "reviewWaiting_other": "Revisar, {{count}} pendientes",
+    "waitingSuffix": "pendientes",
     "templates": "Plantillas",
     "tags": "Etiquetas",
     "vehicles": "Vehículos",
