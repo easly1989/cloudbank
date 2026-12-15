@@ -18,11 +18,12 @@ Accessibility fixes on Schedules and in the sidebar.
 
 - **On Schedules, days outside the month are hatched.** The calendar and the
   mini calendar used to fade those days and their items, which made the text too
-  faint to read. They now get diagonal hatching, and their text keeps full
-  contrast. Items further ahead in the side list are no longer faded. The phone
-  calendar is unchanged (#915, #932).
-- go-imap updated to 2.0.0-beta.10, and i18next and eslint to their latest
-  patch releases (#944, #945).
+  faint to read. The day cells now get diagonal hatching, and the days and their
+  items are no longer faded. Items further ahead in the side list are no longer
+  faded either, on a phone too. The phone calendar itself is unchanged (#915,
+  #932).
+- go-imap updated to 2.0.0-beta.10 (#944), i18next from 27.2.11 to 27.2.12 and
+  eslint from 10.16.0 to 10.17.0 (#945).
 
 ### Fixed
 
