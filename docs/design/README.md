@@ -68,6 +68,72 @@ Added since:
   17/700, the bell, a "⋯" holding the eye, the "?" and the other buttons, and
   the main action as an icon. A page's line on what it is for stays in the page, 24px under the bar. The
   "?" below is now in the bar.
+- **The menu in three groups** (#812, B2 and G2 of the #810 mockup). The tile's
+  sidebar is 265px wide with 20px above and 14px at the sides; the brand and the
+  wallet card stay at its head, and the search has moved to the bar (#811). The
+  menu is three groups, 16px apart, with no rules or boxes: Money (Dashboard,
+  Accounts, Transactions, Review, Scheduled), Planning (Budget, Goals, Reports,
+  Vehicles, AI Insights) and Data (Categories, Payees, Tags, Rules, Templates,
+  Currencies). A group's label is 12/500 in the nav label colour, with 8px at the
+  sides and 6px under. Its items are 32px high, 1px apart, with a 7px radius,
+  an 18px icon 10px from the label, and 14px type; the current page is 500 on
+  the active tint.  - Data starts closed. Its label then shows the number of pages it holds, 12/600
+    in the mono face, before the chevron. A closed group that holds the page you
+    are on opens by itself. The choice is kept on the device.
+  - Review sits between Transactions and Scheduled. It shows the rows waiting
+    (uncategorised plus possible duplicates) as a pill: 12/600 in the mono
+    face, 18px line, 1px by 8px padding, fully rounded, `#9a6100` on `#fff3bf` in
+    light and `#e0a43c` on `#3d2e12` in dark. At zero, or while the count is
+    unknown, the entry stays and the pill does not. On the rail the pill is an 8px
+    yellow dot on the icon; the tooltip and the accessible name say the count.
+- **The KPI strip** (#813, D2 of the #810 mockup). One card of equal cells split by
+  1px rules, in the register's surface and border (`--cb-ledger-surface`,
+  `--cb-ledger-border`), with a 10px radius. Each cell has 16px above and
+  below and 20px at the sides, and 8px between its lines: the label at 12/500 in
+  the nav item colour, the figure in the mono face with tabular figures, and a
+  12px context line in the dimmed colour. The first cell leads: its figure is
+  28/600 where the others are 22/500, all on a 35px line. A figure in words, or
+  past a million, wraps inside its cell. The dashboard has four cells, and
+  Scheduled, Budget, Goals and Reports have three.
+  - A card narrower than 720px (a tablet beside the sidebar, a phone) goes two cells
+    to a row, with the odd last cell across the whole row: figures 18px, the
+    lead 22px, 12px above and below and 16px at the sides, rules between rows
+    and columns. Under 340px it is one cell to a row.
+  - On the phone's dashboard (under 768px) the lead cell takes the first row at 28/600
+    and the others pair up at 22/500 with a -0.01em tracking, 10px above and 12px
+    below and at the sides, in an 8px radius. Labels there are 600 in the text
+    colour, and the balance's label is a 44px target.
+- **The Base dashboard** (#814, E1 of the #810 mockup). The design draws the
+  dashboard as flat sections between 1px rules, not cards, 24px apart in a
+  column. From the top:
+  - The strip of #813: Balance today (with its accounts, and the reconciled
+    figure under it), Spent in the month (against the month before), Left in
+    budget (turning to "Over" in the attention colour below zero, with the plan and
+    the days to go) and Due in the month (with the scheduled count and the late
+    ones, in the attention colour).
+  - Mine (#903): the reader's pins, when there are some.
+  - Things to look at (#810 answer 4): one box with a 1px attention border, 10px
+    radius and 16px above and 20px at the sides; a 14/600 heading, then one line
+    each, 8px apart. A line is a count in the mono face at 600 (26px wide), the
+    text dimmed, and its link at the right in 600. A phone drops the link under the
+    text, in line with it, and uses 16px at the sides.
+  - Then rows of sections, each row 24px under a 1px rule, its sections 56px apart.
+    The order is: cash flow (12 months, 220px chart) twice as wide as the 30-day
+    forecast (130px chart); the month's spending by category beside the month's
+    budget; the accounts alone (48px rows: name over type, a 120px sparkline
+    28px high, the balance in a 150px column); then upcoming scheduled beside the
+    latest transactions (48px rows: a 52px date, the name over a 12px line, the
+    amount). A section's title is 15/600 and its link 13/600 in the accent text
+    colour, 16px apart from the body. Dimmed text is 12 or 13px.
+  - Nothing here is a period switch: Base shows the current month, and the period
+    stays in Reports and in the custom layout.
+  - Under 720px of page width the rows stack and each section keeps its rule.
+  - On a phone (under 768px) the page is one column, 12px apart: the strip, the
+    pins, the things to look at, the latest transactions, what is scheduled next and
+    the month's spending. Each is a heading (15/700) over a card with the
+    register's surface, a 1px border and an 8px radius, its rows split by a rule.
+    The cash flow, the forecast, the budget and the accounts stay on the larger
+    screens.
 - **The collapse-sidebar button in the sidebar foot** (#465). The overview board
   puts only the gear beside the user row; the app keeps a 34px button to fold
   the sidebar into a rail, so the user row is 162px wide instead of 198.
