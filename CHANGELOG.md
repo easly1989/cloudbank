@@ -6,6 +6,30 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.19.2] — 2026-12-15
+
+Accessibility fixes on Schedules and in the sidebar.
+
+### Upgrading
+
+- No migration, no API change and no `CB_*` change.
+
+### Changed
+
+- **On Schedules, days outside the month are hatched.** The calendar and the
+  mini calendar used to fade those days and their items, which made the text too
+  faint to read. They now get diagonal hatching, and their text keeps full
+  contrast. Items further ahead in the side list are no longer faded. The phone
+  calendar is unchanged (#915, #932).
+- go-imap updated to 2.0.0-beta.10, and i18next and eslint to their latest
+  patch releases (#944, #945).
+
+### Fixed
+
+- The sidebar's Review link, when it shows a count, now has a screen reader name
+  that includes that count ("Review 3 waiting"), matching what is on screen
+  (#932).
+
 ## [3.19.1] — 2026-12-14
 
 A bank sync fix for Enable Banking.
@@ -1659,7 +1683,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.19.1...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.19.2...HEAD
+[3.19.2]: https://github.com/easly1989/cloudbank/compare/v3.19.1...v3.19.2
 [3.19.1]: https://github.com/easly1989/cloudbank/compare/v3.19.0...v3.19.1
 [3.19.0]: https://github.com/easly1989/cloudbank/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/easly1989/cloudbank/compare/v3.17.0...v3.18.0
