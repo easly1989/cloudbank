@@ -125,7 +125,14 @@ balance. With more than one account, the account's name at the top of the page
 switches between them.
 
 - **Adding.** **Add transaction**, or press **N**, opens the entry sheet. See
-  [Getting started](getting-started.md#6-record-transactions).
+  [Getting started](getting-started.md#6-record-transactions). Under its title,
+  **Expense**, **Income** and **Transfer** say what you are adding. On
+  **Transfer** the payee and category give way to **From** (the open account) and
+  **To**, with a button between them that swaps the two; with different
+  currencies, give the amount sent and the amount received. It creates one entry
+  in each account, and deleting either deletes both. Editing or duplicating a
+  transfer opens the same sheet on **Transfer**, and an existing entry keeps its
+  kind: a transaction does not become a transfer, nor the other way round.
 - **Editing.**
   - Double-click a row to edit it.
   - Right-click a row for more: **Edit**, **Duplicate**, **Mark cleared**,
@@ -167,9 +174,6 @@ switches between them.
 - **⋯ (More actions).**
   - **Reconcile.** Tick off a statement against the register. See
     [Getting started](getting-started.md#7-keep-it-matching-the-bank).
-  - **Transfer.** Money moving between two of your accounts. It creates one
-    entry in each; with different currencies, give the amount sent and the
-    amount received. Deleting either entry deletes both.
 - **Import** brings in a bank file. See [Importing transactions](import.md).
 - **Linked accounts.** When the account is linked to a bank, the header shows
   when it last synced and a **Sync** button. A **to review** button appears when
@@ -423,9 +427,14 @@ only money coming in.
   - It is made monthly, like a budget proposal, and only looks at schedules in
     the wallet's base currency.
 - **Adding and editing.** **New schedule** opens a sheet beside the page: the
-  name, the amount, the payee, the account, how often and from when, and whether
-  it posts itself. **More details** holds the category, memo, payment mode, the
-  weekend handling, **Post days early** and a limit on the number of occurrences.
+  name, **Expense**, **Income** or **Transfer**, the amount, the payee, the
+  account, how often and from when, and whether it posts itself. **More
+  details** holds the category, memo, payment mode, the weekend handling, **Post
+  days early** and a limit on the number of occurrences.
+- **A recurring transfer.** On **Transfer** the sheet asks for **From** and
+  **To** instead of a payee and a category, and posts both entries on each due
+  date. For now the two accounts must be in the same currency: with different
+  ones the sheet says so and cannot be saved, and the server refuses it too.
 - **The payee is required** for every schedule except a transfer.
   - Schedules saved without one, such as imported ones, are counted in a banner
     at the top of the page. **Complete them one by one** opens each in turn.
