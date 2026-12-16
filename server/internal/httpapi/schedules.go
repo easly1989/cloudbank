@@ -372,5 +372,7 @@ func writeScheduleError(w http.ResponseWriter, err error) bool {
 		errCase{schedule.ErrTemplate, http.StatusBadRequest, "invalid_template", "template not found in this wallet"},
 		errCase{schedule.ErrTemplateNoAcct, http.StatusBadRequest, "template_no_account", "template must target an account"},
 		errCase{schedule.ErrPayeeRequired, http.StatusBadRequest, "payee_required", "an income or expense schedule needs a payee"},
+		errCase{schedule.ErrTransferCurrency, http.StatusBadRequest, "transfer_currency", "a transfer schedule cannot move money between accounts in different currencies"},
+		errCase{schedule.ErrTransferSame, http.StatusBadRequest, "transfer_same_account", "a transfer schedule needs two different accounts"},
 	)
 }

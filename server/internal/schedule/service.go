@@ -35,6 +35,9 @@ var (
 	ErrTemplateNoAcct = errors.New("schedule: template must target an account")
 	ErrSplitAmount    = errors.New("schedule: a split schedule's amount is changed in the schedule")
 	ErrPayeeRequired  = errors.New("schedule: an income or expense schedule needs a payee")
+	// A transfer posts the same figure on both sides, so it cannot cross currencies.
+	ErrTransferCurrency = errors.New("schedule: a transfer schedule cannot move money between accounts in different currencies")
+	ErrTransferSame     = errors.New("schedule: a transfer schedule needs two different accounts")
 )
 
 // Override changes what one posting registers, for a bill that differs from
@@ -154,6 +157,25 @@ func (s *Service) validate(ctx context.Context, walletID int64, in *Input) (db.T
 	}
 	if tpl.IsTransfer == 0 && !tpl.PayeeID.Valid {
 		return db.Template{}, ErrPayeeRequired
+	}
+	if tpl.IsTransfer != 0 {
+		if !tpl.ToAccountID.Valid {
+			return db.Template{}, ErrTemplateNoAcct
+		}
+		if tpl.ToAccountID.Int64 == tpl.AccountID.Int64 {
+			return db.Template{}, ErrTransferSame
+		}
+		from, err := s.q.GetAccount(ctx, tpl.AccountID.Int64)
+		if err != nil {
+			return db.Template{}, err
+		}
+		to, err := s.q.GetAccount(ctx, tpl.ToAccountID.Int64)
+		if err != nil {
+			return db.Template{}, err
+		}
+		if from.CurrencyID != to.CurrencyID {
+			return db.Template{}, ErrTransferCurrency
+		}
 	}
 	return tpl, nil
 }

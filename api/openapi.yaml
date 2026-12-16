@@ -3545,7 +3545,7 @@ paths:
     post:
       operationId: createSchedule
       summary: Create a schedule on a template
-      description: An income or expense template needs a payee (400 payee_required); a transfer does not. The same applies to an update.
+      description: An income or expense template needs a payee (400 payee_required); a transfer does not. A transfer template must have two different accounts (400 transfer_same_account) in the same currency (400 transfer_currency), because it posts the same amount on both sides. The same applies to an update.
       requestBody:
         required: true
         content:
