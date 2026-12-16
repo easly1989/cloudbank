@@ -770,7 +770,7 @@
     "addShort": "Nuova",
     "emptyMonth": "Niente di programmato in questo mese",
     "emptyFiltered": "Niente corrisponde a questo filtro",
-    "transferCurrency": "Per ora una ricorrenza non sposta soldi tra conti in valute diverse."
+    "transferCurrency": "Per ora una programmata non sposta soldi tra conti in valute diverse."
   },
   "tags": {
     "title": "Tag",
