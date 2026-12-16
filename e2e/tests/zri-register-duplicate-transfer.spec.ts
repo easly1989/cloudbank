@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// A transfer row's menu offers Duplicate (#790): it opens the transfer form as
-// a new transfer, filled from the original, and saving adds a second transfer
+// A transfer row's menu offers Duplicate (#790): it opens the add panel, on
+// Transfer, as a new transfer, filled from the original, and saving adds a second transfer
 // while the original stays as it was.
 //
 // Named "zr-" so it runs after the main journey, whose admin it reuses; it also
@@ -79,7 +79,10 @@ test("a transfer duplicates into a new transfer", async ({ page }) => {
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "New transfer" });
+  const dialog = page.getByRole("dialog", { name: "New transaction" });
+  await expect(
+    dialog.getByRole("radio", { name: "Transfer", exact: true }),
+  ).toBeChecked();
   await expect(dialog.getByLabel("Memo", { exact: true })).toHaveValue(
     "Monthly saving",
   );

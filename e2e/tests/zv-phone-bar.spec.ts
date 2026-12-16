@@ -101,7 +101,6 @@ test("Menu, More and + work from the bottom bar on two pages", async ({
     for (const name of [
       "Import",
       "Reconcile",
-      "Transfer",
       "Hide amounts",
       "Tour of this page",
     ])

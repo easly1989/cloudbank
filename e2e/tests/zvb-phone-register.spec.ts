@@ -209,7 +209,7 @@ test("a phone's register: cards by day, a row opens, the sheet filters", async (
   await test.step("More holds Columns and Select rows; picking rows shows the bar", async () => {
     await bar.getByRole("button", { name: "More" }).click();
     const more = page.getByRole("dialog", { name: "More" });
-    for (const name of ["Reconcile", "Transfer", "Columns", "Select rows"])
+    for (const name of ["Reconcile", "Columns", "Select rows"])
       await expect(more.getByRole("button", { name })).toBeVisible();
     await expect(more.getByRole("link", { name: "Import" })).toBeVisible();
     await more.getByRole("button", { name: "Select rows" }).click();
