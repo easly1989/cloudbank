@@ -9,7 +9,6 @@ import { errorColor } from "../amountTone";
 import {
   type Account,
   type Template,
-  type TransferInput,
   createTemplate,
   createTransfer,
   getTransfer,
@@ -21,6 +20,7 @@ import { useAmountParser } from "../useAmountParser";
 import { todayCivil } from "../civilDate";
 import { notifyError } from "../notifyError";
 import { WrapText } from "./WrapText";
+import { transferBody, transferFigures, transferInvalid, transferSeed } from "./transferDraft";
 
 export function TransferForm({
   opened,
@@ -91,22 +91,15 @@ export function TransferForm({
   if (seedKey !== seededFor) {
     setSeededFor(seedKey);
     if (seedKey !== null && loaded && sourceId != null) {
-      const from = accounts.find((a) => a.id === loaded.fromAccountId);
-      const to = accounts.find((a) => a.id === loaded.toAccountId);
-      setFromId(String(loaded.fromAccountId));
-      setToId(String(loaded.toAccountId));
-      setDate(loaded.date);
-      setFromAmount(
-        from
-          ? minorToInput(loaded.fromAmount, from.currencyFracDigits, from.currencyDecimalChar)
-          : "",
-      );
-      setToAmount(
-        to ? minorToInput(loaded.toAmount, to.currencyFracDigits, to.currencyDecimalChar) : "",
-      );
-      setMemo(loaded.memo);
       // A copy starts unreconciled, as a new transfer does.
-      setStatus(editingId != null ? String(loaded.status) : "0");
+      const seed = transferSeed(loaded, accounts, editingId == null);
+      setFromId(seed.fromId);
+      setToId(seed.toId);
+      setDate(seed.date);
+      setFromAmount(seed.fromAmount);
+      setToAmount(seed.toAmount);
+      setMemo(seed.memo);
+      setStatus(seed.status);
     } else if (seedKey === "new") {
       setFromId(accounts[0] ? String(accounts[0].id) : null);
       setToId(accounts[1] ? String(accounts[1].id) : null);
@@ -118,29 +111,12 @@ export function TransferForm({
     }
   }
 
-  const fromAccount = accounts.find((a) => String(a.id) === fromId);
-  const toAccount = accounts.find((a) => String(a.id) === toId);
-  const crossCurrency =
-    !!fromAccount && !!toAccount && fromAccount.currencyId !== toAccount.currencyId;
-  const fromMinor = fromAccount
-    ? (parseAmount(fromAmount, fromAccount.currencyFracDigits, fromAccount.currencyDecimalChar) ??
-      0)
-    : 0;
-  const toMinor = toAccount
-    ? (parseAmount(toAmount, toAccount.currencyFracDigits, toAccount.currencyDecimalChar) ?? 0)
-    : 0;
+  const figures = transferFigures(accounts, fromId, toId, fromAmount, toAmount, parseAmount);
+  const { fromAccount, toAccount, crossCurrency, fromMinor } = figures;
 
   const save = useMutation({
     mutationFn: () => {
-      const body: TransferInput = {
-        fromAccountId: Number(fromId),
-        toAccountId: Number(toId),
-        date,
-        fromAmount: fromMinor,
-        toAmount: crossCurrency ? toMinor : undefined,
-        memo,
-        status: Number(status),
-      };
+      const body = transferBody(fromId, toId, date, figures, memo, status);
       return editingId != null
         ? updateTransfer(walletId, editingId, body)
         : createTransfer(walletId, body);
@@ -186,13 +162,7 @@ export function TransferForm({
   });
 
   const accountOptions = accounts.map((a) => ({ value: String(a.id), label: a.name }));
-  const invalid =
-    !date ||
-    !fromId ||
-    !toId ||
-    fromId === toId ||
-    fromMinor <= 0 ||
-    (crossCurrency && toMinor <= 0);
+  const invalid = transferInvalid(date, fromId, toId, figures);
 
   return (
     <Modal

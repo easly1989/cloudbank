@@ -103,8 +103,6 @@
     "keepFields": "Tieni i campi per il prossimo",
     "moreDetails": "Altri dettagli",
     "customiseFields": "Personalizza i campi…",
-    "signExpense": "Uscita: passa a entrata",
-    "signIncome": "Entrata: passa a uscita",
     "savedTo": "Salvata su {{account}}",
     "removeSplit": "Rimuovi questa riga",
     "shared": {
@@ -128,6 +126,11 @@
       "vehicle": "veicolo",
       "tags": "tag",
       "split": "suddivisione"
+    },
+    "type": {
+      "label": "Tipo",
+      "expense": "Uscita",
+      "income": "Entrata"
     }
   },
   "transfers": {
@@ -143,7 +146,8 @@
     "confirmDelete": "Eliminare questo giroconto? Vengono eliminate entrambe le sue transazioni.",
     "confirmDeleteTitle": "Eliminare questo giroconto?",
     "confirmDeleteBody": "Un giroconto è fatto di due transazioni, una per conto. Vengono eliminate entrambe.",
-    "confirmDeleteAction": "Elimina entrambi"
+    "confirmDeleteAction": "Elimina entrambi",
+    "swap": "Scambia i due conti"
   },
   "reports": {
     "title": "Report",
@@ -616,7 +620,6 @@
     "transactionDetails": "Transazione",
     "fromTemplate": "Precompila da un modello salvato",
     "fromTemplatePlaceholder": "Facoltativo",
-    "transferNote": "È un giroconto; qui puoi cambiare solo importo, note e ricorrenza.",
     "untitled": "Programmata",
     "confirmDeleteTitle": "Eliminare questa programmata?",
     "confirmDeleteBody": "Le transazioni già registrate restano; non ne verranno registrate altre.",
@@ -708,8 +711,6 @@
     "form": {
       "name": "Nome",
       "namePlaceholder": "Affitto, luce, stipendio…",
-      "isExpense": "Uscita: passa a entrata",
-      "isIncome": "Entrata: passa a uscita",
       "autoPostHint": "La registra alla sua data senza chiedere.",
       "payeeHint": "A chi vanno o da chi arrivano i soldi",
       "payeeRequired": "Scegli un beneficiario",
@@ -768,7 +769,8 @@
     },
     "addShort": "Nuova",
     "emptyMonth": "Niente di programmato in questo mese",
-    "emptyFiltered": "Niente corrisponde a questo filtro"
+    "emptyFiltered": "Niente corrisponde a questo filtro",
+    "transferCurrency": "Per ora una ricorrenza non sposta soldi tra conti in valute diverse."
   },
   "tags": {
     "title": "Tag",
@@ -1697,7 +1699,6 @@
     "noPayee": "Nessun beneficiario",
     "importHint": "Estratti conto: CSV, QIF, OFX, CAMT.053",
     "reconcileHint": "Spunta le righe dell'estratto conto",
-    "transferHint": "Tra due dei tuoi conti",
     "columnsLine": "Cosa mostra la seconda riga",
     "selectRows": "Seleziona righe",
     "selectRowsHint": "Segna verificate, modifica o elimina più righe"
@@ -3549,8 +3550,8 @@
         "body": "Clicca sulla prima riga, o premi N, per aggiungere una transazione. Nel modulo, Invio salva e chiude; Maiusc+Invio salva e ne inizia un'altra."
       },
       "more": {
-        "title": "Riconcilia e fai giroconti",
-        "body": "Il menu ⋯ riconcilia il conto con l'estratto della banca, sposta denaro tra conti e nasconde gli importi."
+        "title": "Riconcilia",
+        "body": "Il menu ⋯ riconcilia il conto con l'estratto della banca e nasconde gli importi."
       }
     },
     "accounts": {

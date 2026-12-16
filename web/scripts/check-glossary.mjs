@@ -41,7 +41,6 @@ const EXCEPTIONS = {
     "mail.imap.hint.yahoo": ["account"],
     "mail.imap.hint.fastmail": ["account"],
     // "Schedule" as the repetition settings, not a schedule.
-    "schedules.transferNote": ["schedule"],
     // The verbs, not the statuses.
     "transactions.savedNew": ["cleared"],
     "tours.schedules.needs.body": ["reconciled"],
@@ -75,7 +74,6 @@ const EXCEPTIONS = {
     "schedules.view.list": ["schedule"],
     "tours.schedules.views.title": ["schedule"],
     // "Schedule" as the repetition settings, not a schedule.
-    "schedules.transferNote": ["schedule"],
     "templates.col.schedule": ["schedule"],
     // The verbs, not the statuses.
     "transactions.savedNew": ["cleared"],
@@ -99,7 +97,6 @@ const EXCEPTIONS = {
     "schedules.view.list": ["schedule"],
     "tours.schedules.offer": ["schedule"],
     // "Schedule" as the repetition settings, not a schedule.
-    "schedules.transferNote": ["schedule"],
     "templates.col.schedule": ["schedule"],
     // The verbs, not the statuses.
     "transactions.savedNew": ["cleared"],
@@ -123,7 +120,6 @@ const EXCEPTIONS = {
     "tour.nav.body": ["schedule"],
     "tours.schedules.offer": ["schedule"],
     // "Schedule" as the repetition settings, not a schedule.
-    "schedules.transferNote": ["schedule"],
     "templates.col.schedule": ["schedule"],
     // The verb, not the status.
     "transactions.savedNew": ["cleared"],

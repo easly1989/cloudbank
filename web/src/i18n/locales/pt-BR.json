@@ -103,8 +103,6 @@
     "keepFields": "Manter os campos para o próximo",
     "moreDetails": "Mais detalhes",
     "customiseFields": "Personalizar campos…",
-    "signExpense": "Despesa — mudar para receita",
-    "signIncome": "Receita — mudar para despesa",
     "savedTo": "Salvo em {{account}}",
     "removeSplit": "Remover esta linha de divisão",
     "shared": {
@@ -128,6 +126,11 @@
       "vehicle": "veículo",
       "tags": "tags",
       "split": "divisão"
+    },
+    "type": {
+      "label": "Tipo",
+      "expense": "Despesa",
+      "income": "Receita"
     }
   },
   "transfers": {
@@ -143,7 +146,8 @@
     "confirmDelete": "Excluir esta transferência? As duas pontas serão removidas.",
     "confirmDeleteTitle": "Excluir esta transferência?",
     "confirmDeleteBody": "Uma transferência são dois lançamentos, um em cada conta. Os dois são removidos.",
-    "confirmDeleteAction": "Excluir os dois"
+    "confirmDeleteAction": "Excluir os dois",
+    "swap": "Trocar as duas contas"
   },
   "reports": {
     "title": "Relatórios",
@@ -616,7 +620,6 @@
     "transactionDetails": "Lançamento",
     "fromTemplate": "Preencher a partir de um modelo salvo",
     "fromTemplatePlaceholder": "Opcional",
-    "transferNote": "Isto é uma transferência; aqui só dá para mudar o valor, a observação e o agendamento.",
     "untitled": "Agendado",
     "confirmDeleteTitle": "Excluir este agendamento?",
     "confirmDeleteBody": "Os lançamentos que ele já registrou ficam; nada mais é agendado.",
@@ -708,8 +711,6 @@
     "form": {
       "name": "Nome",
       "namePlaceholder": "Aluguel, luz, salário…",
-      "isExpense": "Saída de dinheiro: mudar para entrada",
-      "isIncome": "Entrada de dinheiro: mudar para saída",
       "autoPostHint": "Registrar na data, sem perguntar.",
       "payeeHint": "Para quem vai ou de quem vem o dinheiro",
       "payeeRequired": "Escolha um beneficiário",
@@ -768,7 +769,8 @@
     },
     "addShort": "Novo",
     "emptyMonth": "Nada agendado neste mês",
-    "emptyFiltered": "Nada corresponde a este filtro"
+    "emptyFiltered": "Nada corresponde a este filtro",
+    "transferCurrency": "Por enquanto, um agendamento não pode mover dinheiro entre contas de moedas diferentes."
   },
   "tags": {
     "title": "Tags",
@@ -1697,7 +1699,6 @@
     "noPayee": "Sem beneficiário",
     "importHint": "Extratos: CSV, QIF, OFX, CAMT.053",
     "reconcileHint": "Marque conforme o seu extrato",
-    "transferHint": "Entre duas das suas contas",
     "columnsLine": "O que a segunda linha mostra",
     "selectRows": "Selecionar linhas",
     "selectRowsHint": "Marcar como conferido, editar ou excluir várias"
@@ -3549,8 +3550,8 @@
         "body": "Clique na primeira linha, ou pressione N, para adicionar um lançamento. No formulário, Enter salva e fecha; Shift+Enter salva e começa o próximo."
       },
       "more": {
-        "title": "Conciliar e transferir",
-        "body": "O menu ⋯ concilia a conta com um extrato bancário, move dinheiro entre contas e oculta os valores."
+        "title": "Conciliar",
+        "body": "O menu ⋯ concilia a conta com um extrato bancário e oculta os valores."
       }
     },
     "accounts": {

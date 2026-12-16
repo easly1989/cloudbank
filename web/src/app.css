@@ -1013,7 +1013,7 @@ body {
   font-size: 26px;
   font-weight: 600;
 }
-/* The sign inside the amount: a switch the size of the figure it signs. */
+/* The sign inside the amount, the size of the figure it signs. */
 .cb-amount-sign {
   width: 32px;
   height: 32px;
@@ -1024,9 +1024,6 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.cb-amount-sign:hover {
-  background: var(--mantine-color-default-hover);
 }
 /* The body fills the sheet so the foot can sit at its bottom, as on the board,
    and scrolls when "More details" makes it taller than the screen. */

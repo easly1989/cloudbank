@@ -41,6 +41,12 @@ import { amountColor } from "../../amountTone";
 import { todayCivil } from "../../civilDate";
 import { CreatableSelect } from "../../components/CreatableSelect";
 import { SideSheet } from "../../components/SideSheet";
+import {
+  EntryKindSwitch,
+  TransferAccounts,
+  type EntryKind,
+} from "../../components/TransferControls";
+import { startAccounts } from "../../components/transferDraft";
 import { useCreateFromSheet } from "../../components/useCreateFromSheet";
 import { ENTRY_SHEET } from "../../components/entrySheetTheme";
 import { minorToInput } from "../../money";
@@ -49,6 +55,7 @@ import { useAmountParser } from "../../useAmountParser";
 import { notifyError } from "../../notifyError";
 import { sameName } from "../../sameName";
 import { WrapText } from "../../components/WrapText";
+import { transferScheduleError, transferTemplateFields } from "./transferSchedule";
 
 const UNITS: ScheduleUnit[] = ["day", "week", "month", "year"];
 const WEEKEND_MODES = [0, 1, 2, 3];
@@ -63,6 +70,9 @@ const WEEKEND_MODES = [0, 1, 2, 3];
  * The payee is among the things in view, and required for anything but a
  * transfer (#723): a schedule saved before that shows its payee missing at
  * once, and offers to give the new one to the transactions it registered.
+ *
+ * A transfer is chosen under the name, as in the add panel: From and To
+ * instead of a payee and a category, and an amount that leaves the source.
  */
 export function ScheduleSheet({
   opened,
@@ -130,7 +140,7 @@ export function ScheduleSheet({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [memo, setMemo] = useState("");
   const [paymentMode, setPaymentMode] = useState("0");
-  // A transfer template (e.g. imported) can only have its amount/memo edited here.
+  // A transfer: it leaves the account above and arrives in toAccountId.
   const [isTransfer, setIsTransfer] = useState(false);
   const [toAccountId, setToAccountId] = useState<number | null>(null);
   // A split template keeps its lines (#562): they are not edited here, so the
@@ -282,7 +292,8 @@ export function ScheduleSheet({
     );
 
   const buildTemplate = (): TemplateInput => {
-    const minor = (parseAmount(amount, fd, dc) ?? 0) * (direction === "expense" ? -1 : 1);
+    const magnitude = parseAmount(amount, fd, dc) ?? 0;
+    const minor = magnitude * (direction === "expense" ? -1 : 1);
     const payeeName = payees.find((x) => String(x.id) === payeeId)?.name;
     return {
       name: (name.trim() || memo || payeeName || t("schedules.untitled")).slice(0, 64),
@@ -292,14 +303,15 @@ export function ScheduleSheet({
       payeeId: payeeId ? Number(payeeId) : null,
       categoryId: isSplit ? null : categoryId ? Number(categoryId) : null,
       memo,
-      isTransfer,
-      toAccountId,
-      splits: isSplit ? splits : undefined,
+      isTransfer: false,
+      toAccountId: null,
+      splits: isSplit && !isTransfer ? splits : undefined,
       // Not edited here, and a save replaces the whole template: sent as they
       // are, or they would be wiped (#560).
       status: editingTemplate?.status,
       info: editingTemplate?.info,
       tags: editingTemplate?.tags,
+      ...(isTransfer ? transferTemplateFields(accountId, toId, magnitude) : {}),
     };
   };
 
@@ -355,7 +367,30 @@ export function ScheduleSheet({
     .map((sp) => categories.find((c) => c.id === sp.categoryId)?.name)
     .filter(Boolean)
     .join(", ");
-  const canSave = !!accountId && (parseAmount(amount, fd, dc) ?? 0) > 0 && !!nextDue;
+  const toId = toAccountId != null ? String(toAccountId) : null;
+  const transferError = isTransfer ? transferScheduleError(accounts, accountId, toId) : null;
+  const canSave =
+    !!accountId &&
+    (parseAmount(amount, fd, dc) ?? 0) > 0 &&
+    !!nextDue &&
+    (!isTransfer || (!!toId && !transferError));
+  const kind: EntryKind = isTransfer ? "transfer" : direction;
+  const pickKind = (k: EntryKind) => {
+    setIsTransfer(k === "transfer");
+    if (k !== "transfer") {
+      setDirection(k);
+      return;
+    }
+    if (toAccountId == null || toId === accountId) {
+      const to = startAccounts(accounts, Number(accountId)).toId;
+      setToAccountId(to ? Number(to) : null);
+    }
+  };
+  const swapAccounts = () => {
+    setAccountId(toId);
+    setToAccountId(accountId ? Number(accountId) : null);
+  };
+  const tone = isTransfer ? undefined : amountColor(direction === "expense" ? -1 : 1);
   const needsPayee = !isTransfer && !payeeId;
   // A payee set or changed on a schedule that registered transactions without one.
   const asksBackfill =
@@ -365,7 +400,6 @@ export function ScheduleSheet({
     editing.withoutPayee > 0 &&
     String(editingTemplate?.payeeId ?? "") !== payeeId;
   const lastOfWalk = walk != null && walk.index === walk.total - 1;
-  const sign = direction === "expense" ? -1 : 1;
 
   return (
     <SideSheet
@@ -406,11 +440,6 @@ export function ScheduleSheet({
           {t("schedules.missingPayee.walk", { n: walk.index + 1, total: walk.total })}
         </Text>
       )}
-      {isTransfer && (
-        <Text size="xs" c="dimmed">
-          {t("schedules.transferNote")}
-        </Text>
-      )}
       {isSplit && (
         <Text size="xs" c="dimmed" data-testid="schedule-split-note">
           {t("schedules.splitNote", { count: splits.length })}
@@ -423,6 +452,24 @@ export function ScheduleSheet({
         onChange={(e) => setName(e.currentTarget.value)}
         data-autofocus
       />
+      <EntryKindSwitch value={kind} onChange={pickKind} disabled={isSplit ? ["transfer"] : []} />
+      {isTransfer && (
+        <TransferAccounts
+          options={accounts.map((a) => ({ value: String(a.id), label: a.name }))}
+          fromId={accountId}
+          toId={toId}
+          onFrom={setAccountId}
+          onTo={(v) => setToAccountId(Number(v))}
+          onSwap={swapAccounts}
+          error={
+            transferError === "same"
+              ? t("transfers.sameAccount")
+              : transferError === "currency"
+                ? t("schedules.transferCurrency")
+                : undefined
+          }
+        />
+      )}
       <TextInput
         className="cb-amount"
         label={t("transactions.amount")}
@@ -431,17 +478,9 @@ export function ScheduleSheet({
         inputMode="decimal"
         disabled={isSplit}
         leftSection={
-          <UnstyledButton
-            className="cb-amount-sign"
-            c={amountColor(sign)}
-            disabled={isTransfer || isSplit}
-            aria-label={t(
-              direction === "expense" ? "schedules.form.isExpense" : "schedules.form.isIncome",
-            )}
-            onClick={() => setDirection((d) => (d === "expense" ? "income" : "expense"))}
-          >
-            {sign < 0 ? "−" : "+"}
-          </UnstyledButton>
+          <span className="cb-amount-sign" aria-hidden style={{ color: tone }}>
+            {isTransfer ? "⇄" : direction === "expense" ? "−" : "+"}
+          </span>
         }
         leftSectionWidth={ENTRY_SHEET.sign.section}
         leftSectionPointerEvents="all"
@@ -451,11 +490,9 @@ export function ScheduleSheet({
           </Text>
         }
         rightSectionWidth={48}
-        styles={{ input: { color: amountColor(sign) } }}
+        styles={{ input: { color: tone } }}
       />
-      {isTransfer ? (
-        <Select label={t("transactions.payee")} data={[]} value={null} disabled />
-      ) : (
+      {!isTransfer && (
         <CreatableSelect
           label={t("transactions.payee")}
           description={t("schedules.form.payeeHint")}
@@ -483,15 +520,16 @@ export function ScheduleSheet({
           data-testid="payee-backfill"
         />
       )}
-      <Select
-        label={t("transactions.account")}
-        data={accounts.map((a) => ({ value: String(a.id), label: a.name }))}
-        value={accountId}
-        onChange={setAccountId}
-        disabled={isTransfer}
-        allowDeselect={false}
-        searchable
-      />
+      {!isTransfer && (
+        <Select
+          label={t("transactions.account")}
+          data={accounts.map((a) => ({ value: String(a.id), label: a.name }))}
+          value={accountId}
+          onChange={setAccountId}
+          allowDeselect={false}
+          searchable
+        />
+      )}
       <Group grow gap={ENTRY_SHEET.pairGap} align="flex-start">
         <NumberInput label={t("schedules.everyN")} min={1} value={everyN} onChange={setEveryN} />
         <Select
@@ -545,27 +583,30 @@ export function ScheduleSheet({
               clearable
             />
           )}
-          <Select
-            label={t("transactions.category")}
-            data={categoryOptions}
-            value={isSplit ? null : categoryId}
-            onChange={setCategoryId}
-            placeholder={
-              isSplit ? t("schedules.splitCategories", { names: splitNames }) : undefined
-            }
-            disabled={isTransfer || isSplit}
-            searchable
-            clearable
-          />
+          {!isTransfer && (
+            <Select
+              label={t("transactions.category")}
+              data={categoryOptions}
+              value={isSplit ? null : categoryId}
+              onChange={setCategoryId}
+              placeholder={
+                isSplit ? t("schedules.splitCategories", { names: splitNames }) : undefined
+              }
+              disabled={isSplit}
+              searchable
+              clearable
+            />
+          )}
           <WrapText label={t("transactions.memo")} value={memo} onChange={setMemo} />
-          <Select
-            label={t("transactions.paymentMode")}
-            data={PAYMENT_MODES.map((m) => ({ value: String(m), label: t(`paymentModes.${m}`) }))}
-            value={paymentMode}
-            onChange={(v) => v && setPaymentMode(v)}
-            allowDeselect={false}
-            disabled={isTransfer}
-          />
+          {!isTransfer && (
+            <Select
+              label={t("transactions.paymentMode")}
+              data={PAYMENT_MODES.map((m) => ({ value: String(m), label: t(`paymentModes.${m}`) }))}
+              value={paymentMode}
+              onChange={(v) => v && setPaymentMode(v)}
+              allowDeselect={false}
+            />
+          )}
           <Select
             label={t("schedules.weekendMode")}
             data={WEEKEND_MODES.map((m) => ({

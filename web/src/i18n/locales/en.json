@@ -103,8 +103,6 @@
     "keepFields": "Keep the fields for the next one",
     "moreDetails": "More details",
     "customiseFields": "Customise fields…",
-    "signExpense": "Expense: switch to income",
-    "signIncome": "Income: switch to expense",
     "savedTo": "Saved to {{account}}",
     "removeSplit": "Remove this split line",
     "shared": {
@@ -128,6 +126,11 @@
       "vehicle": "vehicle",
       "tags": "tags",
       "split": "split"
+    },
+    "type": {
+      "label": "Type",
+      "expense": "Expense",
+      "income": "Income"
     }
   },
   "transfers": {
@@ -143,7 +146,8 @@
     "confirmDelete": "Delete this transfer? Both of its transactions are deleted.",
     "confirmDeleteTitle": "Delete this transfer?",
     "confirmDeleteBody": "A transfer is two transactions, one in each account. Both are deleted.",
-    "confirmDeleteAction": "Delete both"
+    "confirmDeleteAction": "Delete both",
+    "swap": "Swap the two accounts"
   },
   "reports": {
     "title": "Reports",
@@ -616,7 +620,6 @@
     "transactionDetails": "Transaction",
     "fromTemplate": "Prefill from a saved template",
     "fromTemplatePlaceholder": "Optional",
-    "transferNote": "This is a transfer; only the amount, memo and schedule can be changed here.",
     "untitled": "Scheduled",
     "confirmDeleteTitle": "Delete this schedule?",
     "confirmDeleteBody": "Transactions it has already posted stay; nothing further is scheduled.",
@@ -708,8 +711,6 @@
     "form": {
       "name": "Name",
       "namePlaceholder": "Rent, electricity, salary…",
-      "isExpense": "Money out: switch to money in",
-      "isIncome": "Money in: switch to money out",
       "autoPostHint": "Register it on its date without asking.",
       "payeeHint": "Who the money goes to or comes from",
       "payeeRequired": "Choose a payee",
@@ -768,7 +769,8 @@
     },
     "addShort": "New",
     "emptyMonth": "Nothing scheduled in this month",
-    "emptyFiltered": "Nothing matches this filter"
+    "emptyFiltered": "Nothing matches this filter",
+    "transferCurrency": "For now a schedule cannot move money between accounts in different currencies."
   },
   "tags": {
     "title": "Tags",
@@ -1697,7 +1699,6 @@
     "noPayee": "No payee",
     "importHint": "Statements: CSV, QIF, OFX, CAMT.053",
     "reconcileHint": "Tick against your statement",
-    "transferHint": "Between two of your accounts",
     "columnsLine": "What the second line shows",
     "selectRows": "Select rows",
     "selectRowsHint": "Mark cleared, edit or delete several"
@@ -3549,8 +3550,8 @@
         "body": "Click the first line, or press N, to add a transaction. In the form, Enter saves and closes; Shift+Enter saves and starts the next one."
       },
       "more": {
-        "title": "Reconcile and transfer",
-        "body": "The ⋯ menu reconciles the account against a bank statement, moves money between accounts and hides the amounts."
+        "title": "Reconcile",
+        "body": "The ⋯ menu reconciles the account against a bank statement and hides the amounts."
       }
     },
     "accounts": {

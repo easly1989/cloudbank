@@ -15,7 +15,6 @@ import {
   Text,
   TextInput,
   Tooltip,
-  UnstyledButton,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -70,8 +69,11 @@ import {
   createPayee,
   createTemplate,
   createTransaction,
+  createTransfer,
   findDuplicateTransactions,
   getPayeeLast,
+  getTransfer,
+  updateTransfer,
   AI_SETTINGS_KEY,
   getAISettings,
   listAccounts,
@@ -99,6 +101,14 @@ import { ReceiptScan } from "./ReceiptScan";
 import { SharedText } from "./SharedText";
 import { useCreateFromSheet } from "./useCreateFromSheet";
 import { WrapText } from "./WrapText";
+import { EntryKindSwitch, TransferAccounts, type EntryKind } from "./TransferControls";
+import {
+  startAccounts,
+  transferBody,
+  transferFigures,
+  transferInvalid,
+  transferSeed,
+} from "./transferDraft";
 
 // How a save resolves: close the sheet, or stay open for another entry — with
 // the fields cleared, or kept when "keep the fields" is ticked. Editing always
@@ -112,6 +122,8 @@ export function TransactionForm({
   account,
   editing,
   duplicate,
+  editingTransferId = null,
+  duplicateTransferId = null,
   onSaved,
   templates,
   onTemplateSaved,
@@ -126,6 +138,9 @@ export function TransactionForm({
   editing: Transaction | null;
   /** Pre-fill a NEW transaction from this row (create, not update). */
   duplicate?: Transaction | null;
+  /** A transfer to edit, or to copy into a new one: the panel opens on Transfer. */
+  editingTransferId?: number | null;
+  duplicateTransferId?: number | null;
   /** Called with the id of the row that was saved, so it can be marked. */
   onSaved: (savedId?: number) => void;
   templates: Template[];
@@ -182,6 +197,21 @@ export function TransactionForm({
     queryKey: ["accounts", walletId],
     queryFn: () => listAccounts(walletId),
   });
+  // A transfer being edited or copied arrives after the panel does.
+  const transferSourceId = editingTransferId ?? duplicateTransferId;
+  const transferQuery = useQuery({
+    queryKey: ["transfer", walletId, transferSourceId],
+    queryFn: () => getTransfer(walletId, transferSourceId as number),
+    enabled: opened && transferSourceId != null,
+  });
+  const loadedTransfer = transferQuery.data;
+  // Closing drops the fetched transfer, so the next opening waits for a fresh
+  // copy rather than seeding from one that may be older than the transfer.
+  useEffect(() => {
+    if (!opened) qc.removeQueries({ queryKey: ["transfer", walletId] });
+  }, [opened, qc, walletId]);
+  // An existing entry keeps its kind: a transaction does not become a transfer.
+  const isEditing = !!editing || editingTransferId != null;
   const [accountId, setAccountId] = useState(String(account.id));
   // The account the entry lands in, and whose currency its amount is written
   // in. Closed accounts are not offered, except the one the sheet opened on.
@@ -202,6 +232,11 @@ export function TransactionForm({
   const [date, setDate] = useState("");
   const [direction, setDirection] = useState<"expense" | "income">("expense");
   const [amount, setAmount] = useState("");
+  // A transfer: the account it goes to (accountId is the one it leaves) and,
+  // between two currencies, the amount that arrives.
+  const [isTransfer, setIsTransfer] = useState(false);
+  const [toId, setToId] = useState<string | null>(null);
+  const [toAmount, setToAmount] = useState("");
   const [paymentMode, setPaymentMode] = useState("0");
   const [status, setStatus] = useState("0");
   const [payeeId, setPayeeId] = useState<string | null>(null);
@@ -348,6 +383,10 @@ export function TransactionForm({
       tags,
       isSplit,
       splits,
+      accountId,
+      isTransfer,
+      toId,
+      toAmount,
     });
   const pulse = () => {
     document
@@ -375,6 +414,10 @@ export function TransactionForm({
     setTags(v.tags);
     setIsSplit(v.isSplit);
     setSplits(v.splits);
+    setAccountId(v.accountId);
+    setIsTransfer(v.isTransfer);
+    setToId(v.toId);
+    setToAmount(v.toAmount);
     setFromPayee(null);
   };
 
@@ -385,16 +428,26 @@ export function TransactionForm({
   // The key is null while closed, which is what makes reopening the same row
   // re-seed it — and it deliberately does NOT clear the fields on the way out,
   // because the drawer is still animating closed and emptying it is visible.
-  const openingKey = opened ? `${editing?.id ?? "new"}:${duplicate?.id ?? ""}` : null;
+  const openingKey = opened
+    ? `${editing?.id ?? "new"}:${duplicate?.id ?? ""}:${editingTransferId ?? ""}:${duplicateTransferId ?? ""}`
+    : null;
   const [seededFor, setSeededFor] = useState<string | null>(null);
   if (openingKey !== seededFor) {
     setSeededFor(openingKey);
     if (openingKey !== null) {
-      const init = initialValues(editing, duplicate, account, fd, dc, startDate(), startStatus);
+      const init = initialValues(
+        editing,
+        duplicate,
+        account,
+        fd,
+        dc,
+        startDate(),
+        startStatus,
+        transferSourceId != null,
+      );
       applyValues(init);
       setBaseline(JSON.stringify(init));
       setTemplateId(null);
-      setAccountId(String(account.id));
       setKeepFields(false);
       setMoreOpen(
         hasDetails(init, place, account.defaultPaymentMode) || (editing?.attachmentCount ?? 0) > 0,
@@ -406,6 +459,31 @@ export function TransactionForm({
       setQuickText(fresh && shared ? shared : "");
       setReceipt(null);
       setAttachReceipt(false);
+    }
+  }
+  // A transfer opened from a row fills in once it has arrived (and the accounts,
+  // whose currencies its amounts are written in).
+  const transferKey =
+    opened && loadedTransfer && accountsQuery.data
+      ? `${editingTransferId != null ? "edit" : "dup"}:${loadedTransfer.id}`
+      : null;
+  const [transferSeeded, setTransferSeeded] = useState<string | null>(null);
+  if (transferKey !== transferSeeded) {
+    setTransferSeeded(transferKey);
+    if (transferKey !== null && loadedTransfer) {
+      const seed = transferSeed(loadedTransfer, accounts, editingTransferId == null);
+      const init: EntryValues = {
+        ...initialValues(null, null, account, fd, dc, seed.date, 0, true),
+        accountId: seed.fromId,
+        toId: seed.toId,
+        amount: seed.fromAmount,
+        toAmount: seed.toAmount,
+        status: seed.status,
+        memo: seed.memo,
+      };
+      applyValues(init);
+      setBaseline(JSON.stringify(init));
+      setMoreOpen(init.memo !== "");
     }
   }
   // With the AI's quick entry on, shared text is read at once: the fields fill
@@ -423,17 +501,39 @@ export function TransactionForm({
     0,
   );
   const splitMismatch = isSplit && splits.length > 0 && splitSumMinor !== totalMinor;
+  const figures = transferFigures(accounts, accountId, toId, amount, toAmount, parseAmount);
+  const crossCurrency = isTransfer && figures.crossCurrency;
+  const kind: EntryKind = isTransfer ? "transfer" : direction;
+  const pickKind = (k: EntryKind) => {
+    setIsTransfer(k === "transfer");
+    if (k === "transfer") {
+      if (!toId || toId === accountId) setToId(startAccounts(accounts, current.id).toId);
+    } else setDirection(k);
+  };
+  const swapAccounts = () => {
+    setAccountId(toId ?? accountId);
+    setToId(accountId);
+  };
 
   // Duplicate warning.
   const dupQuery = useQuery({
     queryKey: ["dup", walletId, current.id, date, totalMinor],
     queryFn: () => findDuplicateTransactions(walletId, current.id, date, totalMinor),
-    enabled: opened && !editing && !!date && totalMinor !== 0,
+    enabled: opened && !isEditing && !isTransfer && !!date && totalMinor !== 0,
   });
   const duplicates = (dupQuery.data ?? []).filter((d) => d.id !== editing?.id);
 
   const save = useMutation({
     mutationFn: async () => {
+      if (isTransfer) {
+        const tbody = transferBody(accountId, toId, date, figures, memo, status);
+        const tr =
+          editingTransferId != null
+            ? await updateTransfer(walletId, editingTransferId, tbody)
+            : await createTransfer(walletId, tbody);
+        // The leg that sits in this register is the row to mark.
+        return { id: tr.fromAccountId === account.id ? tr.txnFromId : tr.txnToId };
+      }
       const body: TransactionInput = {
         accountId: current.id,
         date,
@@ -480,10 +580,12 @@ export function TransactionForm({
           message: <ErrorMessage error={attachFailed.current} />,
         });
       }
-      if (!editing) rememberEntryDate(date);
+      if (!isEditing) rememberEntryDate(date);
       // A row saved to another account does not appear in this register, so
       // say where it went rather than let it look lost.
-      if (current.id !== account.id) {
+      if (
+        isTransfer ? ![current.id, Number(toId)].includes(account.id) : current.id !== account.id
+      ) {
         notifications.show({
           position: toastAt,
           color: "green",
@@ -512,7 +614,7 @@ export function TransactionForm({
       setSavedMsg(t(keepFields ? "transactions.savedKeepOpen" : "transactions.savedNew"));
       // A kept payee is usually paid again, so the amount is next; a cleared
       // sheet starts again from its first field.
-      if (keepFields || !payeeFirst) {
+      if (keepFields || !payeeFirst || isTransfer) {
         amountRef.current?.focus();
         amountRef.current?.select();
       } else payeeRef.current?.focus();
@@ -529,7 +631,10 @@ export function TransactionForm({
   // another"), keeping the date, and rebase the dirty snapshot so the
   // just-cleared form isn't flagged as edited.
   const resetFields = (keepDate: string) => {
-    const init = initialValues(null, null, current, fd, dc, keepDate, startStatus);
+    const init = {
+      ...initialValues(null, null, current, fd, dc, keepDate, startStatus, isTransfer),
+      toId,
+    };
     applyValues(init);
     setBaseline(JSON.stringify(init));
     setTemplateId(null);
@@ -545,14 +650,16 @@ export function TransactionForm({
   // True once the form differs from how it opened — drives the discard
   // confirmation on ✕ and Escape.
   const dirty = opened && snapshot() !== baseline;
-  const canSave = !!date && totalMinor !== 0 && !splitMismatch && !save.isPending;
+  const canSave = isTransfer
+    ? !transferInvalid(date, accountId, toId, figures) && !save.isPending
+    : !!date && totalMinor !== 0 && !splitMismatch && !save.isPending;
 
   // The amount's sign is a switch, but a + or − typed in front of the figure
   // flips it as well, so the keyboard never has to leave the field.
   const onAmount = (value: string) => {
     const lead = value.trimStart()[0];
     if (lead === "+" || lead === "-" || lead === "\u2212") {
-      setDirection(lead === "+" ? "income" : "expense");
+      if (!isTransfer) setDirection(lead === "+" ? "income" : "expense");
       value = value.trimStart().slice(1);
     }
     setAmount(value);
@@ -579,8 +686,30 @@ export function TransactionForm({
   const applyTemplate = (id: string | null) => {
     const tpl = templates.find((x) => String(x.id) === id);
     if (!tpl) return;
+    if (tpl.isTransfer) {
+      const from = accounts.find((a) => a.id === tpl.accountId);
+      const to = accounts.find((a) => a.id === tpl.toAccountId);
+      if (!from || !to) return;
+      const mag = Math.abs(tpl.amount);
+      const shown = (a: Account) =>
+        mag === 0 ? "" : minorToInput(mag, a.currencyFracDigits, a.currencyDecimalChar);
+      setIsTransfer(true);
+      setAccountId(String(from.id));
+      setToId(String(to.id));
+      setAmount(shown(from));
+      setToAmount(shown(to));
+      setMemo(tpl.memo);
+      setStatus(String(tpl.status));
+      setTemplateId(null);
+      if (tpl.memo) setMoreOpen(true);
+      return;
+    }
     // A template has no date or vehicle: those stay as they are.
     const next: EntryValues = {
+      accountId,
+      isTransfer: false,
+      toId,
+      toAmount: "",
       date,
       direction: tpl.amount < 0 ? "expense" : "income",
       amount: tpl.amount !== 0 ? minorToInput(Math.abs(tpl.amount), fd, dc) : "",
@@ -614,24 +743,37 @@ export function TransactionForm({
 
   const saveTemplate = useMutation({
     mutationFn: (name: string) =>
-      createTemplate(walletId, {
-        name,
-        accountId: current.id,
-        amount: totalMinor,
-        paymentMode: Number(paymentMode),
-        status: Number(status),
-        info,
-        memo,
-        payeeId: payeeId ? Number(payeeId) : null,
-        categoryId: isSplit ? null : categoryId ? Number(categoryId) : null,
-        tags,
-        splits: isSplit
-          ? splits.map<Split>((s) => ({
-              categoryId: s.categoryId ? Number(s.categoryId) : null,
-              amount: (parseAmount(s.amount, fd, dc) ?? 0) * sign,
-            }))
-          : [],
-      }),
+      createTemplate(
+        walletId,
+        isTransfer
+          ? {
+              name,
+              isTransfer: true,
+              accountId: current.id,
+              toAccountId: toId ? Number(toId) : null,
+              amount: -figures.fromMinor,
+              memo,
+              status: Number(status),
+            }
+          : {
+              name,
+              accountId: current.id,
+              amount: totalMinor,
+              paymentMode: Number(paymentMode),
+              status: Number(status),
+              info,
+              memo,
+              payeeId: payeeId ? Number(payeeId) : null,
+              categoryId: isSplit ? null : categoryId ? Number(categoryId) : null,
+              tags,
+              splits: isSplit
+                ? splits.map<Split>((s) => ({
+                    categoryId: s.categoryId ? Number(s.categoryId) : null,
+                    amount: (parseAmount(s.amount, fd, dc) ?? 0) * sign,
+                  }))
+                : [],
+            },
+      ),
     onSuccess: () => {
       onTemplateSaved();
       notifications.show({
@@ -697,7 +839,7 @@ export function TransactionForm({
   const runSuggest = async (
     now: { tags?: string[]; payee?: string | null; category?: string | null } = {},
   ) => {
-    if (editing) return;
+    if (isEditing || isTransfer) return;
     const withTags = now.tags ?? tags;
     const pid = now.payee !== undefined ? now.payee : payeeId;
     const cat = now.category !== undefined ? now.category : categoryId;
@@ -754,7 +896,7 @@ export function TransactionForm({
     e.preventDefault();
     if (!canSave) return;
     if (!e.shiftKey) submit("close");
-    else if (!editing) submit("new");
+    else if (!isEditing) submit("new");
   };
 
   // Picking a payee fills an empty category with the payee's default, and
@@ -782,10 +924,11 @@ export function TransactionForm({
   const lastQuery = useQuery({
     queryKey: ["payeeLast", walletId, payeeId, today],
     queryFn: () => getPayeeLast(walletId, Number(payeeId), today),
-    enabled: opened && !editing && !!payeeId,
+    enabled: opened && !isEditing && !isTransfer && !!payeeId,
   });
   const last = lastQuery.data?.last;
-  const lastShown = !editing && !!payeeId && last && last.currencyCode === current.currencyCode;
+  const lastShown =
+    !isEditing && !isTransfer && !!payeeId && last && last.currencyCode === current.currencyCode;
   const lastFigure = last ? formatMinor(Math.abs(last.amount), accountFormat(current)) : "";
 
   // Closed, More details names what is under it for this reader (#819).
@@ -795,10 +938,6 @@ export function TransactionForm({
     ).map((f) => t(`transactions.moreList.${f.id}`)),
     t("transactions.moreList.split"),
   ].join(", ");
-
-  const signLabel = t(
-    direction === "expense" ? "transactions.signExpense" : "transactions.signIncome",
-  );
 
   // Every movable field, drawn wherever the reader's layout puts it. The
   // vehicle is null in a wallet without vehicles, and then not drawn at all.
@@ -969,7 +1108,11 @@ export function TransactionForm({
       <Drawer.Content>
         <Drawer.Header>
           <Drawer.Title>
-            {editing ? t("transactions.editTitle") : t("transactions.addTitle")}
+            {editingTransferId != null
+              ? t("transfers.editTitle")
+              : editing
+                ? t("transactions.editTitle")
+                : t("transactions.addTitle")}
           </Drawer.Title>
           <Group gap={4} wrap="nowrap">
             <Menu position="bottom-end" withinPortal>
@@ -984,7 +1127,7 @@ export function TransactionForm({
                 </ActionIcon>
               </Menu.Target>
               <Menu.Dropdown>
-                {!editing && templates.length > 0 && (
+                {!isEditing && templates.length > 0 && (
                   <>
                     <Menu.Label>{t("templates.apply")}</Menu.Label>
                     {templates.map((tpl) => (
@@ -997,7 +1140,11 @@ export function TransactionForm({
                 )}
                 <Menu.Item
                   leftSection={<IconDeviceFloppy size={15} />}
-                  disabled={totalMinor === 0 && !isSplit}
+                  disabled={
+                    isTransfer
+                      ? figures.fromMinor <= 0 || !toId || toId === accountId
+                      : totalMinor === 0 && !isSplit
+                  }
                   onClick={() => {
                     const name = window.prompt(t("templates.namePrompt"));
                     if (name && name.trim()) saveTemplate.mutate(name.trim());
@@ -1020,7 +1167,7 @@ export function TransactionForm({
         <Drawer.Body>
           <Stack gap={ENTRY_SHEET.gap} mih="100%" onKeyDown={onEnter}>
             {/* Natural-language quick entry (only when AI is enabled). */}
-            {aiEntry && !editing && (
+            {aiEntry && !isEditing && !isTransfer && (
               <TextInput
                 label={t("ai.quickEntry")}
                 placeholder={t("ai.quickEntryPlaceholder")}
@@ -1047,7 +1194,7 @@ export function TransactionForm({
               />
             )}
 
-            {aiReceipts && !editing && (
+            {aiReceipts && !isEditing && !isTransfer && (
               <ReceiptScan
                 walletId={walletId}
                 photo={receipt}
@@ -1069,7 +1216,28 @@ export function TransactionForm({
               <SharedText text={sharedText} onClose={() => setSharedText("")} />
             )}
 
-            {payeeFirst && fieldEl.payee}
+            <EntryKindSwitch
+              value={kind}
+              onChange={pickKind}
+              disabled={
+                editing ? ["transfer"] : editingTransferId != null ? ["expense", "income"] : []
+              }
+            />
+
+            {isTransfer && (
+              <TransferAccounts
+                options={accountOptions}
+                fromId={accountId}
+                toId={toId}
+                onFrom={setAccountId}
+                onTo={setToId}
+                onSwap={swapAccounts}
+                locked={editingTransferId != null}
+                error={accountId === toId ? t("transfers.sameAccount") : undefined}
+              />
+            )}
+
+            {payeeFirst && !isTransfer && fieldEl.payee}
 
             {/* The amount is large: it is the one field every transaction has,
                 and the one a reader checks before saving. Its sign is a switch
@@ -1079,8 +1247,8 @@ export function TransactionForm({
             <TextInput
               ref={amountRef}
               className="cb-amount"
-              data-autofocus={!payeeFirst || undefined}
-              label={t("transactions.amount")}
+              data-autofocus={!payeeFirst || isTransfer || undefined}
+              label={crossCurrency ? t("transfers.fromAmount") : t("transactions.amount")}
               inputWrapperOrder={["label", "input", "description", "error"]}
               description={
                 lastShown && last ? (
@@ -1109,26 +1277,44 @@ export function TransactionForm({
               leftSectionWidth={ENTRY_SHEET.sign.section}
               leftSectionPointerEvents="all"
               leftSection={
-                <UnstyledButton
+                <span
                   className="cb-amount-sign"
-                  aria-label={signLabel}
-                  title={signLabel}
-                  onClick={() => setDirection((d) => (d === "expense" ? "income" : "expense"))}
+                  aria-hidden
                   style={{
-                    color: direction === "expense" ? "var(--cb-negative)" : "var(--cb-positive)",
+                    color: isTransfer
+                      ? undefined
+                      : direction === "expense"
+                        ? "var(--cb-negative)"
+                        : "var(--cb-positive)",
                   }}
                 >
-                  {direction === "expense" ? "−" : "+"}
-                </UnstyledButton>
+                  {isTransfer ? "⇄" : direction === "expense" ? "−" : "+"}
+                </span>
               }
               rightSection={<Text size="xs">{current.currencyCode}</Text>}
             />
-            {duplicates.length > 0 && (
+            {crossCurrency && (
+              <TextInput
+                label={t("transfers.toAmount")}
+                value={toAmount}
+                onChange={(e) => setToAmount(e.currentTarget.value)}
+                inputMode="decimal"
+                rightSection={<Text size="xs">{figures.toAccount?.currencyCode}</Text>}
+              />
+            )}
+            {!isTransfer && duplicates.length > 0 && (
               <Alert color="yellow">
                 {t("transactions.duplicateWarning", { count: duplicates.length })}
               </Alert>
             )}
-            {fieldRows("base")}
+            {isTransfer ? (
+              <Group grow gap={ENTRY_SHEET.pairGap} align="flex-start" wrap="nowrap">
+                {fieldEl.date}
+                {fieldEl.status}
+              </Group>
+            ) : (
+              fieldRows("base")
+            )}
 
             {/* Everything else, one click away. Closed on a new entry; open on
                 its own when the row being edited has any of it filled, so
@@ -1152,19 +1338,24 @@ export function TransactionForm({
               {t("transactions.moreDetails")}
               {!moreOpen && (
                 <Text component="span" className="cb-more-list" c="dimmed" fz="sm" fw={400}>
-                  {moreList}
+                  {isTransfer ? t("transactions.moreList.memo") : moreList}
                 </Text>
               )}
             </Button>
             <Collapse expanded={moreOpen}>
               <Stack gap={ENTRY_SHEET.gap}>
-                {fieldRows("more")}
-                <Switch
-                  label={t("transactions.splitToggle")}
-                  checked={isSplit}
-                  onChange={(e) => setIsSplit(e.currentTarget.checked)}
-                />
-                {isSplit && (
+                {isTransfer && (
+                  <WrapText label={t("transactions.memo")} value={memo} onChange={setMemo} />
+                )}
+                {!isTransfer && fieldRows("more")}
+                {!isTransfer && (
+                  <Switch
+                    label={t("transactions.splitToggle")}
+                    checked={isSplit}
+                    onChange={(e) => setIsSplit(e.currentTarget.checked)}
+                  />
+                )}
+                {!isTransfer && isSplit && (
                   <Stack gap="xs">
                     {splits.map((s, i) => (
                       <Group key={i} gap={ENTRY_SHEET.pairGap} wrap="nowrap">
@@ -1235,7 +1426,7 @@ export function TransactionForm({
                     </Group>
                   </Stack>
                 )}
-                {editing && !__DEMO__ && (
+                {editing && !isTransfer && !__DEMO__ && (
                   <AttachmentsField walletId={walletId} transactionId={editing.id} />
                 )}
               </Stack>
@@ -1249,7 +1440,7 @@ export function TransactionForm({
                 a control inside a button is one a click cannot tell apart. */}
             <Group justify="flex-end" mt="auto" pt={ENTRY_SHEET.footTop} className="cb-entry-foot">
               <Group gap={ENTRY_SHEET.footButtonsGap} wrap="nowrap">
-                {!editing && (
+                {!isEditing && (
                   <Button.Group>
                     <Tooltip label={t("transactions.keepFields")} openDelay={300}>
                       <Button
@@ -1342,9 +1533,14 @@ function initialValues(
   dc: string,
   startDate: string,
   startStatus: number,
+  transfer = false,
 ): EntryValues {
   const e = editing ?? duplicate ?? null;
   return {
+    accountId: String(account.id),
+    isTransfer: transfer,
+    toId: null,
+    toAmount: "",
     date: e?.date ?? startDate,
     direction: (e?.amount ?? -1) < 0 ? "expense" : "income",
     amount: e ? minorToInput(Math.abs(e.amount), fd, dc) : "",
@@ -1367,6 +1563,10 @@ function initialValues(
 
 /** What the sheet's fields hold, in one object: seeded, reset, compared. */
 interface EntryValues {
+  accountId: string;
+  isTransfer: boolean;
+  toId: string | null;
+  toAmount: string;
   date: string;
   direction: "expense" | "income";
   amount: string;

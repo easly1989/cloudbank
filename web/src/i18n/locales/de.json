@@ -103,8 +103,6 @@
     "keepFields": "Felder für die nächste behalten",
     "moreDetails": "Mehr Details",
     "customiseFields": "Felder anpassen…",
-    "signExpense": "Ausgabe – zu Einnahme wechseln",
-    "signIncome": "Einnahme – zu Ausgabe wechseln",
     "savedTo": "In {{account}} gespeichert",
     "removeSplit": "Diesen Teilbetrag entfernen",
     "shared": {
@@ -128,6 +126,11 @@
       "vehicle": "Fahrzeug",
       "tags": "Tags",
       "split": "Aufteilung"
+    },
+    "type": {
+      "label": "Art",
+      "expense": "Ausgabe",
+      "income": "Einnahme"
     }
   },
   "transfers": {
@@ -143,7 +146,8 @@
     "confirmDelete": "Diese Umbuchung löschen? Beide Seiten werden entfernt.",
     "confirmDeleteTitle": "Diese Umbuchung löschen?",
     "confirmDeleteBody": "Eine Umbuchung besteht aus zwei Buchungen, je eine pro Konto. Beide werden entfernt.",
-    "confirmDeleteAction": "Beide löschen"
+    "confirmDeleteAction": "Beide löschen",
+    "swap": "Die beiden Konten tauschen"
   },
   "reports": {
     "title": "Berichte",
@@ -616,7 +620,6 @@
     "transactionDetails": "Buchung",
     "fromTemplate": "Aus einer gespeicherten Vorlage übernehmen",
     "fromTemplatePlaceholder": "Optional",
-    "transferNote": "Dies ist eine Umbuchung; hier lassen sich nur Betrag, Notiz und Wiederholung ändern.",
     "untitled": "Wiederkehrend",
     "confirmDeleteTitle": "Diese wiederkehrende Buchung löschen?",
     "confirmDeleteBody": "Bereits erfasste Buchungen bleiben; es wird nichts mehr eingeplant.",
@@ -708,8 +711,6 @@
     "form": {
       "name": "Name",
       "namePlaceholder": "Miete, Strom, Gehalt…",
-      "isExpense": "Geld raus: zu Geld rein wechseln",
-      "isIncome": "Geld rein: zu Geld raus wechseln",
       "autoPostHint": "Am Fälligkeitstag ohne Nachfrage erfassen.",
       "payeeHint": "An wen das Geld geht oder von wem es kommt",
       "payeeRequired": "Wähle einen Zahlungspartner",
@@ -768,7 +769,8 @@
     },
     "addShort": "Neu",
     "emptyMonth": "Nichts geplant in diesem Monat",
-    "emptyFiltered": "Nichts passt zu diesem Filter"
+    "emptyFiltered": "Nichts passt zu diesem Filter",
+    "transferCurrency": "Eine wiederkehrende Buchung kann vorerst kein Geld zwischen Konten in verschiedenen Währungen verschieben."
   },
   "tags": {
     "title": "Tags",
@@ -1697,7 +1699,6 @@
     "noPayee": "Kein Zahlungspartner",
     "importHint": "Kontoauszüge: CSV, QIF, OFX, CAMT.053",
     "reconcileHint": "Mit dem Kontoauszug abhaken",
-    "transferHint": "Zwischen zwei deiner Konten",
     "columnsLine": "Was die zweite Zeile zeigt",
     "selectRows": "Zeilen auswählen",
     "selectRowsHint": "Mehrere als bestätigt markieren, bearbeiten oder löschen"
@@ -3549,8 +3550,8 @@
         "body": "Klick auf die erste Zeile oder drück N, um eine Buchung hinzuzufügen. Im Formular speichert und schließt Enter; Umschalt+Enter speichert und beginnt die nächste."
       },
       "more": {
-        "title": "Abgleich und Umbuchung",
-        "body": "Das ⋯-Menü gleicht das Konto mit einem Kontoauszug ab, verschiebt Geld zwischen Konten und verbirgt die Beträge."
+        "title": "Abgleich",
+        "body": "Das ⋯-Menü gleicht das Konto mit einem Kontoauszug ab und verbirgt die Beträge."
       }
     },
     "accounts": {

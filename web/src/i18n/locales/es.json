@@ -103,8 +103,6 @@
     "keepFields": "Conservar los campos para el siguiente",
     "moreDetails": "Más detalles",
     "customiseFields": "Personalizar campos…",
-    "signExpense": "Gasto: cambiar a ingreso",
-    "signIncome": "Ingreso: cambiar a gasto",
     "savedTo": "Guardado en {{account}}",
     "removeSplit": "Quitar esta línea de división",
     "shared": {
@@ -128,6 +126,11 @@
       "vehicle": "vehículo",
       "tags": "etiquetas",
       "split": "división"
+    },
+    "type": {
+      "label": "Tipo",
+      "expense": "Gasto",
+      "income": "Ingreso"
     }
   },
   "transfers": {
@@ -143,7 +146,8 @@
     "confirmDelete": "¿Eliminar esta transferencia? Se eliminarán las dos partes.",
     "confirmDeleteTitle": "¿Eliminar esta transferencia?",
     "confirmDeleteBody": "Una transferencia son dos movimientos, uno en cada cuenta. Se eliminan los dos.",
-    "confirmDeleteAction": "Eliminar los dos"
+    "confirmDeleteAction": "Eliminar los dos",
+    "swap": "Intercambiar las dos cuentas"
   },
   "reports": {
     "title": "Informes",
@@ -616,7 +620,6 @@
     "transactionDetails": "Movimiento",
     "fromTemplate": "Rellenar desde una plantilla guardada",
     "fromTemplatePlaceholder": "Opcional",
-    "transferNote": "Es una transferencia; aquí solo se pueden cambiar el importe, la nota y la periodicidad.",
     "untitled": "Programado",
     "confirmDeleteTitle": "¿Eliminar este movimiento programado?",
     "confirmDeleteBody": "Los movimientos que ya registró se quedan; no se programa nada más.",
@@ -708,8 +711,6 @@
     "form": {
       "name": "Nombre",
       "namePlaceholder": "Alquiler, luz, nómina…",
-      "isExpense": "Sale dinero: cambiar a entrada",
-      "isIncome": "Entra dinero: cambiar a salida",
       "autoPostHint": "Registrarlo en su fecha sin preguntar.",
       "payeeHint": "A quién va o de quién viene el dinero",
       "payeeRequired": "Elige un beneficiario",
@@ -768,7 +769,8 @@
     },
     "addShort": "Nuevo",
     "emptyMonth": "Nada programado este mes",
-    "emptyFiltered": "Nada coincide con este filtro"
+    "emptyFiltered": "Nada coincide con este filtro",
+    "transferCurrency": "Por ahora, un movimiento programado no puede mover dinero entre cuentas de monedas distintas."
   },
   "tags": {
     "title": "Etiquetas",
@@ -1697,7 +1699,6 @@
     "noPayee": "Sin beneficiario",
     "importHint": "Extractos: CSV, QIF, OFX, CAMT.053",
     "reconcileHint": "Marca según tu extracto",
-    "transferHint": "Entre dos de tus cuentas",
     "columnsLine": "Qué muestra la segunda línea",
     "selectRows": "Seleccionar filas",
     "selectRowsHint": "Marcar como verificado, editar o eliminar varias"
@@ -3549,8 +3550,8 @@
         "body": "Pulsa la primera fila, o la tecla N, para añadir un movimiento. En el formulario, Intro guarda y cierra; Mayús+Intro guarda y empieza el siguiente."
       },
       "more": {
-        "title": "Conciliar y hacer transferencias",
-        "body": "El menú ⋯ concilia la cuenta con un extracto bancario, hace transferencias entre cuentas y oculta los importes."
+        "title": "Conciliar",
+        "body": "El menú ⋯ concilia la cuenta con un extracto bancario y oculta los importes."
       }
     },
     "accounts": {
