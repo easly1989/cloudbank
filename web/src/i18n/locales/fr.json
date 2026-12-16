@@ -103,8 +103,6 @@
     "keepFields": "Garder les champs pour la suivante",
     "moreDetails": "Plus de détails",
     "customiseFields": "Personnaliser les champs…",
-    "signExpense": "Dépense — passer en revenu",
-    "signIncome": "Revenu — passer en dépense",
     "savedTo": "Enregistrée dans {{account}}",
     "removeSplit": "Retirer cette ligne de ventilation",
     "shared": {
@@ -128,6 +126,11 @@
       "vehicle": "véhicule",
       "tags": "étiquettes",
       "split": "ventilation"
+    },
+    "type": {
+      "label": "Type",
+      "expense": "Dépense",
+      "income": "Revenu"
     }
   },
   "transfers": {
@@ -143,7 +146,8 @@
     "confirmDelete": "Supprimer ce virement ? Les deux opérations seront supprimées.",
     "confirmDeleteTitle": "Supprimer ce virement ?",
     "confirmDeleteBody": "Un virement, ce sont deux opérations, une dans chaque compte. Les deux sont supprimées.",
-    "confirmDeleteAction": "Supprimer les deux"
+    "confirmDeleteAction": "Supprimer les deux",
+    "swap": "Échanger les deux comptes"
   },
   "reports": {
     "title": "Rapports",
@@ -616,7 +620,6 @@
     "transactionDetails": "Opération",
     "fromTemplate": "Préremplir à partir d’un modèle",
     "fromTemplatePlaceholder": "Facultatif",
-    "transferNote": "C’est un virement : seuls le montant, la note et la récurrence se modifient ici.",
     "untitled": "Récurrente",
     "confirmDeleteTitle": "Supprimer cette opération récurrente ?",
     "confirmDeleteBody": "Les opérations déjà saisies restent ; plus rien n’est prévu ensuite.",
@@ -708,8 +711,6 @@
     "form": {
       "name": "Nom",
       "namePlaceholder": "Loyer, électricité, salaire…",
-      "isExpense": "Sortie d’argent : passer en entrée",
-      "isIncome": "Entrée d’argent : passer en sortie",
       "autoPostHint": "La saisir à sa date sans demander.",
       "payeeHint": "À qui va ou de qui vient l’argent",
       "payeeRequired": "Choisissez un tiers",
@@ -768,7 +769,8 @@
     },
     "addShort": "Nouvelle",
     "emptyMonth": "Rien de programmé ce mois-ci",
-    "emptyFiltered": "Rien ne correspond à ce filtre"
+    "emptyFiltered": "Rien ne correspond à ce filtre",
+    "transferCurrency": "Pour l’instant, une opération récurrente ne peut pas déplacer d’argent entre des comptes de devises différentes."
   },
   "tags": {
     "title": "Étiquettes",
@@ -1697,7 +1699,6 @@
     "noPayee": "Aucun tiers",
     "importHint": "Relevés : CSV, QIF, OFX, CAMT.053",
     "reconcileHint": "Cocher d'après votre relevé",
-    "transferHint": "Entre deux de vos comptes",
     "columnsLine": "Ce qu'affiche la deuxième ligne",
     "selectRows": "Sélectionner des lignes",
     "selectRowsHint": "Pointer, modifier ou supprimer plusieurs lignes"
@@ -3549,8 +3550,8 @@
         "body": "Cliquez sur la première ligne, ou appuyez sur N, pour ajouter une opération. Dans le formulaire, Entrée enregistre et ferme ; Maj+Entrée enregistre et commence la suivante."
       },
       "more": {
-        "title": "Rapprocher et faire un virement",
-        "body": "Le menu ⋯ rapproche le compte d’un relevé bancaire, fait des virements entre comptes et masque les montants."
+        "title": "Rapprocher",
+        "body": "Le menu ⋯ rapproche le compte d’un relevé bancaire et masque les montants."
       }
     },
     "accounts": {

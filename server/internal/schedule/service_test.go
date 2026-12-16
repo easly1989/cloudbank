@@ -249,6 +249,59 @@ func TestScheduledTransfer(t *testing.T) {
 	}
 }
 
+// A transfer schedule posts one figure on both sides, so it is refused between
+// accounts in different currencies, and between an account and itself (#950).
+func TestTransferScheduleValidation(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	usd, err := f.q.InsertCurrency(ctx, db.InsertCurrencyParams{
+		WalletID: f.wid, IsoCode: "USD", Name: "Dollar", Symbol: "$",
+		DecimalChar: ".", GroupChar: ",", FracDigits: 2, Rate: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.q.InsertAccount(ctx, db.InsertAccountParams{WalletID: f.wid, Name: "C", Type: "checking", CurrencyID: usd.ID, Position: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := func(from, to int64) Input {
+		tpl, err := f.tpl.Create(ctx, f.wid, template.Input{
+			Name: "Move", IsTransfer: true, AccountID: &from, ToAccountID: &to, Amount: -5000,
+		})
+		if err != nil {
+			t.Fatalf("template: %v", err)
+		}
+		return Input{TemplateID: tpl.ID, Unit: UnitMonth, EveryN: 1, NextDue: "2026-01-15", AutoPost: true}
+	}
+	if _, err := f.s.Create(ctx, f.wid, in(f.accA, c.ID)); err != ErrTransferCurrency {
+		t.Fatalf("different currencies: got %v, want ErrTransferCurrency", err)
+	}
+	if _, err := f.s.Create(ctx, f.wid, in(f.accA, f.accA)); err != ErrTransferSame {
+		t.Fatalf("same account: got %v, want ErrTransferSame", err)
+	}
+	ok := in(f.accA, f.accB)
+	if _, err := f.s.Create(ctx, f.wid, ok); err != nil {
+		t.Fatalf("same currency: %v", err)
+	}
+	// The template a schedule posts cannot be edited around the same rules.
+	upd := func(to int64) error {
+		_, err := f.tpl.Update(ctx, f.wid, ok.TemplateID, template.Input{
+			Name: "Move", IsTransfer: true, AccountID: &f.accA, ToAccountID: &to, Amount: -5000,
+		})
+		return err
+	}
+	if err := upd(c.ID); err != template.ErrTransferCurrency {
+		t.Fatalf("template to other currency: got %v, want template.ErrTransferCurrency", err)
+	}
+	if err := upd(f.accA); err != template.ErrTransferSame {
+		t.Fatalf("template to same account: got %v, want template.ErrTransferSame", err)
+	}
+	if err := upd(f.accB); err != nil {
+		t.Fatalf("template same currency: %v", err)
+	}
+}
+
 func TestRunDuePostsAheadByWalletMonths(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

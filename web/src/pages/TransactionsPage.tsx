@@ -15,7 +15,6 @@ import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import {
   IconArrowUp,
-  IconArrowsExchange,
   IconChecklist,
   IconChevronDown,
   IconColumns3,
@@ -68,7 +67,6 @@ import { useAmountParser } from "../useAmountParser";
 import { useConfirm } from "../components/confirmContext";
 import { BulkEditModal } from "../components/BulkEditModal";
 import { TransactionForm } from "../components/TransactionForm";
-import { TransferForm } from "../components/TransferForm";
 import { useHoldUpdateNotice } from "../components/updateNoticeHold";
 import { useWallet } from "../wallet/WalletProvider";
 import { useAuth } from "../auth/AuthProvider";
@@ -346,7 +344,7 @@ export function TransactionsPage() {
   // "N" starts a new transaction. A ledger is somewhere people type, so the
   // shortcut stands down whenever a field, a menu or the sheet already has the
   // keyboard — otherwise typing "n" into a memo would open a second form.
-  useHotkeys([["n", () => !formOpened && !transferOpened && !reconcile && form.open()]]);
+  useHotkeys([["n", () => !formOpened && !reconcile && form.open()]]);
 
   const [formOpened, form] = useDisclosure(false);
 
@@ -377,7 +375,6 @@ export function TransactionsPage() {
     for (const k of ["new", "kind", "title", "text", "url"]) next.delete(k);
     setSearchParams(next, { replace: true });
   };
-  const [transferOpened, transferForm] = useDisclosure(false);
   const [editingTransferId, setEditingTransferId] = useState<number | null>(null);
   const [duplicatingTransferId, setDuplicatingTransferId] = useState<number | null>(null);
 
@@ -655,30 +652,39 @@ export function TransactionsPage() {
       }))
     )
       return;
+    // A transfer opens the same panel, on Transfer.
     if (row.transferId != null) {
+      setEditing(null);
+      setDuplicating(null);
       setDuplicatingTransferId(null);
       setEditingTransferId(row.transferId);
-      transferForm.open();
+      form.open();
     } else {
       const full = await loadWhole(row);
       if (!full) return;
       setDuplicating(null);
+      setEditingTransferId(null);
+      setDuplicatingTransferId(null);
       setEditing(full);
       form.open();
     }
   };
   // Duplicate: open the entry form pre-filled from the row as a NEW
-  // transaction, or the transfer form as a new transfer.
+  // transaction, or as a new transfer.
   const duplicateRow = async (row: RegisterRow) => {
     if (row.transferId != null) {
+      setEditing(null);
+      setDuplicating(null);
       setEditingTransferId(null);
       setDuplicatingTransferId(row.transferId);
-      transferForm.open();
+      form.open();
       return;
     }
     const full = await loadWhole(row);
     if (!full) return;
     setEditing(null);
+    setEditingTransferId(null);
+    setDuplicatingTransferId(null);
     setDuplicating(full);
     form.open();
   };
@@ -754,6 +760,8 @@ export function TransactionsPage() {
   const addTransaction = () => {
     setDuplicating(null);
     setEditing(null);
+    setEditingTransferId(null);
+    setDuplicatingTransferId(null);
     form.open();
   };
   const startReconcile = () => {
@@ -763,11 +771,6 @@ export function TransactionsPage() {
     // On a phone no sheet stays open over the reconcile bar.
     if (phone) setPanels(noPanels);
     setReconcile((v) => !v);
-  };
-  const addTransfer = () => {
-    setEditingTransferId(null);
-    setDuplicatingTransferId(null);
-    transferForm.open();
   };
 
   // The register's own order, by date: the phone groups its rows by day.
@@ -899,13 +902,6 @@ export function TransactionsPage() {
                 onClick: startReconcile,
               },
               {
-                label: t("transfers.add"),
-                hint: t("register.transferHint"),
-                icon: IconArrowsExchange,
-                disabled: accounts.length < 2,
-                onClick: addTransfer,
-              },
-              {
                 label: t("register.columns"),
                 hint: t("register.columnsLine"),
                 icon: IconColumns3,
@@ -994,13 +990,6 @@ export function TransactionsPage() {
                     onClick={startReconcile}
                   >
                     {t("reconcile.start")}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<IconArrowsExchange size={16} />}
-                    disabled={accounts.length < 2}
-                    onClick={addTransfer}
-                  >
-                    {t("transfers.add")}
                   </Menu.Item>
                 </Menu.Dropdown>
               </Menu>
@@ -1311,30 +1300,22 @@ export function TransactionsPage() {
             form.close();
             clearNew();
             setDuplicating(null);
+            setEditingTransferId(null);
+            setDuplicatingTransferId(null);
           }}
           walletId={walletId}
           account={account}
           editing={editing}
           duplicate={duplicating}
+          editingTransferId={editingTransferId}
+          duplicateTransferId={duplicatingTransferId}
           onSaved={invalidate}
-          templates={templates.filter((tpl) => !tpl.isTransfer)}
+          templates={templates}
           onTemplateSaved={invalidateTemplates}
           startDirection={kind === "income" || kind === "expense" ? kind : undefined}
           shared={shared || undefined}
         />
       )}
-
-      <TransferForm
-        opened={transferOpened}
-        onClose={transferForm.close}
-        walletId={walletId}
-        accounts={accounts}
-        editingId={editingTransferId}
-        duplicateId={duplicatingTransferId}
-        onSaved={invalidate}
-        templates={templates.filter((tpl) => tpl.isTransfer)}
-        onTemplateSaved={invalidateTemplates}
-      />
     </Stack>
   );
 }

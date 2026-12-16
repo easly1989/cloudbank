@@ -59,8 +59,7 @@ async function ready(page: Page): Promise<number> {
     }
     const wid = wallets[0].id as number;
     // An account of its own holding one ordinary expense, so the first row
-    // under the cursor is known — and is not a transfer, whose sheet has no
-    // unsaved-edits guard.
+    // under the cursor is known.
     const acc = await (
       await fetch(`/api/v1/wallets/${wid}/accounts`, {
         method: "POST",

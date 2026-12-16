@@ -6,6 +6,28 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Transfers from the register's add panel.** A selector under the title picks
+  Expense, Income or Transfer, and replaces the amount's sign button. On Transfer
+  the panel asks for From (the open account) and To, with a button that swaps
+  them; accounts in different currencies keep the second amount (#950).
+- **Recurring transfers.** The Schedules sheet has the same selector. On
+  Transfer it saves a schedule that posts both entries on its due date, between
+  accounts in one currency (#950).
+
+### Changed
+
+- Editing or duplicating a transfer in the register opens the add panel, on
+  Transfer, instead of the separate transfer window, and **Transfer** leaves the
+  register's ⋯ menu. The Accounts page keeps its own (#950).
+- The server refuses a transfer schedule between accounts in different
+  currencies (400 `transfer_currency`) and one from an account to itself (400
+  `transfer_same_account`), because posting would credit the amount unconverted
+  (#950).
+- Transfer schedules open editable in the sheet, instead of with disabled
+  fields (#950).
+
 ## [3.19.2] — 2026-12-15
 
 Accessibility fixes on Schedules and in the sidebar.

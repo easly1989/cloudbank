@@ -3281,7 +3281,10 @@ export interface paths {
         delete: operations["deleteTemplate"];
         options?: never;
         head?: never;
-        /** Update a template */
+        /**
+         * Update a template
+         * @description A transfer template needs two different accounts (400 transfer_same_account); one a schedule posts must also keep both in the same currency (400 transfer_currency).
+         */
         patch: operations["updateTemplate"];
         trace?: never;
     };
@@ -3299,7 +3302,7 @@ export interface paths {
         put?: never;
         /**
          * Create a schedule on a template
-         * @description An income or expense template needs a payee (400 payee_required); a transfer does not. The same applies to an update.
+         * @description An income or expense template needs a payee (400 payee_required); a transfer does not. A transfer template must have two different accounts (400 transfer_same_account) in the same currency (400 transfer_currency), because it posts the same amount on both sides. The same applies to an update.
          */
         post: operations["createSchedule"];
         delete?: never;

@@ -166,6 +166,8 @@ func writeTemplateError(w http.ResponseWriter, err error) bool {
 		errCase{template.ErrNameRequired, http.StatusBadRequest, "name_required", "name is required"},
 		errCase{template.ErrInvalidAccount, http.StatusBadRequest, "invalid_account", "account does not belong to this wallet"},
 		errCase{template.ErrScheduled, http.StatusConflict, "scheduled", "a schedule posts this template: delete the schedule in Schedules"},
+		errCase{template.ErrTransferSame, http.StatusBadRequest, "transfer_same_account", "a transfer needs two different accounts"},
+		errCase{template.ErrTransferCurrency, http.StatusBadRequest, "transfer_currency", "a scheduled transfer cannot move money between accounts in different currencies"},
 	)
 }
 
