@@ -26,6 +26,10 @@ concurrency:
   group: i18n-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # No .dockerbuild build-record artifact per run: they fill the account quota.
+  DOCKER_BUILD_RECORD_UPLOAD: false
+
 jobs:
   languages:
     name: Every page in every language
