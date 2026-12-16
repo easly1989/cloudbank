@@ -18,6 +18,8 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/easly1989/cloudbank
+  # No .dockerbuild build-record artifact per run: they fill the account quota.
+  DOCKER_BUILD_RECORD_UPLOAD: false
 
 jobs:
   build-push:
