@@ -376,7 +376,7 @@ export function TransactionForm({
   // the one this render was given.
   const [baseline, setBaseline] = useState("");
   const snapshot = () =>
-    JSON.stringify({
+    fingerprint({
       date,
       direction,
       amount,
@@ -453,7 +453,7 @@ export function TransactionForm({
         transferSourceId != null,
       );
       applyValues(init);
-      setBaseline(JSON.stringify(init));
+      setBaseline(fingerprint(init));
       setTemplateId(null);
       setKeepFields(false);
       setMoreOpen(
@@ -489,7 +489,7 @@ export function TransactionForm({
         memo: seed.memo,
       };
       applyValues(init);
-      setBaseline(JSON.stringify(init));
+      setBaseline(fingerprint(init));
       setMoreOpen(init.memo !== "");
     }
   }
@@ -648,7 +648,7 @@ export function TransactionForm({
       toId,
     };
     applyValues(init);
-    setBaseline(JSON.stringify(init));
+    setBaseline(fingerprint(init));
     setTemplateId(null);
   };
 
@@ -1537,6 +1537,32 @@ function Keys({ keys }: { keys: string }) {
  * mode; editing keeps the stored one (a picked payee's default still overrides).
  * A new entry, and a duplicate, start from the reader's default date and status.
  */
+// The discard guard compares the fields in one fixed order, so a baseline built
+// from initialValues and a snapshot of the live fields agree when nothing moved.
+const FINGERPRINT_KEYS = [
+  "date",
+  "direction",
+  "amount",
+  "paymentMode",
+  "status",
+  "payeeId",
+  "categoryId",
+  "vehicleId",
+  "memo",
+  "info",
+  "tags",
+  "isSplit",
+  "splits",
+  "accountId",
+  "isTransfer",
+  "toId",
+  "toAmount",
+] as const satisfies readonly (keyof EntryValues)[];
+
+function fingerprint(v: Pick<EntryValues, (typeof FINGERPRINT_KEYS)[number]>): string {
+  return JSON.stringify(FINGERPRINT_KEYS.map((k) => v[k]));
+}
+
 function initialValues(
   editing: Transaction | null,
   duplicate: Transaction | null | undefined,

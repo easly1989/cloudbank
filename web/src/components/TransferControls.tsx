@@ -1,5 +1,6 @@
 import { ActionIcon, SegmentedControl, Select, Stack, Text } from "@mantine/core";
 import { IconArrowsUpDown } from "@tabler/icons-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorColor } from "../amountTone";
@@ -67,6 +68,7 @@ export function TransferAccounts({
   error?: string;
 }) {
   const { t } = useTranslation();
+  const errorId = useId();
   return (
     <>
       <div style={{ position: "relative" }}>
@@ -89,6 +91,7 @@ export function TransferAccounts({
             allowDeselect={false}
             searchable
             error={!!error}
+            aria-describedby={error ? errorId : undefined}
             // The red border marks the field; the account name keeps body ink
             // for contrast, and the message below carries the reason.
             styles={error ? { input: { color: "var(--mantine-color-text)" } } : undefined}
@@ -107,7 +110,7 @@ export function TransferAccounts({
         </ActionIcon>
       </div>
       {error && (
-        <Text size="sm" c={errorColor} role="alert">
+        <Text id={errorId} size="sm" c={errorColor} role="alert">
           {error}
         </Text>
       )}
