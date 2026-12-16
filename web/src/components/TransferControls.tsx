@@ -89,6 +89,9 @@ export function TransferAccounts({
             allowDeselect={false}
             searchable
             error={!!error}
+            // The red border marks the field; the account name keeps body ink
+            // for contrast, and the message below carries the reason.
+            styles={error ? { input: { color: "var(--mantine-color-text)" } } : undefined}
           />
         </Stack>
         <ActionIcon
