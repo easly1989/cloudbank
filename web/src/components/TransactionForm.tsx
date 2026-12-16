@@ -217,8 +217,15 @@ export function TransactionForm({
   // in. Closed accounts are not offered, except the one the sheet opened on.
   const accounts = accountsQuery.data ?? [account];
   const current = accounts.find((a) => String(a.id) === accountId) ?? account;
+  // A transfer being edited keeps both its accounts on offer, closed or not.
   const accountOptions = accounts
-    .filter((a) => !a.closed || a.id === account.id)
+    .filter(
+      (a) =>
+        !a.closed ||
+        a.id === account.id ||
+        a.id === loadedTransfer?.fromAccountId ||
+        a.id === loadedTransfer?.toAccountId,
+    )
     .map((a) => ({ value: String(a.id), label: a.name }));
   const phone = useMediaQuery("(max-width: 47.99em)");
   // The sheet's own messages go where the sheet is not: the default corner,
@@ -510,9 +517,14 @@ export function TransactionForm({
       if (!toId || toId === accountId) setToId(startAccounts(accounts, current.id).toId);
     } else setDirection(k);
   };
+  // Across currencies each amount belongs to its account, so it moves with it.
   const swapAccounts = () => {
     setAccountId(toId ?? accountId);
     setToId(accountId);
+    if (crossCurrency) {
+      setAmount(toAmount);
+      setToAmount(amount);
+    }
   };
 
   // Duplicate warning.

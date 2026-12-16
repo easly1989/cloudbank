@@ -280,8 +280,25 @@ func TestTransferScheduleValidation(t *testing.T) {
 	if _, err := f.s.Create(ctx, f.wid, in(f.accA, f.accA)); err != ErrTransferSame {
 		t.Fatalf("same account: got %v, want ErrTransferSame", err)
 	}
-	if _, err := f.s.Create(ctx, f.wid, in(f.accA, f.accB)); err != nil {
+	ok := in(f.accA, f.accB)
+	if _, err := f.s.Create(ctx, f.wid, ok); err != nil {
 		t.Fatalf("same currency: %v", err)
+	}
+	// The template a schedule posts cannot be edited around the same rules.
+	upd := func(to int64) error {
+		_, err := f.tpl.Update(ctx, f.wid, ok.TemplateID, template.Input{
+			Name: "Move", IsTransfer: true, AccountID: &f.accA, ToAccountID: &to, Amount: -5000,
+		})
+		return err
+	}
+	if err := upd(c.ID); err != template.ErrTransferCurrency {
+		t.Fatalf("template to other currency: got %v, want template.ErrTransferCurrency", err)
+	}
+	if err := upd(f.accA); err != template.ErrTransferSame {
+		t.Fatalf("template to same account: got %v, want template.ErrTransferSame", err)
+	}
+	if err := upd(f.accB); err != nil {
+		t.Fatalf("template same currency: %v", err)
 	}
 }
 

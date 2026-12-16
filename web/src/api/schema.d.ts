@@ -3281,7 +3281,10 @@ export interface paths {
         delete: operations["deleteTemplate"];
         options?: never;
         head?: never;
-        /** Update a template */
+        /**
+         * Update a template
+         * @description A transfer template needs two different accounts (400 transfer_same_account); one a schedule posts must also keep both in the same currency (400 transfer_currency).
+         */
         patch: operations["updateTemplate"];
         trace?: never;
     };

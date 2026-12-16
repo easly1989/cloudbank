@@ -22,6 +22,9 @@ var (
 	// ErrScheduled is a template a schedule posts: deleting it would take the
 	// schedule with it, so it is deleted from Schedules instead (#560).
 	ErrScheduled = errors.New("template: a schedule posts it")
+	// A schedule posts a transfer template with one amount on both sides.
+	ErrTransferSame     = errors.New("template: a transfer needs two different accounts")
+	ErrTransferCurrency = errors.New("template: a scheduled transfer cannot move money between accounts in different currencies")
 )
 
 // Usage is how often a template was used: the transactions made from it in a
@@ -278,6 +281,9 @@ func (s *Service) Update(ctx context.Context, walletID, id int64, in Input) (Tem
 	if err := s.validate(ctx, walletID, &in); err != nil {
 		return Template{}, err
 	}
+	if err := s.checkScheduledTransfer(ctx, id, in); err != nil {
+		return Template{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Template{}, err
@@ -304,6 +310,34 @@ func (s *Service) Update(ctx context.Context, walletID, id int64, in Input) (Tem
 		return Template{}, err
 	}
 	return s.Get(ctx, id)
+}
+
+// checkScheduledTransfer keeps a template a schedule posts within the rules
+// the schedule was saved under: a transfer between two different accounts in
+// one currency, since posting credits the same amount it debits.
+func (s *Service) checkScheduledTransfer(ctx context.Context, id int64, in Input) error {
+	if !in.IsTransfer || in.AccountID == nil || in.ToAccountID == nil {
+		return nil
+	}
+	if *in.AccountID == *in.ToAccountID {
+		return ErrTransferSame
+	}
+	n, err := s.q.CountTemplateSchedules(ctx, id)
+	if err != nil || n == 0 {
+		return err
+	}
+	from, err := s.q.GetAccount(ctx, *in.AccountID)
+	if err != nil {
+		return err
+	}
+	to, err := s.q.GetAccount(ctx, *in.ToAccountID)
+	if err != nil {
+		return err
+	}
+	if from.CurrencyID != to.CurrencyID {
+		return ErrTransferCurrency
+	}
+	return nil
 }
 
 // Delete removes a template (its split lines cascade).
