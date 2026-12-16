@@ -6,6 +6,15 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.20.0] — 2026-12-16
+
+Transfers from the register's add panel, and recurring transfers.
+
+### Upgrading
+
+- No migration and no `CB_*` change. The schedules and templates APIs answer
+  two new 400 codes, `transfer_currency` and `transfer_same_account`.
+
 ### Added
 
 - **Transfers from the register's add panel.** A selector under the title picks
@@ -23,8 +32,9 @@ All notable changes to CloudBank are documented here. The format is based on
   register's ⋯ menu. The Accounts page keeps its own (#950).
 - The server refuses a transfer schedule between accounts in different
   currencies (400 `transfer_currency`) and one from an account to itself (400
-  `transfer_same_account`), because posting would credit the amount unconverted
-  (#950).
+  `transfer_same_account`), because posting would credit the amount unconverted.
+  The same holds when the template a schedule posts is edited through the
+  templates API (#950).
 - Transfer schedules open editable in the sheet, instead of with disabled
   fields (#950).
 
@@ -1706,7 +1716,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.19.2...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.20.0...HEAD
+[3.20.0]: https://github.com/easly1989/cloudbank/compare/v3.19.2...v3.20.0
 [3.19.2]: https://github.com/easly1989/cloudbank/compare/v3.19.1...v3.19.2
 [3.19.1]: https://github.com/easly1989/cloudbank/compare/v3.19.0...v3.19.1
 [3.19.0]: https://github.com/easly1989/cloudbank/compare/v3.18.0...v3.19.0
