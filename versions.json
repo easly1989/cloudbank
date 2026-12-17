@@ -7,8 +7,8 @@
   },
   "stable": {
     "image": "ghcr.io/easly1989/cloudbank:main",
-    "sha": "b4a92c16751f7b51e39234b9b8be80b35909a6f9",
-    "published": "2026-12-16T21:37:40Z",
-    "version": "v3.20.0"
+    "sha": "4cdca9e9fbe0187b2295a02ecf70b6f1f67f17a0",
+    "published": "2026-12-17T07:45:47Z",
+    "version": "v3.20.1"
   }
 }
