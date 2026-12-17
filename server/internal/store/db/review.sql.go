@@ -15,6 +15,7 @@ const countImportedUncategorized = `-- name: CountImportedUncategorized :one
 SELECT COUNT(*)
 FROM transactions
 WHERE wallet_id = ? AND import_ref <> '' AND category_id IS NULL AND is_split = 0
+  AND NOT EXISTS (SELECT 1 FROM transfers tr WHERE tr.txn_from_id = transactions.id OR tr.txn_to_id = transactions.id)
 `
 
 // How many rows ListImportedUncategorized lists (#832).
@@ -304,12 +305,14 @@ const listImportedUncategorized = `-- name: ListImportedUncategorized :many
 SELECT id, wallet_id, account_id, date, amount, payment_mode, status, info, payee_id, category_id, memo, is_split, created_at, updated_at, template_id, import_ref, vehicle_id, origin, created_by
 FROM transactions
 WHERE wallet_id = ? AND import_ref <> '' AND category_id IS NULL AND is_split = 0
+  AND NOT EXISTS (SELECT 1 FROM transfers tr WHERE tr.txn_from_id = transactions.id OR tr.txn_to_id = transactions.id)
 ORDER BY date DESC, id DESC
 `
 
 // Bank-imported transactions (they carry an import ref) that still have no
 // category, so the review can prompt the user to complete them. Split
-// transactions carry their categories on the splits, so they are excluded.
+// transactions carry their categories on the splits, and a transfer's legs
+// never take one, so both are excluded.
 func (q *Queries) ListImportedUncategorized(ctx context.Context, walletID int64) ([]Transaction, error) {
 	rows, err := q.db.QueryContext(ctx, listImportedUncategorized, walletID)
 	if err != nil {

@@ -1,17 +1,20 @@
 -- name: ListImportedUncategorized :many
 -- Bank-imported transactions (they carry an import ref) that still have no
 -- category, so the review can prompt the user to complete them. Split
--- transactions carry their categories on the splits, so they are excluded.
+-- transactions carry their categories on the splits, and a transfer's legs
+-- never take one, so both are excluded.
 SELECT *
 FROM transactions
 WHERE wallet_id = ? AND import_ref <> '' AND category_id IS NULL AND is_split = 0
+  AND NOT EXISTS (SELECT 1 FROM transfers tr WHERE tr.txn_from_id = transactions.id OR tr.txn_to_id = transactions.id)
 ORDER BY date DESC, id DESC;
 
 -- name: CountImportedUncategorized :one
 -- How many rows ListImportedUncategorized lists (#832).
 SELECT COUNT(*)
 FROM transactions
-WHERE wallet_id = ? AND import_ref <> '' AND category_id IS NULL AND is_split = 0;
+WHERE wallet_id = ? AND import_ref <> '' AND category_id IS NULL AND is_split = 0
+  AND NOT EXISTS (SELECT 1 FROM transfers tr WHERE tr.txn_from_id = transactions.id OR tr.txn_to_id = transactions.id);
 
 -- name: ListPayeeCategoryCounts :many
 -- How many of the wallet's transactions since a day each payee has in each

@@ -371,7 +371,8 @@ type Querier interface {
 	ListImportRefsForAccount(ctx context.Context, accountID int64) ([]string, error)
 	// Bank-imported transactions (they carry an import ref) that still have no
 	// category, so the review can prompt the user to complete them. Split
-	// transactions carry their categories on the splits, so they are excluded.
+	// transactions carry their categories on the splits, and a transfer's legs
+	// never take one, so both are excluded.
 	ListImportedUncategorized(ctx context.Context, walletID int64) ([]Transaction, error)
 	// Every threshold on large expenses of a person still a member of the
 	// account's wallet.

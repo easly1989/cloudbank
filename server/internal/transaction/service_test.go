@@ -542,6 +542,12 @@ func TestReviewAndDuplicates(t *testing.T) {
 	// A pair with the same account+amount a few days apart (d2 is the bank row).
 	d1, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-05-01", Amount: -2500, Memo: "coffee"})
 	d2, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-05-04", Amount: -2500, ImportRef: "bank:2"})
+	// An imported row the user turned into a transfer: no category, still imported.
+	xferFrom, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-03-01", Amount: -5575, ImportRef: "bank:4"})
+	xferTo, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-03-01", Amount: 5575, ImportRef: "bank:5"})
+	if _, err := q.InsertTransfer(ctx, db.InsertTransferParams{TxnFromID: xferFrom.ID, TxnToID: xferTo.ID}); err != nil {
+		t.Fatalf("insert transfer: %v", err)
+	}
 
 	rev, err := s.Review(ctx, wid)
 	if err != nil {
@@ -560,6 +566,9 @@ func TestReviewAndDuplicates(t *testing.T) {
 	}
 	if has(rev.NeedsCategory, d1.ID) {
 		t.Errorf("manual d1 (no import ref) should not be in needsCategory")
+	}
+	if has(rev.NeedsCategory, xferFrom.ID) || has(rev.NeedsCategory, xferTo.ID) {
+		t.Errorf("an imported transfer leg never takes a category, so it should not be in needsCategory")
 	}
 	if len(rev.Duplicates) != 1 {
 		t.Fatalf("duplicates = %d, want 1", len(rev.Duplicates))
