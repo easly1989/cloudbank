@@ -6,6 +6,12 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **Bank sync review no longer asks for a category on a transfer.** An imported
+  row turned into a transfer has no category by design, but it stayed under
+  "Needs a category" and in the review count.
+
 ## [3.20.0] — 2026-12-16
 
 Transfers from the register's add panel, and recurring transfers.
