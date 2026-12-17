@@ -6,6 +6,14 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.20.1] — 2026-12-17
+
+Transfers no longer wait in the bank sync review.
+
+### Upgrading
+
+- No migration, no API change and no `CB_*` change.
+
 ### Fixed
 
 - **Bank sync review no longer asks for a category on a transfer.** An imported
@@ -1722,7 +1730,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.20.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.20.1...HEAD
+[3.20.1]: https://github.com/easly1989/cloudbank/compare/v3.20.0...v3.20.1
 [3.20.0]: https://github.com/easly1989/cloudbank/compare/v3.19.2...v3.20.0
 [3.19.2]: https://github.com/easly1989/cloudbank/compare/v3.19.1...v3.19.2
 [3.19.1]: https://github.com/easly1989/cloudbank/compare/v3.19.0...v3.19.1
