@@ -3970,7 +3970,8 @@
     "ai_not_configured": "Prima configura l'AI, in Impostazioni › AI.",
     "hourly_limit": "Troppi messaggi in quest'ora. Riprova più tardi.",
     "no_data": "Quel mese non ha transazioni di cui scrivere.",
-    "ai_no_vision": "Il provider ha rifiutato la foto: il modello scelto potrebbe non leggere le immagini. Scegline uno che le legge in Impostazioni › AI."
+    "ai_no_vision": "Il provider ha rifiutato la foto: il modello scelto potrebbe non leggere le immagini. Scegline uno che le legge in Impostazioni › AI.",
+    "ai_temperature": "Il provider ha rifiutato la richiesta. Se il modello non accetta la temperatura (i modelli Claude recenti), svuotala in Impostazioni › AI."
   },
   "insights": {
     "title": "Approfondimenti AI",

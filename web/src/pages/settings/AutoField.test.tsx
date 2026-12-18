@@ -13,7 +13,15 @@ function field(props: { optional?: boolean; value: string }) {
   const onSave = vi.fn(() => Promise.resolve());
   render(
     <MantineProvider>
-      <AutoField kind="number" decimal min={0} max={2} label="Temperature" onSave={onSave} {...props} />
+      <AutoField
+        kind="number"
+        decimal
+        min={0}
+        max={2}
+        label="Temperature"
+        onSave={onSave}
+        {...props}
+      />
     </MantineProvider>,
   );
   const input = screen.getByLabelText("Temperature");

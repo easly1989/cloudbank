@@ -39,6 +39,8 @@ func writeAIError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "ai_disabled", "AI is not enabled")
 	case errors.Is(err, ai.ErrLimit):
 		writeError(w, http.StatusConflict, "ai_limit", "this month's AI request limit is reached")
+	case errors.Is(err, ai.ErrTemperature):
+		writeError(w, http.StatusBadGateway, "ai_temperature", aiErrorMessage(ai.ErrTemperature))
 	default:
 		writeError(w, http.StatusBadGateway, "ai_error", aiErrorMessage(err))
 	}

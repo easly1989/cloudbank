@@ -8868,7 +8868,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The AI provider request failed (ai_error), or refused the photo (ai_no_vision). */
+            /** @description The AI provider request failed (ai_error), refused the photo (ai_no_vision), or answered 400 to a request with a temperature (ai_temperature). */
             502: {
                 headers: {
                     [name: string]: unknown;

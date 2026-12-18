@@ -73,11 +73,18 @@ type StatusError struct {
 	Temperature bool
 }
 
-func (e *StatusError) Error() string {
+// ErrTemperature is a 400 to a request that carried a temperature: recent
+// models refuse any (#956), though a 400 may have another cause.
+var ErrTemperature = errors.New("ai: the provider refused the request; if the model refuses a temperature, clear it in Settings › AI")
+
+func (e *StatusError) Error() string { return fmt.Sprintf("ai: provider returned %d", e.Status) }
+
+// Unwrap makes a 400 to a request with a temperature an ErrTemperature.
+func (e *StatusError) Unwrap() error {
 	if e.Status == http.StatusBadRequest && e.Temperature {
-		return "ai: provider returned 400; recent models refuse a temperature: clear it in Settings › AI"
+		return ErrTemperature
 	}
-	return fmt.Sprintf("ai: provider returned %d", e.Status)
+	return nil
 }
 
 // chat sends a system+user prompt, with a photo when img is set, and returns

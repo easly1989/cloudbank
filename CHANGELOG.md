@@ -15,8 +15,8 @@ All notable changes to CloudBank are documented here. The format is based on
 
 - **AI temperature.** Settings › AI has a Temperature next to the model, 0 by
   default. Empty sends none, which recent Claude models need: with any
-  temperature they answer 400. On a 400 to a request that carried one, the
-  error now says to clear it (#956).
+  temperature they answer 400. Such a 400 now comes back as `ai_temperature`,
+  which says to clear it, receipts included (#956).
 
 ## [3.20.1] — 2026-12-17
 

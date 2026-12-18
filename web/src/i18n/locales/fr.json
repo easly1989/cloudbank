@@ -3330,7 +3330,7 @@
       "reviewDaysHint": "Après combien de jours d’attente il vous parvient, sur chaque canal.",
       "baseUrlHint": "L’adresse du service compatible OpenAI.",
       "modelHint": "Le modèle auquel vont les requêtes.",
-      "temperatureHint": "Plus basse, réponses plus stables. Vide, elle n'est pas envoyée, comme l'exigent les modèles Claude récents.",
+      "temperatureHint": "Plus basse, réponses plus stables. Vide, elle n’est pas envoyée, comme l’exigent les modèles Claude récents.",
       "apiKeyHint": "Reste sur le serveur ; elle n’est plus jamais affichée.",
       "updates": "Mises à jour",
       "updatesHint": "Si une version plus récente de CloudBank est sortie.",
@@ -3970,7 +3970,8 @@
     "ai_not_configured": "Configurez d’abord l’IA, dans Paramètres › IA.",
     "hourly_limit": "Trop de messages cette heure-ci. Réessayez plus tard.",
     "no_data": "Ce mois n’a aucune opération sur laquelle écrire.",
-    "ai_no_vision": "Le fournisseur a refusé la photo : le modèle choisi ne lit peut-être pas les images. Choisissez-en un qui les lit dans Paramètres › IA."
+    "ai_no_vision": "Le fournisseur a refusé la photo : le modèle choisi ne lit peut-être pas les images. Choisissez-en un qui les lit dans Paramètres › IA.",
+    "ai_temperature": "Le fournisseur a refusé la requête. Si le modèle n’accepte pas de température (les modèles Claude récents), videz-la dans Paramètres › IA."
   },
   "insights": {
     "title": "Analyses IA",

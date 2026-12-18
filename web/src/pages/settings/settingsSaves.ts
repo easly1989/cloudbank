@@ -51,6 +51,7 @@ const asInput = (s: AISettings): AISettingsInput => ({
   monthlyLimit: s.monthlyLimit,
   motion: s.motion,
   schedule: s.schedule,
+  // Sent on every save on purpose: a save carries the whole of what is stored.
   temperature: s.temperature,
 });
 

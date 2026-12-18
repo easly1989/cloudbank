@@ -3970,7 +3970,8 @@
     "ai_not_configured": "Configure antes a IA, em Configurações › IA.",
     "hourly_limit": "Mensagens demais nesta hora. Tente mais tarde.",
     "no_data": "Esse mês não tem lançamentos sobre os quais escrever.",
-    "ai_no_vision": "O provedor recusou a foto: o modelo escolhido pode não ler imagens. Escolha um que leia em Configurações › IA."
+    "ai_no_vision": "O provedor recusou a foto: o modelo escolhido pode não ler imagens. Escolha um que leia em Configurações › IA.",
+    "ai_temperature": "O provedor recusou a solicitação. Se o modelo não aceita temperatura (os modelos Claude recentes), esvazie-a em Configurações › IA."
   },
   "insights": {
     "title": "Análises com IA",

@@ -202,8 +202,27 @@ func TestTemperature(t *testing.T) {
 	// A 400 to a request with a temperature says what to try.
 	svc.hc = &mockDoer{status: http.StatusBadRequest}
 	_, err = svc.SuggestCategory(ctx, uid, wid, false, SuggestInput{Payee: "X"})
-	if err == nil || !strings.Contains(err.Error(), "clear it in Settings › AI") {
-		t.Fatalf("err = %v, want the temperature hint", err)
+	if !errors.Is(err, ErrTemperature) {
+		t.Fatalf("err = %v, want ErrTemperature", err)
+	}
+	// A receipt says so too, not that the model may not read images.
+	if _, err := svc.UpdateSettings(ctx, uid, true, SettingsInput{
+		Enabled: true, BaseURL: "https://api.example/v1", Model: "m", Features: &Features{Suggest: true, Receipts: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	img := &Image{Type: "image/png", Data: []byte{1}}
+	if _, err := svc.ParseReceipt(ctx, uid, wid, false, img, "2026-12-18"); !errors.Is(err, ErrTemperature) || errors.Is(err, ErrNoVision) {
+		t.Fatalf("receipt err = %v, want ErrTemperature", err)
+	}
+	// Without a temperature a 400 is what it was.
+	if _, err := svc.UpdateSettings(ctx, uid, true, SettingsInput{
+		Enabled: true, BaseURL: "https://api.example/v1", Model: "m", SetTemperature: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ParseReceipt(ctx, uid, wid, false, img, "2026-12-18"); !errors.Is(err, ErrNoVision) {
+		t.Fatalf("receipt err = %v, want ErrNoVision", err)
 	}
 }
 

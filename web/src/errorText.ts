@@ -66,6 +66,7 @@ const TRANSLATED = new Set([
   "tls_failed",
   "ai_not_configured",
   "ai_no_vision",
+  "ai_temperature",
 ]);
 
 /**

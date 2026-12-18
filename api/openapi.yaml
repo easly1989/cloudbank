@@ -1000,7 +1000,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "This month's limit is reached (ai_limit); ask the user, then send confirm.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "502": { description: "The AI provider request failed (ai_error), or refused the photo (ai_no_vision)." }
+        "502": { description: "The AI provider request failed (ai_error), refused the photo (ai_no_vision), or answered 400 to a request with a temperature (ai_temperature)." }
   /api/v1/ai/sends:
     get:
       operationId: listAISends

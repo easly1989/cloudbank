@@ -63,7 +63,8 @@ func (s *Service) ParseReceipt(ctx context.Context, userID, walletID int64, conf
 		System: receiptSystem, Image: img,
 	}, today, "\nThe receipt is in the photo.")
 	var se *StatusError
-	if errors.As(err, &se) {
+	// A 400 to a request with a temperature says so instead (#956).
+	if errors.As(err, &se) && !errors.Is(err, ErrTemperature) {
 		switch se.Status {
 		case http.StatusBadRequest, http.StatusNotFound, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity:
 			return nil, fmt.Errorf("%w (%v)", ErrNoVision, err)

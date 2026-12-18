@@ -3970,7 +3970,8 @@
     "ai_not_configured": "Set up the AI first, in Settings › AI.",
     "hourly_limit": "Too many messages this hour. Try again later.",
     "no_data": "That month has no transactions to write about.",
-    "ai_no_vision": "The provider refused the photo: the model chosen may not read images. Pick one that does in Settings › AI."
+    "ai_no_vision": "The provider refused the photo: the model chosen may not read images. Pick one that does in Settings › AI.",
+    "ai_temperature": "The provider refused the request. If the model does not take a temperature (recent Claude models), clear it in Settings › AI."
   },
   "insights": {
     "title": "AI insights",

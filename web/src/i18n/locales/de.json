@@ -3970,7 +3970,8 @@
     "ai_not_configured": "Richte zuerst die KI ein, unter Einstellungen › KI.",
     "hourly_limit": "Zu viele Nachrichten in dieser Stunde. Versuche es später.",
     "no_data": "Dieser Monat hat keine Buchungen, über die sich schreiben ließe.",
-    "ai_no_vision": "Der Anbieter hat das Foto abgelehnt: Das gewählte Modell liest vielleicht keine Bilder. Wähle unter Einstellungen › KI eines, das es kann."
+    "ai_no_vision": "Der Anbieter hat das Foto abgelehnt: Das gewählte Modell liest vielleicht keine Bilder. Wähle unter Einstellungen › KI eines, das es kann.",
+    "ai_temperature": "Der Anbieter hat die Anfrage abgelehnt. Wenn das Modell keine Temperatur annimmt (neuere Claude-Modelle), leere sie unter Einstellungen › KI."
   },
   "insights": {
     "title": "KI-Auswertungen",
