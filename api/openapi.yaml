@@ -1899,6 +1899,53 @@ paths:
       responses:
         "200": { description: A SQLite database file., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/backups:
+    get:
+      operationId: getDatabaseBackups
+      summary: The scheduled full-database backups, their schedule and the copies kept (admin only)
+      description: >-
+        CloudBank writes them by itself into <data dir>/backups/db/ (#959), on the
+        same disk as the database. The scheduler looks for due backups every
+        CB_BACKUP_INTERVAL (default 5m).
+      responses:
+        "200": { description: The schedule and the copies, newest first., content: { application/json: { schema: { $ref: "#/components/schemas/KeptBackups" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/backups/schedule:
+    put:
+      operationId: setDatabaseBackupSchedule
+      summary: Set how often the whole database is copied and how many copies stay (admin only)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/KeptScheduleInput" } } }
+      responses:
+        "200": { description: The schedule and the copies after the change., content: { application/json: { schema: { $ref: "#/components/schemas/KeptBackups" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/backups/files/{name}:
+    parameters:
+      - { name: name, in: path, required: true, description: "A name from the list, such as cloudbank-20260928-101500.db; any other is 404.", schema: { type: string } }
+    get:
+      operationId: downloadDatabaseBackup
+      summary: Download one kept full-database backup (admin only)
+      responses:
+        "200": { description: A SQLite database file., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteDatabaseBackup
+      summary: Delete one kept full-database backup (admin only)
+      responses:
+        "204": { description: Deleted. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/admin/integrity:
+    get:
+      operationId: checkAllWallets
+      summary: Run the integrity check on every wallet (admin only)
+      description: Per wallet, how many of each issue the wallet's own check finds (#959). The details and fixes are in each wallet's check.
+      responses:
+        "200": { description: Every wallet's findings., content: { application/json: { schema: { type: object, properties: { wallets: { type: array, items: { $ref: "#/components/schemas/WalletIntegrity" } } }, required: [wallets] } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/v1/admin/updates:
     get:
       operationId: getUpdateStatus
@@ -1990,6 +2037,51 @@ paths:
       summary: Download a self-contained JSON backup of the wallet
       responses:
         "200": { description: The backup document., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/wallets/{walletId}/backups:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getWalletBackups
+      summary: The wallet's scheduled backups, their schedule and the copies kept (owner only)
+      description: >-
+        CloudBank writes them by itself into <data dir>/backups/wallets/<walletId>/
+        (#959), as the wallet backup download does. They stay on disk when the wallet is deleted.
+      responses:
+        "200": { description: The schedule and the copies, newest first., content: { application/json: { schema: { $ref: "#/components/schemas/KeptBackups" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/wallets/{walletId}/backups/schedule:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      operationId: setWalletBackupSchedule
+      summary: Set how often the wallet is backed up and how many copies stay (owner only)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/KeptScheduleInput" } } }
+      responses:
+        "200": { description: The schedule and the copies after the change., content: { application/json: { schema: { $ref: "#/components/schemas/KeptBackups" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/wallets/{walletId}/backups/files/{name}:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: name, in: path, required: true, description: "A name from the list, such as wallet-3-20260928-101500.json; any other is 404.", schema: { type: string } }
+    get:
+      operationId: downloadWalletKeptBackup
+      summary: Download one kept wallet backup (owner only)
+      responses:
+        "200": { description: The backup document., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteWalletKeptBackup
+      summary: Delete one kept wallet backup (owner only)
+      responses:
+        "204": { description: Deleted. }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/export/xhb:
     parameters:
@@ -5464,6 +5556,47 @@ components:
         ids: { type: array, items: { type: integer, format: int64 } }
         fixable: { type: boolean }
       required: [type, description, suggestion, count, ids, fixable]
+    WalletIntegrity:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        issues:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string }
+              count: { type: integer }
+            required: [type, count]
+      required: [id, title, issues]
+    KeptScheduleInput:
+      type: object
+      properties:
+        frequency: { type: string, enum: ["off", "daily", "weekly"] }
+        keep: { type: integer, minimum: 1, maximum: 90, description: "How many copies stay; older ones go after each new copy." }
+      required: [frequency, keep]
+    KeptBackups:
+      type: object
+      properties:
+        schedule:
+          type: object
+          properties:
+            frequency: { type: string, enum: ["off", "daily", "weekly"] }
+            keep: { type: integer }
+            lastRunAt: { type: string, description: "The last attempt, UTC RFC3339; empty before the first." }
+            lastError: { type: string, description: "What went wrong then; empty when it worked." }
+          required: [frequency, keep, lastRunAt, lastError]
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              size: { type: integer, format: int64 }
+              createdAt: { type: string, format: date-time }
+            required: [name, size, createdAt]
+      required: [schedule, files]
     Credentials:
       type: object
       properties:

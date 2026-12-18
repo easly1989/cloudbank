@@ -9,6 +9,9 @@ SELECT * FROM wallets WHERE id = ? LIMIT 1;
 -- name: ListAllWalletIDs :many
 SELECT id FROM wallets ORDER BY id;
 
+-- name: ListAllWallets :many
+SELECT id, title FROM wallets ORDER BY title, id;
+
 -- name: ListWalletSettings :many
 SELECT id, settings_json FROM wallets;
 

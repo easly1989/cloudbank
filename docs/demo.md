@@ -41,9 +41,10 @@ These are not bugs, so please don't report them as bugs:
   API tokens, no two-factor sign-in, no passkeys and no SSO.** Each of these needs something
   a throwaway account should not have: stored files, your API key, your mailbox,
   a device, an address to write to or an identity provider.
-- **No restore, no administration.** You can download a backup or an `.xhb`
-  export of your demo wallet, but not restore one. Settings has no
-  Administration section and no AI section, and there is no admin account.
+- **No restore, no administration, no backups kept on the server.** You can
+  download a backup or an `.xhb` export of your demo wallet, but not restore one.
+  Settings has no Administration section, no AI section and no Backup &
+  maintenance section, and there is no admin account.
 - **Limits.** At most 3 wallets, 5,000 transactions and 1 MB per upload. Going
   past one says so ("That is as much as the demo allows").
 - **Getting in can be refused.** When too many demos are running, or several

@@ -251,7 +251,7 @@ export function WalletBackupSection() {
         <IntegrityRow />
         <BackupRows />
       </SettingsGroup>
-      <RelatedSettings ids={["database", "export"]} />
+      <RelatedSettings ids={["wallet-schedule", "database", "export"]} />
     </>
   );
 }

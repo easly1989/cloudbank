@@ -20,6 +20,13 @@ describe("settings map", () => {
     expect(ids({ ...user, demo: true })).not.toContain("ai");
   });
 
+  it("shows Backup & maintenance to a wallet's owner or an administrator, never in the demo", () => {
+    expect(ids(user)).toContain("maintenance");
+    expect(ids({ ...user, isOwner: false })).not.toContain("maintenance");
+    expect(ids({ ...user, isOwner: false, isAdmin: true })).toContain("maintenance");
+    expect(ids({ ...user, isAdmin: true, demo: true })).not.toContain("maintenance");
+  });
+
   it("finds rows by their words, accents and case aside, and only rows the reader has", () => {
     const words = (r: { id: string }) =>
       r.id === "integrity" ? "Controllo di integrità" : r.id === "sso" ? "Single sign-on" : "";

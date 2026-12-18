@@ -132,6 +132,10 @@ type Options struct {
 	HotBackup HotBackuper
 	// DataDir is the writable directory used to stage hot backups.
 	DataDir string
+	// KeptBackups, if non-nil, mounts the scheduled backups' endpoints (#959):
+	// the database's for administrators, a wallet's for its owner. The demo
+	// build leaves it nil.
+	KeptBackups *backup.Kept
 	// CSV, if non-nil, mounts the CSV/QIF/OFX import and CSV/QIF export endpoints
 	// (requires Wallets).
 	CSV *importio.Service
@@ -279,6 +283,15 @@ func New(opts Options) http.Handler {
 					pr.With(ah.requireAdmin).Get("/admin/backup",
 						(&backupHandlers{hot: opts.HotBackup, dataDir: opts.DataDir}).hotBackup)
 				}
+				if opts.KeptBackups != nil {
+					pr.Group(func(ar chi.Router) {
+						ar.Use(ah.requireAdmin)
+						(&keptHandlers{svc: opts.KeptBackups}).adminRoutes(ar)
+					})
+				}
+				if opts.Integrity != nil {
+					pr.With(ah.requireAdmin).Get("/admin/integrity", checkAll(opts.Integrity))
+				}
 				if opts.Wallets != nil {
 					(&walletHandlers{
 						version: version,
@@ -289,7 +302,7 @@ func New(opts Options) http.Handler {
 						transfers: opts.Transfers, dashboard: opts.Dashboard, pins: opts.Pins, bills: opts.Bills, ai: opts.AI, insights: opts.Insights, bankSync: opts.BankSync, mail: opts.Mail, templates: opts.Templates,
 						schedules: opts.Schedules, assignments: opts.Assignments, budgets: opts.Budgets,
 						reports: opts.Reports, csv: opts.CSV, rateProvider: opts.RateProvider,
-						integrity: opts.Integrity, backup: opts.Backup, attachments: opts.Attachments,
+						integrity: opts.Integrity, backup: opts.Backup, kept: opts.KeptBackups, attachments: opts.Attachments,
 						demo: dh,
 					}).routes(pr)
 					if opts.Currencies != nil {

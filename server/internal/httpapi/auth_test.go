@@ -65,6 +65,8 @@ type testClient struct {
 	// st is the server's database, for a test to seed what no endpoint can
 	// make (a mailbox needs a Microsoft sign-in).
 	st *store.Store
+	// kept writes the scheduled backups the scheduler would (#959).
+	kept *backup.Kept
 }
 
 func newTestAPI(t *testing.T) *testClient {
@@ -108,24 +110,25 @@ func newTestAPI(t *testing.T) *testClient {
 	insightsvc := insight.NewService(st.Read(), st.Write(), aisvc, rsvc, bsvc, ssvc)
 	insightsvc.SetNotify(nsvc)
 	mailsvc := mailingest.NewService(st.Read(), st.Write(), mailingest.NewMicrosoft("test-client", "http://127.0.0.1:1", nil))
+	kept := backup.NewKept(st.Write(), t.TempDir(), st, bksvc)
 	srv := httptest.NewServer(New(Options{
 		Auth: svc, Wallets: wsvc, Currencies: csvc, Accounts: asvc,
 		Categories: catsvc, Payees: psvc, Transactions: tsvc, Tags: tagsvc, Vehicles: vehsvc, Goals: goalsvc, Transfers: xsvc, Dashboard: dsvc, Pins: pin.NewService(st.Write()), Bills: bills.NewService(st.Read()), Templates: tplsvc, Schedules: ssvc, Assignments: asvc2, Budgets: bsvc, Reports: rsvc, Import: impsvc, CSV: csvsvc, RateProvider: stubRateProvider{},
-		Integrity: intsvc, Backup: bksvc, Attachments: attsvc, Mail: mailsvc, Notifications: nsvc, AI: aisvc, Insights: insightsvc, HotBackup: st, DataDir: t.TempDir(), Health: st,
+		Integrity: intsvc, Backup: bksvc, Attachments: attsvc, Mail: mailsvc, Notifications: nsvc, AI: aisvc, Insights: insightsvc, HotBackup: st, DataDir: t.TempDir(), KeptBackups: kept, Health: st,
 		// A local build: the check follows no channel, so it never goes online.
 		Updates: updates.New(st.Write(), "dev", true),
 	}))
 	t.Cleanup(srv.Close)
 
 	jar, _ := cookiejar.New(nil)
-	return &testClient{t: t, base: srv.URL, hc: &http.Client{Jar: jar}, st: st}
+	return &testClient{t: t, base: srv.URL, hc: &http.Client{Jar: jar}, st: st, kept: kept}
 }
 
 // fork returns a second client against the same server with its own cookie jar,
 // for testing cross-user isolation.
 func (c *testClient) fork() *testClient {
 	jar, _ := cookiejar.New(nil)
-	return &testClient{t: c.t, base: c.base, hc: &http.Client{Jar: jar}, st: c.st}
+	return &testClient{t: c.t, base: c.base, hc: &http.Client{Jar: jar}, st: c.st, kept: c.kept}
 }
 
 // do issues a request. When csrf is true the X-Requested-With header is sent.

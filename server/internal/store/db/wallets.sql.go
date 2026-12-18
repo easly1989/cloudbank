@@ -142,6 +142,38 @@ func (q *Queries) ListAllWalletIDs(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const listAllWallets = `-- name: ListAllWallets :many
+SELECT id, title FROM wallets ORDER BY title, id
+`
+
+type ListAllWalletsRow struct {
+	ID    int64
+	Title string
+}
+
+func (q *Queries) ListAllWallets(ctx context.Context) ([]ListAllWalletsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAllWallets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAllWalletsRow{}
+	for rows.Next() {
+		var i ListAllWalletsRow
+		if err := rows.Scan(&i.ID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWalletSettings = `-- name: ListWalletSettings :many
 SELECT id, settings_json FROM wallets
 `

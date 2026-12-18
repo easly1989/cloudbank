@@ -32,6 +32,8 @@ import { useBankConnections, useMailStatus } from "./statusHooks";
 // hosted as it is, under a row or on a page of its own.
 
 export { HomeSection } from "./HomeSection";
+// Backups and checks in one place (#959).
+export { MaintenanceSection } from "./MaintenancePage";
 export {
   WalletBackupSection,
   WalletExportSection,
@@ -228,7 +230,7 @@ export function AdminSection() {
         {!__DEMO__ && <UpdateStatusCard />}
         <HotBackupRow />
       </SettingsGroup>
-      <RelatedSettings ids={["backup", "api-tokens"]} />
+      <RelatedSettings ids={["db-schedule", "backup", "api-tokens"]} />
     </>
   );
 }

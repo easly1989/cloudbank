@@ -91,6 +91,7 @@ const NotificationMoneySection = settingsSection("NotificationMoneySection");
 const NotificationTimingSection = settingsSection("NotificationTimingSection");
 const AiSection = settingsSection("AiSection");
 const AdminSection = settingsSection("AdminSection");
+const MaintenanceSection = settingsSection("MaintenanceSection");
 const PeopleSection = settingsSection("PeopleSection");
 const CurrenciesPage = lazy(() =>
   import("./pages/CurrenciesPage").then((m) => ({ default: m.CurrenciesPage })),
@@ -246,6 +247,8 @@ function AuthenticatedApp() {
             element={<NotificationChannelSection />}
           />
           {!__DEMO__ && <Route path="ai" element={<AiSection />} />}
+          {/* The demo keeps no backups on the server (#959). */}
+          {!__DEMO__ && <Route path="maintenance" element={<MaintenanceSection />} />}
           <Route path="admin" element={<AdminSection />} />
           <Route path="admin/people" element={<PeopleSection />} />
           {/* The eleven sections before #800: each lands where its content went. */}
