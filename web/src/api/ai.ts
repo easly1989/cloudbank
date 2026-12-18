@@ -53,6 +53,8 @@ export interface AISettings {
   motion: boolean;
   /** The provider is on the server's own network: nothing leaves it. */
   local: boolean;
+  /** Sent with every call; null sends none, for the provider's default. */
+  temperature: number | null;
 }
 
 export interface AISettingsInput {
@@ -66,6 +68,8 @@ export interface AISettingsInput {
   walletsOff?: number[];
   monthlyLimit?: number;
   motion?: boolean;
+  /** Omit to keep the stored one; null sends none. */
+  temperature?: number | null;
 }
 
 export const AI_SETTINGS_KEY = ["aiSettings"] as const;

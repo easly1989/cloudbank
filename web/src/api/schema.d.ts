@@ -4653,6 +4653,8 @@ export interface components {
             motion: boolean;
             /** @description the provider is on the server's own network: nothing leaves it */
             local: boolean;
+            /** @description sent with every call; null sends none, for the provider's default */
+            temperature: number | null;
         };
         AISettingsInput: {
             enabled: boolean;
@@ -4666,6 +4668,8 @@ export interface components {
             /** Format: int64 */
             monthlyLimit?: number;
             motion?: boolean;
+            /** @description omitted keeps the stored one; null sends none */
+            temperature?: number | null;
         };
         /** @description One call to the model. */
         AISend: {

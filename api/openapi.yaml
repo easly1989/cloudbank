@@ -4676,7 +4676,8 @@ components:
         used: { type: integer, format: int64, description: "calls this calendar month (UTC)" }
         motion: { type: boolean, description: "the colours flowing round the AI box" }
         local: { type: boolean, description: "the provider is on the server's own network: nothing leaves it" }
-      required: [enabled, baseUrl, model, hasKey, features, schedule, walletsOff, monthlyLimit, used, motion, local]
+        temperature: { type: [number, "null"], description: "sent with every call; null sends none, for the provider's default" }
+      required: [enabled, baseUrl, model, hasKey, features, schedule, walletsOff, monthlyLimit, used, motion, local, temperature]
     AISettingsInput:
       type: object
       properties:
@@ -4689,6 +4690,7 @@ components:
         walletsOff: { type: array, items: { type: integer, format: int64 } }
         monthlyLimit: { type: integer, format: int64, minimum: 1, maximum: 100000 }
         motion: { type: boolean }
+        temperature: { type: [number, "null"], minimum: 0, maximum: 2, description: "omitted keeps the stored one; null sends none" }
       required: [enabled, baseUrl, model]
     AISend:
       type: object

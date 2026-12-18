@@ -29,7 +29,9 @@ type client struct {
 	baseURL string
 	apiKey  string
 	model   string
-	hc      httpDoer
+	// temperature goes with each call; nil sends none (#956).
+	temperature *float64
+	hc          httpDoer
 }
 
 // newClient builds a client for the user's provider. Unless localOK, it can
@@ -50,6 +52,12 @@ func newClient(baseURL, apiKey, model string, hc httpDoer, localOK bool) *client
 	return &client{baseURL: strings.TrimRight(baseURL, "/"), apiKey: apiKey, model: model, hc: hc}
 }
 
+// withTemperature sets the temperature each call sends; nil sends none.
+func (c *client) withTemperature(t *float64) *client {
+	c.temperature = t
+	return c
+}
+
 type chatResponse struct {
 	Choices []struct {
 		Message struct {
@@ -59,9 +67,18 @@ type chatResponse struct {
 }
 
 // StatusError is a provider's answer that is not a 2xx: only its status.
-type StatusError struct{ Status int }
+// Temperature says the request carried one, which recent models refuse.
+type StatusError struct {
+	Status      int
+	Temperature bool
+}
 
-func (e *StatusError) Error() string { return fmt.Sprintf("ai: provider returned %d", e.Status) }
+func (e *StatusError) Error() string {
+	if e.Status == http.StatusBadRequest && e.Temperature {
+		return "ai: provider returned 400; recent models refuse a temperature: clear it in Settings › AI"
+	}
+	return fmt.Sprintf("ai: provider returned %d", e.Status)
+}
 
 // chat sends a system+user prompt, with a photo when img is set, and returns
 // the assistant's reply text.
@@ -75,18 +92,21 @@ func (c *client) chat(ctx context.Context, system, user string, img *Image, maxT
 			}},
 		}
 	}
-	body, err := json.Marshal(map[string]any{
+	payload := map[string]any{
 		"model": c.model,
 		"messages": []map[string]any{
 			{"role": "system", "content": system},
 			{"role": "user", "content": content},
 		},
-		"temperature": 0,
 		// 300 is headroom for the entry's full JSON object (amount, direction,
 		// date, payee, category, tags, memo) — 64 truncated it and broke JSON
 		// parsing; a report asks for more.
 		"max_tokens": maxTokens,
-	})
+	}
+	if c.temperature != nil {
+		payload["temperature"] = *c.temperature
+	}
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return "", err
 	}
@@ -109,7 +129,7 @@ func (c *client) chat(ctx context.Context, system, user string, img *Image, maxT
 	// Only the status goes back to the user, never the body: the URL is the
 	// user's, so whatever answers it must not be read back through the app (#543).
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", &StatusError{Status: resp.StatusCode}
+		return "", &StatusError{Status: resp.StatusCode, Temperature: c.temperature != nil}
 	}
 	var out chatResponse
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {

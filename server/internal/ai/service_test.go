@@ -140,4 +140,71 @@ func TestSuggestCategoryDisabled(t *testing.T) {
 	}
 }
 
+func TestTemperature(t *testing.T) {
+	svc, q, uid, wid := newFixture(t)
+	ctx := context.Background()
+	_, _ = q.InsertCategory(ctx, db.InsertCategoryParams{WalletID: wid, Name: "Food"})
+	key := "k"
+	st, err := svc.UpdateSettings(ctx, uid, true, SettingsInput{
+		Enabled: true, BaseURL: "https://api.example/v1", Model: "m", APIKey: &key, Features: &Features{Suggest: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A new user sends 0, as every call did before #956.
+	if st.Temperature == nil || *st.Temperature != 0 {
+		t.Fatalf("temperature = %v, want 0", st.Temperature)
+	}
+	sent := func() string {
+		t.Helper()
+		mock := &mockDoer{reply: "Food"}
+		svc.hc = mock
+		if _, err := svc.SuggestCategory(ctx, uid, wid, false, SuggestInput{Payee: "X"}); err != nil {
+			t.Fatal(err)
+		}
+		return string(mock.lastBody)
+	}
+	if b := sent(); !strings.Contains(b, `"temperature":0`) {
+		t.Fatalf("body = %s, want temperature 0", b)
+	}
+
+	// Cleared, none is sent; a save that leaves it out keeps that.
+	if _, err := svc.UpdateSettings(ctx, uid, true, SettingsInput{
+		Enabled: true, BaseURL: "https://api.example/v1", Model: "m", SetTemperature: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	st, _ = svc.UpdateSettings(ctx, uid, true, SettingsInput{Enabled: true, BaseURL: "https://api.example/v1", Model: "m"})
+	if st.Temperature != nil {
+		t.Fatalf("temperature = %v, want none", *st.Temperature)
+	}
+	if b := sent(); strings.Contains(b, "temperature") {
+		t.Fatalf("body = %s, want no temperature", b)
+	}
+
+	// A value is sent as is; out of range is refused.
+	v := 0.7
+	if _, err := svc.UpdateSettings(ctx, uid, true, SettingsInput{
+		Enabled: true, BaseURL: "https://api.example/v1", Model: "m", SetTemperature: true, Temperature: &v,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if b := sent(); !strings.Contains(b, `"temperature":0.7`) {
+		t.Fatalf("body = %s, want temperature 0.7", b)
+	}
+	bad := 2.5
+	if _, err := svc.UpdateSettings(ctx, uid, true, SettingsInput{
+		Enabled: true, BaseURL: "https://api.example/v1", Model: "m", SetTemperature: true, Temperature: &bad,
+	}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("err = %v, want ErrInvalid", err)
+	}
+
+	// A 400 to a request with a temperature says what to try.
+	svc.hc = &mockDoer{status: http.StatusBadRequest}
+	_, err = svc.SuggestCategory(ctx, uid, wid, false, SuggestInput{Payee: "X"})
+	if err == nil || !strings.Contains(err.Error(), "clear it in Settings › AI") {
+		t.Fatalf("err = %v, want the temperature hint", err)
+	}
+}
+
 func someID(v int64) sql.NullInt64 { return sql.NullInt64{Int64: v, Valid: true} }

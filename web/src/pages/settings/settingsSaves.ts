@@ -51,6 +51,7 @@ const asInput = (s: AISettings): AISettingsInput => ({
   monthlyLimit: s.monthlyLimit,
   motion: s.motion,
   schedule: s.schedule,
+  temperature: s.temperature,
 });
 
 /**
