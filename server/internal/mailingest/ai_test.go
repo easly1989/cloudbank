@@ -207,6 +207,17 @@ func TestAIFailingOrGoneLeavesTheMailUnwritten(t *testing.T) {
 		t.Fatalf("mail = %+v", msgs[0])
 	}
 
+	// A 400 to a call with a temperature says, in the log, what to try (#956).
+	fa.fail = &ai.StatusError{Status: 400, Temperature: true}
+	sendMail(t, f, "m0", "2,50", "Edicola Demo", "1234", true)
+	if _, err := f.svc.Check(ctx, f.wallet, mb.ID); err != nil {
+		t.Fatal(err)
+	}
+	msgs, _ = f.svc.Messages(ctx, f.wallet, mb.ID)
+	if !strings.Contains(msgs[0].Detail, "clear it in Settings › AI") {
+		t.Fatalf("mail = %+v", msgs[0])
+	}
+
 	// The AI was switched off since: the mail is just not recognised.
 	fa.fail, fa.configured = nil, false
 	sendMail(t, f, "m2", "2,50", "Edicola Demo", "1234", true)

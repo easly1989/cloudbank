@@ -983,7 +983,8 @@ paths:
         invalid_file when it is not a JPEG, PNG or WebP of up to 5 MB, told by its
         bytes; 400 ai_disabled when the AI, its "receipts" switch or this wallet
         are off; 502 ai_no_vision when the provider refused the photo, most often
-        a model that does not read images.
+        a model that does not read images, or ai_temperature when it refused a
+        request that carried a temperature.
       requestBody:
         required: true
         content:

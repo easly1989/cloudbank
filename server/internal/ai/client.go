@@ -77,7 +77,13 @@ type StatusError struct {
 // models refuse any (#956), though a 400 may have another cause.
 var ErrTemperature = errors.New("ai: the provider refused the request; if the model refuses a temperature, clear it in Settings › AI")
 
-func (e *StatusError) Error() string { return fmt.Sprintf("ai: provider returned %d", e.Status) }
+func (e *StatusError) Error() string {
+	if e.Status == http.StatusBadRequest && e.Temperature {
+		// Logged as is where no one is asked (bank mails), so the hint is here too.
+		return "ai: provider returned 400; if the model refuses a temperature, clear it in Settings › AI"
+	}
+	return fmt.Sprintf("ai: provider returned %d", e.Status)
+}
 
 // Unwrap makes a 400 to a request with a temperature an ErrTemperature.
 func (e *StatusError) Unwrap() error {

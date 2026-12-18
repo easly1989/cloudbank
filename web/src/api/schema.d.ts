@@ -868,7 +868,7 @@ export interface paths {
         put?: never;
         /**
          * Read a receipt's photo into transaction fields
-         * @description The photo goes to the provider and nowhere else: never to disk, and the log of what was sent keeps a line about it instead of its bytes. 400 invalid_file when it is not a JPEG, PNG or WebP of up to 5 MB, told by its bytes; 400 ai_disabled when the AI, its "receipts" switch or this wallet are off; 502 ai_no_vision when the provider refused the photo, most often a model that does not read images.
+         * @description The photo goes to the provider and nowhere else: never to disk, and the log of what was sent keeps a line about it instead of its bytes. 400 invalid_file when it is not a JPEG, PNG or WebP of up to 5 MB, told by its bytes; 400 ai_disabled when the AI, its "receipts" switch or this wallet are off; 502 ai_no_vision when the provider refused the photo, most often a model that does not read images, or ai_temperature when it refused a request that carried a temperature.
          */
         post: operations["parseReceipt"];
         delete?: never;
