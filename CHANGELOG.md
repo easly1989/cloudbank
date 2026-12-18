@@ -6,6 +6,18 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Upgrading
+
+- Migration `0080_ai_temperature` adds `ai_settings.temperature`; existing
+  settings keep 0. The AI settings API gains `temperature` (number or null).
+
+### Added
+
+- **AI temperature.** Settings › AI has a Temperature next to the model, 0 by
+  default. Empty sends none, which recent Claude models need: with any
+  temperature they answer 400. Such a 400 now comes back as `ai_temperature`,
+  which says to clear it, receipts included (#956).
+
 ## [3.20.1] — 2026-12-17
 
 Transfers no longer wait in the bank sync review.

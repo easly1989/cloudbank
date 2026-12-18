@@ -50,6 +50,7 @@ import {
   IconCpu,
   IconSunMoon,
   IconTarget,
+  IconTemperature,
   IconTooltip,
   IconTrash,
   IconUpload,
@@ -346,6 +347,9 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   row("ai", "ai-enable", IconPower, "ai.enable", "ai.enableHint", { when: notDemo }),
   row("ai", "ai-base-url", IconWorld, "ai.baseUrl", "settings.row.baseUrlHint", { when: notDemo }),
   row("ai", "ai-model", IconCpu, "ai.model", "settings.row.modelHint", { when: notDemo }),
+  row("ai", "ai-temperature", IconTemperature, "ai.temperature", "settings.row.temperatureHint", {
+    when: notDemo,
+  }),
   row("ai", "ai-key", IconKey, "ai.apiKey", "settings.row.apiKeyHint", { when: notDemo }),
   ...AI_FEATURES.map((f) =>
     row("ai", `ai-${f.key}`, f.icon, `ai.feature.${f.key}.name`, `ai.feature.${f.key}.sends`, {

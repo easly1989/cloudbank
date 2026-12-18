@@ -2230,6 +2230,8 @@
     "enable": "Enable AI features",
     "baseUrl": "Base URL",
     "model": "Model",
+    "temperature": "Temperature",
+    "temperatureDefault": "Provider default",
     "apiKey": "API key",
     "apiKeyPlaceholder": "sk-…",
     "keySet": "A key is stored. Type a new one to replace it.",
@@ -3328,6 +3330,7 @@
       "reviewDaysHint": "After how many days of waiting it reaches you, on every channel.",
       "baseUrlHint": "The address of the OpenAI-compatible service.",
       "modelHint": "The model the requests go to.",
+      "temperatureHint": "Lower gives steadier answers. Empty sends none, which recent Claude models need.",
       "apiKeyHint": "Stays on the server; it is never shown again.",
       "updates": "Updates",
       "updatesHint": "Whether a newer CloudBank is out.",
@@ -3967,7 +3970,8 @@
     "ai_not_configured": "Set up the AI first, in Settings › AI.",
     "hourly_limit": "Too many messages this hour. Try again later.",
     "no_data": "That month has no transactions to write about.",
-    "ai_no_vision": "The provider refused the photo: the model chosen may not read images. Pick one that does in Settings › AI."
+    "ai_no_vision": "The provider refused the photo: the model chosen may not read images. Pick one that does in Settings › AI.",
+    "ai_temperature": "The provider refused the request. If the model does not take a temperature (recent Claude models), clear it in Settings › AI."
   },
   "insights": {
     "title": "AI insights",

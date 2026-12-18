@@ -22,6 +22,8 @@ export function AutoField({
   required = false,
   min,
   max,
+  decimal = false,
+  optional = false,
   showLabel = false,
 }: {
   /** The label above the field, as in an expander; else it is only named. */
@@ -38,6 +40,10 @@ export function AutoField({
   required?: boolean;
   min?: number;
   max?: number;
+  /** A number may have decimals. */
+  decimal?: boolean;
+  /** An empty number is sent (as "") rather than refused. */
+  optional?: boolean;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(value);
@@ -56,7 +62,7 @@ export function AutoField({
   const commit = async () => {
     if (busy || draft === value || (kind === "password" && draft === "")) return;
     // An empty or out-of-range number is not sent: the stored one comes back.
-    if (kind === "number") {
+    if (kind === "number" && !(optional && draft.trim() === "")) {
       const n = Number(draft);
       if (
         draft.trim() === "" ||
@@ -103,7 +109,8 @@ export function AutoField({
         {...common}
         min={min}
         max={max}
-        allowDecimal={false}
+        allowDecimal={decimal}
+        step={decimal ? 0.1 : 1}
         allowNegative={false}
         value={draft}
         onChange={(v) => setDraft(String(v))}

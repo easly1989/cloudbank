@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"strings"
 	"time"
@@ -82,7 +83,13 @@ type Settings struct {
 	Motion bool  `json:"motion"`
 	// Local is a provider on the server's own network: nothing leaves it.
 	Local bool `json:"local"`
+	// Temperature goes with every call; nil sends none, for the provider's
+	// default (#956).
+	Temperature *float64 `json:"temperature"`
 }
+
+// MaxTemperature is the highest temperature an OpenAI-compatible API takes.
+const MaxTemperature = 2
 
 // SettingsInput updates a user's AI configuration. APIKey nil means "keep the
 // stored key"; a non-nil empty string clears it. The other pointers, nil, keep
@@ -97,6 +104,10 @@ type SettingsInput struct {
 	WalletsOff   []int64 // nil keeps the stored list; empty clears it
 	MonthlyLimit *int64
 	Motion       *bool
+	// SetTemperature replaces the stored temperature with Temperature, where
+	// nil sends none; false keeps it.
+	SetTemperature bool
+	Temperature    *float64
 }
 
 // Category is a suggested category (id + full "Parent:Sub" name).
@@ -132,7 +143,8 @@ func NewService(read, write *sql.DB) *Service {
 func (s *Service) load(ctx context.Context, userID int64) (db.GetAISettingsRow, error) {
 	row, err := s.rq.GetAISettings(ctx, userID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return db.GetAISettingsRow{MonthlyLimit: DefaultMonthlyLimit, Motion: 1, YearlyOn: 1}, nil
+		return db.GetAISettingsRow{MonthlyLimit: DefaultMonthlyLimit, Motion: 1, YearlyOn: 1,
+			Temperature: sql.NullFloat64{Valid: true}}, nil
 	}
 	if err != nil {
 		return db.GetAISettingsRow{}, err
@@ -181,7 +193,16 @@ func (s *Service) Settings(ctx context.Context, userID int64) (Settings, error) 
 		},
 		Schedule:   Schedule{Weekly: row.WeeklyOn != 0, Yearly: row.YearlyOn != 0},
 		WalletsOff: off, MonthlyLimit: row.MonthlyLimit, Used: used, Motion: row.Motion != 0, Local: local,
+		Temperature: temperature(row.Temperature),
 	}, nil
+}
+
+// temperature is the stored temperature, nil when none is sent.
+func temperature(t sql.NullFloat64) *float64 {
+	if !t.Valid {
+		return nil
+	}
+	return &t.Float64
 }
 
 func flag(b bool) int64 {
@@ -212,6 +233,16 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, admin bool, 
 		SuggestOn: row.SuggestOn, EntryOn: row.EntryOn, MailOn: row.MailOn, ReportsOn: row.ReportsOn, BudgetsOn: row.BudgetsOn,
 		SubscriptionsOn: row.SubscriptionsOn, SavingsOn: row.SavingsOn, GoalsOn: row.GoalsOn, UnusualOn: row.UnusualOn, RulesOn: row.RulesOn, PayeesOn: row.PayeesOn, ImportOn: row.ImportOn, AskOn: row.AskOn, ReceiptsOn: row.ReceiptsOn,
 		MonthlyLimit: row.MonthlyLimit, Motion: row.Motion, WeeklyOn: row.WeeklyOn, YearlyOn: row.YearlyOn,
+		Temperature: row.Temperature,
+	}
+	if in.SetTemperature {
+		p.Temperature = sql.NullFloat64{}
+		if t := in.Temperature; t != nil {
+			if math.IsNaN(*t) || *t < 0 || *t > MaxTemperature {
+				return Settings{}, fmt.Errorf("%w: the temperature is between 0 and %d", ErrInvalid, MaxTemperature)
+			}
+			p.Temperature = sql.NullFloat64{Float64: *t, Valid: true}
+		}
 	}
 	if sc := in.Schedule; sc != nil {
 		p.WeeklyOn, p.YearlyOn = flag(sc.Weekly), flag(sc.Yearly)

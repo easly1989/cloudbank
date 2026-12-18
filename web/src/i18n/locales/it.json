@@ -2230,6 +2230,8 @@
     "enable": "Abilita funzioni AI",
     "baseUrl": "URL base",
     "model": "Modello",
+    "temperature": "Temperatura",
+    "temperatureDefault": "Quella del provider",
     "apiKey": "Chiave API",
     "apiKeyPlaceholder": "sk-…",
     "keySet": "Una chiave è salvata. Digitane una nuova per sostituirla.",
@@ -3328,6 +3330,7 @@
       "reviewDaysHint": "Dopo quanti giorni di attesa ti raggiunge, su ogni canale.",
       "baseUrlHint": "L'indirizzo del servizio compatibile con OpenAI.",
       "modelHint": "Il modello a cui vanno le richieste.",
+      "temperatureHint": "Più bassa, risposte più costanti. Vuota non viene mandata, come chiedono i modelli Claude recenti.",
       "apiKeyHint": "Resta sul server; non viene più mostrata.",
       "updates": "Aggiornamenti",
       "updatesHint": "Se è uscito un CloudBank più recente.",
@@ -3967,7 +3970,8 @@
     "ai_not_configured": "Prima configura l'AI, in Impostazioni › AI.",
     "hourly_limit": "Troppi messaggi in quest'ora. Riprova più tardi.",
     "no_data": "Quel mese non ha transazioni di cui scrivere.",
-    "ai_no_vision": "Il provider ha rifiutato la foto: il modello scelto potrebbe non leggere le immagini. Scegline uno che le legge in Impostazioni › AI."
+    "ai_no_vision": "Il provider ha rifiutato la foto: il modello scelto potrebbe non leggere le immagini. Scegline uno che le legge in Impostazioni › AI.",
+    "ai_temperature": "Il provider ha rifiutato la richiesta. Se il modello non accetta la temperatura (i modelli Claude recenti), svuotala in Impostazioni › AI."
   },
   "insights": {
     "title": "Approfondimenti AI",

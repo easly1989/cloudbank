@@ -17,7 +17,10 @@ In **Settings → AI**:
 1. **Your provider.** Any service that speaks the OpenAI chat API: its address
    (such as `https://api.openai.com/v1`), the model, and your key. A model on
    your own network, such as Ollama or LM Studio, works too, but only an
-   administrator can set an address on the local network.
+   administrator can set an address on the local network. **Temperature** is
+   sent with every call, 0 unless you change it; leave it empty to send none.
+   Recent Claude models (`https://api.anthropic.com/v1`) answer 400 to any
+   temperature, so clear it for them.
 2. **Switch it on**, then the jobs you want, one by one. Off, CloudBank sends
    nothing to any model.
 3. **On which wallets.** The AI works only on the wallets you tick.

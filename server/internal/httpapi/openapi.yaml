@@ -983,7 +983,8 @@ paths:
         invalid_file when it is not a JPEG, PNG or WebP of up to 5 MB, told by its
         bytes; 400 ai_disabled when the AI, its "receipts" switch or this wallet
         are off; 502 ai_no_vision when the provider refused the photo, most often
-        a model that does not read images.
+        a model that does not read images, or ai_temperature when it refused a
+        request that carried a temperature.
       requestBody:
         required: true
         content:
@@ -1000,7 +1001,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "This month's limit is reached (ai_limit); ask the user, then send confirm.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "502": { description: "The AI provider request failed (ai_error), or refused the photo (ai_no_vision)." }
+        "502": { description: "The AI provider request failed (ai_error), refused the photo (ai_no_vision), or answered 400 to a request with a temperature (ai_temperature)." }
   /api/v1/ai/sends:
     get:
       operationId: listAISends
@@ -4676,7 +4677,8 @@ components:
         used: { type: integer, format: int64, description: "calls this calendar month (UTC)" }
         motion: { type: boolean, description: "the colours flowing round the AI box" }
         local: { type: boolean, description: "the provider is on the server's own network: nothing leaves it" }
-      required: [enabled, baseUrl, model, hasKey, features, schedule, walletsOff, monthlyLimit, used, motion, local]
+        temperature: { type: [number, "null"], description: "sent with every call; null sends none, for the provider's default" }
+      required: [enabled, baseUrl, model, hasKey, features, schedule, walletsOff, monthlyLimit, used, motion, local, temperature]
     AISettingsInput:
       type: object
       properties:
@@ -4689,6 +4691,7 @@ components:
         walletsOff: { type: array, items: { type: integer, format: int64 } }
         monthlyLimit: { type: integer, format: int64, minimum: 1, maximum: 100000 }
         motion: { type: boolean }
+        temperature: { type: [number, "null"], minimum: 0, maximum: 2, description: "omitted keeps the stored one; null sends none" }
       required: [enabled, baseUrl, model]
     AISend:
       type: object
