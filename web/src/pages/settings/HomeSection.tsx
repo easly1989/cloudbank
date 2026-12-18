@@ -148,7 +148,8 @@ export function HomeSection() {
   });
 
   const twoFactor = user?.twoFactorEnabled ?? false;
-  const issues = integrity.data?.issues.length ?? 0;
+  // An issue whose rows are all set aside (#958) is not one.
+  const issues = integrity.data?.issues.filter((i) => i.count > 0).length ?? 0;
   const st = updates.data;
 
   const security: [string, ReactNode][] = [];

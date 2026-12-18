@@ -163,5 +163,18 @@ the same `CB_SECRET_KEY`.
 ## Checking the data
 
 **Settings → Wallet → Backup & integrity → Run check** looks through
-the current wallet for anything inconsistent. For example, a reconciled
-transaction dated in the future. Each finding comes with a suggested **Fix**.
+the current wallet for anything inconsistent: split transactions whose lines
+do not add up, transfer legs with no other side, amounts whose sign disagrees
+with their category, and reconciled transactions dated in the future.
+
+Under each problem it lists the transactions that have it, with date, account,
+payee, category and amount; each one opens in the register. Tick some, or
+**Select all**, then:
+
+- **Invert sign** or **Move to category** (sign disagrees with the category);
+- **It's fine**, for any problem: the transaction is no longer reported for it,
+  a refund in an expense category say. The check says how many are set aside;
+  **Show set aside** lists them, and **Bring back** reports them again;
+- **Fix** (reconciled in the future): downgrades them all to cleared.
+
+The check runs again after each of these.

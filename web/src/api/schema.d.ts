@@ -2091,6 +2091,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/integrity/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Act on the transactions of one issue type
+         * @description All or nothing (#958). `flip` inverts the amount's sign (category_sign only, whose rows are never splits or transfer legs); `ignore` sets the rows aside, so the check no longer reports them for the type and lists them under `ignored`; `unignore` reports them again. Every id must be a transaction of the wallet (404), and flip and ignore act only on rows the check reports for the type (409 `not_applicable`).
+         */
+        post: operations["resolveIntegrity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -5609,9 +5631,33 @@ export interface components {
             type: string;
             description: string;
             suggestion: string;
+            /** @description rows still reported; 0 when all are set aside */
             count: number;
             ids: number[];
             fixable: boolean;
+            /** @description the rows still reported, newest first */
+            rows: components["schemas"]["IntegrityRow"][];
+            /** @description rows the user set aside for this type */
+            ignoredCount: number;
+            /** @description the rows set aside */
+            ignored: components["schemas"]["IntegrityRow"][];
+        };
+        IntegrityRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            accountId: number;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: int64
+             * @description minor units of the account's currency
+             */
+            amount: number;
+            payeeName: string;
+            categoryName: string;
+            memo: string;
+            isSplit: boolean;
         };
         Credentials: {
             username: string;
@@ -11054,6 +11100,51 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+        };
+    };
+    resolveIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    type: "split_sum" | "orphan_transfer_leg" | "category_sign" | "future_reconciled";
+                    /** @enum {string} */
+                    action: "flip" | "ignore" | "unignore";
+                    ids: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description How many rows changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description not_applicable: a transaction does not have this problem (any more). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listUsers: {

@@ -323,20 +323,50 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
 
 // --- Integrity & backup ---
 
+export interface IntegrityRow {
+  id: number;
+  accountId: number;
+  date: string;
+  amount: number;
+  payeeName: string;
+  categoryName: string;
+  memo: string;
+  isSplit: boolean;
+}
+
 export interface IntegrityIssue {
   type: string;
   description: string;
   suggestion: string;
+  /** Rows still reported: 0 when all are set aside. */
   count: number;
   ids: number[];
   fixable: boolean;
+  rows: IntegrityRow[];
+  ignoredCount: number;
+  ignored: IntegrityRow[];
 }
+
+export type IntegrityAction = "flip" | "ignore" | "unignore";
 
 export const checkIntegrity = (walletId: number) =>
   api.get<{ issues: IntegrityIssue[] }>(`/api/v1/wallets/${walletId}/integrity`);
 
 export const fixIntegrity = (walletId: number, type: string) =>
   api.post<{ fixed: number }>(`/api/v1/wallets/${walletId}/integrity/fix`, { type });
+
+/** Acts on some of one issue's rows (#958): invert their sign, set them aside, or bring them back. */
+export const resolveIntegrity = (
+  walletId: number,
+  type: string,
+  action: IntegrityAction,
+  ids: number[],
+) =>
+  api.post<{ changed: number }>(`/api/v1/wallets/${walletId}/integrity/resolve`, {
+    type,
+    action,
+    ids,
+  });
 
 export const restoreBackup = (doc: unknown) =>
   api.post<{ walletId: number }>("/api/v1/backup/restore", doc);

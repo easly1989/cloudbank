@@ -1,13 +1,41 @@
-import { Alert, Badge, Button, Group, List, Stack, Text } from "@mantine/core";
+import {
+  Alert,
+  Anchor,
+  Badge,
+  Button,
+  Checkbox,
+  Group,
+  List,
+  Select,
+  Stack,
+  Text,
+} from "@mantine/core";
 import { IconAlertTriangle, IconCircleCheck } from "@tabler/icons-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
-import { checkIntegrity, fixIntegrity, type IntegrityIssue } from "../api/client";
-import { useWallet } from "../wallet/WalletProvider";
+import { amountColor } from "../amountTone";
+import {
+  bulkEditTransactions,
+  checkIntegrity,
+  fixIntegrity,
+  listCategories,
+  resolveIntegrity,
+  type IntegrityAction,
+  type IntegrityIssue,
+  type IntegrityRow as Row,
+} from "../api/client";
+import { categoryOptionsOf } from "../components/categoryOptions";
+import { dashboardBalancesQuery } from "../components/dashboard/dashboardQueries";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { useDateFormat } from "../dates";
+import { formatMinor, type MoneyFormat } from "../money";
+import { useWallet } from "../wallet/WalletProvider";
 import { SettingRow } from "./settings/SettingRow";
+
+type Accounts = Map<number, { name: string; currency: MoneyFormat }>;
 
 export function IntegrityRow() {
   const { t } = useTranslation();
@@ -16,6 +44,8 @@ export function IntegrityRow() {
   const walletId = currentWallet?.id ?? 0;
   const [issues, setIssues] = useState<IntegrityIssue[] | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // The issues whose set-aside rows are open.
+  const [showIgnored, setShowIgnored] = useState<Set<string>>(new Set());
 
   const onError = (err: unknown) => setError(err);
 
@@ -30,11 +60,54 @@ export function IntegrityRow() {
     onError,
   });
 
+  // After any change the check runs again; a changed amount or category also
+  // refreshes what shows transactions.
+  const changed = () => {
+    run.mutate();
+    for (const key of ["register", "accounts", "dashboard"])
+      void qc.invalidateQueries({ queryKey: [key, walletId] });
+  };
+
   const fix = useMutation({
     mutationFn: (type: string) => fixIntegrity(walletId, type),
-    onSuccess: () => run.mutate(),
+    onSuccess: changed,
     onError,
   });
+  const resolve = useMutation({
+    mutationFn: (v: { type: string; action: IntegrityAction; ids: number[] }) =>
+      resolveIntegrity(walletId, v.type, v.action, v.ids),
+    onSuccess: changed,
+    onError,
+  });
+  const move = useMutation({
+    mutationFn: (v: { ids: number[]; categoryId: number }) =>
+      bulkEditTransactions(walletId, v.ids, "category", v.categoryId),
+    onSuccess: changed,
+    onError,
+  });
+  const busy = run.isPending || fix.isPending || resolve.isPending || move.isPending;
+
+  const balances = useQuery(dashboardBalancesQuery(walletId));
+  const accounts: Accounts = useMemo(
+    () => new Map((balances.data?.accounts ?? []).map((a) => [a.id, a])),
+    [balances.data],
+  );
+  const categories = useQuery({
+    queryKey: ["categories", walletId],
+    queryFn: () => listCategories(walletId),
+    enabled: walletId > 0 && !!issues?.some((i) => i.type === "category_sign"),
+  });
+  const categoryOptions = useMemo(
+    () => categoryOptionsOf(categories.data ?? []),
+    [categories.data],
+  );
+
+  const toggleIgnored = (type: string) =>
+    setShowIgnored((s) => {
+      const next = new Set(s);
+      if (!next.delete(type)) next.add(type);
+      return next;
+    });
 
   // What the check finds opens under its row.
   const found = error != null || issues !== null;
@@ -56,39 +129,130 @@ export function IntegrityRow() {
             </Alert>
           )}
 
-          {issues !== null && issues.length === 0 && (
+          {issues !== null && issues.every((i) => i.count === 0) && (
             <Alert color="green" icon={<IconCircleCheck size={16} />}>
               {t("integrity.clean")}
             </Alert>
           )}
 
           {issues && issues.length > 0 && (
-            <List spacing="sm">
+            <List
+              spacing="md"
+              styles={{
+                itemWrapper: { display: "flex", alignItems: "flex-start" },
+                itemLabel: { flex: 1, minWidth: 0 },
+              }}
+            >
               {issues.map((issue) => (
                 <List.Item key={issue.type} icon={<IconAlertTriangle size={16} color="orange" />}>
-                  <Group justify="space-between" wrap="nowrap">
-                    <div>
-                      <Text size="sm">
-                        {t(`integrity.types.${issue.type}`, issue.description)}{" "}
-                        <Badge color="orange" size="sm">
-                          {issue.count}
-                        </Badge>
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        {issue.suggestion}
-                      </Text>
-                    </div>
-                    {issue.fixable && (
+                  <Stack gap="xs">
+                    <Group justify="space-between" wrap="nowrap">
+                      <div>
+                        <Text size="sm">
+                          {t(`integrity.types.${issue.type}`, issue.description)}{" "}
+                          {issue.count > 0 && (
+                            <Badge color="orange" size="sm">
+                              {issue.count}
+                            </Badge>
+                          )}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {issue.suggestion}
+                        </Text>
+                      </div>
+                      {issue.fixable && issue.count > 0 && (
+                        <Button
+                          size="xs"
+                          variant="light"
+                          onClick={() => fix.mutate(issue.type)}
+                          loading={fix.isPending}
+                          style={{ flexShrink: 0 }}
+                        >
+                          {t("integrity.fix")}
+                        </Button>
+                      )}
+                    </Group>
+
+                    {issue.rows.length > 0 && (
+                      <IssueRows
+                        rows={issue.rows}
+                        accounts={accounts}
+                        actions={(ids) => {
+                          const off = busy || ids.length === 0;
+                          const act = (action: IntegrityAction) =>
+                            resolve.mutate({ type: issue.type, action, ids });
+                          return (
+                            <>
+                              {issue.type === "category_sign" && (
+                                <>
+                                  <Button
+                                    size="xs"
+                                    variant="default"
+                                    disabled={off}
+                                    onClick={() => act("flip")}
+                                  >
+                                    {t("integrity.flip")}
+                                  </Button>
+                                  <Select
+                                    size="xs"
+                                    w={200}
+                                    searchable
+                                    disabled={off}
+                                    placeholder={t("integrity.moveTo")}
+                                    aria-label={t("integrity.moveTo")}
+                                    data={categoryOptions}
+                                    value={null}
+                                    onChange={(v) =>
+                                      v && move.mutate({ ids, categoryId: Number(v) })
+                                    }
+                                  />
+                                </>
+                              )}
+                              <Button
+                                size="xs"
+                                variant="default"
+                                disabled={off}
+                                onClick={() => act("ignore")}
+                              >
+                                {t("integrity.ignore")}
+                              </Button>
+                            </>
+                          );
+                        }}
+                      />
+                    )}
+
+                    {issue.ignoredCount > 0 && (
                       <Button
-                        size="xs"
-                        variant="light"
-                        onClick={() => fix.mutate(issue.type)}
-                        loading={fix.isPending}
+                        size="compact-xs"
+                        variant="subtle"
+                        style={{ alignSelf: "flex-start" }}
+                        onClick={() => toggleIgnored(issue.type)}
                       >
-                        {t("integrity.fix")}
+                        {showIgnored.has(issue.type)
+                          ? t("integrity.hideIgnored")
+                          : t("integrity.showIgnored", { n: issue.ignoredCount })}
                       </Button>
                     )}
-                  </Group>
+                    {issue.ignoredCount > 0 && showIgnored.has(issue.type) && (
+                      <IssueRows
+                        rows={issue.ignored}
+                        accounts={accounts}
+                        actions={(ids) => (
+                          <Button
+                            size="xs"
+                            variant="default"
+                            disabled={busy || ids.length === 0}
+                            onClick={() =>
+                              resolve.mutate({ type: issue.type, action: "unignore", ids })
+                            }
+                          >
+                            {t("integrity.unignore")}
+                          </Button>
+                        )}
+                      />
+                    )}
+                  </Stack>
                 </List.Item>
               ))}
             </List>
@@ -96,5 +260,95 @@ export function IntegrityRow() {
         </Stack>
       )}
     </SettingRow>
+  );
+}
+
+/**
+ * One issue's transactions (#958), each a link that opens it in the register,
+ * with a tick to pick it and a select-all; `actions` gets the picked ids. A new
+ * check (new rows) clears the picks.
+ */
+export function IssueRows({
+  rows,
+  accounts,
+  actions,
+}: {
+  rows: Row[];
+  accounts: Accounts;
+  actions: (ids: number[]) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const fmtDate = useDateFormat();
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [seen, setSeen] = useState(rows);
+  if (rows !== seen) {
+    setSeen(rows);
+    setPicked(new Set());
+  }
+  const ids = rows.filter((r) => picked.has(r.id)).map((r) => r.id);
+  const all = ids.length === rows.length;
+  const pick = (id: number) =>
+    setPicked((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  return (
+    <Stack gap="xs">
+      <Group gap="xs">
+        <Checkbox
+          size="xs"
+          label={t("integrity.selectAll")}
+          checked={all}
+          indeterminate={ids.length > 0 && !all}
+          onChange={() => setPicked(all ? new Set() : new Set(rows.map((r) => r.id)))}
+          mr="auto"
+        />
+        {actions(ids)}
+      </Group>
+      {/* A long list scrolls in its own box, vertically only. */}
+      <Stack gap={6} mah={320} style={{ overflowY: "auto" }}>
+        {rows.map((r) => {
+          const account = accounts.get(r.accountId);
+          const name = r.payeeName || r.memo || t("dashboard.base.latest.noPayee");
+          const category = r.isSplit ? t("transactions.split") : r.categoryName;
+          return (
+            <Group key={r.id} gap="xs" wrap="nowrap" align="flex-start">
+              <Checkbox
+                size="xs"
+                mt={3}
+                checked={picked.has(r.id)}
+                onChange={() => pick(r.id)}
+                aria-label={t("integrity.selectRow", { name })}
+              />
+              <Anchor
+                component={Link}
+                to={`/transactions?account=${r.accountId}&txn=${r.id}`}
+                underline="never"
+                c="inherit"
+                style={{ flex: 1, minWidth: 0 }}
+              >
+                <Group justify="space-between" wrap="nowrap" gap="xs">
+                  <Text size="sm" truncate data-cb-sensitive>
+                    {name}
+                  </Text>
+                  <Text
+                    size="sm"
+                    data-cb-sensitive
+                    style={{ whiteSpace: "nowrap", color: amountColor(r.amount) }}
+                  >
+                    {account ? formatMinor(r.amount, account.currency) : "…"}
+                  </Text>
+                </Group>
+                <Text size="xs" c="dimmed" truncate data-cb-sensitive>
+                  {[fmtDate(r.date), account?.name, category].filter(Boolean).join(" · ")}
+                </Text>
+              </Anchor>
+            </Group>
+          );
+        })}
+      </Stack>
+    </Stack>
   );
 }

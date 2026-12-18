@@ -5,6 +5,7 @@ package integrity
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -17,14 +18,49 @@ const (
 	TypeFutureReconciled = "future_reconciled"
 )
 
-// Issue is one category of anomaly found in a wallet.
+// Resolve actions (#958).
+const (
+	ActionFlip     = "flip"     // invert the amount's sign (category_sign only)
+	ActionIgnore   = "ignore"   // the row is fine: no longer reported for the type
+	ActionUnignore = "unignore" // report it again
+)
+
+var (
+	// ErrInvalid is a resolve request with an unknown type or action, no ids,
+	// or an action the type does not take.
+	ErrInvalid = errors.New("integrity: invalid resolve request")
+	// ErrNotFound is an id that is not a transaction of the wallet.
+	ErrNotFound = errors.New("integrity: transaction not found")
+	// ErrNotApplicable is a flip or ignore of a row the check does not report
+	// for the type (any more).
+	ErrNotApplicable = errors.New("integrity: transaction does not have this problem")
+)
+
+// Row is one transaction an issue names, with what its list shows.
+type Row struct {
+	ID           int64  `json:"id"`
+	AccountID    int64  `json:"accountId"`
+	Date         string `json:"date"`
+	Amount       int64  `json:"amount"`
+	PayeeName    string `json:"payeeName"`
+	CategoryName string `json:"categoryName"`
+	Memo         string `json:"memo"`
+	IsSplit      bool   `json:"isSplit"`
+}
+
+// Issue is one category of anomaly found in a wallet. Count, IDs and Rows are
+// the rows still reported; Ignored are the ones the user set aside for it. An
+// issue whose rows are all set aside is still listed, with Count 0.
 type Issue struct {
-	Type        string  `json:"type"`
-	Description string  `json:"description"`
-	Suggestion  string  `json:"suggestion"`
-	Count       int     `json:"count"`
-	IDs         []int64 `json:"ids"`
-	Fixable     bool    `json:"fixable"`
+	Type         string  `json:"type"`
+	Description  string  `json:"description"`
+	Suggestion   string  `json:"suggestion"`
+	Count        int     `json:"count"`
+	IDs          []int64 `json:"ids"`
+	Fixable      bool    `json:"fixable"`
+	Rows         []Row   `json:"rows"`
+	IgnoredCount int     `json:"ignoredCount"`
+	Ignored      []Row   `json:"ignored"`
 }
 
 // Service runs integrity checks against the database.
@@ -45,92 +81,100 @@ func NewServiceWithRead(read, write *sql.DB) *Service {
 	return &Service{db: write, read: read}
 }
 
-func (s *Service) ids(ctx context.Context, query string, args ...any) ([]int64, error) {
-	rows, err := s.read.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, rows.Err()
+// problem is one check: its test on a transaction t (with its category c
+// joined, NULL when it has none), in the order the check reports them.
+type problem struct {
+	typ, cond, desc, sugg string
+	fixable               bool
 }
 
-const (
-	qSplitSum = `
-SELECT t.id FROM transactions t
-WHERE t.wallet_id = ? AND t.is_split = 1
-  AND t.amount <> (SELECT COALESCE(SUM(s.amount), 0) FROM splits s WHERE s.transaction_id = t.id)
-ORDER BY t.id`
-
-	qOrphanTransfer = `
-SELECT t.id FROM transactions t
-WHERE t.wallet_id = ? AND t.payment_mode = 5
+var problems = []problem{
+	{TypeSplitSum,
+		`t.is_split = 1 AND t.amount <> (SELECT COALESCE(SUM(s.amount), 0) FROM splits s WHERE s.transaction_id = t.id)`,
+		"split transactions whose split lines do not sum to the transaction amount",
+		"open each transaction and correct its split lines", false},
+	{TypeOrphanTransfer,
+		`t.payment_mode = 5 AND NOT EXISTS (SELECT 1 FROM transfers tr WHERE tr.txn_from_id = t.id OR tr.txn_to_id = t.id)`,
+		"transfer legs that are no longer paired with another transaction",
+		"review these transactions and recreate the transfer or change their payment mode", false},
+	// Not a split and not a transfer leg: inverting the sign touches one row only.
+	{TypeCategorySign,
+		`t.is_split = 0 AND t.payment_mode <> 5 AND t.amount <> 0
   AND NOT EXISTS (SELECT 1 FROM transfers tr WHERE tr.txn_from_id = t.id OR tr.txn_to_id = t.id)
-ORDER BY t.id`
+  AND ((c.is_income = 1 AND t.amount < 0) OR (c.is_income = 0 AND t.amount > 0))`,
+		"transactions whose amount sign disagrees with their category type (income vs expense)",
+		"re-categorise the transaction or correct the amount sign", false},
+	// date('now') is the UTC day, as Fix's.
+	{TypeFutureReconciled,
+		`t.status = 2 AND t.date > date('now')`,
+		"transactions marked reconciled but dated in the future",
+		"downgrade them to cleared (this fix is applied automatically)", true},
+}
 
-	qCategorySign = `
-SELECT t.id FROM transactions t
-JOIN categories c ON c.id = t.category_id
-WHERE t.wallet_id = ? AND t.is_split = 0 AND t.payment_mode <> 5 AND t.amount <> 0
-  AND ((c.is_income = 1 AND t.amount < 0) OR (c.is_income = 0 AND t.amount > 0))
-ORDER BY t.id`
+func problemOf(typ string) (problem, bool) {
+	for _, p := range problems {
+		if p.typ == typ {
+			return p, true
+		}
+	}
+	return problem{}, false
+}
 
-	qFutureReconciled = `
-SELECT t.id FROM transactions t
-WHERE t.wallet_id = ? AND t.status = 2 AND t.date > ?
-ORDER BY t.id`
-)
+const rowsFrom = `
+FROM transactions t
+LEFT JOIN payees p ON p.id = t.payee_id
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.wallet_id = ? AND (`
+
+// rows lists the wallet's transactions with problem p, split into the reported
+// ones and the ones set aside for it.
+func (s *Service) rows(ctx context.Context, walletID int64, p problem) (reported, ignored []Row, err error) {
+	q := `SELECT t.id, t.account_id, t.date, t.amount, COALESCE(p.name, ''), COALESCE(c.name, ''), t.memo, t.is_split,
+  EXISTS (SELECT 1 FROM integrity_ignored i WHERE i.transaction_id = t.id AND i.type = ?)` +
+		rowsFrom + p.cond + `)
+ORDER BY t.date DESC, t.id DESC`
+	rs, err := s.read.QueryContext(ctx, q, p.typ, walletID)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = rs.Close() }()
+	reported, ignored = []Row{}, []Row{}
+	for rs.Next() {
+		var r Row
+		var skip bool
+		if err := rs.Scan(&r.ID, &r.AccountID, &r.Date, &r.Amount, &r.PayeeName, &r.CategoryName, &r.Memo, &r.IsSplit, &skip); err != nil {
+			return nil, nil, err
+		}
+		if skip {
+			ignored = append(ignored, r)
+		} else {
+			reported = append(reported, r)
+		}
+	}
+	return reported, ignored, rs.Err()
+}
 
 // Check runs every consistency check and returns the issues found (empty when
 // the wallet is healthy).
 func (s *Service) Check(ctx context.Context, walletID int64) ([]Issue, error) {
-	today := time.Now().UTC().Format("2006-01-02")
 	issues := make([]Issue, 0)
-
-	add := func(typ, desc, sugg string, fixable bool, ids []int64) {
-		if len(ids) == 0 {
-			return
+	for _, p := range problems {
+		reported, ignored, err := s.rows(ctx, walletID, p)
+		if err != nil {
+			return nil, err
+		}
+		if len(reported) == 0 && len(ignored) == 0 {
+			continue
+		}
+		ids := make([]int64, len(reported))
+		for i, r := range reported {
+			ids[i] = r.ID
 		}
 		issues = append(issues, Issue{
-			Type: typ, Description: desc, Suggestion: sugg, Count: len(ids), IDs: ids, Fixable: fixable,
+			Type: p.typ, Description: p.desc, Suggestion: p.sugg, Count: len(reported), IDs: ids,
+			Fixable: p.fixable, Rows: reported, IgnoredCount: len(ignored), Ignored: ignored,
 		})
 	}
-
-	splitIDs, err := s.ids(ctx, qSplitSum, walletID)
-	if err != nil {
-		return nil, err
-	}
-	add(TypeSplitSum, "split transactions whose split lines do not sum to the transaction amount",
-		"open each transaction and correct its split lines", false, splitIDs)
-
-	orphanIDs, err := s.ids(ctx, qOrphanTransfer, walletID)
-	if err != nil {
-		return nil, err
-	}
-	add(TypeOrphanTransfer, "transfer legs that are no longer paired with another transaction",
-		"review these transactions and recreate the transfer or change their payment mode", false, orphanIDs)
-
-	catIDs, err := s.ids(ctx, qCategorySign, walletID)
-	if err != nil {
-		return nil, err
-	}
-	add(TypeCategorySign, "transactions whose amount sign disagrees with their category type (income vs expense)",
-		"re-categorise the transaction or correct the amount sign", false, catIDs)
-
-	futureIDs, err := s.ids(ctx, qFutureReconciled, walletID, today)
-	if err != nil {
-		return nil, err
-	}
-	add(TypeFutureReconciled, "transactions marked reconciled but dated in the future",
-		"downgrade them to cleared (this fix is applied automatically)", true, futureIDs)
-
 	return issues, nil
 }
 
@@ -152,4 +196,81 @@ func (s *Service) Fix(ctx context.Context, walletID int64, issueType string) (in
 	default:
 		return 0, fmt.Errorf("issue type %q has no automatic fix", issueType)
 	}
+}
+
+// Resolve applies action to the given transactions for one problem type, all
+// or nothing, and returns how many rows changed. Every id must be a
+// transaction of the wallet (ErrNotFound); flip and ignore act only on rows
+// the check reports for the type (ErrNotApplicable), and flip only on
+// category_sign, whose rows are never splits or transfer legs.
+func (s *Service) Resolve(ctx context.Context, walletID int64, typ, action string, ids []int64) (int, error) {
+	p, ok := problemOf(typ)
+	if !ok || len(ids) == 0 {
+		return 0, ErrInvalid
+	}
+	switch action {
+	case ActionIgnore, ActionUnignore:
+	case ActionFlip:
+		if typ != TypeCategorySign {
+			return 0, ErrInvalid
+		}
+	default:
+		return 0, ErrInvalid
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	changed := 0
+	seen := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		if seen[id] { // a repeated id must not flip back
+			continue
+		}
+		seen[id] = true
+		var owner int64
+		err := tx.QueryRowContext(ctx, `SELECT wallet_id FROM transactions WHERE id = ?`, id).Scan(&owner)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && owner != walletID) {
+			return 0, ErrNotFound
+		}
+		if err != nil {
+			return 0, err
+		}
+		if action != ActionUnignore {
+			var has bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1`+rowsFrom+p.cond+`) AND t.id = ?)`,
+				walletID, id).Scan(&has); err != nil {
+				return 0, err
+			}
+			if !has {
+				return 0, ErrNotApplicable
+			}
+		}
+		var res sql.Result
+		switch action {
+		case ActionFlip:
+			res, err = tx.ExecContext(ctx, `UPDATE transactions SET amount = -amount,
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`, id)
+		case ActionIgnore:
+			res, err = tx.ExecContext(ctx,
+				`INSERT OR IGNORE INTO integrity_ignored (wallet_id, transaction_id, type) VALUES (?, ?, ?)`,
+				walletID, id, typ)
+		case ActionUnignore:
+			res, err = tx.ExecContext(ctx,
+				`DELETE FROM integrity_ignored WHERE wallet_id = ? AND transaction_id = ? AND type = ?`,
+				walletID, id, typ)
+		}
+		if err != nil {
+			return 0, err
+		}
+		n, _ := res.RowsAffected()
+		changed += int(n)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return changed, nil
 }

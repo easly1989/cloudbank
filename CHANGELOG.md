@@ -6,6 +6,28 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Upgrading
+
+- Migration `0081_integrity_ignored` adds the table of transactions set aside by
+  the integrity check. The check's issues gain `rows`, `ignoredCount` and
+  `ignored`, and there is a new `POST /wallets/{walletId}/integrity/resolve`.
+  An issue whose rows are all set aside is still listed, with `count` 0.
+
+### Added
+
+- **The integrity check lists each problem's transactions.** Under each problem
+  in Settings › Wallet › Backup & integrity: date, account, payee, category and
+  amount, each a link to the register, with ticks and a select-all. A wrong sign
+  can be inverted or the transactions moved to another category; any problem
+  can be answered "It's fine", which sets the transactions aside for it (shown
+  and brought back from there). The check runs again after each action (#958).
+
+### Changed
+
+- The integrity check's sign check no longer reports a transaction paired in a
+  transfer, whatever its payment mode, so inverting a sign never touches one
+  side of a transfer (#958).
+
 ## [3.20.1] — 2026-12-17
 
 Transfers no longer wait in the bank sync review.

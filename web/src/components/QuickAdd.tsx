@@ -18,6 +18,7 @@ import { useAmountParser } from "../useAmountParser";
 import classes from "../tagPills.module.css";
 import { todayCivil } from "../civilDate";
 import { WrapText } from "./WrapText";
+import { categoryOptionsOf } from "./categoryOptions";
 
 // QuickAdd is a one-line transaction entry: pick a payee (its default category
 // and payment mode are applied automatically), type an amount, and add without
@@ -127,13 +128,7 @@ export function QuickAdd({
   });
 
   const categoryOptions = useMemo(
-    () =>
-      (categoriesQuery.data ?? []).map((c) => ({
-        value: String(c.id),
-        label: c.parentId
-          ? `   ${(categoriesQuery.data ?? []).find((p) => p.id === c.parentId)?.name ?? ""} › ${c.name}`
-          : c.name,
-      })),
+    () => categoryOptionsOf(categoriesQuery.data ?? []),
     [categoriesQuery.data],
   );
   const canAdd = !!date && (parseAmount(amount, fd, dc) ?? 0) > 0;

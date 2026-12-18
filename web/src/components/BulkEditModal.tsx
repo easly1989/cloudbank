@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { BulkField, Category, Payee } from "../api/client";
 import { PAYMENT_MODES, STATUSES } from "../transactionEnums";
+import { categoryOptionsOf } from "./categoryOptions";
 
 // EditField adds tags (list-valued, add/replace) to the single-value bulk fields.
 type EditField = BulkField | "tags";
@@ -38,12 +39,7 @@ export function BulkEditModal({
   const [tagValues, setTagValues] = useState<string[]>([]);
   const [tagMode, setTagMode] = useState<"add" | "replace">("add");
 
-  const categoryOptions = categories.map((c) => ({
-    value: String(c.id),
-    label: c.parentId
-      ? `   ${categories.find((p) => p.id === c.parentId)?.name ?? ""} › ${c.name}`
-      : c.name,
-  }));
+  const categoryOptions = categoryOptionsOf(categories);
   const valueProps = { value, onChange: setValue, searchable: true } as const;
   let valueControl;
   if (field === "status") {
