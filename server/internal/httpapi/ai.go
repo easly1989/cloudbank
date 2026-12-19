@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -38,6 +39,8 @@ func writeAIError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "ai_disabled", "AI is not enabled")
 	case errors.Is(err, ai.ErrLimit):
 		writeError(w, http.StatusConflict, "ai_limit", "this month's AI request limit is reached")
+	case errors.Is(err, ai.ErrTemperature):
+		writeError(w, http.StatusBadGateway, "ai_temperature", aiErrorMessage(ai.ErrTemperature))
 	default:
 		writeError(w, http.StatusBadGateway, "ai_error", aiErrorMessage(err))
 	}
@@ -102,15 +105,25 @@ func (h *aiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		WalletsOff   []int64      `json:"walletsOff"`
 		MonthlyLimit *int64       `json:"monthlyLimit"`
 		Motion       *bool        `json:"motion"`
+		// Temperature omitted keeps the stored one; null sends none (#956).
+		Temperature json.RawMessage `json:"temperature"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	before, _ := h.svc.Settings(r.Context(), u.ID)
-	st, err := h.svc.UpdateSettings(r.Context(), u.ID, u.IsAdmin, ai.SettingsInput{
+	in := ai.SettingsInput{
 		Enabled: body.Enabled, BaseURL: body.BaseURL, Model: body.Model, APIKey: body.APIKey,
 		Features: body.Features, Schedule: body.Schedule, WalletsOff: body.WalletsOff, MonthlyLimit: body.MonthlyLimit, Motion: body.Motion,
-	})
+	}
+	if len(body.Temperature) > 0 {
+		in.SetTemperature = true
+		if err := json.Unmarshal(body.Temperature, &in.Temperature); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid", "the temperature is a number or null")
+			return
+		}
+	}
+	before, _ := h.svc.Settings(r.Context(), u.ID)
+	st, err := h.svc.UpdateSettings(r.Context(), u.ID, u.IsAdmin, in)
 	switch {
 	case errors.Is(err, ai.ErrLocalURL):
 		writeError(w, http.StatusBadRequest, "ai_local_url", aiErrorMessage(err))

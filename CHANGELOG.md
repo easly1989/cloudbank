@@ -8,6 +8,8 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Upgrading
 
+- Migration `0080_ai_temperature` adds `ai_settings.temperature`; existing
+  settings keep 0. The AI settings API gains `temperature` (number or null).
 - Migration `0082_backup_schedules` adds the `backup_schedules` table; it runs
   by itself at startup.
 - New endpoints: `GET /api/v1/admin/backups`, `PUT /api/v1/admin/backups/schedule`,
@@ -20,6 +22,10 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Added
 
+- **AI temperature.** Settings › AI has a Temperature next to the model, 0 by
+  default. Empty sends none, which recent Claude models need: with any
+  temperature they answer 400. Such a 400 now comes back as `ai_temperature`,
+  which says to clear it, receipts included (#956).
 - **Settings › Backup & maintenance.** One page for backups and checks: for an
   administrator the full database backup, its schedule and copies kept, and an
   integrity check of every wallet; for the open wallet its integrity check,

@@ -2230,6 +2230,8 @@
     "enable": "Activar las funciones de IA",
     "baseUrl": "URL base",
     "model": "Modelo",
+    "temperature": "Temperatura",
+    "temperatureDefault": "La del proveedor",
     "apiKey": "Clave de API",
     "apiKeyPlaceholder": "sk-…",
     "keySet": "Hay una clave guardada. Escribe otra para reemplazarla.",
@@ -3329,6 +3331,7 @@
       "reviewDaysHint": "Tras cuántos días de espera te llega, en cada canal.",
       "baseUrlHint": "La dirección del servicio compatible con OpenAI.",
       "modelHint": "El modelo al que van las solicitudes.",
+      "temperatureHint": "Más baja, respuestas más estables. Vacía no se envía, como piden los modelos Claude recientes.",
       "apiKeyHint": "Se queda en el servidor; no se vuelve a mostrar.",
       "updates": "Actualizaciones",
       "updatesHint": "Si ha salido un CloudBank más reciente.",
@@ -4008,7 +4011,8 @@
     "ai_not_configured": "Configura antes la IA, en Ajustes › IA.",
     "hourly_limit": "Demasiados mensajes en esta hora. Inténtalo más tarde.",
     "no_data": "Ese mes no tiene movimientos sobre los que escribir.",
-    "ai_no_vision": "El proveedor rechazó la foto: puede que el modelo elegido no lea imágenes. Elige uno que sí en Ajustes › IA."
+    "ai_no_vision": "El proveedor rechazó la foto: puede que el modelo elegido no lea imágenes. Elige uno que sí en Ajustes › IA.",
+    "ai_temperature": "El proveedor rechazó la solicitud. Si el modelo no acepta la temperatura (los modelos Claude recientes), vacíala en Ajustes › IA."
   },
   "insights": {
     "title": "Análisis con IA",

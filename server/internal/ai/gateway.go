@@ -162,7 +162,8 @@ func (s *Service) Ask(ctx context.Context, c Call) (Answer, error) {
 	if tokens == 0 {
 		tokens = 300
 	}
-	text, err := newClient(cfg.BaseUrl, cfg.ApiKey, cfg.Model, s.hc, admin).chat(ctx, c.System, user, c.Image, tokens)
+	text, err := newClient(cfg.BaseUrl, cfg.ApiKey, cfg.Model, s.hc, admin).
+		withTemperature(temperature(cfg.Temperature)).chat(ctx, c.System, user, c.Image, tokens)
 	if err != nil {
 		return Answer{}, err
 	}

@@ -112,6 +112,7 @@ type AiSetting struct {
 	ImportOn        int64
 	AskOn           int64
 	ReceiptsOn      int64
+	Temperature     sql.NullFloat64
 }
 
 type AiUnusual struct {

@@ -113,6 +113,23 @@ export function AiSettings() {
           }
         />
         <SettingRow
+          id="ai-temperature"
+          control={
+            <AutoField
+              kind="number"
+              decimal
+              optional
+              label={t("ai.temperature")}
+              placeholder={t("ai.temperatureDefault")}
+              width={180}
+              min={0}
+              max={2}
+              value={data.temperature == null ? "" : String(data.temperature)}
+              onSave={(v) => field({ temperature: v.trim() === "" ? null : Number(v) })}
+            />
+          }
+        />
+        <SettingRow
           id="ai-key"
           description={data.hasKey ? t("ai.keySet") : t("ai.keyNotSet")}
           control={
