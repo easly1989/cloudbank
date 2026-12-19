@@ -2230,6 +2230,8 @@
     "enable": "KI-Funktionen aktivieren",
     "baseUrl": "Basis-URL",
     "model": "Modell",
+    "temperature": "Temperatur",
+    "temperatureDefault": "Standard des Anbieters",
     "apiKey": "API-Schlüssel",
     "apiKeyPlaceholder": "sk-…",
     "keySet": "Ein Schlüssel ist gespeichert. Gib einen neuen ein, um ihn zu ersetzen.",
@@ -3328,6 +3330,7 @@
       "reviewDaysHint": "Nach wie vielen Tagen Wartezeit sie dich erreicht, auf jedem Kanal.",
       "baseUrlHint": "Die Adresse des OpenAI-kompatiblen Dienstes.",
       "modelHint": "Das Modell, an das die Anfragen gehen.",
+      "temperatureHint": "Niedriger gibt beständigere Antworten. Leer sendet keine, wie es neuere Claude-Modelle verlangen.",
       "apiKeyHint": "Bleibt auf dem Server und wird nie wieder angezeigt.",
       "updates": "Updates",
       "updatesHint": "Ob ein neueres CloudBank erschienen ist.",
@@ -3975,7 +3978,8 @@
     "ai_not_configured": "Richte zuerst die KI ein, unter Einstellungen › KI.",
     "hourly_limit": "Zu viele Nachrichten in dieser Stunde. Versuche es später.",
     "no_data": "Dieser Monat hat keine Buchungen, über die sich schreiben ließe.",
-    "ai_no_vision": "Der Anbieter hat das Foto abgelehnt: Das gewählte Modell liest vielleicht keine Bilder. Wähle unter Einstellungen › KI eines, das es kann."
+    "ai_no_vision": "Der Anbieter hat das Foto abgelehnt: Das gewählte Modell liest vielleicht keine Bilder. Wähle unter Einstellungen › KI eines, das es kann.",
+    "ai_temperature": "Der Anbieter hat die Anfrage abgelehnt. Wenn das Modell keine Temperatur annimmt (neuere Claude-Modelle), leere sie unter Einstellungen › KI."
   },
   "insights": {
     "title": "KI-Auswertungen",

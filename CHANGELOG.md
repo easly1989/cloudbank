@@ -8,6 +8,8 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Upgrading
 
+- Migration `0080_ai_temperature` adds `ai_settings.temperature`; existing
+  settings keep 0. The AI settings API gains `temperature` (number or null).
 - Migration `0081_integrity_ignored` adds the table of transactions set aside by
   the integrity check. The check's issues gain `rows`, `ignoredCount` and
   `ignored`, and there is a new `POST /wallets/{walletId}/integrity/resolve`.
@@ -15,6 +17,10 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Added
 
+- **AI temperature.** Settings › AI has a Temperature next to the model, 0 by
+  default. Empty sends none, which recent Claude models need: with any
+  temperature they answer 400. Such a 400 now comes back as `ai_temperature`,
+  which says to clear it, receipts included (#956).
 - **The integrity check lists each problem's transactions.** Under each problem
   in Settings › Wallet › Backup & integrity: date, account, payee, category and
   amount, each a link to the register, with ticks and a select-all. A wrong sign

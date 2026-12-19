@@ -70,6 +70,13 @@ func TestParseReceipt(t *testing.T) {
 		t.Fatalf("log = %q", one.Sent)
 	}
 
+	// A 400 is a model that does not read images, once no temperature goes
+	// (with one, it is ErrTemperature: TestTemperature).
+	if _, err := svc.UpdateSettings(ctx, uid, true, SettingsInput{
+		Enabled: true, BaseURL: "https://api.example/v1", Model: "m", SetTemperature: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	svc.hc = &mockDoer{status: http.StatusBadRequest}
 	if _, err := svc.ParseReceipt(ctx, uid, wid, false, img, "2026-10-21"); !errors.Is(err, ErrNoVision) {
 		t.Fatalf("refused = %v", err)
