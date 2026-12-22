@@ -49,10 +49,12 @@ type mergeUndo struct {
 	// this merge so import and sync count them as already imported.
 	LostRefs []string `json:"lostRefs,omitempty"`
 	// What went with the dropped row: its snooze and waiting time on Review,
-	// and the pairs marked "not a duplicate".
+	// the pairs marked "not a duplicate", and the integrity problems it is set
+	// aside for.
 	Snooze     string                             `json:"snooze,omitempty"`
 	Waiting    string                             `json:"waiting,omitempty"`
 	Dismissals []db.ListDuplicateDismissalsForRow `json:"dismissals,omitempty"`
+	Ignored    []string                           `json:"ignored,omitempty"`
 }
 
 type mergedRow struct {
@@ -138,6 +140,9 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 		return err
 	}
 	if undo.Dismissals, err = qtx.ListDuplicateDismissalsFor(ctx, dropID); err != nil {
+		return err
+	}
+	if undo.Ignored, err = qtx.ListIntegrityIgnoredFor(ctx, dropID); err != nil {
 		return err
 	}
 
@@ -343,6 +348,11 @@ func (s *Service) UndoMerge(ctx context.Context, walletID int64, token string) e
 			return err
 		}
 		if err := qtx.InsertDuplicateDismissal(ctx, db.InsertDuplicateDismissalParams{WalletID: walletID, TxnAID: p.TxnAID, TxnBID: p.TxnBID}); err != nil {
+			return err
+		}
+	}
+	for _, typ := range undo.Ignored {
+		if err := qtx.InsertIntegrityIgnored(ctx, db.InsertIntegrityIgnoredParams{WalletID: walletID, TransactionID: dropID, Type: typ}); err != nil {
 			return err
 		}
 	}
