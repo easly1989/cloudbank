@@ -33,14 +33,16 @@ transactions behind each problem.
 
 - **AI temperature.** Settings › AI has a Temperature next to the model, 0 by
   default. Empty sends none, which recent Claude models need: with any
-  temperature they answer 400. Such a 400 now comes back as `ai_temperature`,
-  which says to clear it, receipts included (#956).
+  temperature they answer 400. Any 400 to a request that carries a temperature
+  (even the default 0), including receipt requests, now comes back as
+  `ai_temperature`, which says to clear it (#956).
 - **The integrity check lists each problem's transactions.** Under each problem
   in Settings › Wallet › Backup & integrity: date, account, payee, category and
   amount, each a link to the register, with ticks and a select-all. A wrong sign
   can be inverted or the transactions moved to another category; any problem
   can be answered "It's fine", which sets the transactions aside for it (shown
-  and brought back from there). The check runs again after each action (#958).
+  and brought back from there). Each list shows the newest 200. The check runs
+  again after each action (#958).
 - **Settings › Backup & maintenance.** One page for backups and checks: for an
   administrator the full database backup, its schedule and copies kept, and an
   integrity check of every wallet; for the open wallet its integrity check,
