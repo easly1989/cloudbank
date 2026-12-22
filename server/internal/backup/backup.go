@@ -785,7 +785,7 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 			}
 			if _, err := q.InsertAttachment(ctx, db.InsertAttachmentParams{
 				WalletID: w.ID, TransactionID: newTxn, Filename: a.Filename,
-				ContentType: a.ContentType, Size: a.Size, StorageKey: key,
+				ContentType: a.ContentType, Size: int64(len(data)), StorageKey: key,
 			}); err != nil {
 				return 0, err
 			}

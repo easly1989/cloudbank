@@ -15,6 +15,7 @@ import {
 import { useAuth } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/confirmContext";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { errorColor } from "../../amountTone";
 import { notifyError } from "../../notifyError";
 import { useWallet } from "../../wallet/WalletProvider";
 import { BackupRows, HotBackupRow } from "../BackupCard";
@@ -164,7 +165,7 @@ function KeptRows({ walletId }: { walletId: number | null }) {
             </Text>
             {!s.enabled && <Text size="sm">{t("maintenance.serverOff")}</Text>}
             {s.lastError ? (
-              <Text size="sm" c="red">
+              <Text size="sm" c={errorColor}>
                 {t("maintenance.lastError", { when: when(s.lastRunAt) })}{" "}
                 {t(`maintenance.error.${s.lastError}`)}
               </Text>

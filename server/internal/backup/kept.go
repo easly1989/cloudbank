@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -20,7 +19,7 @@ import (
 
 // Kept backups (#959): copies CloudBank writes by itself, on a schedule, into
 // <data dir>/backups: the whole database under db/, each wallet's JSON backup
-// under wallets/<id>/. Each run keeps the newest Keep copies of its kind. The
+// under wallets/<id>-<created>/. Each run keeps the newest Keep copies of its kind. The
 // copies sit on the same disk as the database, so they are no off-site copy.
 //
 // A scope names what is copied: Database (0) or a wallet's id.
@@ -61,7 +60,7 @@ var (
 	// ErrNoFile is a name that is not a kept backup of the scope.
 	ErrNoFile = errors.New("backup not found")
 	// errTooLarge is a wallet whose backup a restore would refuse.
-	errTooLarge = errors.New("the wallet's attachments are too large for a backup that can be restored")
+	errTooLarge = errors.New("the wallet is too large for a backup that can be restored")
 )
 
 // Copier writes a consistent copy of the whole database to a path that does
@@ -108,11 +107,22 @@ func NewKept(write *sql.DB, dataDir string, hot Copier, wallets *Service, enable
 	}
 }
 
-func (k *Kept) scopeDir(scope int64) string {
+// scopeDir is a scope's folder. A wallet's has the time it was created next to
+// its id: restoring another database can give the id to a different wallet,
+// which must not get the first one's files.
+func (k *Kept) scopeDir(ctx context.Context, scope int64) (string, error) {
 	if scope == Database {
-		return filepath.Join(k.dir, "db")
+		return filepath.Join(k.dir, "db"), nil
 	}
-	return filepath.Join(k.dir, "wallets", strconv.FormatInt(scope, 10))
+	w, err := k.q.GetWallet(ctx, scope)
+	if err != nil {
+		return "", err
+	}
+	t, err := time.Parse(time.RFC3339, w.CreatedAt)
+	if err != nil {
+		return "", fmt.Errorf("wallet %d created at: %w", scope, err)
+	}
+	return filepath.Join(k.dir, "wallets", fmt.Sprintf("%d-%s", scope, t.UTC().Format(stampLayout))), nil
 }
 
 // nameParts are what a kept file's name has around its time.
@@ -143,39 +153,16 @@ func stampOf(scope int64, name string) (time.Time, bool) {
 	return t, true
 }
 
-// since is the moment a scope's files start: a wallet's are the ones made since
-// it was created. Restoring an older database takes the wallet ids back, so a
-// new wallet can get the id, and with it the folder, of one it never was; that
-// one's files stay on disk but are nobody's. Whole seconds, as in the names.
-func (k *Kept) since(ctx context.Context, scope int64) (time.Time, error) {
-	if scope == Database {
-		return time.Time{}, nil
-	}
-	w, err := k.q.GetWallet(ctx, scope)
-	if err != nil {
-		return time.Time{}, err
-	}
-	t, err := time.Parse(time.RFC3339, w.CreatedAt)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("wallet %d created at: %w", scope, err)
-	}
-	return t.Truncate(time.Second), nil
-}
-
 // path is where a scope's kept backup is; ErrNoFile when name is not one.
 func (k *Kept) path(ctx context.Context, scope int64, name string) (string, error) {
-	t, ok := stampOf(scope, name)
-	if !ok {
+	if _, ok := stampOf(scope, name); !ok {
 		return "", ErrNoFile
 	}
-	since, err := k.since(ctx, scope)
+	dir, err := k.scopeDir(ctx, scope)
 	if err != nil {
 		return "", err
 	}
-	if t.Before(since) {
-		return "", ErrNoFile
-	}
-	return filepath.Join(k.scopeDir(scope), name), nil
+	return filepath.Join(dir, name), nil
 }
 
 // Schedule reads a scope's schedule; a wallet never set is off, keeping 7.
@@ -230,11 +217,11 @@ func period(frequency string) time.Duration {
 
 // List is a scope's kept backups, newest first.
 func (k *Kept) List(ctx context.Context, scope int64) ([]File, error) {
-	since, err := k.since(ctx, scope)
+	dir, err := k.scopeDir(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(k.scopeDir(scope))
+	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return []File{}, nil
 	}
@@ -244,7 +231,7 @@ func (k *Kept) List(ctx context.Context, scope int64) ([]File, error) {
 	files := []File{}
 	for _, e := range entries {
 		t, ok := stampOf(scope, e.Name())
-		if !ok || t.Before(since) || !e.Type().IsRegular() {
+		if !ok || !e.Type().IsRegular() {
 			continue
 		}
 		info, err := e.Info()
@@ -287,7 +274,10 @@ func (k *Kept) Delete(ctx context.Context, scope int64, name string) error {
 // The copy is written under a temporary name and renamed when complete, so a
 // listed backup is never a half-written one.
 func (k *Kept) Backup(ctx context.Context, scope int64, keep int) error {
-	dir := k.scopeDir(scope)
+	dir, err := k.scopeDir(ctx, scope)
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
@@ -345,6 +335,15 @@ func (k *Kept) write(ctx context.Context, scope int64, path string) error {
 	if err := f.Sync(); err != nil {
 		_ = f.Close()
 		return err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return err
+	}
+	if info.Size() > MaxRestoreBytes {
+		_ = f.Close()
+		return errTooLarge
 	}
 	return f.Close()
 }

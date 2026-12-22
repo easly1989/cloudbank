@@ -149,42 +149,49 @@ func TestKeptRunsDueKeepsNewestAndServesOnlyItsFiles(t *testing.T) {
 	}
 }
 
-// Restoring an older database takes the wallet ids back, so a new wallet can
-// get an older one's folder. The older one's files are not the new one's.
-func TestKeptIgnoresAnOlderWalletsFiles(t *testing.T) {
-	k, _, wid, _ := newTestKept(t)
+// Restoring another database can give a wallet's id to a different wallet: each
+// has its own folder, and gets its own files back with its own database.
+func TestKeptFilesAreOneWalletsNotOneIds(t *testing.T) {
+	k, st, wid, _ := newTestKept(t)
 	ctx := context.Background()
-	dir := k.scopeDir(wid)
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		t.Fatal(err)
-	}
-	// The wallet is from 10:15:00.750: a second before is not its own, and the
-	// same second is.
-	older := fmt.Sprintf("wallet-%d-20260928-101459.json", wid)
-	if err := os.WriteFile(filepath.Join(dir, older), []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	if err := k.Backup(ctx, wid, 1); err != nil {
 		t.Fatal(err)
 	}
-	files, err := k.List(ctx, wid)
-	if err != nil || len(files) != 1 || files[0].Name != fmt.Sprintf("wallet-%d-20260928-101500.json", wid) {
-		t.Fatalf("list = %+v, %v", files, err)
+	first, _ := k.List(ctx, wid)
+	if len(first) != 1 {
+		t.Fatalf("files = %+v, want 1", first)
 	}
-	if _, err := k.Open(ctx, wid, older); !errors.Is(err, ErrNoFile) {
-		t.Errorf("Open = %v, want ErrNoFile", err)
+	created := func(at string) {
+		t.Helper()
+		if _, err := st.Write().Exec(`UPDATE wallets SET created_at = ? WHERE id = ?`, at, wid); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := k.Delete(ctx, wid, older); !errors.Is(err, ErrNoFile) {
-		t.Errorf("Delete = %v, want ErrNoFile", err)
+	// Another wallet with the id, older or newer than the first one's copy.
+	for _, at := range []string{"2026-09-01T08:00:00.000Z", "2026-10-01T08:00:00.000Z"} {
+		created(at)
+		if files, err := k.List(ctx, wid); err != nil || len(files) != 0 {
+			t.Errorf("created %s: list = %+v, %v, want none", at, files, err)
+		}
+		if _, err := k.Open(ctx, wid, first[0].Name); !errors.Is(err, ErrNoFile) {
+			t.Errorf("created %s: Open = %v, want ErrNoFile", at, err)
+		}
+		if err := k.Delete(ctx, wid, first[0].Name); !errors.Is(err, ErrNoFile) {
+			t.Errorf("created %s: Delete = %v, want ErrNoFile", at, err)
+		}
+		if err := k.prune(ctx, wid, 0); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, older)); err != nil {
-		t.Errorf("the older wallet's file is gone: %v", err)
+	created("2026-09-28T10:15:00.750Z")
+	if files, err := k.List(ctx, wid); err != nil || len(files) != 1 {
+		t.Errorf("the first wallet's files = %+v, %v, want its copy", files, err)
 	}
 }
 
 func TestKeptRemovesLeftoverTemporaryFiles(t *testing.T) {
 	k, _, _, _ := newTestKept(t)
-	dir := k.scopeDir(Database)
+	dir := filepath.Join(k.dir, "db")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}

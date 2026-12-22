@@ -34,7 +34,7 @@ All notable changes to CloudBank are documented here. The format is based on
   their rows and link to it (#959).
 - **Scheduled backups.** The full database (administrators) and each wallet
   (its owner) can be backed up daily or weekly into `<data dir>/backups/db/` and
-  `<data dir>/backups/wallets/<id>/`, keeping the newest 7 or another number
+  `<data dir>/backups/wallets/`, keeping the newest 7 or another number
   from 1 to 90. The copies are on the same disk as the database, so they do not
   replace a copy of `/data` kept elsewhere ([backups](docs/backup.md#scheduled-backups), #959).
   A copy that fails is tried again an hour later, and the page says why. A

@@ -21,7 +21,7 @@ without the same key loses those secrets, and they have to be set up again.
 | **Holds** | Every wallet, person and setting | One wallet | Everything |
 | **Attachments** | No | Yes | Yes |
 | **Needs the app stopped** | No | No | Yes |
-| **On a schedule** | Yes, kept in `/data/backups/db/` | Yes, kept in `/data/backups/wallets/<id>/` | With a job of your own |
+| **On a schedule** | Yes, kept in `/data/backups/db/` | Yes, kept in `/data/backups/wallets/` | With a job of your own |
 | **Restores** | The whole server, as it was | A new wallet next to the others | The whole server, as it was |
 
 ### Full database
@@ -61,8 +61,9 @@ daily or weekly:
   `/data/backups/db/`, named like the download, such as
   `cloudbank-20260928-101500.db`.
 - **A wallet backup**, set by the wallet's owner for that wallet. The copies go
-  to `/data/backups/wallets/<wallet id>/`, such as
-  `wallet-3-20260928-101500.json`. They stay when the wallet is deleted: copy
+  to a folder of its own under `/data/backups/wallets/`, named after the wallet's
+  number and the time it was created: `3-20260104-183000/`, say, with
+  `wallet-3-20260928-101500.json` in it. They stay when the wallet is deleted: copy
   one off the server and choose it under **Restore** to bring the wallet back.
 
 After each new copy, CloudBank keeps the newest few, 7 unless you choose
@@ -78,8 +79,7 @@ or CloudBank stops in the middle of one, the page says why, the copies already
 kept stay, and it is tried again an hour later. The full error is in the
 server's log.
 
-A wallet whose attachments would make its backup larger than 256 MiB is not
-copied, because a restore would refuse the file: use the full database and a
+A wallet whose backup would be larger than 256 MiB is not copied, because a restore would refuse the file: use the full database and a
 copy of `attachments/` for it.
 
 **These copies are on the same disk as the database.** They help after a
@@ -186,10 +186,11 @@ docker compose start cloudbank
 - `chown` gives the file to the user CloudBank runs as.
 
 Everything goes back to the moment of the snapshot: every wallet, person and
-setting. The `backups/` folder stays in place, with the copies made since. A
-wallet's page lists only the copies made after that wallet was created: a new
-wallet can get the number, and so the folder, of one the restore took away, and
-that one's files stay in the folder without being listed or deleted.
+setting. The `backups/` folder stays in place, with the copies made since. The
+copies of a wallet the restore took away stay in their folder, where no page
+lists them. If the snapshot is a scheduled copy, **Backup & maintenance** says
+that the last database backup did not finish, until the next one is made: the
+copy was taken while that backup was running.
 
 ### The whole server, from a copy of `/data`
 

@@ -2123,7 +2123,7 @@ export interface paths {
         };
         /**
          * The wallet's scheduled backups, their schedule and the copies kept (owner only)
-         * @description CloudBank writes them by itself into <data dir>/backups/wallets/<walletId>/ (#959), as the wallet backup download does. They stay on disk when the wallet is deleted. Only copies made since the wallet was created are listed, so a new wallet never shows those of an older one that had its id. A wallet whose attachments would make the copy larger than a restore accepts (256 MiB) is not copied (too_large).
+         * @description CloudBank writes them by itself into <data dir>/backups/wallets/<walletId>-<created>/ (#959), as the wallet backup download does. They stay on disk when the wallet is deleted. The folder has the time the wallet was created, so a wallet never shows the copies of another one that had its id before a database restore. A wallet whose copy would be larger than a restore accepts (256 MiB) is not copied (too_large).
          */
         get: operations["getWalletBackups"];
         put?: never;
