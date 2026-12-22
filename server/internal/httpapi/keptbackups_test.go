@@ -29,7 +29,7 @@ func TestKeptBackupsEndpoints(t *testing.T) {
 	files := func(out map[string]any) []any { l, _ := out["files"].([]any); return l }
 
 	if code, out := call(admin, http.MethodGet, "/api/v1/admin/backups", nil); code != http.StatusOK ||
-		out["schedule"].(map[string]any)["frequency"] != "off" || len(files(out)) != 0 {
+		out["schedule"].(map[string]any)["frequency"] != "off" || out["schedule"].(map[string]any)["enabled"] != true || len(files(out)) != 0 {
 		t.Fatalf("fresh admin backups = %d %+v", code, out)
 	}
 	for _, body := range []map[string]any{{"frequency": "hourly", "keep": 7}, {"frequency": "daily", "keep": 91}} {

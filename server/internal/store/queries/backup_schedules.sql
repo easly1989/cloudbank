@@ -14,7 +14,7 @@ INSERT INTO backup_schedules (wallet_id, frequency, keep) VALUES (?, ?, ?)
 ON CONFLICT (wallet_id) DO UPDATE SET frequency = excluded.frequency, keep = excluded.keep;
 
 -- name: ListActiveBackupSchedules :many
-SELECT id, wallet_id, frequency, keep, last_run_at
+SELECT id, wallet_id, frequency, keep, last_run_at, last_error
 FROM backup_schedules WHERE frequency != 'off' ORDER BY id;
 
 -- name: RecordBackupRun :exec

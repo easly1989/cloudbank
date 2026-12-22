@@ -31,6 +31,7 @@ type Querier interface {
 	AddTransactionTag(ctx context.Context, arg AddTransactionTagParams) error
 	AddWalletMember(ctx context.Context, arg AddWalletMemberParams) error
 	AdvanceSchedule(ctx context.Context, arg AdvanceScheduleParams) error
+	AttachmentBytesForWallet(ctx context.Context, walletID int64) (int64, error)
 	// What each category holds, per account currency: its lines dated in
 	// [from_date, to_date], their sum, and the latest line on or before to_date.
 	// Plain transactions and split lines are summed apart, so a category and
@@ -328,7 +329,7 @@ type Querier interface {
 	// transaction, then by name, as ListTransactionTags orders one transaction's.
 	ListAccountTransactionTags(ctx context.Context, accountID int64) ([]ListAccountTransactionTagsRow, error)
 	ListAccountsForWallet(ctx context.Context, walletID int64) ([]ListAccountsForWalletRow, error)
-	ListActiveBackupSchedules(ctx context.Context) ([]ListActiveBackupSchedulesRow, error)
+	ListActiveBackupSchedules(ctx context.Context) ([]BackupSchedule, error)
 	// Who an admin event is for: the administrators whose account is on.
 	ListAdminRecipients(ctx context.Context) ([]ListAdminRecipientsRow, error)
 	ListAllSchedules(ctx context.Context) ([]Schedule, error)

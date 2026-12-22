@@ -110,7 +110,7 @@ func newTestAPI(t *testing.T) *testClient {
 	insightsvc := insight.NewService(st.Read(), st.Write(), aisvc, rsvc, bsvc, ssvc)
 	insightsvc.SetNotify(nsvc)
 	mailsvc := mailingest.NewService(st.Read(), st.Write(), mailingest.NewMicrosoft("test-client", "http://127.0.0.1:1", nil))
-	kept := backup.NewKept(st.Write(), t.TempDir(), st, bksvc)
+	kept := backup.NewKept(st.Write(), t.TempDir(), st, bksvc, true)
 	srv := httptest.NewServer(New(Options{
 		Auth: svc, Wallets: wsvc, Currencies: csvc, Accounts: asvc,
 		Categories: catsvc, Payees: psvc, Transactions: tsvc, Tags: tagsvc, Vehicles: vehsvc, Goals: goalsvc, Transfers: xsvc, Dashboard: dsvc, Pins: pin.NewService(st.Write()), Bills: bills.NewService(st.Read()), Templates: tplsvc, Schedules: ssvc, Assignments: asvc2, Budgets: bsvc, Reports: rsvc, Import: impsvc, CSV: csvsvc, RateProvider: stubRateProvider{},

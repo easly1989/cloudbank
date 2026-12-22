@@ -63,33 +63,26 @@ func (q *Queries) GetWalletBackupSchedule(ctx context.Context, walletID sql.Null
 }
 
 const listActiveBackupSchedules = `-- name: ListActiveBackupSchedules :many
-SELECT id, wallet_id, frequency, keep, last_run_at
+SELECT id, wallet_id, frequency, keep, last_run_at, last_error
 FROM backup_schedules WHERE frequency != 'off' ORDER BY id
 `
 
-type ListActiveBackupSchedulesRow struct {
-	ID        int64
-	WalletID  sql.NullInt64
-	Frequency string
-	Keep      int64
-	LastRunAt string
-}
-
-func (q *Queries) ListActiveBackupSchedules(ctx context.Context) ([]ListActiveBackupSchedulesRow, error) {
+func (q *Queries) ListActiveBackupSchedules(ctx context.Context) ([]BackupSchedule, error) {
 	rows, err := q.db.QueryContext(ctx, listActiveBackupSchedules)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListActiveBackupSchedulesRow{}
+	items := []BackupSchedule{}
 	for rows.Next() {
-		var i ListActiveBackupSchedulesRow
+		var i BackupSchedule
 		if err := rows.Scan(
 			&i.ID,
 			&i.WalletID,
 			&i.Frequency,
 			&i.Keep,
 			&i.LastRunAt,
+			&i.LastError,
 		); err != nil {
 			return nil, err
 		}

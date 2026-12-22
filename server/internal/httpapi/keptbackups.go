@@ -59,7 +59,7 @@ func (h *keptHandlers) state(w http.ResponseWriter, r *http.Request, scope int64
 		writeError(w, http.StatusInternalServerError, "internal", "could not read the backup schedule")
 		return
 	}
-	files, err := h.svc.List(scope)
+	files, err := h.svc.List(r.Context(), scope)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not list the backups")
 		return
@@ -88,7 +88,7 @@ func (h *keptHandlers) setSchedule(w http.ResponseWriter, r *http.Request, scope
 
 func (h *keptHandlers) download(w http.ResponseWriter, r *http.Request, scope int64) {
 	name := chi.URLParam(r, "name")
-	f, err := h.svc.Open(scope, name)
+	f, err := h.svc.Open(r.Context(), scope, name)
 	if errors.Is(err, backup.ErrNoFile) {
 		writeError(w, http.StatusNotFound, "not_found", "backup not found")
 		return
@@ -113,7 +113,7 @@ func (h *keptHandlers) download(w http.ResponseWriter, r *http.Request, scope in
 }
 
 func (h *keptHandlers) remove(w http.ResponseWriter, r *http.Request, scope int64) {
-	err := h.svc.Delete(scope, chi.URLParam(r, "name"))
+	err := h.svc.Delete(r.Context(), scope, chi.URLParam(r, "name"))
 	if errors.Is(err, backup.ErrNoFile) {
 		writeError(w, http.StatusNotFound, "not_found", "backup not found")
 		return

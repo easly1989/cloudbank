@@ -1941,7 +1941,7 @@ export interface paths {
         };
         /**
          * The scheduled full-database backups, their schedule and the copies kept (admin only)
-         * @description CloudBank writes them by itself into <data dir>/backups/db/ (#959), on the same disk as the database. The scheduler looks for due backups every CB_BACKUP_INTERVAL (default 5m).
+         * @description CloudBank writes them by itself into <data dir>/backups/db/ (#959), on the same disk as the database. The scheduler looks for due backups every CB_BACKUP_INTERVAL (default 5m, 0 turns it off). A run that failed or was interrupted is tried again an hour later.
          */
         get: operations["getDatabaseBackups"];
         put?: never;
@@ -2123,7 +2123,7 @@ export interface paths {
         };
         /**
          * The wallet's scheduled backups, their schedule and the copies kept (owner only)
-         * @description CloudBank writes them by itself into <data dir>/backups/wallets/<walletId>/ (#959), as the wallet backup download does. They stay on disk when the wallet is deleted.
+         * @description CloudBank writes them by itself into <data dir>/backups/wallets/<walletId>/ (#959), as the wallet backup download does. They stay on disk when the wallet is deleted. Only copies made since the wallet was created are listed, so a new wallet never shows those of an older one that had its id. A wallet whose attachments would make the copy larger than a restore accepts (256 MiB) is not copied (too_large).
          */
         get: operations["getWalletBackups"];
         put?: never;
@@ -5780,8 +5780,13 @@ export interface components {
                 keep: number;
                 /** @description The last attempt, UTC RFC3339; empty before the first. */
                 lastRunAt: string;
-                /** @description What went wrong then; empty when it worked. */
-                lastError: string;
+                /**
+                 * @description What went wrong then; empty when it worked. interrupted is also what a copy being made says until it ends. The full error is in the server's log.
+                 * @enum {string}
+                 */
+                lastError: "" | "interrupted" | "disk_full" | "attachment_missing" | "too_large" | "failed";
+                /** @description False when CB_BACKUP_INTERVAL is 0: no schedule runs on this server. */
+                enabled: boolean;
             };
             files: {
                 name: string;

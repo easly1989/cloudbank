@@ -9,7 +9,8 @@ CREATE TABLE backup_schedules (
     wallet_id   INTEGER UNIQUE REFERENCES wallets(id) ON DELETE CASCADE,
     frequency   TEXT    NOT NULL DEFAULT 'off' CHECK (frequency IN ('off', 'daily', 'weekly')),
     keep        INTEGER NOT NULL DEFAULT 7 CHECK (keep BETWEEN 1 AND 90),
-    -- The last attempt (UTC RFC3339) and its error, empty when it worked.
+    -- The last attempt (UTC RFC3339), written before the copy starts, and the
+    -- short code of its error (backup/kept.go), empty when it worked.
     last_run_at TEXT    NOT NULL DEFAULT '',
     last_error  TEXT    NOT NULL DEFAULT ''
 );

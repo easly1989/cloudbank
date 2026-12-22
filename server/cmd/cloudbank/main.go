@@ -323,7 +323,7 @@ func run() error {
 		Attachments:       attachmentSvc,
 		HotBackup:         st,
 		DataDir:           cfg.DataDir,
-		KeptBackups:       backup.NewKept(st.Write(), cfg.DataDir, st, backupSvc),
+		KeptBackups:       backup.NewKept(st.Write(), cfg.DataDir, st, backupSvc, cfg.BackupInterval > 0),
 		Version:           version,
 		Updates:           updatesSvc,
 		SecureCookies:     cfg.SecureCookies,

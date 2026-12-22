@@ -37,6 +37,9 @@ All notable changes to CloudBank are documented here. The format is based on
   `<data dir>/backups/wallets/<id>/`, keeping the newest 7 or another number
   from 1 to 90. The copies are on the same disk as the database, so they do not
   replace a copy of `/data` kept elsewhere ([backups](docs/backup.md#scheduled-backups), #959).
+  A copy that fails is tried again an hour later, and the page says why. A
+  wallet whose backup would be larger than the 256 MiB a restore accepts is not
+  copied. Deleting a wallet says that its copies stay on the server.
 - **Integrity check of every wallet** for administrators: how many issues each
   wallet has, with a way to that wallet's own check (#959).
 

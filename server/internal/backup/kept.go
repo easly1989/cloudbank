@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/easly1989/cloudbank/server/internal/store/db"
@@ -36,6 +37,21 @@ const (
 	MaxKeep         = 90
 )
 
+// What went wrong with the last run, as KeptSchedule.LastError gives it. The
+// error itself goes to the server's log only.
+const (
+	// codeInterrupted is written before a copy starts, so it is what stays when
+	// CloudBank stops in the middle of one.
+	codeInterrupted       = "interrupted"
+	codeDiskFull          = "disk_full"
+	codeAttachmentMissing = "attachment_missing"
+	codeTooLarge          = "too_large"
+	codeFailed            = "failed"
+)
+
+// retryAfter is how long a run that did not work waits for the next try.
+const retryAfter = time.Hour
+
 // stampLayout is the time in a kept file's name, UTC.
 const stampLayout = "20060102-150405"
 
@@ -44,6 +60,8 @@ var (
 	ErrInvalidSchedule = errors.New("frequency must be off, daily or weekly, and keep between 1 and 90")
 	// ErrNoFile is a name that is not a kept backup of the scope.
 	ErrNoFile = errors.New("backup not found")
+	// errTooLarge is a wallet whose backup a restore would refuse.
+	errTooLarge = errors.New("the wallet's attachments are too large for a backup that can be restored")
 )
 
 // Copier writes a consistent copy of the whole database to a path that does
@@ -58,8 +76,10 @@ type KeptSchedule struct {
 	Keep      int    `json:"keep"`
 	// LastRunAt is the last attempt (UTC RFC3339), empty before the first.
 	LastRunAt string `json:"lastRunAt"`
-	// LastError is what went wrong then, empty when it worked.
+	// LastError is the code of what went wrong then, empty when it worked.
 	LastError string `json:"lastError"`
+	// Enabled is false when CB_BACKUP_INTERVAL is 0: no schedule runs.
+	Enabled bool `json:"enabled"`
 }
 
 // File is one kept backup.
@@ -75,15 +95,16 @@ type Kept struct {
 	dir     string
 	hot     Copier
 	wallets *Service
+	enabled bool
 	now     func() time.Time
 }
 
 // NewKept keeps backups under dataDir/backups. hot copies the database,
-// wallets exports a wallet.
-func NewKept(write *sql.DB, dataDir string, hot Copier, wallets *Service) *Kept {
+// wallets exports a wallet, enabled says whether Run is going to be called.
+func NewKept(write *sql.DB, dataDir string, hot Copier, wallets *Service, enabled bool) *Kept {
 	return &Kept{
 		q: db.New(write), dir: filepath.Join(dataDir, "backups"),
-		hot: hot, wallets: wallets, now: time.Now,
+		hot: hot, wallets: wallets, enabled: enabled, now: time.Now,
 	}
 }
 
@@ -122,6 +143,41 @@ func stampOf(scope int64, name string) (time.Time, bool) {
 	return t, true
 }
 
+// since is the moment a scope's files start: a wallet's are the ones made since
+// it was created. Restoring an older database takes the wallet ids back, so a
+// new wallet can get the id, and with it the folder, of one it never was; that
+// one's files stay on disk but are nobody's. Whole seconds, as in the names.
+func (k *Kept) since(ctx context.Context, scope int64) (time.Time, error) {
+	if scope == Database {
+		return time.Time{}, nil
+	}
+	w, err := k.q.GetWallet(ctx, scope)
+	if err != nil {
+		return time.Time{}, err
+	}
+	t, err := time.Parse(time.RFC3339, w.CreatedAt)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("wallet %d created at: %w", scope, err)
+	}
+	return t.Truncate(time.Second), nil
+}
+
+// path is where a scope's kept backup is; ErrNoFile when name is not one.
+func (k *Kept) path(ctx context.Context, scope int64, name string) (string, error) {
+	t, ok := stampOf(scope, name)
+	if !ok {
+		return "", ErrNoFile
+	}
+	since, err := k.since(ctx, scope)
+	if err != nil {
+		return "", err
+	}
+	if t.Before(since) {
+		return "", ErrNoFile
+	}
+	return filepath.Join(k.scopeDir(scope), name), nil
+}
+
 // Schedule reads a scope's schedule; a wallet never set is off, keeping 7.
 func (k *Kept) Schedule(ctx context.Context, scope int64) (KeptSchedule, error) {
 	var row db.GetDatabaseBackupScheduleRow
@@ -134,12 +190,14 @@ func (k *Kept) Schedule(ctx context.Context, scope int64) (KeptSchedule, error) 
 		row = db.GetDatabaseBackupScheduleRow(w)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
-		return KeptSchedule{Frequency: FrequencyOff, Keep: DefaultKeep}, nil
+		return KeptSchedule{Frequency: FrequencyOff, Keep: DefaultKeep, Enabled: k.enabled}, nil
 	}
 	if err != nil {
 		return KeptSchedule{}, err
 	}
-	return KeptSchedule{Frequency: row.Frequency, Keep: int(row.Keep), LastRunAt: row.LastRunAt, LastError: row.LastError}, nil
+	return KeptSchedule{
+		Frequency: row.Frequency, Keep: int(row.Keep), LastRunAt: row.LastRunAt, LastError: row.LastError, Enabled: k.enabled,
+	}, nil
 }
 
 // SetSchedule changes how often a scope is copied and how many copies stay.
@@ -171,7 +229,11 @@ func period(frequency string) time.Duration {
 }
 
 // List is a scope's kept backups, newest first.
-func (k *Kept) List(scope int64) ([]File, error) {
+func (k *Kept) List(ctx context.Context, scope int64) ([]File, error) {
+	since, err := k.since(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
 	entries, err := os.ReadDir(k.scopeDir(scope))
 	if errors.Is(err, os.ErrNotExist) {
 		return []File{}, nil
@@ -182,7 +244,7 @@ func (k *Kept) List(scope int64) ([]File, error) {
 	files := []File{}
 	for _, e := range entries {
 		t, ok := stampOf(scope, e.Name())
-		if !ok || !e.Type().IsRegular() {
+		if !ok || t.Before(since) || !e.Type().IsRegular() {
 			continue
 		}
 		info, err := e.Info()
@@ -196,11 +258,12 @@ func (k *Kept) List(scope int64) ([]File, error) {
 }
 
 // Open opens one of a scope's kept backups, for a download.
-func (k *Kept) Open(scope int64, name string) (*os.File, error) {
-	if _, ok := stampOf(scope, name); !ok {
-		return nil, ErrNoFile
+func (k *Kept) Open(ctx context.Context, scope int64, name string) (*os.File, error) {
+	path, err := k.path(ctx, scope, name)
+	if err != nil {
+		return nil, err
 	}
-	f, err := os.Open(filepath.Join(k.scopeDir(scope), name))
+	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ErrNoFile
 	}
@@ -208,11 +271,12 @@ func (k *Kept) Open(scope int64, name string) (*os.File, error) {
 }
 
 // Delete removes one of a scope's kept backups.
-func (k *Kept) Delete(scope int64, name string) error {
-	if _, ok := stampOf(scope, name); !ok {
-		return ErrNoFile
+func (k *Kept) Delete(ctx context.Context, scope int64, name string) error {
+	path, err := k.path(ctx, scope, name)
+	if err != nil {
+		return err
 	}
-	err := os.Remove(filepath.Join(k.scopeDir(scope), name))
+	err = os.Remove(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return ErrNoFile
 	}
@@ -230,21 +294,41 @@ func (k *Kept) Backup(ctx context.Context, scope int64, keep int) error {
 	prefix, ext := nameParts(scope)
 	name := prefix + k.now().UTC().Format(stampLayout) + ext
 	tmp := filepath.Join(dir, "."+name+".tmp")
-	_ = os.Remove(tmp) // a crashed run's; VACUUM INTO wants a new file
+	removeTemp(dir) // a crashed run's
 	if err := k.write(ctx, scope, tmp); err != nil {
-		_ = os.Remove(tmp)
+		removeTemp(dir)
 		return err
 	}
 	if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
-		_ = os.Remove(tmp)
+		removeTemp(dir)
 		return err
 	}
-	return k.prune(scope, keep)
+	return k.prune(ctx, scope, keep)
+}
+
+// removeTemp deletes the unfinished copies in a scope's folder, and the
+// journals SQLite left next to them. Only one copy is ever being made.
+func removeTemp(dir string) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		n := e.Name()
+		if strings.HasPrefix(n, ".") && (strings.HasSuffix(n, ".tmp") || strings.HasSuffix(n, ".tmp-journal")) {
+			_ = os.Remove(filepath.Join(dir, n))
+		}
+	}
 }
 
 func (k *Kept) write(ctx context.Context, scope int64, path string) error {
 	if scope == Database {
 		return k.hot.Backup(ctx, path)
+	}
+	// Export holds every attachment in memory, as base64 (4 bytes for 3).
+	size, err := k.q.AttachmentBytesForWallet(ctx, scope)
+	if err != nil {
+		return err
+	}
+	if size/3*4 > MaxRestoreBytes {
+		return errTooLarge
 	}
 	doc, err := k.wallets.Export(ctx, scope)
 	if err != nil {
@@ -266,31 +350,52 @@ func (k *Kept) write(ctx context.Context, scope int64, path string) error {
 }
 
 // prune removes the scope's kept backups past the newest keep.
-func (k *Kept) prune(scope int64, keep int) error {
-	files, err := k.List(scope)
+func (k *Kept) prune(ctx context.Context, scope int64, keep int) error {
+	files, err := k.List(ctx, scope)
 	if err != nil {
 		return err
 	}
 	for i := keep; i < len(files); i++ {
-		if err := k.Delete(scope, files[i].Name); err != nil && !errors.Is(err, ErrNoFile) {
+		if err := k.Delete(ctx, scope, files[i].Name); err != nil && !errors.Is(err, ErrNoFile) {
 			return err
 		}
 	}
 	return nil
 }
 
-// RunDue copies every scope whose schedule is due, and records each attempt:
-// a failed one is tried again one period later, and its error shown meanwhile.
+// errorCode is the short code of a failed copy's error.
+func errorCode(err error) string {
+	switch {
+	case errors.Is(err, errTooLarge):
+		return codeTooLarge
+	case errors.Is(err, errAttachmentMissing):
+		return codeAttachmentMissing
+	case errors.Is(err, syscall.ENOSPC), strings.Contains(err.Error(), "database or disk is full"):
+		return codeDiskFull
+	}
+	return codeFailed
+}
+
+// RunDue copies every scope whose schedule is due. The attempt is recorded
+// before the copy, as interrupted, so one that takes the server down is not
+// started again at once; then its outcome is. A run that did not work is tried
+// again after retryAfter.
 func (k *Kept) RunDue(ctx context.Context, logger *slog.Logger) error {
 	rows, err := k.q.ListActiveBackupSchedules(ctx)
 	if err != nil {
 		return err
 	}
-	now := k.now().UTC()
 	for _, r := range rows {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		now := k.now().UTC()
 		p := period(r.Frequency)
 		if p <= 0 {
 			continue
+		}
+		if r.LastError != "" {
+			p = retryAfter
 		}
 		if last, err := time.Parse(time.RFC3339, r.LastRunAt); err == nil && now.Before(last.Add(p)) {
 			continue
@@ -299,19 +404,27 @@ func (k *Kept) RunDue(ctx context.Context, logger *slog.Logger) error {
 		if r.WalletID.Valid {
 			scope = r.WalletID.Int64
 		}
-		msg := ""
+		record := func(code string) error {
+			err := k.q.RecordBackupRun(ctx, db.RecordBackupRunParams{
+				LastRunAt: now.Format(time.RFC3339), LastError: code, ID: r.ID,
+			})
+			if err != nil {
+				logger.Error("scheduled backup: could not record the run", "scope", scope, "error", err)
+			}
+			return err
+		}
+		if record(codeInterrupted) != nil {
+			continue
+		}
+		code := ""
 		if err := k.Backup(ctx, scope, int(r.Keep)); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			logger.Error("scheduled backup failed", "scope", scope, "error", err)
-			msg = err.Error()
+			code = errorCode(err)
 		}
-		if err := k.q.RecordBackupRun(ctx, db.RecordBackupRunParams{
-			LastRunAt: now.Format(time.RFC3339), LastError: msg, ID: r.ID,
-		}); err != nil {
-			return err
-		}
+		_ = record(code) // logged; the run stays interrupted
 	}
 	return nil
 }

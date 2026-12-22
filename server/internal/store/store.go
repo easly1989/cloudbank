@@ -106,14 +106,19 @@ func (s *Store) Write() *sql.DB { return s.write }
 func (s *Store) Ping() error { return s.health.Ping() }
 
 // Backup writes a consistent, fully-vacuumed copy of the database to destPath
-// using SQLite's `VACUUM INTO`. It runs on the write connection so it is
-// transactionally consistent with concurrent writers. destPath must not already
-// exist.
+// using SQLite's `VACUUM INTO`. It runs on a read connection: the copy is one
+// read transaction, consistent in WAL mode while writes go on. destPath must not
+// already exist; only the server's own user can read the copy.
 func (s *Store) Backup(ctx context.Context, destPath string) error {
-	if _, err := os.Stat(destPath); err == nil {
-		return fmt.Errorf("backup destination already exists: %s", destPath)
+	// VACUUM INTO accepts an empty file, and keeps its mode.
+	f, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("create backup destination: %w", err)
 	}
-	if _, err := s.write.ExecContext(ctx, "VACUUM INTO ?", destPath); err != nil {
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("create backup destination: %w", err)
+	}
+	if _, err := s.read.ExecContext(ctx, "VACUUM INTO ?", destPath); err != nil {
 		return fmt.Errorf("vacuum into: %w", err)
 	}
 	return nil

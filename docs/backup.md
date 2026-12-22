@@ -6,6 +6,7 @@ container:
 - `cloudbank.db`: the SQLite database. It holds every wallet, person and
   setting.
 - `attachments/`: the files attached to transactions.
+- `backups/`: the copies [scheduled backups](#scheduled-backups) made, if any.
 
 One thing lives outside it: `CB_SECRET_KEY`, if you set it. It encrypts bank
 credentials, AI keys and two-factor secrets in the database. A database restored
@@ -73,7 +74,13 @@ the names are UTC.
 CloudBank looks for a backup that is due every 5 minutes (`CB_BACKUP_INTERVAL`,
 `0` turns scheduled backups off), so the first copy is made a few minutes after
 you turn a schedule on, and the next one a day or a week later. If a copy fails,
-the page says why, and it is tried again at the next due time.
+or CloudBank stops in the middle of one, the page says why, the copies already
+kept stay, and it is tried again an hour later. The full error is in the
+server's log.
+
+A wallet whose attachments would make its backup larger than 256 MiB is not
+copied, because a restore would refuse the file: use the full database and a
+copy of `attachments/` for it.
 
 **These copies are on the same disk as the database.** They help after a
 mistake, such as a wrong import or a deleted wallet, but a broken disk or a lost
@@ -179,7 +186,10 @@ docker compose start cloudbank
 - `chown` gives the file to the user CloudBank runs as.
 
 Everything goes back to the moment of the snapshot: every wallet, person and
-setting.
+setting. The `backups/` folder stays in place, with the copies made since. A
+wallet's page lists only the copies made after that wallet was created: a new
+wallet can get the number, and so the folder, of one the restore took away, and
+that one's files stay in the folder without being listed or deleted.
 
 ### The whole server, from a copy of `/data`
 

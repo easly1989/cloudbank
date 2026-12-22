@@ -1907,7 +1907,8 @@ paths:
       description: >-
         CloudBank writes them by itself into <data dir>/backups/db/ (#959), on the
         same disk as the database. The scheduler looks for due backups every
-        CB_BACKUP_INTERVAL (default 5m).
+        CB_BACKUP_INTERVAL (default 5m, 0 turns it off). A run that failed or was
+        interrupted is tried again an hour later.
       responses:
         "200": { description: The schedule and the copies, newest first., content: { application/json: { schema: { $ref: "#/components/schemas/KeptBackups" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2048,6 +2049,9 @@ paths:
       description: >-
         CloudBank writes them by itself into <data dir>/backups/wallets/<walletId>/
         (#959), as the wallet backup download does. They stay on disk when the wallet is deleted.
+        Only copies made since the wallet was created are listed, so a new wallet never
+        shows those of an older one that had its id. A wallet whose attachments would make the copy
+        larger than a restore accepts (256 MiB) is not copied (too_large).
       responses:
         "200": { description: The schedule and the copies, newest first., content: { application/json: { schema: { $ref: "#/components/schemas/KeptBackups" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -5588,8 +5592,14 @@ components:
             frequency: { type: string, enum: ["off", "daily", "weekly"] }
             keep: { type: integer }
             lastRunAt: { type: string, description: "The last attempt, UTC RFC3339; empty before the first." }
-            lastError: { type: string, description: "What went wrong then; empty when it worked." }
-          required: [frequency, keep, lastRunAt, lastError]
+            lastError:
+              type: string
+              enum: ["", "interrupted", "disk_full", "attachment_missing", "too_large", "failed"]
+              description: >-
+                What went wrong then; empty when it worked. interrupted is also what a copy
+                being made says until it ends. The full error is in the server's log.
+            enabled: { type: boolean, description: "False when CB_BACKUP_INTERVAL is 0: no schedule runs on this server." }
+          required: [frequency, keep, lastRunAt, lastError, enabled]
         files:
           type: array
           items:

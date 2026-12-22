@@ -12,5 +12,8 @@ SELECT * FROM attachments WHERE transaction_id = ? ORDER BY id;
 -- name: ListAttachmentsForWallet :many
 SELECT * FROM attachments WHERE wallet_id = ? ORDER BY id;
 
+-- name: AttachmentBytesForWallet :one
+SELECT CAST(COALESCE(SUM(size), 0) AS INTEGER) FROM attachments WHERE wallet_id = ?;
+
 -- name: DeleteAttachment :exec
 DELETE FROM attachments WHERE id = ?;
