@@ -6,6 +6,11 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.21.0] — 2026-12-22
+
+Scheduled backups and a page for them, and an integrity check that lists the
+transactions behind each problem.
+
 ### Upgrading
 
 - Migration `0080_ai_temperature` adds `ai_settings.temperature`; existing
@@ -28,14 +33,16 @@ All notable changes to CloudBank are documented here. The format is based on
 
 - **AI temperature.** Settings › AI has a Temperature next to the model, 0 by
   default. Empty sends none, which recent Claude models need: with any
-  temperature they answer 400. Such a 400 now comes back as `ai_temperature`,
-  which says to clear it, receipts included (#956).
+  temperature they answer 400. Any 400 to a request that carries a temperature
+  (even the default 0), including receipt requests, now comes back as
+  `ai_temperature`, which says to clear it (#956).
 - **The integrity check lists each problem's transactions.** Under each problem
   in Settings › Wallet › Backup & integrity: date, account, payee, category and
   amount, each a link to the register, with ticks and a select-all. A wrong sign
   can be inverted or the transactions moved to another category; any problem
   can be answered "It's fine", which sets the transactions aside for it (shown
-  and brought back from there). The check runs again after each action (#958).
+  and brought back from there). Each list shows the newest 200. The check runs
+  again after each action (#958).
 - **Settings › Backup & maintenance.** One page for backups and checks: for an
   administrator the full database backup, its schedule and copies kept, and an
   integrity check of every wallet; for the open wallet its integrity check,
@@ -1784,7 +1791,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.20.1...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.21.0...HEAD
+[3.21.0]: https://github.com/easly1989/cloudbank/compare/v3.20.1...v3.21.0
 [3.20.1]: https://github.com/easly1989/cloudbank/compare/v3.20.0...v3.20.1
 [3.20.0]: https://github.com/easly1989/cloudbank/compare/v3.19.2...v3.20.0
 [3.19.2]: https://github.com/easly1989/cloudbank/compare/v3.19.1...v3.19.2
