@@ -101,6 +101,7 @@ import { ReceiptScan } from "./ReceiptScan";
 import { SharedText } from "./SharedText";
 import { useCreateFromSheet } from "./useCreateFromSheet";
 import { WrapText } from "./WrapText";
+import { categoryOptionsOf } from "./categoryOptions";
 import { EntryKindSwitch, TransferAccounts, type EntryKind } from "./TransferControls";
 import {
   startAccounts,
@@ -807,13 +808,7 @@ export function TransactionForm({
     label: p.name,
   }));
   const categoryOptions = useMemo(
-    () =>
-      (categoriesQuery.data ?? []).map((c) => ({
-        value: String(c.id),
-        label: c.parentId
-          ? `   ${(categoriesQuery.data ?? []).find((p) => p.id === c.parentId)?.name ?? ""} › ${c.name}`
-          : c.name,
-      })),
+    () => categoryOptionsOf(categoriesQuery.data ?? []),
     [categoriesQuery.data],
   );
   const categoryNames = (categoriesQuery.data ?? []).map((c) => c.name);

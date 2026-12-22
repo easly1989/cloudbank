@@ -43,6 +43,7 @@ without the same key loses those secrets, and they have to be set up again.
     3.5.1 or earlier lack them.
 - **What it leaves out:**
   - bank connections, which you connect again;
+  - what you answered on Review and in the integrity check, such as "It's fine";
   - the people, their preferences, two-factor, passkeys and API tokens.
 - **Restoring:** see [One wallet, from a wallet backup](#one-wallet-from-a-wallet-backup).
   Files up to 256 MiB are accepted. Behind nginx, raise its upload limit first
@@ -79,8 +80,9 @@ or CloudBank stops in the middle of one, the page says why, the copies already
 kept stay, and it is tried again an hour later. The full error is in the
 server's log.
 
-A wallet whose backup would be larger than 256 MiB is not copied, because a restore would refuse the file: use the full database and a
-copy of `attachments/` for it.
+A wallet whose backup would be larger than 256 MiB is not copied, because a
+restore would refuse the file: use the full database and a copy of
+`attachments/` for it.
 
 **These copies are on the same disk as the database.** They help after a
 mistake, such as a wrong import or a deleted wallet, but a broken disk or a lost
@@ -208,8 +210,22 @@ the same `CB_SECRET_KEY`.
 ## Checking the data
 
 **Settings → Wallet → Backup & integrity → Run check** looks through
-the current wallet for anything inconsistent. For example, a reconciled
-transaction dated in the future. Each finding comes with a suggested **Fix**.
+the current wallet for anything inconsistent: split transactions whose lines
+do not add up, transfer legs with no other side, amounts whose sign disagrees
+with their category, and reconciled transactions dated in the future.
+
+Under each problem it lists the transactions that have it, with date, account,
+payee, category and amount; each one opens in the register. Tick some, or
+**Select all**, then:
+
+- **Invert sign** or **Move to category** (sign disagrees with the category);
+- **It's fine**, for any problem: the transaction is no longer reported for it,
+  a refund in an expense category say. The check says how many are set aside;
+  **Show set aside** lists them, and **Bring back** reports them again;
+- **Fix** (reconciled in the future): downgrades them all to cleared, except the
+  ones set aside.
+
+The check runs again after each of these. Each list shows the newest 200.
 
 An administrator can check every wallet at once, under **Settings → Backup &
 maintenance → Integrity check of every wallet**. It says how many issues each

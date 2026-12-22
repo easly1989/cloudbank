@@ -87,6 +87,9 @@ func TestMergingRowsTakesTheChosenFieldsAndUndoPutsBothBack(t *testing.T) {
 	if err := s.DismissDuplicate(ctx, wid, bank, hand); err != nil {
 		t.Fatal(err)
 	}
+	if err := q.InsertIntegrityIgnored(ctx, db.InsertIntegrityIgnoredParams{WalletID: wid, TransactionID: hand, Type: "category_sign"}); err != nil {
+		t.Fatal(err)
+	}
 	before := map[int64]db.Transaction{}
 	tagsBefore := map[int64][]string{}
 	for _, id := range []int64{bank, hand} {
@@ -146,6 +149,9 @@ func TestMergingRowsTakesTheChosenFieldsAndUndoPutsBothBack(t *testing.T) {
 	}
 	if d, _ := q.ListDuplicateDismissalsFor(ctx, hand); len(d) != 1 {
 		t.Errorf("dismissals = %v, want the pair back", d)
+	}
+	if ig, _ := q.ListIntegrityIgnoredFor(ctx, hand); !slices.Equal(ig, []string{"category_sign"}) {
+		t.Errorf("integrity marks = %v, want the mark back", ig)
 	}
 	if err := s.UndoMerge(ctx, wid, token); !errors.Is(err, ErrNoMerge) {
 		t.Errorf("a second undo = %v, want ErrNoMerge", err)

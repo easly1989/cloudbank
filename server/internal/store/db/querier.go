@@ -269,6 +269,7 @@ type Querier interface {
 	InsertGoal(ctx context.Context, arg InsertGoalParams) (Goal, error)
 	InsertHeldNotification(ctx context.Context, arg InsertHeldNotificationParams) error
 	InsertIMAPMailbox(ctx context.Context, arg InsertIMAPMailboxParams) (Mailbox, error)
+	InsertIntegrityIgnored(ctx context.Context, arg InsertIntegrityIgnoredParams) error
 	// Returns the new row's id, or nothing when the mail was already there.
 	InsertMailMessage(ctx context.Context, arg InsertMailMessageParams) ([]int64, error)
 	InsertMailPattern(ctx context.Context, arg InsertMailPatternParams) (MailPattern, error)
@@ -379,6 +380,9 @@ type Querier interface {
 	// transactions carry their categories on the splits, and a transfer's legs
 	// never take one, so both are excluded.
 	ListImportedUncategorized(ctx context.Context, walletID int64) ([]Transaction, error)
+	// The integrity check's set-aside marks (#958). The check itself reads and
+	// writes them in internal/integrity; these are for the undo of a merge.
+	ListIntegrityIgnoredFor(ctx context.Context, transactionID int64) ([]string, error)
 	// Every threshold on large expenses of a person still a member of the
 	// account's wallet.
 	ListLargeThresholds(ctx context.Context) ([]ListLargeThresholdsRow, error)

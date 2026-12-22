@@ -390,6 +390,12 @@ type InstanceSetting struct {
 	Value string
 }
 
+type IntegrityIgnored struct {
+	WalletID      int64
+	TransactionID int64
+	Type          string
+}
+
 type KnownDevice struct {
 	UserID    int64
 	Device    string

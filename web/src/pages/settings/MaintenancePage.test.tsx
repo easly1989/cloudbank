@@ -23,6 +23,9 @@ vi.mock("../../api/client", async (orig) => ({
   getKeptBackups: vi.fn(),
   setKeptSchedule: vi.fn(),
   deleteKeptBackup: vi.fn(),
+  // The integrity check's row reads the account names and the categories.
+  getDashboard: async () => ({ accounts: [] }),
+  listCategories: async () => [],
 }));
 vi.mock("../../auth/AuthProvider", () => ({
   useAuth: () => ({ user: { isAdmin: who.isAdmin } }),

@@ -250,10 +250,12 @@ export function WalletExportSection() {
 
 /** Settings › Wallet › Backup and integrity. */
 export function WalletBackupSection() {
+  const { currentWallet } = useWallet();
   return (
     <>
       <SettingsGroup>
-        <IntegrityRow />
+        {/* Keyed by the wallet: a restore switches it, and what a check found is one wallet's. */}
+        <IntegrityRow key={currentWallet?.id} />
         <BackupRows />
       </SettingsGroup>
       <RelatedSettings ids={["wallet-schedule", "database", "export"]} />
