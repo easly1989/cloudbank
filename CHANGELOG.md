@@ -6,6 +6,11 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.21.0] — 2026-12-22
+
+Scheduled backups and a page for them, and an integrity check that lists the
+transactions behind each problem.
+
 ### Upgrading
 
 - Migration `0080_ai_temperature` adds `ai_settings.temperature`; existing
@@ -1784,7 +1789,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.20.1...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.21.0...HEAD
+[3.21.0]: https://github.com/easly1989/cloudbank/compare/v3.20.1...v3.21.0
 [3.20.1]: https://github.com/easly1989/cloudbank/compare/v3.20.0...v3.20.1
 [3.20.0]: https://github.com/easly1989/cloudbank/compare/v3.19.2...v3.20.0
 [3.19.2]: https://github.com/easly1989/cloudbank/compare/v3.19.1...v3.19.2
