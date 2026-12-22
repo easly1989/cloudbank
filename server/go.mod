@@ -12,7 +12,7 @@ require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/wneessen/go-mail v0.8.2
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.64.0
