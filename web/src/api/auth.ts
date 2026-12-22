@@ -354,7 +354,15 @@ export const downloadHotBackup = () => downloadFile("/api/v1/admin/backup", "clo
 export type BackupFrequency = "off" | "daily" | "weekly";
 
 export interface KeptBackups {
-  schedule: { frequency: BackupFrequency; keep: number; lastRunAt: string; lastError: string };
+  schedule: {
+    frequency: BackupFrequency;
+    keep: number;
+    lastRunAt: string;
+    /** Why the last run did not work; empty when it did. */
+    lastError: "" | "interrupted" | "disk_full" | "attachment_missing" | "too_large" | "failed";
+    /** False when the server runs no schedule (CB_BACKUP_INTERVAL=0). */
+    enabled: boolean;
+  };
   files: { name: string; size: number; createdAt: string }[];
 }
 

@@ -1,5 +1,5 @@
-import { ActionIcon, Button, Group, Select, Stack, Text } from "@mantine/core";
-import { IconDownload, IconTrash } from "@tabler/icons-react";
+import { ActionIcon, Alert, Button, Group, Select, Stack, Text } from "@mantine/core";
+import { IconAlertTriangle, IconDownload, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -14,6 +14,7 @@ import {
 } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/confirmContext";
+import { ErrorMessage } from "../../components/ErrorMessage";
 import { notifyError } from "../../notifyError";
 import { useWallet } from "../../wallet/WalletProvider";
 import { BackupRows, HotBackupRow } from "../BackupCard";
@@ -45,11 +46,12 @@ export function MaintenanceSection() {
         </SettingsGroup>
       )}
       {w && (
-        // Keyed by the wallet: a check's findings are that wallet's only.
-        <SettingsGroup key={w.id} title={t("maintenance.walletGroup")}>
-          <IntegrityRow />
+        // Keyed by the wallet: a check's findings and a schedule are that wallet's
+        // only. Not the backup rows: a restore switches the wallet halfway.
+        <SettingsGroup title={t("maintenance.walletGroup")}>
+          <IntegrityRow key={`integrity-${w.id}`} />
           <BackupRows />
-          {w.role === "owner" && <KeptRows walletId={w.id} />}
+          {w.role === "owner" && <KeptRows key={`kept-${w.id}`} walletId={w.id} />}
         </SettingsGroup>
       )}
       <RelatedSettings ids={["export", "import"]} />
@@ -64,7 +66,11 @@ function KeptRows({ walletId }: { walletId: number | null }) {
   const confirm = useConfirm();
   const prefix = walletId === null ? "db" : "wallet";
   const key = ["keptBackups", walletId ?? "db"];
-  const kept = useQuery({ queryKey: key, queryFn: () => getKeptBackups(walletId) });
+  const kept = useQuery({
+    queryKey: key,
+    queryFn: () => getKeptBackups(walletId),
+    throwOnError: false, // the row shows it
+  });
   const save = useMutation({
     mutationFn: (s: { frequency: BackupFrequency; keep: number }) =>
       setKeptSchedule(walletId, s.frequency, s.keep),
@@ -91,6 +97,8 @@ function KeptRows({ walletId }: { walletId: number | null }) {
 
   const s = kept.data?.schedule;
   const files = kept.data?.files ?? [];
+  // Off for this scope, or for the whole server.
+  const off = !s?.enabled || s.frequency === "off";
   const frequency = save.isPending ? save.variables.frequency : s?.frequency;
 
   const askDelete = async (name: string) => {
@@ -110,8 +118,14 @@ function KeptRows({ walletId }: { walletId: number | null }) {
         id={`${prefix}-schedule`}
         control={
           s && (
-            <SettingState tone={s.lastError ? "warn" : s.frequency === "off" ? "off" : "ok"}>
-              {s.lastError ? t("maintenance.lastFailed") : t(`maintenance.freq.${s.frequency}`)}
+            <SettingState tone={off ? "off" : s.lastError ? "warn" : "ok"}>
+              {off
+                ? t("maintenance.freq.off")
+                : s.lastError === "interrupted"
+                  ? t("maintenance.lastUnfinished")
+                  : s.lastError
+                    ? t("maintenance.lastFailed")
+                    : t(`maintenance.freq.${s.frequency}`)}
             </SettingState>
           )
         }
@@ -130,6 +144,8 @@ function KeptRows({ walletId }: { walletId: number | null }) {
                   { onError: notifyError },
                 )
               }
+              // One save at a time: each sends the other's value along.
+              disabled={!s.enabled || save.isPending}
               allowDeselect={false}
             />
             <AutoField
@@ -140,19 +156,22 @@ function KeptRows({ walletId }: { walletId: number | null }) {
               min={1}
               max={MAX_KEEP}
               width={160}
+              disabled={save.isPending}
               onSave={(v) => save.mutateAsync({ frequency: s.frequency, keep: Number(v) })}
             />
             <Text size="xs" c="dimmed">
               {t("maintenance.keepHint", { max: MAX_KEEP })}
             </Text>
+            {!s.enabled && <Text size="sm">{t("maintenance.serverOff")}</Text>}
             {s.lastError ? (
               <Text size="sm" c="red">
-                {t("maintenance.lastError", { when: when(s.lastRunAt), error: s.lastError })}
+                {t("maintenance.lastError", { when: when(s.lastRunAt) })}{" "}
+                {t(`maintenance.error.${s.lastError}`)}
               </Text>
             ) : s.lastRunAt ? (
               <Text size="sm">{t("maintenance.lastRun", { when: when(s.lastRunAt) })}</Text>
             ) : (
-              s.frequency !== "off" && <Text size="sm">{t("maintenance.firstSoon")}</Text>
+              !off && <Text size="sm">{t("maintenance.firstSoon")}</Text>
             )}
             <Text size="xs" c="dimmed">
               {t("maintenance.sameDisk")}
@@ -162,19 +181,27 @@ function KeptRows({ walletId }: { walletId: number | null }) {
       </SettingRow>
       <SettingRow
         id={`${prefix}-kept`}
+        // What went wrong is not left behind a closed row.
+        open={kept.isLoadingError || undefined}
         control={
-          kept.isSuccess && (
+          kept.data && (
             <SettingState tone={files.length > 0 ? "ok" : "off"}>
               {t("maintenance.keptCount", { count: files.length })}
             </SettingState>
           )
         }
       >
-        {files.length === 0 ? (
+        {kept.isLoadingError && (
+          <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+            <ErrorMessage error={kept.error} />
+          </Alert>
+        )}
+        {kept.data && files.length === 0 && (
           <Text size="sm" c="dimmed">
             {t("maintenance.none")}
           </Text>
-        ) : (
+        )}
+        {files.length > 0 && (
           <Stack gap={4}>
             {files.map((f) => (
               <Group key={f.name} justify="space-between" wrap="nowrap">
