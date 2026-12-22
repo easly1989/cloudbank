@@ -134,9 +134,7 @@ func nameParts(scope int64) (prefix, ext string) {
 }
 
 // stampOf is the time in name when name is a kept backup of scope: the prefix,
-// a time written exactly as stampLayout writes it, the extension. Nothing else
-// (no separator, no dot-dot) gets through, so a name is safe to join to the
-// scope's directory.
+// a time written exactly as stampLayout writes it, the extension.
 func stampOf(scope int64, name string) (time.Time, bool) {
 	prefix, ext := nameParts(scope)
 	s, ok := strings.CutPrefix(name, prefix)
@@ -153,16 +151,24 @@ func stampOf(scope int64, name string) (time.Time, bool) {
 	return t, true
 }
 
-// path is where a scope's kept backup is; ErrNoFile when name is not one.
+// path is where a scope's kept backup is; ErrNoFile when name is not one. The
+// path is made of the name found in the folder: the one asked for, which comes
+// from a request, is only compared with it.
 func (k *Kept) path(ctx context.Context, scope int64, name string) (string, error) {
-	if _, ok := stampOf(scope, name); !ok {
-		return "", ErrNoFile
+	files, err := k.List(ctx, scope)
+	if err != nil {
+		return "", err
 	}
 	dir, err := k.scopeDir(ctx, scope)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, name), nil
+	for _, f := range files {
+		if f.Name == name {
+			return filepath.Join(dir, f.Name), nil
+		}
+	}
+	return "", ErrNoFile
 }
 
 // Schedule reads a scope's schedule; a wallet never set is off, keeping 7.
