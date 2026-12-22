@@ -65,6 +65,22 @@ func TestIntegrityResolve(t *testing.T) {
 		t.Fatalf("ignore = %d, want 200", got)
 	}
 
+	// Flip: 200 on a row with the problem, then 409: its sign is right now.
+	cat := c.do(http.MethodPost, base+"/categories", map[string]any{"name": "Integrity test"}, true)
+	var made struct {
+		ID int64 `json:"id"`
+	}
+	_ = json.NewDecoder(cat.Body).Decode(&made)
+	cat.Body.Close()
+	wrong := decodeTxn(t, c.do(http.MethodPost, base+"/transactions", map[string]any{
+		"accountId": acc, "date": "2026-01-01", "amount": 1000, "categoryId": made.ID,
+	}, true))
+	for _, want := range []int{http.StatusOK, http.StatusConflict} {
+		if got := resolve(map[string]any{"type": "category_sign", "action": "flip", "ids": []int64{int64(wrong["id"].(float64))}}); got != want {
+			t.Fatalf("flip = %d, want %d", got, want)
+		}
+	}
+
 	cr := c.do(http.MethodGet, base+"/integrity", nil, false)
 	var out struct {
 		Issues []struct {

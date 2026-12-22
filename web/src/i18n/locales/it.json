@@ -3458,6 +3458,7 @@
     "unignore": "Ripristina",
     "showIgnored": "Mostra quelle messe da parte ({{n}})",
     "hideIgnored": "Nascondi quelle messe da parte",
+    "newestOf": "Le {{n}} più recenti di {{total}}.",
     "types": {
       "split_sum": "Transazioni suddivise non quadrate",
       "orphan_transfer_leg": "Giroconti senza contropartita",

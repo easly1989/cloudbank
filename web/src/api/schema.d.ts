@@ -2104,7 +2104,7 @@ export interface paths {
         put?: never;
         /**
          * Act on the transactions of one issue type
-         * @description All or nothing (#958). `flip` inverts the amount's sign (category_sign only, whose rows are never splits or transfer legs); `ignore` sets the rows aside, so the check no longer reports them for the type and lists them under `ignored`; `unignore` reports them again. Every id must be a transaction of the wallet (404), and flip and ignore act only on rows the check reports for the type (409 `not_applicable`).
+         * @description All or nothing (#958). `flip` inverts the amount's sign (category_sign only, whose rows are never splits or transfer legs); `ignore` sets the rows aside, so the check no longer reports them for the type and lists them under `ignored`; `unignore` reports them again. Every id must be a transaction of the wallet (404), flip and ignore act only on rows that have the problem, and flip never on one set aside (409 `not_applicable`).
          */
         post: operations["resolveIntegrity"];
         delete?: never;
@@ -5639,11 +5639,11 @@ export interface components {
             count: number;
             ids: number[];
             fixable: boolean;
-            /** @description the rows still reported, newest first */
+            /** @description the rows still reported, newest first, at most 200; ids has them all */
             rows: components["schemas"]["IntegrityRow"][];
             /** @description rows the user set aside for this type */
             ignoredCount: number;
-            /** @description the rows set aside */
+            /** @description the rows set aside, newest first, at most 200 */
             ignored: components["schemas"]["IntegrityRow"][];
         };
         IntegrityRow: {

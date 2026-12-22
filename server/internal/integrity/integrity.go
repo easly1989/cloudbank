@@ -48,6 +48,10 @@ type Row struct {
 	IsSplit      bool   `json:"isSplit"`
 }
 
+// maxRows is how many rows an issue details, the newest ones; Count, IDs and
+// IgnoredCount cover them all.
+const maxRows = 200
+
 // Issue is one category of anomaly found in a wallet. Count, IDs and Rows are
 // the rows still reported; Ignored are the ones the user set aside for it. An
 // issue whose rows are all set aside is still listed, with Count 0.
@@ -172,7 +176,8 @@ func (s *Service) Check(ctx context.Context, walletID int64) ([]Issue, error) {
 		}
 		issues = append(issues, Issue{
 			Type: p.typ, Description: p.desc, Suggestion: p.sugg, Count: len(reported), IDs: ids,
-			Fixable: p.fixable, Rows: reported, IgnoredCount: len(ignored), Ignored: ignored,
+			Fixable: p.fixable, Rows: reported[:min(len(reported), maxRows)],
+			IgnoredCount: len(ignored), Ignored: ignored[:min(len(ignored), maxRows)],
 		})
 	}
 	return issues, nil
@@ -180,14 +185,16 @@ func (s *Service) Check(ctx context.Context, walletID int64) ([]Issue, error) {
 
 // Fix applies the automatic remedy for a fixable issue type and returns the
 // number of rows changed. Only future-reconciled is auto-fixable (downgraded to
-// cleared); other types require manual review.
+// cleared); other types require manual review. Rows set aside for the type stay
+// as they are.
 func (s *Service) Fix(ctx context.Context, walletID int64, issueType string) (int, error) {
 	switch issueType {
 	case TypeFutureReconciled:
 		today := time.Now().UTC().Format("2006-01-02")
 		res, err := s.db.ExecContext(ctx,
-			`UPDATE transactions SET status = 1 WHERE wallet_id = ? AND status = 2 AND date > ?`,
-			walletID, today)
+			`UPDATE transactions SET status = 1 WHERE wallet_id = ? AND status = 2 AND date > ?
+  AND NOT EXISTS (SELECT 1 FROM integrity_ignored i WHERE i.transaction_id = transactions.id AND i.type = ?)`,
+			walletID, today, issueType)
 		if err != nil {
 			return 0, err
 		}
@@ -201,8 +208,8 @@ func (s *Service) Fix(ctx context.Context, walletID int64, issueType string) (in
 // Resolve applies action to the given transactions for one problem type, all
 // or nothing, and returns how many rows changed. Every id must be a
 // transaction of the wallet (ErrNotFound); flip and ignore act only on rows
-// the check reports for the type (ErrNotApplicable), and flip only on
-// category_sign, whose rows are never splits or transfer legs.
+// that have the problem (ErrNotApplicable), and flip only on category_sign,
+// whose rows are never splits or transfer legs, and never on a row set aside.
 func (s *Service) Resolve(ctx context.Context, walletID int64, typ, action string, ids []int64) (int, error) {
 	p, ok := problemOf(typ)
 	if !ok || len(ids) == 0 {
@@ -240,12 +247,13 @@ func (s *Service) Resolve(ctx context.Context, walletID int64, typ, action strin
 			return 0, err
 		}
 		if action != ActionUnignore {
-			var has bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1`+rowsFrom+p.cond+`) AND t.id = ?)`,
-				walletID, id).Scan(&has); err != nil {
+			var has, aside bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1`+rowsFrom+p.cond+`) AND t.id = ?),
+  EXISTS (SELECT 1 FROM integrity_ignored WHERE transaction_id = ? AND type = ?)`,
+				walletID, id, id, typ).Scan(&has, &aside); err != nil {
 				return 0, err
 			}
-			if !has {
+			if !has || (aside && action == ActionFlip) {
 				return 0, ErrNotApplicable
 			}
 		}

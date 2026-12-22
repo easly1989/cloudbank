@@ -41,6 +41,7 @@ without the same key loses those secrets, and they have to be set up again.
     3.5.1 or earlier lack them.
 - **What it leaves out:**
   - bank connections, which you connect again;
+  - what you answered on Review and in the integrity check, such as "It's fine";
   - the people, their preferences, two-factor, passkeys and API tokens.
 - **Restoring:** see [One wallet, from a wallet backup](#one-wallet-from-a-wallet-backup).
   Files up to 256 MiB are accepted. Behind nginx, raise its upload limit first
@@ -175,6 +176,7 @@ payee, category and amount; each one opens in the register. Tick some, or
 - **It's fine**, for any problem: the transaction is no longer reported for it,
   a refund in an expense category say. The check says how many are set aside;
   **Show set aside** lists them, and **Bring back** reports them again;
-- **Fix** (reconciled in the future): downgrades them all to cleared.
+- **Fix** (reconciled in the future): downgrades them all to cleared, except the
+  ones set aside.
 
-The check runs again after each of these.
+The check runs again after each of these. Each list shows the newest 200.

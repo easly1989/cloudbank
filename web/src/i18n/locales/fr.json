@@ -3458,6 +3458,7 @@
     "unignore": "Rétablir",
     "showIgnored": "Afficher les écartées ({{n}})",
     "hideIgnored": "Masquer les écartées",
+    "newestOf": "Les {{n}} plus récentes sur {{total}}.",
     "types": {
       "split_sum": "Opérations ventilées dont la somme ne correspond pas",
       "orphan_transfer_leg": "Moitiés de virement sans contrepartie",

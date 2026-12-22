@@ -18,6 +18,7 @@ import { Link } from "react-router-dom";
 
 import { amountColor } from "../amountTone";
 import {
+  ApiError,
   bulkEditTransactions,
   checkIntegrity,
   fixIntegrity,
@@ -49,10 +50,11 @@ export function IntegrityRow() {
 
   const onError = (err: unknown) => setError(err);
 
+  // The variable is the error that led to this check: it stays on the page.
   const run = useMutation({
-    mutationFn: () => checkIntegrity(walletId),
-    onSuccess: (res) => {
-      setError(null);
+    mutationFn: async (after: unknown) => ({ after, res: await checkIntegrity(walletId) }),
+    onSuccess: ({ after, res }) => {
+      setError(after);
       setIssues(res.issues);
       // Settings › Home shows the same check: it now says what this one found.
       qc.setQueryData(["integrity", walletId], res);
@@ -63,9 +65,15 @@ export function IntegrityRow() {
   // After any change the check runs again; a changed amount or category also
   // refreshes what shows transactions.
   const changed = () => {
-    run.mutate();
+    run.mutate(null);
     for (const key of ["register", "accounts", "dashboard"])
       void qc.invalidateQueries({ queryKey: [key, walletId] });
+  };
+
+  // 404 or 409: a picked row changed meanwhile, so the list is out of date.
+  const onActionError = (err: unknown) => {
+    setError(err);
+    if (err instanceof ApiError && (err.status === 404 || err.status === 409)) run.mutate(err);
   };
 
   const fix = useMutation({
@@ -77,13 +85,13 @@ export function IntegrityRow() {
     mutationFn: (v: { type: string; action: IntegrityAction; ids: number[] }) =>
       resolveIntegrity(walletId, v.type, v.action, v.ids),
     onSuccess: changed,
-    onError,
+    onError: onActionError,
   });
   const move = useMutation({
     mutationFn: (v: { ids: number[]; categoryId: number }) =>
       bulkEditTransactions(walletId, v.ids, "category", v.categoryId),
     onSuccess: changed,
-    onError,
+    onError: onActionError,
   });
   const busy = run.isPending || fix.isPending || resolve.isPending || move.isPending;
 
@@ -116,7 +124,7 @@ export function IntegrityRow() {
       id="integrity"
       open={found}
       control={
-        <Button variant="default" onClick={() => run.mutate()} loading={run.isPending}>
+        <Button variant="default" onClick={() => run.mutate(null)} loading={run.isPending}>
           {t("integrity.run")}
         </Button>
       }
@@ -144,7 +152,16 @@ export function IntegrityRow() {
               }}
             >
               {issues.map((issue) => (
-                <List.Item key={issue.type} icon={<IconAlertTriangle size={16} color="orange" />}>
+                <List.Item
+                  key={issue.type}
+                  icon={
+                    issue.count > 0 ? (
+                      <IconAlertTriangle size={16} color="orange" />
+                    ) : (
+                      <IconCircleCheck size={16} color="var(--mantine-color-dimmed)" />
+                    )
+                  }
+                >
                   <Stack gap="xs">
                     <Group justify="space-between" wrap="nowrap">
                       <div>
@@ -156,9 +173,11 @@ export function IntegrityRow() {
                             </Badge>
                           )}
                         </Text>
-                        <Text size="xs" c="dimmed">
-                          {issue.suggestion}
-                        </Text>
+                        {issue.count > 0 && (
+                          <Text size="xs" c="dimmed">
+                            {issue.suggestion}
+                          </Text>
+                        )}
                       </div>
                       {issue.fixable && issue.count > 0 && (
                         <Button
@@ -176,6 +195,7 @@ export function IntegrityRow() {
                     {issue.rows.length > 0 && (
                       <IssueRows
                         rows={issue.rows}
+                        total={issue.count}
                         accounts={accounts}
                         actions={(ids) => {
                           const off = busy || ids.length === 0;
@@ -227,6 +247,7 @@ export function IntegrityRow() {
                         size="compact-xs"
                         variant="subtle"
                         style={{ alignSelf: "flex-start" }}
+                        aria-expanded={showIgnored.has(issue.type)}
                         onClick={() => toggleIgnored(issue.type)}
                       >
                         {showIgnored.has(issue.type)
@@ -237,6 +258,7 @@ export function IntegrityRow() {
                     {issue.ignoredCount > 0 && showIgnored.has(issue.type) && (
                       <IssueRows
                         rows={issue.ignored}
+                        total={issue.ignoredCount}
                         accounts={accounts}
                         actions={(ids) => (
                           <Button
@@ -265,15 +287,17 @@ export function IntegrityRow() {
 
 /**
  * One issue's transactions (#958), each a link that opens it in the register,
- * with a tick to pick it and a select-all; `actions` gets the picked ids. A new
- * check (new rows) clears the picks.
+ * with a tick to pick it and a select-all; `actions` gets the picked ids. The
+ * server sends the newest rows of `total`. A new check (new rows) clears the picks.
  */
 export function IssueRows({
   rows,
+  total,
   accounts,
   actions,
 }: {
   rows: Row[];
+  total: number;
   accounts: Accounts;
   actions: (ids: number[]) => ReactNode;
 }) {
@@ -312,6 +336,7 @@ export function IssueRows({
         {rows.map((r) => {
           const account = accounts.get(r.accountId);
           const name = r.payeeName || r.memo || t("dashboard.base.latest.noPayee");
+          const amount = account ? formatMinor(r.amount, account.currency) : "…";
           const category = r.isSplit ? t("transactions.split") : r.categoryName;
           return (
             <Group key={r.id} gap="xs" wrap="nowrap" align="flex-start">
@@ -320,7 +345,9 @@ export function IssueRows({
                 mt={3}
                 checked={picked.has(r.id)}
                 onChange={() => pick(r.id)}
-                aria-label={t("integrity.selectRow", { name })}
+                aria-label={t("integrity.selectRow", {
+                  name: [name, fmtDate(r.date), amount].join(", "),
+                })}
               />
               <Anchor
                 component={Link}
@@ -338,7 +365,7 @@ export function IssueRows({
                     data-cb-sensitive
                     style={{ whiteSpace: "nowrap", color: amountColor(r.amount) }}
                   >
-                    {account ? formatMinor(r.amount, account.currency) : "…"}
+                    {amount}
                   </Text>
                 </Group>
                 <Text size="xs" c="dimmed" truncate data-cb-sensitive>
@@ -349,6 +376,11 @@ export function IssueRows({
           );
         })}
       </Stack>
+      {total > rows.length && (
+        <Text size="xs" c="dimmed">
+          {t("integrity.newestOf", { n: rows.length, total })}
+        </Text>
+      )}
     </Stack>
   );
 }

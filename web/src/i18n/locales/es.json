@@ -3458,6 +3458,7 @@
     "unignore": "Recuperar",
     "showIgnored": "Mostrar las apartadas ({{n}})",
     "hideIgnored": "Ocultar las apartadas",
+    "newestOf": "Las {{n}} más recientes de {{total}}.",
     "types": {
       "split_sum": "Movimientos divididos que no cuadran",
       "orphan_transfer_leg": "Partes de transferencia sin pareja",

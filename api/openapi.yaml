@@ -2033,8 +2033,8 @@ paths:
       description: >-
         All or nothing (#958). `flip` inverts the amount's sign (category_sign only, whose rows are never splits or
         transfer legs); `ignore` sets the rows aside, so the check no longer reports them for the type and lists them
-        under `ignored`; `unignore` reports them again. Every id must be a transaction of the wallet (404), and flip
-        and ignore act only on rows the check reports for the type (409 `not_applicable`).
+        under `ignored`; `unignore` reports them again. Every id must be a transaction of the wallet (404), flip and
+        ignore act only on rows that have the problem, and flip never on one set aside (409 `not_applicable`).
       requestBody:
         required: true
         content:
@@ -5493,9 +5493,9 @@ components:
         count: { type: integer, description: "rows still reported; 0 when all are set aside" }
         ids: { type: array, items: { type: integer, format: int64 } }
         fixable: { type: boolean }
-        rows: { type: array, description: "the rows still reported, newest first", items: { $ref: "#/components/schemas/IntegrityRow" } }
+        rows: { type: array, description: "the rows still reported, newest first, at most 200; ids has them all", items: { $ref: "#/components/schemas/IntegrityRow" } }
         ignoredCount: { type: integer, description: rows the user set aside for this type }
-        ignored: { type: array, description: the rows set aside, items: { $ref: "#/components/schemas/IntegrityRow" } }
+        ignored: { type: array, description: "the rows set aside, newest first, at most 200", items: { $ref: "#/components/schemas/IntegrityRow" } }
       required: [type, description, suggestion, count, ids, fixable, rows, ignoredCount, ignored]
     IntegrityRow:
       type: object

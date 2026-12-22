@@ -3458,6 +3458,7 @@
     "unignore": "Trazer de volta",
     "showIgnored": "Mostrar as deixadas de lado ({{n}})",
     "hideIgnored": "Ocultar as deixadas de lado",
+    "newestOf": "As {{n}} mais recentes de {{total}}.",
     "types": {
       "split_sum": "Lançamentos divididos que não fecham",
       "orphan_transfer_leg": "Pontas de transferência sem par",

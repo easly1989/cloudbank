@@ -3458,6 +3458,7 @@
     "unignore": "Zurückholen",
     "showIgnored": "Zurückgestellte zeigen ({{n}})",
     "hideIgnored": "Zurückgestellte ausblenden",
+    "newestOf": "Die neuesten {{n}} von {{total}}.",
     "types": {
       "split_sum": "Aufgeteilte Buchungen, deren Summe nicht stimmt",
       "orphan_transfer_leg": "Umbuchungen ohne Gegenbuchung",

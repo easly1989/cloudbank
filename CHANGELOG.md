@@ -33,6 +33,7 @@ All notable changes to CloudBank are documented here. The format is based on
 - The integrity check's sign check no longer reports a transaction paired in a
   transfer, whatever its payment mode, so inverting a sign never touches one
   side of a transfer (#958).
+- The integrity check's **Fix** leaves the transactions set aside as they are (#958).
 
 ## [3.20.1] — 2026-12-17
 

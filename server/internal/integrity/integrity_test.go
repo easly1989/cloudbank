@@ -171,12 +171,29 @@ func TestResolve(t *testing.T) {
 		t.Errorf("ignore from another wallet = %v, want ErrNotFound", err)
 	}
 
+	// A row paired in a transfer is not reported, whatever its payment mode.
+	leg, _ := q.InsertTransaction(ctx, db.InsertTransactionParams{WalletID: w.ID, AccountID: acc.ID, Date: "2026-01-04", Amount: 900, CategoryID: cat})
+	out, _ := q.InsertTransaction(ctx, db.InsertTransactionParams{WalletID: w.ID, AccountID: acc.ID, Date: "2026-01-04", Amount: -900})
+	if iss := signIssue(); iss.Count != 3 {
+		t.Fatalf("before the pairing = %+v, want 3 rows", iss)
+	}
+	if _, err := q.InsertTransfer(ctx, db.InsertTransferParams{TxnFromID: out.ID, TxnToID: leg.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if iss := signIssue(); iss.Count != 2 {
+		t.Fatalf("with a paired leg = %+v, want 2 rows", iss)
+	}
+
 	// Ignore a: it leaves the count and is listed as set aside.
 	if n, err := svc.Resolve(ctx, w.ID, TypeCategorySign, ActionIgnore, []int64{a.ID}); err != nil || n != 1 {
 		t.Fatalf("ignore = (%d, %v)", n, err)
 	}
 	if iss := signIssue(); iss.Count != 1 || iss.IgnoredCount != 1 || iss.Ignored[0].ID != a.ID {
 		t.Fatalf("after ignore = %+v", iss)
+	}
+
+	if _, err := svc.Resolve(ctx, w.ID, TypeCategorySign, ActionFlip, []int64{a.ID}); !errors.Is(err, ErrNotApplicable) {
+		t.Errorf("flip a row set aside = %v, want ErrNotApplicable", err)
 	}
 
 	// Flip b, named twice: it flips once and leaves the problem.
@@ -197,5 +214,49 @@ func TestResolve(t *testing.T) {
 	}
 	if iss := signIssue(); iss.Count != 1 || iss.IgnoredCount != 0 {
 		t.Fatalf("after unignore = %+v", iss)
+	}
+}
+
+// The automatic fix leaves the rows set aside as they are, and an issue details
+// only its newest rows while its counts cover them all (#958).
+func TestFixSkipsSetAsideAndRowsAreCapped(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	q := db.New(st.Write())
+	ctx := context.Background()
+	w, _ := q.CreateWallet(ctx, db.CreateWalletParams{Title: "W"})
+	cur, _ := q.InsertCurrency(ctx, db.InsertCurrencyParams{
+		WalletID: w.ID, IsoCode: "EUR", Name: "Euro", Symbol: "€",
+		DecimalChar: ".", GroupChar: ",", FracDigits: 2, IsBase: 1, Rate: 1,
+	})
+	acc, _ := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: w.ID, Name: "A", Type: "bank", CurrencyID: cur.ID, Position: 1})
+	var ids []int64
+	for range maxRows + 2 {
+		r, err := q.InsertTransaction(ctx, db.InsertTransactionParams{WalletID: w.ID, AccountID: acc.ID, Date: "2099-01-01", Amount: -100, Status: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, r.ID)
+	}
+	svc := s(st)
+	if _, err := svc.Resolve(ctx, w.ID, TypeFutureReconciled, ActionIgnore, ids[:1]); err != nil {
+		t.Fatal(err)
+	}
+	issues, err := svc.Check(ctx, w.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	iss, _ := issueByType(issues, TypeFutureReconciled)
+	if iss.Count != maxRows+1 || len(iss.IDs) != maxRows+1 || len(iss.Rows) != maxRows || iss.Rows[0].ID != ids[len(ids)-1] {
+		t.Fatalf("count %d, ids %d, rows %d; want %d, %d, %d newest first", iss.Count, len(iss.IDs), len(iss.Rows), maxRows+1, maxRows+1, maxRows)
+	}
+	if n, err := svc.Fix(ctx, w.ID, TypeFutureReconciled); err != nil || n != maxRows+1 {
+		t.Fatalf("Fix = (%d, %v), want %d", n, err, maxRows+1)
+	}
+	if got, _ := q.GetTransaction(ctx, ids[0]); got.Status != 2 {
+		t.Errorf("the row set aside has status %d, want it still reconciled", got.Status)
 	}
 }
