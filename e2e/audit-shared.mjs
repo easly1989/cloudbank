@@ -26,6 +26,7 @@ export const PAGES = [
   "/settings/connections/bank-sync",
   "/settings/connections/mail",
   "/settings/ai",
+  "/settings/maintenance",
   "/review",
   "/reports",
   "/vehicles",

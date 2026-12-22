@@ -63,7 +63,7 @@ async function signIn(page: Page): Promise<string> {
 }
 
 /** The top bar's section picker: the section, what it holds, and what it does. */
-const picked = (name: string, sub = "Settings · 8 sections") =>
+const picked = (name: string, sub = "Settings · 9 sections") =>
   new RegExp(`^${name}\\s*${sub}\\s*\\(change section\\)$`);
 
 const bar = (page: Page) =>
@@ -105,6 +105,7 @@ const GROUPS: [string, string, string | null][] = [
   ["connections", "Connections", "Connect a bank"],
   ["notifications", "Notifications", null],
   ["ai", "AI", null],
+  ["maintenance", "Backup & maintenance", null],
   ["admin", "Administration", "Add user"],
 ];
 
@@ -119,7 +120,7 @@ test("every settings group is a screen of its own, usable at 390 and 320px", asy
       await page.waitForLoadState("networkidle");
       // The section is the top bar's title, and says how many there are;
       // the wallet's says which wallet instead.
-      const sub = id === "wallet" ? wallet : "Settings · 8 sections";
+      const sub = id === "wallet" ? wallet : "Settings · 9 sections";
       const picker = page.getByRole("button", { name: picked(name, sub) });
       await expect(picker).toBeVisible();
       await expect(picker).toContainText(`${name}${sub}`);
