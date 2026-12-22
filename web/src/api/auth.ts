@@ -379,6 +379,50 @@ export const downloadWalletXHB = (walletId: number) =>
 
 export const downloadHotBackup = () => downloadFile("/api/v1/admin/backup", "cloudbank-backup.db");
 
+// --- Scheduled backups and the check of every wallet (#959) ---
+
+export type BackupFrequency = "off" | "daily" | "weekly";
+
+export interface KeptBackups {
+  schedule: {
+    frequency: BackupFrequency;
+    keep: number;
+    lastRunAt: string;
+    /** Why the last run did not work; empty when it did. */
+    lastError: "" | "interrupted" | "disk_full" | "attachment_missing" | "too_large" | "failed";
+    /** False when the server runs no schedule (CB_BACKUP_INTERVAL=0). */
+    enabled: boolean;
+  };
+  files: { name: string; size: number; createdAt: string }[];
+}
+
+/** The whole database's backups for null (administrators), else the wallet's (owner). */
+const keptPath = (walletId: number | null) =>
+  walletId === null ? "/api/v1/admin/backups" : `/api/v1/wallets/${walletId}/backups`;
+
+export const getKeptBackups = (walletId: number | null) => api.get<KeptBackups>(keptPath(walletId));
+
+export const setKeptSchedule = (
+  walletId: number | null,
+  frequency: BackupFrequency,
+  keep: number,
+) => api.put<KeptBackups>(`${keptPath(walletId)}/schedule`, { frequency, keep });
+
+export const downloadKeptBackup = (walletId: number | null, name: string) =>
+  downloadFile(`${keptPath(walletId)}/files/${encodeURIComponent(name)}`, name);
+
+export const deleteKeptBackup = (walletId: number | null, name: string) =>
+  api.del<void>(`${keptPath(walletId)}/files/${encodeURIComponent(name)}`);
+
+export interface WalletIntegrity {
+  id: number;
+  title: string;
+  issues: { type: string; count: number }[];
+}
+
+export const checkAllWallets = () =>
+  api.get<{ wallets: WalletIntegrity[] }>("/api/v1/admin/integrity");
+
 export const listUsers = () => api.get<User[]>("/api/v1/admin/users");
 
 export interface CreateUserRequest {

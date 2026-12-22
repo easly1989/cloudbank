@@ -202,6 +202,15 @@ type Attachment struct {
 	CreatedAt     string
 }
 
+type BackupSchedule struct {
+	ID        int64
+	WalletID  sql.NullInt64
+	Frequency string
+	Keep      int64
+	LastRunAt string
+	LastError string
+}
+
 type BankConnection struct {
 	ID                int64
 	WalletID          int64

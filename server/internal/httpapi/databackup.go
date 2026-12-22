@@ -15,8 +15,6 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/exporter"
 )
 
-const maxRestoreBytes = 256 << 20 // 256 MiB
-
 // HotBackuper produces a consistent on-disk copy of the whole database.
 type HotBackuper interface {
 	Backup(ctx context.Context, destPath string) error
@@ -73,7 +71,7 @@ func (h *backupHandlers) export(w http.ResponseWriter, r *http.Request) {
 // current user. Mounted in the authenticated group (not under walletContext).
 func (h *backupHandlers) restore(w http.ResponseWriter, r *http.Request) {
 	user := userFromContext(r.Context())
-	body := http.MaxBytesReader(w, r.Body, maxRestoreBytes)
+	body := http.MaxBytesReader(w, r.Body, backup.MaxRestoreBytes)
 	var doc backup.Document
 	if err := json.NewDecoder(body).Decode(&doc); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_file", "could not parse the backup file")

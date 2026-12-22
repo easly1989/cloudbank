@@ -7,7 +7,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io/fs"
 	"time"
 
 	"github.com/easly1989/cloudbank/server/internal/attachment"
@@ -19,6 +21,12 @@ import (
 
 // Version is the backup document schema version.
 const Version = 1
+
+// MaxRestoreBytes is the largest backup file a restore accepts (256 MiB).
+const MaxRestoreBytes = 256 << 20
+
+// errAttachmentMissing is an attachment whose file is no longer on disk.
+var errAttachmentMissing = errors.New("attachment file missing")
 
 // Document is the root of a wallet backup.
 type Document struct {
@@ -523,6 +531,9 @@ func (s *Service) Export(ctx context.Context, walletID int64) (*Document, error)
 		}
 		for _, a := range atts {
 			data, err := s.attachments.Bytes(walletID, a.StorageKey)
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil, fmt.Errorf("%w: %d: %w", errAttachmentMissing, a.ID, err)
+			}
 			if err != nil {
 				return nil, fmt.Errorf("read attachment %d: %w", a.ID, err)
 			}
@@ -774,7 +785,7 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 			}
 			if _, err := q.InsertAttachment(ctx, db.InsertAttachmentParams{
 				WalletID: w.ID, TransactionID: newTxn, Filename: a.Filename,
-				ContentType: a.ContentType, Size: a.Size, StorageKey: key,
+				ContentType: a.ContentType, Size: int64(len(data)), StorageKey: key,
 			}); err != nil {
 				return 0, err
 			}

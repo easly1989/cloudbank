@@ -323,6 +323,7 @@ func run() error {
 		Attachments:       attachmentSvc,
 		HotBackup:         st,
 		DataDir:           cfg.DataDir,
+		KeptBackups:       backup.NewKept(st.Write(), cfg.DataDir, st, backupSvc, cfg.BackupInterval > 0),
 		Version:           version,
 		Updates:           updatesSvc,
 		SecureCookies:     cfg.SecureCookies,
@@ -423,6 +424,11 @@ func run() error {
 	// Look for a newer CloudBank a minute after start, then once a day (#582).
 	if opts.Updates != nil {
 		go opts.Updates.Run(ctx, logger)
+	}
+
+	// The scheduled backups into <data dir>/backups (#959); never in the demo.
+	if opts.KeptBackups != nil && cfg.BackupInterval > 0 {
+		go opts.KeptBackups.Run(ctx, cfg.BackupInterval, logger)
 	}
 
 	// Background bank sync: keep auto-sync connections up to date on a schedule.

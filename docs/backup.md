@@ -6,6 +6,7 @@ container:
 - `cloudbank.db`: the SQLite database. It holds every wallet, person and
   setting.
 - `attachments/`: the files attached to transactions.
+- `backups/`: the copies [scheduled backups](#scheduled-backups) made, if any.
 
 One thing lives outside it: `CB_SECRET_KEY`, if you set it. It encrypts bank
 credentials, AI keys and two-factor secrets in the database. A database restored
@@ -16,10 +17,11 @@ without the same key loses those secrets, and they have to be set up again.
 
 | | Full database | Wallet backup | Copy of `/data` |
 | --- | --- | --- | --- |
-| **Where** | Settings → Administration → **Full database backup** (administrators) | Settings → Wallet → Backup & integrity → **Download backup** | Outside CloudBank, see below |
+| **Where** | Settings → Backup & maintenance, or Settings → Administration → **Full database backup** (administrators) | Settings → Backup & maintenance, or Settings → Wallet → Backup & integrity → **Download backup** | Outside CloudBank, see below |
 | **Holds** | Every wallet, person and setting | One wallet | Everything |
 | **Attachments** | No | Yes | Yes |
 | **Needs the app stopped** | No | No | Yes |
+| **On a schedule** | Yes, kept in `/data/backups/db/` | Yes, kept in `/data/backups/wallets/` | With a job of your own |
 | **Restores** | The whole server, as it was | A new wallet next to the others | The whole server, as it was |
 
 ### Full database
@@ -51,6 +53,44 @@ without the same key loses those secrets, and they have to be set up again.
 way back to HomeBank, not a backup: HomeBank has no place for what only
 CloudBank keeps, such as goals and attachments.
 
+### Scheduled backups
+
+**Settings → Backup & maintenance** can take both backups above by itself,
+daily or weekly:
+
+- **The full database**, set by an administrator. The copies go to
+  `/data/backups/db/`, named like the download, such as
+  `cloudbank-20260928-101500.db`.
+- **A wallet backup**, set by the wallet's owner for that wallet. The copies go
+  to a folder of its own under `/data/backups/wallets/`, named after the wallet's
+  number and the time it was created: `3-20260104-183000/`, say, with
+  `wallet-3-20260928-101500.json` in it. They stay when the wallet is deleted: copy
+  one off the server and choose it under **Restore** to bring the wallet back.
+
+After each new copy, CloudBank keeps the newest few, 7 unless you choose
+another number from 1 to 90, and deletes the older ones. The same page lists the
+copies kept, to download or delete. A copy is written under a temporary name and
+renamed when it is complete, so a listed copy is never half written. Times in
+the names are UTC.
+
+CloudBank looks for a backup that is due every 5 minutes (`CB_BACKUP_INTERVAL`,
+`0` turns scheduled backups off), so the first copy is made a few minutes after
+you turn a schedule on, and the next one a day or a week later. If a copy fails,
+or CloudBank stops in the middle of one, the page says why, the copies already
+kept stay, and it is tried again an hour later. The full error is in the
+server's log.
+
+A wallet whose backup would be larger than 256 MiB is not copied, because a
+restore would refuse the file: use the full database and a copy of
+`attachments/` for it.
+
+**These copies are on the same disk as the database.** They help after a
+mistake, such as a wrong import or a deleted wallet, but a broken disk or a lost
+server takes them along with the database. They do not replace a copy of `/data`
+kept on another machine: since they live in `/data`, that copy carries them too.
+Remove the folder of a deleted wallet's backups by hand once you no longer need
+it. The demo has no scheduled backups.
+
 ### A copy of `/data`
 
 The most complete backup, and the only one you can automate outside the app.
@@ -70,7 +110,9 @@ CloudBank is down for as long as the copy takes, usually a few seconds.
 ## A routine that works
 
 - **Regularly:** a copy of `/data`, from a nightly scheduled job, or at least
-  the full database each week.
+  the full database each week. A scheduled full-database backup inside
+  CloudBank is a good start, as long as something also copies `/data` off the
+  machine.
 - **Several of them.** Keep a few generations, somewhere other than the machine
   CloudBank runs on.
 - **The key.** Keep `CB_SECRET_KEY` safe too, apart from the backups.
@@ -146,7 +188,11 @@ docker compose start cloudbank
 - `chown` gives the file to the user CloudBank runs as.
 
 Everything goes back to the moment of the snapshot: every wallet, person and
-setting.
+setting. The `backups/` folder stays in place, with the copies made since. The
+copies of a wallet the restore took away stay in their folder, where no page
+lists them. If the snapshot is a scheduled copy, **Backup & maintenance** says
+that the last database backup did not finish, until the next one is made: the
+copy was taken while that backup was running.
 
 ### The whole server, from a copy of `/data`
 
@@ -180,3 +226,8 @@ payee, category and amount; each one opens in the register. Tick some, or
   ones set aside.
 
 The check runs again after each of these. Each list shows the newest 200.
+
+An administrator can check every wallet at once, under **Settings → Backup &
+maintenance → Integrity check of every wallet**. It says how many issues each
+wallet has; **Open** goes to that wallet's own check, for the details and the
+fixes, in the wallets you are a member of.

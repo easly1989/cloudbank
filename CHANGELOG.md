@@ -14,6 +14,15 @@ All notable changes to CloudBank are documented here. The format is based on
   the integrity check. The check's issues gain `rows`, `ignoredCount` and
   `ignored`, and there is a new `POST /wallets/{walletId}/integrity/resolve`.
   An issue whose rows are all set aside is still listed, with `count` 0.
+- Migration `0082_backup_schedules` adds the `backup_schedules` table; it runs
+  by itself at startup.
+- New endpoints: `GET /api/v1/admin/backups`, `PUT /api/v1/admin/backups/schedule`,
+  `GET` and `DELETE /api/v1/admin/backups/files/{name}`, `GET /api/v1/admin/integrity`
+  (administrators); `GET /api/v1/wallets/{walletId}/backups`,
+  `PUT /api/v1/wallets/{walletId}/backups/schedule`, `GET` and
+  `DELETE /api/v1/wallets/{walletId}/backups/files/{name}` (the wallet's owner).
+- New `CB_BACKUP_INTERVAL` (default `5m`): how often scheduled backups are looked
+  for; `0` turns them off. The copies are written under `<data dir>/backups/`.
 
 ### Added
 
@@ -27,6 +36,22 @@ All notable changes to CloudBank are documented here. The format is based on
   can be inverted or the transactions moved to another category; any problem
   can be answered "It's fine", which sets the transactions aside for it (shown
   and brought back from there). The check runs again after each action (#958).
+- **Settings › Backup & maintenance.** One page for backups and checks: for an
+  administrator the full database backup, its schedule and copies kept, and an
+  integrity check of every wallet; for the open wallet its integrity check,
+  backup, .xhb export, restore, and its own schedule and copies kept (owner).
+  Settings › Wallet › Backup & integrity and Settings › Administration keep
+  their rows and link to it (#959).
+- **Scheduled backups.** The full database (administrators) and each wallet
+  (its owner) can be backed up daily or weekly into `<data dir>/backups/db/` and
+  `<data dir>/backups/wallets/`, keeping the newest 7 or another number
+  from 1 to 90. The copies are on the same disk as the database, so they do not
+  replace a copy of `/data` kept elsewhere ([backups](docs/backup.md#scheduled-backups), #959).
+  A copy that fails is tried again an hour later, and the page says why. A
+  wallet whose backup would be larger than the 256 MiB a restore accepts is not
+  copied. Deleting a wallet says that its copies stay on the server.
+- **Integrity check of every wallet** for administrators: how many issues each
+  wallet has, with a way to that wallet's own check (#959).
 
 ### Changed
 

@@ -46,9 +46,11 @@ func etagMatches(header, tag string) bool {
 //     /aspsps: asked of the mail server or the bank there and then;
 //   - /insights/proposals and /insights/unusual: snoozes and ages that run
 //     out at a time of day;
-//   - /backup and /calendar.ics: stamped with the time they were made.
+//   - /backup and /calendar.ics: stamped with the time they were made;
+//   - /backups and its files: what is on disk (#959).
 var liveAnswer = regexp.MustCompile(`/(mail|mail/mailboxes/\d+/folders|bank/connections/\d+/accounts|` +
-	`bank/enablebanking/aspsps|insights/proposals|insights/unusual|backup|schedules/calendar\.ics)/?$`)
+	`bank/enablebanking/aspsps|insights/proposals|insights/unusual|backup|backups(/files/[^/]+)?|` +
+	`schedules/calendar\.ics)/?$`)
 
 func isLive(path string) bool { return liveAnswer.MatchString(path) }
 

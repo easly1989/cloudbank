@@ -9,6 +9,17 @@ import (
 	"context"
 )
 
+const attachmentBytesForWallet = `-- name: AttachmentBytesForWallet :one
+SELECT CAST(COALESCE(SUM(size), 0) AS INTEGER) FROM attachments WHERE wallet_id = ?
+`
+
+func (q *Queries) AttachmentBytesForWallet(ctx context.Context, walletID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, attachmentBytesForWallet, walletID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteAttachment = `-- name: DeleteAttachment :exec
 DELETE FROM attachments WHERE id = ?
 `

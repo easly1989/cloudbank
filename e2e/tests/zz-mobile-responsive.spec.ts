@@ -123,6 +123,7 @@ const SETTINGS = [
   "notifications",
   "notifications/timing",
   "ai",
+  "maintenance",
   "admin",
   "admin/people",
 ].map((s) => `/settings/${s}`);

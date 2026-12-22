@@ -198,6 +198,11 @@ export function WalletSection() {
             <Text fz="sm" fw={600} c={errorColor}>
               {t("wallet.deleteConfirmLabel", { title: w.title })}
             </Text>
+            {!__DEMO__ && (
+              <Text fz="sm" c="dimmed">
+                {t("wallet.deleteKeptBackups")}
+              </Text>
+            )}
             <Group gap="xs">
               <TextInput
                 w={240}
@@ -253,7 +258,7 @@ export function WalletBackupSection() {
         <IntegrityRow key={currentWallet?.id} />
         <BackupRows />
       </SettingsGroup>
-      <RelatedSettings ids={["database", "export"]} />
+      <RelatedSettings ids={["wallet-schedule", "database", "export"]} />
     </>
   );
 }

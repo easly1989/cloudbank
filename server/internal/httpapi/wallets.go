@@ -74,6 +74,7 @@ type walletHandlers struct {
 	rateProvider  currency.RateProvider
 	integrity     *integrity.Service
 	backup        *backup.Service
+	kept          *backup.Kept
 	attachments   *attachment.Service
 	// demo, when set, applies the demo's limits and swaps the real bank
 	// providers for the pretend bank.
@@ -191,6 +192,9 @@ func (h *walletHandlers) routes(r chi.Router) {
 		}
 		if h.backup != nil {
 			(&backupHandlers{svc: h.backup}).walletRoutes(r)
+		}
+		if h.kept != nil {
+			(&keptHandlers{svc: h.kept}).walletRoutes(r)
 		}
 		if h.attachments != nil {
 			(&attachmentHandlers{svc: h.attachments}).walletRoutes(r)

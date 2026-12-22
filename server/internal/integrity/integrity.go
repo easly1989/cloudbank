@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
 // Issue types.
@@ -181,6 +183,41 @@ func (s *Service) Check(ctx context.Context, walletID int64) ([]Issue, error) {
 		})
 	}
 	return issues, nil
+}
+
+// WalletReport is what Check found in one wallet, for the check of every
+// wallet (#959): the issue types and how many of each, without their ids.
+type WalletReport struct {
+	ID     int64        `json:"id"`
+	Title  string       `json:"title"`
+	Issues []IssueCount `json:"issues"`
+}
+
+// IssueCount is how many of one issue type a wallet has.
+type IssueCount struct {
+	Type  string `json:"type"`
+	Count int    `json:"count"`
+}
+
+// CheckAll runs Check on every wallet of the installation (administrators).
+func (s *Service) CheckAll(ctx context.Context) ([]WalletReport, error) {
+	wallets, err := db.New(s.read).ListAllWallets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]WalletReport, 0, len(wallets))
+	for _, w := range wallets {
+		issues, err := s.Check(ctx, w.ID)
+		if err != nil {
+			return nil, err
+		}
+		r := WalletReport{ID: w.ID, Title: w.Title, Issues: make([]IssueCount, 0, len(issues))}
+		for _, i := range issues {
+			r.Issues = append(r.Issues, IssueCount{Type: i.Type, Count: i.Count})
+		}
+		out = append(out, r)
+	}
+	return out, nil
 }
 
 // Fix applies the automatic remedy for a fixable issue type and returns the

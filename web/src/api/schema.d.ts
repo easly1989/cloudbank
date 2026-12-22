@@ -1932,6 +1932,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scheduled full-database backups, their schedule and the copies kept (admin only)
+         * @description CloudBank writes them by itself into <data dir>/backups/db/ (#959), on the same disk as the database. The scheduler looks for due backups every CB_BACKUP_INTERVAL (default 5m, 0 turns it off). A run that failed or was interrupted is tried again an hour later.
+         */
+        get: operations["getDatabaseBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/backups/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set how often the whole database is copied and how many copies stay (admin only) */
+        put: operations["setDatabaseBackupSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/backups/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A name from the list, such as cloudbank-20260928-101500.db; any other is 404. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Download one kept full-database backup (admin only) */
+        get: operations["downloadDatabaseBackup"];
+        put?: never;
+        post?: never;
+        /** Delete one kept full-database backup (admin only) */
+        delete: operations["deleteDatabaseBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run the integrity check on every wallet (admin only)
+         * @description Per wallet, how many of each issue the wallet's own check finds (#959). The details and fixes are in each wallet's check.
+         */
+        get: operations["checkAllWallets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/updates": {
         parameters: {
             query?: never;
@@ -2029,6 +2107,69 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wallets/{walletId}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * The wallet's scheduled backups, their schedule and the copies kept (owner only)
+         * @description CloudBank writes them by itself into <data dir>/backups/wallets/<walletId>-<created>/ (#959), as the wallet backup download does. They stay on disk when the wallet is deleted. The folder has the time the wallet was created, so a wallet never shows the copies of another one that had its id before a database restore. A wallet whose copy would be larger than a restore accepts (256 MiB) is not copied (too_large).
+         */
+        get: operations["getWalletBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wallets/{walletId}/backups/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set how often the wallet is backed up and how many copies stay (owner only) */
+        put: operations["setWalletBackupSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wallets/{walletId}/backups/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                /** @description A name from the list, such as wallet-3-20260928-101500.json; any other is 404. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Download one kept wallet backup (owner only) */
+        get: operations["downloadWalletKeptBackup"];
+        put?: never;
+        post?: never;
+        /** Delete one kept wallet backup (owner only) */
+        delete: operations["deleteWalletKeptBackup"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5662,6 +5803,44 @@ export interface components {
             categoryName: string;
             memo: string;
             isSplit: boolean;
+        };
+        WalletIntegrity: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            issues: {
+                type: string;
+                count: number;
+            }[];
+        };
+        KeptScheduleInput: {
+            /** @enum {string} */
+            frequency: "off" | "daily" | "weekly";
+            /** @description How many copies stay; older ones go after each new copy. */
+            keep: number;
+        };
+        KeptBackups: {
+            schedule: {
+                /** @enum {string} */
+                frequency: "off" | "daily" | "weekly";
+                keep: number;
+                /** @description The last attempt, UTC RFC3339; empty before the first. */
+                lastRunAt: string;
+                /**
+                 * @description What went wrong then; empty when it worked. interrupted is also what a copy being made says until it ends. The full error is in the server's log.
+                 * @enum {string}
+                 */
+                lastError: "" | "interrupted" | "disk_full" | "attachment_missing" | "too_large" | "failed";
+                /** @description False when CB_BACKUP_INTERVAL is 0: no schedule runs on this server. */
+                enabled: boolean;
+            };
+            files: {
+                name: string;
+                /** Format: int64 */
+                size: number;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
         };
         Credentials: {
             username: string;
@@ -10809,6 +10988,124 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getDatabaseBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule and the copies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptBackups"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDatabaseBackupSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeptScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The schedule and the copies after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptBackups"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    downloadDatabaseBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A name from the list, such as cloudbank-20260928-101500.db; any other is 404. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A SQLite database file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteDatabaseBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A name from the list, such as cloudbank-20260928-101500.db; any other is 404. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    checkAllWallets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every wallet's findings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        wallets: components["schemas"]["WalletIntegrity"][];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getUpdateStatus: {
         parameters: {
             query?: never;
@@ -11024,6 +11321,111 @@ export interface operations {
                     };
                 };
             };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWalletBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule and the copies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptBackups"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWalletBackupSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeptScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The schedule and the copies after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptBackups"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadWalletKeptBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                /** @description A name from the list, such as wallet-3-20260928-101500.json; any other is 404. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The backup document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWalletKeptBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                /** @description A name from the list, such as wallet-3-20260928-101500.json; any other is 404. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };

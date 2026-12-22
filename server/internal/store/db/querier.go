@@ -31,6 +31,7 @@ type Querier interface {
 	AddTransactionTag(ctx context.Context, arg AddTransactionTagParams) error
 	AddWalletMember(ctx context.Context, arg AddWalletMemberParams) error
 	AdvanceSchedule(ctx context.Context, arg AdvanceScheduleParams) error
+	AttachmentBytesForWallet(ctx context.Context, walletID int64) (int64, error)
 	// What each category holds, per account currency: its lines dated in
 	// [from_date, to_date], their sum, and the latest line on or before to_date.
 	// Plain transactions and split lines are summed apart, so a category and
@@ -196,6 +197,7 @@ type Querier interface {
 	GetCategory(ctx context.Context, id int64) (Category, error)
 	GetContribution(ctx context.Context, id int64) (GoalContribution, error)
 	GetCurrency(ctx context.Context, id int64) (Currency, error)
+	GetDatabaseBackupSchedule(ctx context.Context) (GetDatabaseBackupScheduleRow, error)
 	GetEBankingAuth(ctx context.Context, state string) (BankEbankingAuth, error)
 	GetEBankingConfig(ctx context.Context, walletID int64) (BankEbankingConfig, error)
 	GetGoal(ctx context.Context, id int64) (Goal, error)
@@ -237,6 +239,7 @@ type Querier interface {
 	GetValuation(ctx context.Context, id int64) (AssetValuation, error)
 	GetVehicle(ctx context.Context, id int64) (Vehicle, error)
 	GetWallet(ctx context.Context, id int64) (Wallet, error)
+	GetWalletBackupSchedule(ctx context.Context, walletID sql.NullInt64) (GetWalletBackupScheduleRow, error)
 	GetWalletMembership(ctx context.Context, arg GetWalletMembershipParams) (string, error)
 	GoalSaved(ctx context.Context, goalID int64) (int64, error)
 	HasReminder(ctx context.Context, arg HasReminderParams) (int64, error)
@@ -327,10 +330,12 @@ type Querier interface {
 	// transaction, then by name, as ListTransactionTags orders one transaction's.
 	ListAccountTransactionTags(ctx context.Context, accountID int64) ([]ListAccountTransactionTagsRow, error)
 	ListAccountsForWallet(ctx context.Context, walletID int64) ([]ListAccountsForWalletRow, error)
+	ListActiveBackupSchedules(ctx context.Context) ([]BackupSchedule, error)
 	// Who an admin event is for: the administrators whose account is on.
 	ListAdminRecipients(ctx context.Context) ([]ListAdminRecipientsRow, error)
 	ListAllSchedules(ctx context.Context) ([]Schedule, error)
 	ListAllWalletIDs(ctx context.Context) ([]int64, error)
+	ListAllWallets(ctx context.Context) ([]ListAllWalletsRow, error)
 	ListAssignmentIDsSettingPayee(ctx context.Context, setPayeeID sql.NullInt64) ([]int64, error)
 	// The tags every rule of the wallet adds, by rule then name.
 	ListAssignmentTagsForWallet(ctx context.Context, walletID int64) ([]ListAssignmentTagsForWalletRow, error)
@@ -567,6 +572,7 @@ type Querier interface {
 	ReassignTemplatePayee(ctx context.Context, arg ReassignTemplatePayeeParams) error
 	ReassignTransactionCategory(ctx context.Context, arg ReassignTransactionCategoryParams) error
 	ReassignTransactionPayee(ctx context.Context, arg ReassignTransactionPayeeParams) error
+	RecordBackupRun(ctx context.Context, arg RecordBackupRunParams) error
 	RecordBankSyncOutcome(ctx context.Context, arg RecordBankSyncOutcomeParams) error
 	RecordMailSourceCheck(ctx context.Context, arg RecordMailSourceCheckParams) error
 	RecordMailboxCheck(ctx context.Context, arg RecordMailboxCheckParams) error
@@ -610,6 +616,7 @@ type Querier interface {
 	SetBankConnectionSchedule(ctx context.Context, arg SetBankConnectionScheduleParams) (int64, error)
 	SetChildrenIncome(ctx context.Context, arg SetChildrenIncomeParams) error
 	SetCurrencyBase(ctx context.Context, id int64) error
+	SetDatabaseBackupSchedule(ctx context.Context, arg SetDatabaseBackupScheduleParams) error
 	SetDigestKind(ctx context.Context, arg SetDigestKindParams) error
 	SetGoalClosed(ctx context.Context, arg SetGoalClosedParams) error
 	SetInstanceSetting(ctx context.Context, arg SetInstanceSettingParams) error
@@ -645,6 +652,7 @@ type Querier interface {
 	SetTransactionTemplate(ctx context.Context, arg SetTransactionTemplateParams) error
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) error
 	SetUserTOTP(ctx context.Context, arg SetUserTOTPParams) error
+	SetWalletBackupSchedule(ctx context.Context, arg SetWalletBackupScheduleParams) error
 	// What each tag holds, per account currency: its transactions dated in
 	// [from_date, to_date], their sum, and the latest one on or before to_date.
 	// The caller adds the currencies up.

@@ -90,6 +90,9 @@ type Config struct {
 	// AIReportsInterval is how often the scheduled AI reports are looked for
 	// (#697); only the end-to-end tests shorten it.
 	AIReportsInterval time.Duration
+	// BackupInterval is how often CloudBank looks for scheduled backups that
+	// are due (#959), CB_BACKUP_INTERVAL, default 5m; 0 turns them off.
+	BackupInterval time.Duration
 
 	// OIDC/SSO login. When Issuer, ClientID, ClientSecret and RedirectURL are all
 	// set (see OIDCEnabled), a "Sign in with <OIDCName>" button is offered on the
@@ -189,6 +192,7 @@ func Load() Config {
 		NotifyHourlyLimit: getIntEnv("CB_NOTIFY_HOURLY_LIMIT", 30),
 		MoneyInterval:     getDurationEnv("CB_MONEY_INTERVAL", 5*time.Minute),
 		AIReportsInterval: getDurationEnv("CB_AI_REPORTS_INTERVAL", time.Hour),
+		BackupInterval:    getDurationEnv("CB_BACKUP_INTERVAL", 5*time.Minute),
 
 		OIDCIssuer:        getenv("CB_OIDC_ISSUER", ""),
 		OIDCClientID:      getenv("CB_OIDC_CLIENT_ID", ""),

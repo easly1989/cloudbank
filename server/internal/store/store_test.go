@@ -1,8 +1,13 @@
 package store
 
 import (
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
+	"time"
 )
 
 // newTestStore opens a Store backed by a temporary directory, cleaned up when
@@ -60,6 +65,34 @@ func TestForeignKeysEnforced(t *testing.T) {
 	)
 	if err == nil {
 		t.Fatal("expected foreign key violation, got nil")
+	}
+}
+
+// A copy of the database does not take the write connection, so requests that
+// write are not held up by it: it is made here while that connection is busy.
+func TestBackupLeavesTheWriteConnectionFree(t *testing.T) {
+	s := newTestStore(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	conn, err := s.Write().Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	dest := filepath.Join(t.TempDir(), "copy.db")
+	if err := s.Backup(ctx, dest); err != nil {
+		t.Fatalf("backup with the write connection busy: %v", err)
+	}
+	info, err := os.Stat(dest)
+	if err != nil || info.Size() == 0 {
+		t.Fatalf("copy = %v, %v", info, err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("copy mode = %v, want 0600", info.Mode().Perm())
+	}
+	if err := s.Backup(ctx, dest); err == nil {
+		t.Error("an existing file was overwritten")
 	}
 }
 

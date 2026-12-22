@@ -51,6 +51,7 @@ import {
   IconSunMoon,
   IconTarget,
   IconTemperature,
+  IconTool,
   IconTooltip,
   IconTrash,
   IconUpload,
@@ -97,6 +98,7 @@ export type SectionId =
   | "connections"
   | "notifications"
   | "ai"
+  | "maintenance"
   | "admin";
 
 export interface SettingsSection {
@@ -118,6 +120,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: "connections", labelKey: "settings.sections.connections", icon: IconPlug },
   { id: "notifications", labelKey: "notif.title", icon: IconBell },
   { id: "ai", labelKey: "settings.ai", icon: IconSparkles, when: (c) => !c.demo },
+  // Backups and checks (#959): the demo keeps no backups on the server.
+  {
+    id: "maintenance",
+    labelKey: "settings.sections.maintenance",
+    icon: IconTool,
+    when: (c) => !c.demo,
+  },
   {
     id: "admin",
     labelKey: "settings.sections.admin",
@@ -359,6 +368,40 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   row("ai", "ai-wallets", IconWallet, "ai.wallets", "ai.walletsHint", { when: notDemo }),
   row("ai", "ai-motion", IconPalette, "ai.motion", "ai.motionHint", { when: notDemo }),
   row("ai", "ai-limit", IconChartDots, "ai.limit.label", "ai.limit.note", { when: notDemo }),
+
+  // Backup & maintenance (#959): the whole app's, then the open wallet's.
+  row("maintenance", "db-schedule", IconClock, "maintenance.dbSchedule", "maintenance.dbHint", {
+    when: (c) => c.isAdmin,
+  }),
+  row("maintenance", "db-kept", IconDatabase, "maintenance.kept", "maintenance.keptDbHint", {
+    when: (c) => c.isAdmin,
+  }),
+  row(
+    "maintenance",
+    "all-integrity",
+    IconShieldCheck,
+    "maintenance.allIntegrity",
+    "maintenance.allIntegrityHint",
+    { when: (c) => c.isAdmin },
+  ),
+  row(
+    "maintenance",
+    "wallet-schedule",
+    IconClock,
+    "maintenance.walletSchedule",
+    "maintenance.walletHint",
+    { when: (c) => c.isOwner },
+  ),
+  row(
+    "maintenance",
+    "wallet-kept",
+    IconDatabase,
+    "maintenance.kept",
+    "maintenance.keptWalletHint",
+    {
+      when: (c) => c.isOwner,
+    },
+  ),
 
   // Administration: the server, for whoever runs it.
   row("admin", "people", IconUsers, "settings.people", "settings.row.peopleHint", {
