@@ -86,3 +86,12 @@ adb exec-out screencap -p > out/3-after-restart.png
 curl -sf http://127.0.0.1:18080/healthz && echo " healthy"
 adb shell dumpsys meminfo $pkg | grep -E "TOTAL PSS|TOTAL:" | head -n1
 adb shell "ps -A -o RSS,NAME" | grep -E "libcloudbank|cloudbank.proto" || true
+
+echo "== a server opens in the browser, inside the app"
+adb shell am force-stop $pkg
+echo '<map><string name="server">https://easly1989.github.io/cloudbank/</string></map>' |
+  adb shell "run-as $pkg sh -c 'cat > shared_prefs/app.xml'"
+adb shell am start -W -n "$activity"
+sleep 12
+adb exec-out screencap -p > out/4-server.png
+adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" | head -n 2

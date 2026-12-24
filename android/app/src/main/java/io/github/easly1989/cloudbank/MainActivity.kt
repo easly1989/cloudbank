@@ -52,7 +52,7 @@ class MainActivity : Activity() {
         when {
             intent.action == "cloudbank.CHANGE_MODE" || server == null -> choose()
             server.isEmpty() -> local()
-            else -> show(server)
+            else -> browse(server)
         }
     }
 
@@ -82,7 +82,7 @@ class MainActivity : Activity() {
                         Toast.makeText(context, "Serve un indirizzo https://", Toast.LENGTH_LONG).show()
                     } else {
                         prefs.edit().putString("server", url).apply()
-                        show(url)
+                        browse(url)
                     }
                 }
             })
@@ -99,6 +99,22 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    /**
+     * A server opens in the phone's browser, inside the app (a Custom Tab):
+     * passkeys work there for any address, and a sign-in proxy stays signed in.
+     * Closing it comes back to the choice.
+     */
+    private fun browse(url: String) {
+        choose()
+        val tab = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        // An empty session is what makes a VIEW a Custom Tab.
+        tab.putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
+        tab.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF242424.toInt())
+        runCatching { startActivity(tab) }.onFailure {
+            Toast.makeText(this, "Nessun browser trovato", Toast.LENGTH_LONG).show()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
