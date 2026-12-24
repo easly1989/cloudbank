@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="mode" android:enabled="true" android:shortcutShortLabel="@string/change_mode">
+        <intent android:action="cloudbank.CHANGE_MODE" android:targetPackage="io.github.easly1989.cloudbank.proto" android:targetClass="io.github.easly1989.cloudbank.MainActivity" />
+    </shortcut>
+</shortcuts>
