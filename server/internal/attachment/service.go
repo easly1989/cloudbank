@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/easly1989/cloudbank/server/internal/store"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -54,6 +55,7 @@ type Service struct {
 	q       *db.Queries
 	dir     string // base directory (e.g. ${CB_DATA_DIR}/attachments)
 	maxSize int64
+	ops     *store.Ops // nil outside a sync
 }
 
 // NewService builds an attachment Service. dir is the base directory that holds
@@ -61,6 +63,11 @@ type Service struct {
 func NewService(write *sql.DB, dir string) *Service {
 	return &Service{q: db.New(write), dir: dir, maxSize: DefaultMaxSize}
 }
+
+// SetOps ties the files to the running op (#976): a file is removed once the op
+// that deleted its row is committed, and an uploaded one goes away with an op
+// that is rolled back. The service must be built on ops.DB().
+func (s *Service) SetOps(ops *store.Ops) { s.ops = ops }
 
 // MaxSize is the per-file upload limit in bytes.
 func (s *Service) MaxSize() int64 { return s.maxSize }
@@ -123,6 +130,7 @@ func (s *Service) Create(ctx context.Context, walletID, txnID int64, filename, c
 		_ = os.Remove(full)
 		return Attachment{}, err
 	}
+	s.ops.OnRollback(func() { _ = os.Remove(full) })
 	return toAttachment(row), nil
 }
 
@@ -174,7 +182,7 @@ func (s *Service) Delete(ctx context.Context, walletID, id int64) error {
 	if err := s.q.DeleteAttachment(ctx, id); err != nil {
 		return err
 	}
-	_ = os.Remove(s.path(walletID, row.StorageKey))
+	s.remove(walletID, row.StorageKey)
 	return nil
 }
 
@@ -188,10 +196,14 @@ func (s *Service) PurgeTransactions(ctx context.Context, txnIDs []int64) error {
 			return err
 		}
 		for _, r := range rows {
-			_ = os.Remove(s.path(r.WalletID, r.StorageKey))
+			s.remove(r.WalletID, r.StorageKey)
 		}
 	}
 	return nil
+}
+
+func (s *Service) remove(walletID int64, storageKey string) {
+	s.ops.OnCommit(func() { _ = os.Remove(s.path(walletID, storageKey)) })
 }
 
 // PurgeWallet removes an entire wallet's attachment directory. Called when a

@@ -15,6 +15,7 @@ import (
 // numbers change, and Applied closes a row and then the whole of it. It is
 // its asker's alone, and a stranger to the wallet gets 404.
 func TestAIBudgetProposals(t *testing.T) {
+	skipInOps(t)
 	c := newTestAPI(t)
 	model := newFakeModel(t)
 	wid, acc := makeAccount(t, c)
@@ -197,6 +198,7 @@ func TestAIBudgetProposals(t *testing.T) {
 // A subscription proposal (#699) through the API: it comes when its switch is
 // turned on, its row is the schedule, and Applied by the schedule closes it.
 func TestAISubscriptionProposals(t *testing.T) {
+	skipInOps(t)
 	c := newTestAPI(t)
 	model := newFakeModel(t)
 	wid, acc := makeAccount(t, c)
