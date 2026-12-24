@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 )
 
 type fixture struct {
+	st  *store.Store
 	s   *Service
 	dir string
 	wid int64
@@ -41,7 +43,7 @@ func newFixture(t *testing.T) fixture {
 		t.Fatalf("create txn: %v", err)
 	}
 	dir := t.TempDir()
-	return fixture{s: NewService(st.Write(), dir), dir: dir, wid: w.ID, txn: txn.ID}
+	return fixture{st: st, s: NewService(st.Write(), dir), dir: dir, wid: w.ID, txn: txn.ID}
 }
 
 func TestCreateListOpenDelete(t *testing.T) {
@@ -144,4 +146,53 @@ func mustStorageKey(t *testing.T, f fixture) string {
 		t.Fatalf("ListAttachmentsForWallet = %v, %v", rows, err)
 	}
 	return rows[0].StorageKey
+}
+
+// In an op the files follow the rows (#976).
+func TestFilesFollowTheOp(t *testing.T) {
+	f := newFixture(t)
+	ops := store.NewOps(f.st.Write())
+	t.Cleanup(func() { _ = ops.Close() })
+	s := NewService(ops.DB(), f.dir)
+	s.SetOps(ops)
+	files := func() int {
+		names, err := filepath.Glob(filepath.Join(f.dir, "*", "*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(names)
+	}
+	failed := errors.New("failed after the handler")
+	upload := func(end error) (id int64) {
+		if err := ops.Do(t.Context(), func(ctx context.Context) error {
+			a, err := s.Create(ctx, f.wid, f.txn, "r.png", "image/png", strings.NewReader("x"))
+			id = a.ID
+			return errors.Join(err, end)
+		}); !errors.Is(err, end) {
+			t.Fatal(err)
+		}
+		return id
+	}
+	upload(failed)
+	if n := files(); n != 0 {
+		t.Fatalf("an undone upload left %d files", n)
+	}
+	id := upload(nil)
+	for name, del := range map[string]func(context.Context) error{
+		"delete": func(ctx context.Context) error { return s.Delete(ctx, f.wid, id) },
+		"purge":  func(ctx context.Context) error { return s.PurgeTransactions(ctx, []int64{f.txn}) },
+	} {
+		if err := ops.Do(t.Context(), func(ctx context.Context) error { return errors.Join(del(ctx), failed) }); !errors.Is(err, failed) {
+			t.Fatal(err)
+		}
+		if n := files(); n != 1 {
+			t.Fatalf("an undone %s left %d files, want 1", name, n)
+		}
+	}
+	if err := ops.Do(t.Context(), func(ctx context.Context) error { return s.Delete(ctx, f.wid, id) }); err != nil {
+		t.Fatal(err)
+	}
+	if n := files(); n != 0 {
+		t.Fatalf("a committed delete left %d files", n)
+	}
 }

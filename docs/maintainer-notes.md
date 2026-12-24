@@ -6,6 +6,7 @@ Moved from CLAUDE.md. Read the section that matches the task.
 
 ```bash
 cd server && go test ./internal/httpapi -run TestAccountsCreate -race -count=1
+cd server && CB_TEST_OP=1 go test ./internal/httpapi   # each request as one transaction (Ops)
 cd web && npx vitest run src/money.test.ts     # single file
 cd web && npm run typecheck                    # tsc -b --noEmit (plain --noEmit checks nothing: see below)
 cd web && npm run check:i18n                   # locale parity, plurals, placeholders (CI gate)
@@ -34,12 +35,17 @@ mode (`tsc -b`) is what actually checks `src/`.
   where they have read paths, `NewService(write)` otherwise. Migrations are **forward-only**:
   `migrations/NNNN_name.sql`, applied in filename order at startup, recorded in
   `schema_migrations`, and **never edited once released** — add a new file instead.
+  `Ops` runs a request and its bookkeeping as one transaction, for the Android app's sync:
+  services built on `ops.DB()` have their own transactions nested in it. File changes go through
+  `OnCommit` and `OnRollback`.
 - `internal/<domain>` (account, transaction, schedule, budget, banksync, …) — one package per
   domain, each exposing a `Service` with plain methods. Aggregation lives in SQL via sqlc, not
   in Go and not in an ORM.
 - `internal/httpapi` — chi router. `Options` in `router.go` holds one nil-able pointer per
   service; a nil service simply does not mount its routes, which is how tests build a router
   with only the pieces they need (`httptest.NewServer(New(Options{...}))`).
+  A route that is not a read also needs a line in `offline.go`: what the Android app does with it
+  without a network.
 
 
 **Frontend (`web/`)** — React 19 + Vite + TypeScript, Mantine UI, TanStack Query/Table/Virtual,

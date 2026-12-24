@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
 
 	"github.com/easly1989/cloudbank/server/internal/account"
 	"github.com/easly1989/cloudbank/server/internal/ai"
+	"github.com/easly1989/cloudbank/server/internal/assetvaluation"
 	"github.com/easly1989/cloudbank/server/internal/assignment"
 	"github.com/easly1989/cloudbank/server/internal/attachment"
 	"github.com/easly1989/cloudbank/server/internal/auth"
@@ -77,47 +79,63 @@ func newTestAPI(t *testing.T) *testClient {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 
-	svc := auth.NewService(db.New(st.Write()))
-	wsvc := wallet.NewService(st.Write())
-	csvc := currency.NewService(st.Write())
-	asvc := account.NewService(st.Write())
-	catsvc := category.NewService(st.Write())
-	psvc := payee.NewService(st.Write())
-	tsvc := transaction.NewService(st.Write())
-	tagsvc := tag.NewService(st.Write())
-	vehsvc := vehicle.NewService(st.Write())
-	goalsvc := goal.NewService(st.Write())
-	xsvc := transfer.NewService(st.Write())
-	dsvc := dashboard.NewService(st.Write())
-	tplsvc := template.NewService(st.Write())
-	ssvc := schedule.NewService(st.Write(), tsvc, xsvc, nil)
-	asvc2 := assignment.NewService(st.Write())
-	bsvc := budget.NewService(st.Write())
-	rsvc := report.NewService(st.Write())
-	impsvc := importer.NewService(st.Write())
-	csvsvc := importio.NewService(st.Write(), tsvc, asvc2, asvc)
-	intsvc := integrity.NewService(st.Write())
-	bksvc := backup.NewService(st.Write())
-	attsvc := attachment.NewService(st.Write(), filepath.Join(t.TempDir(), "attachments"))
+	// CB_TEST_OP=1 answers every request of the suite inside an op (#976), as
+	// the ones a phone queued are.
+	read, write := st.Read(), st.Write()
+	var ops *store.Ops
+	if os.Getenv("CB_TEST_OP") != "" {
+		ops = store.NewOps(st.Write())
+		t.Cleanup(func() { _ = ops.Close() })
+		read, write = ops.DB(), ops.DB()
+	}
+
+	svc := auth.NewService(db.New(write))
+	wsvc := wallet.NewService(write)
+	csvc := currency.NewService(write)
+	asvc := account.NewService(write)
+	catsvc := category.NewService(write)
+	psvc := payee.NewService(write)
+	tsvc := transaction.NewService(write)
+	tagsvc := tag.NewService(write)
+	vehsvc := vehicle.NewService(write)
+	goalsvc := goal.NewService(write)
+	xsvc := transfer.NewService(write)
+	dsvc := dashboard.NewService(write)
+	tplsvc := template.NewService(write)
+	ssvc := schedule.NewService(write, tsvc, xsvc, nil)
+	asvc2 := assignment.NewService(write)
+	bsvc := budget.NewService(write)
+	rsvc := report.NewService(write)
+	impsvc := importer.NewService(write)
+	csvsvc := importio.NewService(write, tsvc, asvc2, asvc)
+	intsvc := integrity.NewService(write)
+	bksvc := backup.NewService(write)
+	attsvc := attachment.NewService(write, filepath.Join(t.TempDir(), "attachments"))
+	attsvc.SetOps(ops)
 	tsvc.SetAttachmentPurger(attsvc.PurgeTransactions)
 	bksvc.SetAttachments(attsvc)
 	// Microsoft is never reached in these tests: the mail endpoints are
 	// exercised for their gate (CB_SECRET_KEY) and their wallet scoping.
 	// Webhooks are sent for real, to the tests' own httptest servers; no mail server.
-	nsvc := notify.NewService(st.Read(), st.Write(), nil)
+	nsvc := notify.NewService(read, write, nil)
 	nsvc.SetSender(notify.ChannelWebhook, notify.NewWebhookSender())
-	aisvc := ai.NewService(st.Read(), st.Write())
-	insightsvc := insight.NewService(st.Read(), st.Write(), aisvc, rsvc, bsvc, ssvc)
+	aisvc := ai.NewService(read, write)
+	insightsvc := insight.NewService(read, write, aisvc, rsvc, bsvc, ssvc)
 	insightsvc.SetNotify(nsvc)
-	mailsvc := mailingest.NewService(st.Read(), st.Write(), mailingest.NewMicrosoft("test-client", "http://127.0.0.1:1", nil))
-	kept := backup.NewKept(st.Write(), t.TempDir(), st, bksvc, true)
-	srv := httptest.NewServer(New(Options{
-		Auth: svc, Wallets: wsvc, Currencies: csvc, Accounts: asvc,
-		Categories: catsvc, Payees: psvc, Transactions: tsvc, Tags: tagsvc, Vehicles: vehsvc, Goals: goalsvc, Transfers: xsvc, Dashboard: dsvc, Pins: pin.NewService(st.Write()), Bills: bills.NewService(st.Read()), Templates: tplsvc, Schedules: ssvc, Assignments: asvc2, Budgets: bsvc, Reports: rsvc, Import: impsvc, CSV: csvsvc, RateProvider: stubRateProvider{},
+	mailsvc := mailingest.NewService(read, write, mailingest.NewMicrosoft("test-client", "http://127.0.0.1:1", nil))
+	kept := backup.NewKept(write, t.TempDir(), st, bksvc, true)
+	handler := New(Options{
+		Auth: svc, Wallets: wsvc, Currencies: csvc, Accounts: asvc, AssetValuations: assetvaluation.NewService(write),
+		Categories: catsvc, Payees: psvc, Transactions: tsvc, Tags: tagsvc, Vehicles: vehsvc, Goals: goalsvc, Transfers: xsvc, Dashboard: dsvc, Pins: pin.NewService(write), Bills: bills.NewService(read), Templates: tplsvc, Schedules: ssvc, Assignments: asvc2, Budgets: bsvc, Reports: rsvc, Import: impsvc, CSV: csvsvc, RateProvider: stubRateProvider{},
 		Integrity: intsvc, Backup: bksvc, Attachments: attsvc, Mail: mailsvc, Notifications: nsvc, AI: aisvc, Insights: insightsvc, HotBackup: st, DataDir: t.TempDir(), KeptBackups: kept, Health: st,
 		// A local build: the check follows no channel, so it never goes online.
-		Updates: updates.New(st.Write(), "dev", true),
-	}))
+		Updates:   updates.New(write, "dev", true),
+		noTimeout: ops != nil,
+	})
+	if ops != nil {
+		handler = inOps(ops, handler)
+	}
+	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 
 	jar, _ := cookiejar.New(nil)
