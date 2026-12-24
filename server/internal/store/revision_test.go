@@ -25,6 +25,8 @@ var unrevisioned = map[string]string{
 	"notification_held":         "notifications waiting for the quiet hours",
 	"notification_digest_kinds": "what the digest gathers",
 	"backup_schedules":          "scheduled backups, read only by the always-live /backups answers",
+	"sync_state":                "what linked phones still have to fetch",
+	"sync_changes":              "what linked phones still have to fetch",
 }
 
 // Every table either moves a revision on insert, update and delete, or is
