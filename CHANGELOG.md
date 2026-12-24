@@ -6,6 +6,12 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- The app can be installed on a phone or a desktop when a sign-in proxy, such as
+  Authelia, protects its address: the browser now sends its cookies when it
+  fetches the web manifest (#ISSUE).
+
 ## [3.21.1] — 2026-12-24
 
 The phone's Accounts page uses the add panel for transfers.

@@ -93,4 +93,5 @@ unauthenticated.
   **Install** in a **secure context** — i.e. HTTPS (plain `http://localhost` is the
   only exception). Behind TLS as above it just works; over plain HTTP the browser
   will not offer to install the app. Keep `CB_SECURE_COOKIES` at its default
-  (`true`) when there is TLS in front.
+  (`true`) when there is TLS in front. With a sign-in proxy in front (Authelia,
+  Authentik), sign in to it in the browser first, then install.
