@@ -20,11 +20,18 @@ export type AppUpdate = {
   later: () => void;
 };
 
-/** The shell as the server has it now, asked past the service worker; undefined when offline. */
+/**
+ * The shell as the server has it now, asked past the service worker; undefined
+ * when there is no answer within a few seconds.
+ */
 const askShell = (win: Window) =>
   win
     // A sign-in proxy's redirect is an answer too: the page can go there.
-    .fetch(`/?${REAUTH_PARAM}=1`, { cache: "no-store", redirect: "manual" })
+    .fetch(`/?${REAUTH_PARAM}=1`, {
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(5_000),
+    })
     .catch(() => undefined);
 
 /**
@@ -77,6 +84,7 @@ export function startAppUpdate(win: Window = window): AppUpdate {
   let current = win.performance
     .getEntriesByType("navigation")
     .some((e) => new URL(e.name).searchParams.has(REAUTH_PARAM));
+  let mine: ServiceWorker | null = null;
   // That worker is taking over, and there is nothing to tell.
   let settling = false;
   let registration: ServiceWorkerRegistration | undefined;
@@ -97,6 +105,8 @@ export function startAppUpdate(win: Window = window): AppUpdate {
    */
   const goRound = async (href: string) => {
     const res = await askShell(win);
+    // Put off meanwhile.
+    if (target !== href) return;
     if (!res || res.status >= 500) {
       // A worker that answers much later must not reload what is typed by then.
       target = undefined;
@@ -114,13 +124,14 @@ export function startAppUpdate(win: Window = window): AppUpdate {
     show();
   };
   const settle = (worker: ServiceWorker) => {
+    if (settling) return;
     settling = true;
     worker.postMessage({ type: "SKIP_WAITING" });
   };
   const switchTo = (href: string) => {
     const waiting = registration?.waiting;
-    if (!waiting) return void goRound(href);
     target = href;
+    if (!waiting) return void goRound(href);
     waiting.postMessage({ type: "SKIP_WAITING" });
     win.clearTimeout(takeover);
     takeover = win.setTimeout(() => (byItself ? callOff() : void goRound(href)), TAKEOVER_MS);
@@ -157,10 +168,9 @@ export function startAppUpdate(win: Window = window): AppUpdate {
     // The first worker ever is no update: the page came from the network.
     if (!reg.active) return;
     const worker = reg.installing;
-    const same = current;
     worker?.addEventListener("statechange", () => {
       if (worker.state === "installed") {
-        if (same) settle(worker);
+        if (current || worker === mine) settle(worker);
         else show();
       }
       if (worker.state === "redundant" && !reg.waiting && !reg.installing)
@@ -188,6 +198,8 @@ export function startAppUpdate(win: Window = window): AppUpdate {
       follow(reg);
       const behind = await look(reg);
       if (current) {
+        // Its events may still be on their way when the opening is over.
+        mine = reg.installing;
         if (reg.waiting && !settling) settle(reg.waiting);
       } else if (behind) {
         byItself = maySwitch();
@@ -236,6 +248,9 @@ export function startAppUpdate(win: Window = window): AppUpdate {
     },
     later() {
       putOff = true;
+      // An Update still under way is called off too.
+      win.clearTimeout(takeover);
+      target = undefined;
       emit();
     },
   };

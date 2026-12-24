@@ -165,6 +165,24 @@ describe("startAppUpdate", () => {
     expect(update.visible()).toBe(true);
   });
 
+  it("does nothing more once Later follows an Update that was slow", async () => {
+    // Put off before the worker's three seconds are over, or while the server is asked.
+    for (const after of [1000, TAKEOVER_MS]) {
+      const { win, reg, sw, update } = await setup();
+      reg.download()("installed");
+      let answer: (res: Response) => void = () => {};
+      vi.mocked(win.fetch).mockReturnValueOnce(new Promise((done) => (answer = done)));
+      update.update();
+      await vi.advanceTimersByTimeAsync(after);
+      update.later();
+      answer(new Response(""));
+      await vi.advanceTimersByTimeAsync(TAKEOVER_MS);
+      sw.dispatchEvent(new Event("controllerchange"));
+      expect(win.location.replace).not.toHaveBeenCalled();
+      expect(win.location.reload).not.toHaveBeenCalled();
+    }
+  });
+
   it("offers the first update to a page opened before there was a worker", async () => {
     const f = fakes();
     Object.assign(f.sw, { controller: null });
@@ -222,14 +240,23 @@ describe("startAppUpdate", () => {
   });
 
   it("says nothing on a page that already runs the build of the new worker", async () => {
-    for (const waiting of [true, false]) {
+    for (const when of ["before", "while opening", "after"]) {
       const f = fakes();
       f.win.navigation.name = `${OPENED}&reauth=1`;
-      if (waiting) f.reg.download()("installed");
-      // Or the old worker is still there, and the new one arrives meanwhile.
-      else f.reg.update.mockImplementationOnce(async () => void f.reg.download()("installed"));
+      let move: ReturnType<typeof f.reg.download> | undefined;
+      if (when === "before") f.reg.download()("installed");
+      else
+        f.reg.update.mockImplementationOnce(async () => {
+          move = f.reg.download();
+          if (when === "while opening") move("installed");
+        });
       const update = startAppUpdate(f.win);
       await vi.advanceTimersByTimeAsync(0);
+      if (when === "after") {
+        // The browser may tell of the download only now.
+        f.reg.dispatchEvent(new Event("updatefound"));
+        move?.("installed");
+      }
       expect(f.reg.waiting?.postMessage).toHaveBeenCalledTimes(1);
       await f.comeBack();
       f.sw.dispatchEvent(new Event("controllerchange"));
