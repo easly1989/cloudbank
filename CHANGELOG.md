@@ -6,6 +6,17 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.21.2] — 2026-12-24
+
+The app can be installed behind a sign-in proxy, and once installed it no longer
+misses new versions.
+
+### Upgrading
+
+- No migration, no API change and no `CB_*` change.
+- To install the app again on a phone that refused it, open CloudBank in the
+  browser after the update and choose **Update** if it is offered.
+
 ### Fixed
 
 - The app can be installed on a phone or a desktop when a sign-in proxy, such as
@@ -13,9 +24,9 @@ All notable changes to CloudBank are documented here. The format is based on
   fetches the web manifest (#970).
 - The installed app no longer misses a new version. When the download of a new
   version broke off once, as happens on a phone, the app never said that the
-  next attempt had succeeded. An app that is just opening now switches by itself to
-  a version already waiting, and one that cannot update in the background offers
-  the server's version (#972).
+  next attempt had succeeded. An app that is just opening now switches by itself
+  to a version already waiting, and one that cannot update in the background
+  offers the server's version (#972).
 
 ## [3.21.1] — 2026-12-24
 
@@ -1824,7 +1835,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.21.1...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.21.2...HEAD
+[3.21.2]: https://github.com/easly1989/cloudbank/compare/v3.21.1...v3.21.2
 [3.21.1]: https://github.com/easly1989/cloudbank/compare/v3.21.0...v3.21.1
 [3.21.0]: https://github.com/easly1989/cloudbank/compare/v3.20.1...v3.21.0
 [3.20.1]: https://github.com/easly1989/cloudbank/compare/v3.20.0...v3.20.1
