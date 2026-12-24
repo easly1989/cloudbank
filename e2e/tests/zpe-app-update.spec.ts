@@ -87,7 +87,8 @@ test.describe("without a service worker", () => {
     // enough, since Chromium fetches a failed module again on import.
     let reloaded = false;
     page.on("request", (r) => {
-      if (r.isNavigationRequest() && r.frame() === page.mainFrame()) reloaded = true;
+      if (r.isNavigationRequest() && r.frame() === page.mainFrame())
+        reloaded = true;
     });
     await page.route(/\/assets\/VehiclesPage-[\w-]+\.js$/, (route) =>
       reloaded
@@ -122,7 +123,7 @@ test.describe("without a service worker", () => {
  * own update check of a worker script, so the server side has to change.
  */
 async function startProxy(target: string) {
-  let nextBuild = false;
+  let nextBuild = "";
   // Only ever the app under test: the host is fixed, the request gives the path.
   const app = new URL(target);
   const server = http.createServer((req, res) => {
@@ -147,10 +148,7 @@ async function startProxy(target: string) {
         const chunks: Buffer[] = [];
         up.on("data", (c: Buffer) => chunks.push(c));
         up.on("end", () => {
-          const body = Buffer.concat([
-            ...chunks,
-            Buffer.from("\n// next build\n"),
-          ]);
+          const body = Buffer.concat([...chunks, Buffer.from(nextBuild)]);
           res.writeHead(up.statusCode ?? 200, {
             ...up.headers,
             "content-length": String(body.length),
@@ -166,7 +164,11 @@ async function startProxy(target: string) {
   return {
     origin: `http://127.0.0.1:${port}`,
     release: () => {
-      nextBuild = true;
+      nextBuild = "\n// next build\n";
+    },
+    /** A next build whose download breaks off, a different one each time. */
+    releaseBroken: (n: number) => {
+      nextBuild = `\n// ${n}\nself.addEventListener("install", (e) => e.waitUntil(Promise.reject(new Error("cut off"))));\n`;
     },
     close: () => {
       server.closeAllConnections();
@@ -241,7 +243,9 @@ for (const phone of [false, true]) {
           await more.getByRole("button", { name: "Reconcile" }).click();
           await expect(more).toBeHidden();
           await expect(notice).toBeHidden();
-          await page.getByRole("button", { name: "Cancel", exact: true }).click();
+          await page
+            .getByRole("button", { name: "Cancel", exact: true })
+            .click();
           await expect(notice).toBeVisible();
           // Select rows shows the bar before any row is picked.
           await bar.getByRole("button", { name: "More" }).click();
@@ -320,6 +324,64 @@ test("a new build is offered, and switched to only when chosen", async ({
     expect(waiting).toBe(false);
   } finally {
     await page.close();
+    await proxy.close();
+  }
+});
+
+// A phone drops the network or puts the app away while the new build downloads.
+// The download that succeeds later must still be offered, without a restart
+// (#972). And an app that is only just opening gets it without a second notice.
+test("a build is offered after its download broke off, and an app that opens gets it", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const proxy = await startProxy(baseURL ?? "http://localhost:8080");
+  try {
+    await signIn(page, proxy.origin);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    const notice = page.getByRole("status", { name: /new version/i });
+    const comeBack = () =>
+      page.evaluate(async () => {
+        const reg = (await navigator.serviceWorker.getRegistration())!;
+        document.dispatchEvent(new Event("visibilitychange"));
+        await reg.update().catch(() => {});
+        while (reg.installing) await new Promise((r) => setTimeout(r, 50));
+      });
+    for (const n of [1, 2]) {
+      proxy.releaseBroken(n);
+      await comeBack();
+      await expect(notice).toBeHidden();
+    }
+    proxy.release();
+    await comeBack();
+    await expect(notice).toBeVisible();
+
+    // The app is opened beside this forgotten page, which keeps the new build
+    // waiting. It switches by itself when the old worker is idle; the browser
+    // may keep that one for a while, and then the app offers the build.
+    const opened = await context.newPage();
+    let loads = 0;
+    opened.on("load", () => loads++);
+    await opened.goto(`${proxy.origin}/transactions`);
+    const offer = opened.getByRole("status", { name: /new version/i });
+    await expect
+      .poll(async () => loads === 2 || (await offer.isVisible()))
+      .toBe(true);
+    if (loads < 2) await offer.getByRole("button", { name: "Update" }).click();
+    await expect.poll(() => loads, { timeout: 10_000 }).toBe(2);
+    await opened.waitForLoadState("networkidle");
+    await expect(opened).toHaveURL(/\/transactions$/);
+    // It runs the new build now: no notice, and none a moment later either.
+    await opened.waitForTimeout(1000);
+    await expect(offer).toBeHidden();
+    expect(loads).toBe(2);
+    // The page left open keeps what is on screen, and the notice.
+    await expect(notice).toBeVisible();
+  } finally {
+    await context.close();
     await proxy.close();
   }
 });
