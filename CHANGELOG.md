@@ -13,9 +13,9 @@ All notable changes to CloudBank are documented here. The format is based on
   fetches the web manifest (#970).
 - The installed app no longer misses a new version. When the download of a new
   version broke off once, as happens on a phone, the app never said that the
-  next attempt had succeeded. An app that is just opening now moves to a new
-  version by itself, and one that cannot update in the background gets it from
-  the server (#972).
+  next attempt had succeeded. An app that is just opening now switches by itself to
+  a version already waiting, and one that cannot update in the background offers
+  the server's version (#972).
 
 ## [3.21.1] — 2026-12-24
 

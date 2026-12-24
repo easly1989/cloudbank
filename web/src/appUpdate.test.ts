@@ -9,6 +9,7 @@ function fakeWindow() {
   const doc = new EventTarget() as Document & { visibilityState: string };
   const store = new Map<string, string>();
   const server = { entry: "/assets/index-old.js" };
+  const navigation = { name: OPENED };
   Object.assign(doc, {
     visibilityState: "visible",
     readyState: "complete",
@@ -18,6 +19,7 @@ function fakeWindow() {
     addEventListener: target.addEventListener.bind(target),
     dispatchEvent: target.dispatchEvent.bind(target),
     document: doc,
+    performance: { getEntriesByType: () => [navigation] },
     location: { href: OPENED, reload: vi.fn(), replace: vi.fn() },
     history: { replaceState: vi.fn() },
     fetch: vi.fn(async () => new Response(`<script type="module" src="${server.entry}">`)),
@@ -32,7 +34,7 @@ function fakeWindow() {
   type Fake = Window & {
     location: { reload: ReturnType<typeof vi.fn>; replace: ReturnType<typeof vi.fn> };
   };
-  return Object.assign(win as unknown as Fake, { server });
+  return Object.assign(win as unknown as Fake, { server, navigation });
 }
 
 type Worker = EventTarget & { state: string; postMessage: ReturnType<typeof vi.fn> };
@@ -40,6 +42,7 @@ type Worker = EventTarget & { state: string; postMessage: ReturnType<typeof vi.f
 // A registration whose workers the test moves from state to state.
 function fakeRegistration() {
   const reg = Object.assign(new EventTarget(), {
+    active: {} as object | null,
     installing: null as Worker | null,
     waiting: null as Worker | null,
     update: vi.fn(async () => {}),
@@ -146,6 +149,36 @@ describe("startAppUpdate", () => {
     expect(win.location.replace.mock.calls[0][0]).toContain(`${OPENED}&reauth=`);
   });
 
+  it("keeps the page and the notice when Update finds no server", async () => {
+    const { win, reg, sw, update } = await setup();
+    reg.download()("installed");
+    vi.mocked(win.fetch).mockRejectedValueOnce(new TypeError("offline"));
+    update.update();
+    await vi.advanceTimersByTimeAsync(TAKEOVER_MS);
+    vi.mocked(win.fetch).mockResolvedValueOnce(new Response("", { status: 502 }));
+    update.update();
+    await vi.advanceTimersByTimeAsync(TAKEOVER_MS);
+    // The worker answers long after: something may be typed by now.
+    sw.dispatchEvent(new Event("controllerchange"));
+    expect(win.location.replace).not.toHaveBeenCalled();
+    expect(win.location.reload).not.toHaveBeenCalled();
+    expect(update.visible()).toBe(true);
+  });
+
+  it("offers the first update to a page opened before there was a worker", async () => {
+    const f = fakes();
+    Object.assign(f.sw, { controller: null });
+    f.reg.active = null;
+    const update = startAppUpdate(f.win);
+    await vi.advanceTimersByTimeAsync(0);
+    f.reg.download()("installed");
+    expect(update.visible()).toBe(false);
+    f.reg.active = f.reg.waiting;
+    f.reg.waiting = null;
+    f.reg.download()("installed");
+    expect(update.visible()).toBe(true);
+  });
+
   it("never reloads a tab whose person did not choose", async () => {
     const { win, sw, update } = await setup();
     // Another tab chose Update: the new worker takes this page over too.
@@ -170,13 +203,52 @@ describe("startAppUpdate", () => {
   it("calls its own switch off when someone starts using the app", async () => {
     const { win, sw, update } = await setup((f) => f.reg.download()("installed"));
     win.dispatchEvent(new Event("pointerdown"));
-    await vi.advanceTimersByTimeAsync(TAKEOVER_MS);
     sw.dispatchEvent(new Event("controllerchange"));
+    await vi.advanceTimersByTimeAsync(TAKEOVER_MS);
     expect(win.location.replace).not.toHaveBeenCalled();
     expect(win.location.reload).not.toHaveBeenCalled();
     expect(update.visible()).toBe(true);
     update.update();
     expect(win.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the build when its worker is too slow to switch at opening", async () => {
+    const { win, sw, update } = await setup((f) => f.reg.download()("installed"));
+    await vi.advanceTimersByTimeAsync(TAKEOVER_MS);
+    sw.dispatchEvent(new Event("controllerchange"));
+    expect(win.location.replace).not.toHaveBeenCalled();
+    expect(win.location.reload).not.toHaveBeenCalled();
+    expect(update.visible()).toBe(true);
+  });
+
+  it("says nothing on a page that already runs the build of the new worker", async () => {
+    for (const waiting of [true, false]) {
+      const f = fakes();
+      f.win.navigation.name = `${OPENED}&reauth=1`;
+      if (waiting) f.reg.download()("installed");
+      // Or the old worker is still there, and the new one arrives meanwhile.
+      else f.reg.update.mockImplementationOnce(async () => void f.reg.download()("installed"));
+      const update = startAppUpdate(f.win);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.reg.waiting?.postMessage).toHaveBeenCalledTimes(1);
+      await f.comeBack();
+      f.sw.dispatchEvent(new Event("controllerchange"));
+      expect(update.visible()).toBe(false);
+      expect(f.win.location.reload).not.toHaveBeenCalled();
+      // The build after that one is news again.
+      f.reg.waiting = null;
+      f.reg.download()("installed");
+      expect(update.visible()).toBe(true);
+    }
+  });
+
+  it("does not reopen the bank's one-time address by itself", async () => {
+    const { reg, update } = await setup((f) => {
+      f.win.location.href = "https://cash.example/bank-sync/callback?code=a&state=b";
+      f.reg.download()("installed");
+    });
+    expect(reg.waiting?.postMessage).not.toHaveBeenCalled();
+    expect(update.visible()).toBe(true);
   });
 
   it("offers the build instead once the app has been touched", async () => {
@@ -189,16 +261,16 @@ describe("startAppUpdate", () => {
     expect(update.visible()).toBe(true);
   });
 
-  it("opens the server's build when the worker cannot update", async () => {
-    const { win, update, comeBack } = await setup((f) => {
+  it("offers the server's build when the worker cannot update", async () => {
+    const { win, update } = await setup((f) => {
       f.win.server.entry = "/assets/index-new.js";
       f.reg.update.mockRejectedValue(new Error("no"));
     });
-    expect(win.location.replace).toHaveBeenCalledTimes(1);
-    // Still behind after that: offered, never a loop.
-    await comeBack();
-    expect(win.location.replace).toHaveBeenCalledTimes(1);
+    expect(win.location.replace).not.toHaveBeenCalled();
     expect(update.visible()).toBe(true);
+    update.update();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(win.location.replace).toHaveBeenCalledTimes(1);
   });
 
   it("stays quiet when the server cannot be asked", async () => {

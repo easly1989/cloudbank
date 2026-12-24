@@ -330,8 +330,8 @@ test("a new build is offered, and switched to only when chosen", async ({
 
 // A phone drops the network or puts the app away while the new build downloads.
 // The download that succeeds later must still be offered, without a restart
-// (#972). And an app that is only just opening moves to it by itself.
-test("a build is offered after its download broke off, and an app that opens takes it", async ({
+// (#972). And an app that is only just opening gets it without a second notice.
+test("a build is offered after its download broke off, and an app that opens gets it", async ({
   page,
   context,
   baseURL,
@@ -360,25 +360,26 @@ test("a build is offered after its download broke off, and an app that opens tak
     await expect(notice).toBeVisible();
 
     // The app is opened beside this forgotten page, which keeps the new build
-    // waiting: nobody has touched it yet, so it switches.
+    // waiting. It switches by itself when the old worker is idle; the browser
+    // may keep that one for a while, and then the app offers the build.
     const opened = await context.newPage();
     let loads = 0;
     opened.on("load", () => loads++);
     await opened.goto(`${proxy.origin}/transactions`);
-    await expect.poll(() => loads).toBe(2);
+    const offer = opened.getByRole("status", { name: /new version/i });
+    await expect
+      .poll(async () => loads === 2 || (await offer.isVisible()))
+      .toBe(true);
+    if (loads < 2) await offer.getByRole("button", { name: "Update" }).click();
+    await expect.poll(() => loads, { timeout: 10_000 }).toBe(2);
     await opened.waitForLoadState("networkidle");
-    await expect(opened).toHaveURL(/\/transactions/);
-    await expect(
-      opened.getByRole("status", { name: /new version/i }),
-    ).toBeHidden();
+    await expect(opened).toHaveURL(/\/transactions$/);
+    // It runs the new build now: no notice, and none a moment later either.
+    await opened.waitForTimeout(1000);
+    await expect(offer).toBeHidden();
+    expect(loads).toBe(2);
     // The page left open keeps what is on screen, and the notice.
     await expect(notice).toBeVisible();
-    expect(
-      await page.evaluate(
-        async () =>
-          !!(await navigator.serviceWorker.getRegistration())?.waiting,
-      ),
-    ).toBe(false);
   } finally {
     await context.close();
     await proxy.close();

@@ -2,7 +2,10 @@ import { REAUTH_PARAM } from "./api/core";
 
 /** How often an open app asks the server whether a new build is out. */
 export const CHECK_EVERY_MS = 60 * 60 * 1000;
-/** How long a new worker may take to answer before the page goes round it. */
+/**
+ * How long a new worker may take to answer before the page goes round it.
+ * Chrome keeps the old one for some 30 seconds after another tab has used it.
+ */
 export const TAKEOVER_MS = 3_000;
 
 const SWITCHED_AT = "cb-update-switched";
@@ -17,23 +20,26 @@ export type AppUpdate = {
   later: () => void;
 };
 
+/** The shell as the server has it now, asked past the service worker; undefined when offline. */
+const askShell = (win: Window) =>
+  win
+    // A sign-in proxy's redirect is an answer too: the page can go there.
+    .fetch(`/?${REAUTH_PARAM}=1`, { cache: "no-store", redirect: "manual" })
+    .catch(() => undefined);
+
 /**
- * Whether the server has another build than this page. It asks for the shell
- * past the service worker, so it holds when the worker itself cannot update.
- * Anything but a clear answer (offline, a sign-in proxy's page) is a no.
+ * Whether the server has another build than this page. It holds when the
+ * worker itself cannot update. Anything but a clear answer (offline, a sign-in
+ * proxy's page) is a no.
  */
 async function outdated(win: Window): Promise<boolean> {
   const entry = /\/assets\/index-[\w-]+\.js/;
   const here = win.document.querySelector('script[type="module"][src*="/assets/index-"]');
   const mine = entry.exec(here?.getAttribute("src") ?? "")?.[0];
   if (!mine) return false;
-  try {
-    const res = await win.fetch(`/?${REAUTH_PARAM}=1`, { cache: "no-store" });
-    const theirs = res.ok ? entry.exec(await res.text())?.[0] : undefined;
-    return !!theirs && theirs !== mine;
-  } catch {
-    return false;
-  }
+  const res = await askShell(win);
+  const theirs = res?.ok ? entry.exec(await res.text().catch(() => ""))?.[0] : undefined;
+  return !!theirs && theirs !== mine;
 }
 
 /**
@@ -42,7 +48,7 @@ async function outdated(win: Window): Promise<boolean> {
  * chooses Update; nothing typed is lost.
  *
  * An app that is just opening, and that nobody has touched yet, has nothing to
- * lose: it moves to the new build by itself (#972).
+ * lose: it moves to a build already waiting by itself (#972).
  *
  * An installed app on a phone stays in memory for days, so the check runs
  * every hour and whenever the app comes back to the foreground, not only when
@@ -66,6 +72,13 @@ export function startAppUpdate(win: Window = window): AppUpdate {
   let touched = false;
   // The switch under way is the app's own, at opening, and not the person's.
   let byItself = false;
+  // A page loaded with the marker came from the server, past the old worker:
+  // a worker found while it opens brings the build it already runs.
+  let current = win.performance
+    .getEntriesByType("navigation")
+    .some((e) => new URL(e.name).searchParams.has(REAUTH_PARAM));
+  // That worker is taking over, and there is nothing to tell.
+  let settling = false;
   let registration: ServiceWorkerRegistration | undefined;
 
   const emit = () => listeners.forEach((l) => l());
@@ -78,33 +91,46 @@ export function startAppUpdate(win: Window = window): AppUpdate {
     if (href !== win.location.href) win.history.replaceState(null, "", href);
     win.location.reload();
   };
-  /** Open the new build from the network, past the old worker's cache. */
-  const goRound = (href: string) => {
+  /**
+   * Open the new build from the network, past the old worker's cache. Without
+   * an answer from the server this page works and that one would not: stay.
+   */
+  const goRound = async (href: string) => {
+    const res = await askShell(win);
+    if (!res || res.status >= 500) {
+      // A worker that answers much later must not reload what is typed by then.
+      target = undefined;
+      return show();
+    }
     const url = new URL(href);
     url.searchParams.set(REAUTH_PARAM, String(Date.now()));
     win.location.replace(url.toString());
   };
-  /** Someone started using the app while it was switching by itself. */
-  const calledOff = () => {
-    if (!byItself || !touched) return false;
+  /** The app's own switch did not happen in time, or someone is using the app. */
+  const callOff = () => {
+    win.clearTimeout(takeover);
     target = undefined;
     byItself = false;
     show();
-    return true;
+  };
+  const settle = (worker: ServiceWorker) => {
+    settling = true;
+    worker.postMessage({ type: "SKIP_WAITING" });
   };
   const switchTo = (href: string) => {
     const waiting = registration?.waiting;
-    if (!waiting) return goRound(href);
+    if (!waiting) return void goRound(href);
     target = href;
     waiting.postMessage({ type: "SKIP_WAITING" });
-    takeover = win.setTimeout(() => {
-      if (!calledOff()) goRound(href);
-    }, TAKEOVER_MS);
+    win.clearTimeout(takeover);
+    takeover = win.setTimeout(() => (byItself ? callOff() : void goRound(href)), TAKEOVER_MS);
   };
 
-  /** At opening only: untouched, and not already tried a moment ago. */
+  /** At opening only: a build waits, untouched, and not already tried a moment ago. */
   const maySwitch = () => {
-    if (touched) return false;
+    if (touched || !registration?.waiting) return false;
+    // The bank's answer in this address works once: a reload would spend it.
+    if (new URL(openedAt).pathname === "/bank-sync/callback") return false;
     try {
       const last = Number(win.sessionStorage.getItem(SWITCHED_AT) ?? 0);
       if (Date.now() - last < 60_000) return false;
@@ -128,9 +154,15 @@ export function startAppUpdate(win: Window = window): AppUpdate {
     return !reg.installing && (await outdated(win));
   };
   const follow = (reg: ServiceWorkerRegistration) => {
+    // The first worker ever is no update: the page came from the network.
+    if (!reg.active) return;
     const worker = reg.installing;
+    const same = current;
     worker?.addEventListener("statechange", () => {
-      if (worker.state === "installed") show();
+      if (worker.state === "installed") {
+        if (same) settle(worker);
+        else show();
+      }
       if (worker.state === "redundant" && !reg.waiting && !reg.installing)
         void outdated(win).then((yes) => yes && show());
     });
@@ -142,25 +174,28 @@ export function startAppUpdate(win: Window = window): AppUpdate {
       putOff = false;
       emit();
     }
-    if (registration && (await look(registration))) show();
+    if (registration && (await (settling ? outdated(win) : look(registration)))) show();
   };
 
   const start = async () => {
-    // The first visit comes from the network, and its worker is no update.
     const controlled = !!sw.controller;
     if (win.document.readyState !== "complete")
       await new Promise((done) => win.addEventListener("load", done, { once: true }));
     const reg = await sw.register("/sw.js");
     registration = reg;
+    reg.addEventListener("updatefound", () => follow(reg));
     if (controlled) {
       follow(reg);
-      reg.addEventListener("updatefound", () => follow(reg));
-      if (await look(reg)) {
+      const behind = await look(reg);
+      if (current) {
+        if (reg.waiting && !settling) settle(reg.waiting);
+      } else if (behind) {
         byItself = maySwitch();
         if (byItself) switchTo(openedAt);
         else show();
       }
     }
+    current = false;
     win.setInterval(() => void check(), CHECK_EVERY_MS);
     win.document.addEventListener("visibilitychange", () => {
       if (win.document.visibilityState === "visible") void check();
@@ -170,7 +205,11 @@ export function startAppUpdate(win: Window = window): AppUpdate {
   for (const type of ["pointerdown", "keydown", "input"])
     win.addEventListener(type, () => (touched = true), { capture: true, once: true });
   sw.addEventListener("controllerchange", () => {
-    if (target && !calledOff()) {
+    const settled = settling;
+    settling = false;
+    if (settled && !target) return;
+    if (byItself && touched) callOff();
+    if (target) {
       win.clearTimeout(takeover);
       reload(target);
       return;

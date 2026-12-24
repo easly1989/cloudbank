@@ -197,8 +197,9 @@ To install, open your CloudBank URL in a browser and:
 
 It then launches in its own window like a native app. After you deploy a new
 image, an open app says **A new version of CloudBank is ready** and switches
-when you choose **Update**, so nothing you are typing is lost. An app
-that is just opening switches by itself.
+when you choose **Update**, so nothing you are typing is lost. If a
+new version is already waiting when you open the app, the app switches to it by
+itself.
 
 > **Requires HTTPS.** Browsers only register a service worker and offer
 > installation over a **secure context** — i.e. HTTPS (plain `http://localhost` is
