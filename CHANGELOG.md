@@ -15,8 +15,8 @@ All notable changes to CloudBank are documented here. The format is based on
 ### Fixed
 
 - A transfer template whose account was closed later no longer posts to that
-  account from the add panel: From keeps the account it had, and To waits for a
-  choice.
+  account from the add panel: the closed account is left out, and To waits for
+  a choice.
 - The Income shortcut on the phone's home screen no longer asks to discard
   changes when the untouched panel is closed.
 

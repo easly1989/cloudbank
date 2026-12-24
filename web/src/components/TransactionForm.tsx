@@ -706,7 +706,7 @@ export function TransactionForm({
       const from = accounts.find((a) => a.id === tpl.accountId);
       const to = accounts.find((a) => a.id === tpl.toAccountId);
       if (!from || !to) return;
-      // An account closed since is not offered: From stays as it is, and To is
+      // An account closed since is not offered. With either one closed, To is
       // left to choose, which holds Save.
       const source = from.closed ? current : from;
       const mag = Math.abs(tpl.amount);
@@ -714,7 +714,7 @@ export function TransactionForm({
         mag === 0 ? "" : minorToInput(mag, a.currencyFracDigits, a.currencyDecimalChar);
       setIsTransfer(true);
       setAccountId(String(source.id));
-      setToId(to.closed ? null : String(to.id));
+      setToId(from.closed || to.closed ? null : String(to.id));
       setAmount(shown(source));
       setToAmount(shown(to));
       setMemo(tpl.memo);
