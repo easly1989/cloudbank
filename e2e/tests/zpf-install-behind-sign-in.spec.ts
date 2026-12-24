@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { expect, test } from "@playwright/test";
 
-// The app can be installed when a sign-in proxy protects its address (#ISSUE).
+// The app can be installed when a sign-in proxy protects its address (#970).
 // Browsers fetch the web manifest without cookies unless the page says
 // otherwise; the proxy then answers with its login page, and Chrome refuses to
 // install. The proxy here lets through only requests with its session cookie.
