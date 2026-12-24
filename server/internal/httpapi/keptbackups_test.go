@@ -14,6 +14,7 @@ import (
 // The scheduled backups (#959): the database's to administrators only, a
 // wallet's to its owner only, and a file only by one of the scope's own names.
 func TestKeptBackupsEndpoints(t *testing.T) {
+	skipInOps(t)
 	admin := newTestAPI(t)
 	wid, _ := makeAccount(t, admin)
 	wallet := "/api/v1/wallets/" + strconv.FormatInt(wid, 10) + "/backups"

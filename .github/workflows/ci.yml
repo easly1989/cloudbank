@@ -66,6 +66,11 @@ jobs:
         # httpapi takes 5-6 minutes under -race on a usual runner; a slow one
         # took it past Go's default 10 (#889).
         run: go test ./... -race -count=1 -timeout 20m
+      - name: Test the API inside ops
+        # Each request in one transaction, as a phone's queued requests run (#976).
+        env:
+          CB_TEST_OP: "1"
+        run: go test ./internal/httpapi -count=1
       - name: Build
         run: CGO_ENABLED=0 go build ./...
       - name: Build the demo

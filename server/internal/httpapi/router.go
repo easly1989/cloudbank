@@ -172,6 +172,9 @@ type Options struct {
 	// the pretend bank in place of the real providers; and the demo's limits on
 	// every write. Only the demo build sets it.
 	Demo *demo.Service
+	// noTimeout leaves the time limit out: a request answered inside a store op
+	// must not be cancelled.
+	noTimeout bool
 }
 
 // New builds the application's http.Handler.
@@ -191,7 +194,9 @@ func New(opts Options) http.Handler {
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders(opts.SecureCookies))
 	r.Use(compress)
-	r.Use(middleware.Timeout(60 * time.Second))
+	if !opts.noTimeout {
+		r.Use(middleware.Timeout(60 * time.Second))
+	}
 
 	r.Get("/healthz", healthHandler(opts.Health))
 
