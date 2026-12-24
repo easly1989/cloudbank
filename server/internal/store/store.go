@@ -6,13 +6,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"time"
-
-	_ "modernc.org/sqlite" // pure-Go driver, registered as "sqlite"
 )
 
 // Store holds the database handles. SQLite allows only one writer at a time, so
@@ -76,16 +73,7 @@ func Open(dataDir string) (*Store, error) {
 
 // openPool opens a connection pool with CloudBank's standard pragmas.
 func openPool(dbPath string) (*sql.DB, error) {
-	dsn := "file:" + dbPath + "?" + url.Values{
-		"_pragma": {
-			"journal_mode(WAL)",
-			"foreign_keys(ON)",
-			"busy_timeout(5000)",
-			"synchronous(NORMAL)",
-		},
-	}.Encode()
-
-	db, err := sql.Open("sqlite", dsn)
+	db, err := sql.Open(driverName, dataSource(dbPath))
 	if err != nil {
 		return nil, err
 	}
