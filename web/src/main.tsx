@@ -19,7 +19,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { registerSW } from "virtual:pwa-register";
 
 import { App } from "./App";
 import { dropReauthParam } from "./api/core";
@@ -36,10 +35,11 @@ import { startPage } from "./startPage";
 
 const queryClient = makeQueryClient();
 
-// A new build is offered, never swapped in under an open page (#578).
+// A new build is offered, never swapped in under a page in use (#578).
 reloadOnStaleChunk();
 dropReauthParam();
-const appUpdate = "serviceWorker" in navigator ? startAppUpdate(registerSW) : null;
+// The dev server has no service worker to register.
+const appUpdate = import.meta.env.PROD && "serviceWorker" in navigator ? startAppUpdate() : null;
 
 // The frame's own data is asked for now, while the language file downloads,
 // instead of after the first render (#835).

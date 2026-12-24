@@ -74,8 +74,9 @@ export default defineConfig({
     earlyLocalesScript(),
     // Installable PWA: a web manifest plus a Workbox service worker that
     // precaches the built app shell so it loads offline. A new build waits
-    // (`prompt`) until the person chooses Update in the notice main.tsx
-    // registers it with: swapping it in under an open page broke it (#578).
+    // (`prompt`) until the person chooses Update, or the app is only just
+    // opening (src/appUpdate.ts): swapping it in under an open page broke it
+    // (#578).
     // The SW never serves the SPA shell
     // for /api or /healthz, and it deliberately does NOT cache API responses —
     // stale financial data is worse than an honest offline error, so the shell
