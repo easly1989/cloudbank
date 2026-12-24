@@ -228,13 +228,19 @@ test("Accounts, Review, Schedules and Bills on a phone", async ({ page }) => {
 
   await test.step("Accounts: Transfer in the Filters slot, Add account in the middle", async () => {
     await bar(page).getByRole("button", { name: "Transfer" }).tap();
+    // The add panel, already on Transfer, between two different accounts.
+    const panel = page.getByRole("dialog", { name: "New transaction" });
     await expect(
-      page.getByRole("dialog", { name: "New transfer" }),
-    ).toBeVisible();
+      panel.getByRole("radio", { name: "Transfer", exact: true }),
+    ).toBeChecked();
+    const from = panel.getByRole("combobox", { name: "From account" });
+    const to = panel.getByRole("combobox", { name: "To account" });
+    await expect(from).not.toHaveValue("");
+    await expect(to).not.toHaveValue("");
+    expect(await to.inputValue()).not.toBe(await from.inputValue());
+    // Nothing typed yet, so it closes without asking.
     await page.keyboard.press("Escape");
-    await expect(
-      page.getByRole("dialog", { name: "New transfer" }),
-    ).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
     await bar(page)
       .getByRole("button", { name: /Add account/ })
       .tap();
@@ -370,9 +376,7 @@ test("Accounts, Review, Schedules and Bills on a phone", async ({ page }) => {
     ).toHaveAttribute("data-variant", "outline");
     // A day of the month says its date and what stands on it.
     await expect(
-      page
-        .getByTestId("schedules-calendar")
-        .locator(`[data-date="${day(0)}"]`),
+      page.getByTestId("schedules-calendar").locator(`[data-date="${day(0)}"]`),
     ).toContainText(/Salary, /);
     await expect(page.getByTestId("schedules-calendar")).toBeVisible();
     await noSideways(page);

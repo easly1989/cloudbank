@@ -1312,7 +1312,7 @@ export function TransactionsPage() {
           onSaved={invalidate}
           templates={templates}
           onTemplateSaved={invalidateTemplates}
-          startDirection={kind === "income" || kind === "expense" ? kind : undefined}
+          startKind={kind === "income" || kind === "expense" ? kind : undefined}
           shared={shared || undefined}
         />
       )}

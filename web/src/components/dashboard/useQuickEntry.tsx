@@ -5,15 +5,17 @@ import { useMemo, useState } from "react";
 import { listAccounts, listTemplates } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
 import { TransactionForm } from "../TransactionForm";
+import type { EntryKind } from "../TransferControls";
 import { pickDefaultAccount } from "./defaultAccount";
 
 /**
  * The entry sheet opened from the overview, without leaving it: by the header's
  * Add transaction (#624) and by the Add transaction widget. It starts on the
  * default account (Settings › General), or the first open one, and the sheet's
- * own Account field changes it. A save refreshes the wallet's figures.
+ * own Account field changes it. A save refreshes the wallet's figures. The
+ * Accounts page opens it on Transfer (`startKind`).
  */
-export function useQuickEntry(walletId: number) {
+export function useQuickEntry(walletId: number, startKind?: EntryKind) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const [opened, sheet] = useDisclosure(false);
@@ -64,6 +66,7 @@ export function useQuickEntry(walletId: number) {
       onSaved={onSaved}
       templates={templatesQuery.data ?? []}
       onTemplateSaved={() => void qc.invalidateQueries({ queryKey: ["templates", walletId] })}
+      startKind={startKind}
       listsOnOpen
     />
   );

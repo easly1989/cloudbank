@@ -135,7 +135,6 @@
   },
   "transfers": {
     "add": "Transferência",
-    "addTitle": "Nova transferência",
     "editTitle": "Editar transferência",
     "transfer": "Transferência",
     "from": "Conta de origem",
@@ -1571,7 +1570,6 @@
     "noMatch": "Nenhum modelo corresponde.",
     "period": "Os números cobrem os últimos 12 meses",
     "apply": "Usar um modelo",
-    "applyPlaceholder": "Escolha um modelo para preencher…",
     "saveAs": "Salvar como modelo",
     "namePrompt": "Nome do modelo:",
     "saved": "Modelo salvo",

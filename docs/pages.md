@@ -101,6 +101,9 @@ way. The choice is yours alone; other people on the wallet keep their own.
 - **Opening one.** A click on an account opens its register. Its **⋯** menu
   also has **Edit account**, **Reconcile** (the register, reconciling) and
   **Delete account**.
+- **Transfer.** On a phone, **Transfer** in the bottom bar opens the register's
+  entry sheet already on **Transfer**, from your default account (or the first
+  open one).
 - **Adding and editing.** **Add account** creates one, and **Edit account**
   opens it in a sheet beside the page. Besides the fields described in
   [Getting started](getting-started.md#4-add-your-accounts), the sheet can

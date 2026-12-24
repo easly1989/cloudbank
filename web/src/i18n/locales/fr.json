@@ -135,7 +135,6 @@
   },
   "transfers": {
     "add": "Virement",
-    "addTitle": "Nouveau virement",
     "editTitle": "Modifier le virement",
     "transfer": "Virement",
     "from": "Compte de départ",
@@ -1571,7 +1570,6 @@
     "noMatch": "Aucun modèle ne correspond.",
     "period": "Les chiffres portent sur les 12 derniers mois",
     "apply": "Utiliser un modèle",
-    "applyPlaceholder": "Choisissez un modèle pour préremplir…",
     "saveAs": "Enregistrer comme modèle",
     "namePrompt": "Nom du modèle :",
     "saved": "Modèle enregistré",
