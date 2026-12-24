@@ -11,6 +11,11 @@ All notable changes to CloudBank are documented here. The format is based on
 - The app can be installed on a phone or a desktop when a sign-in proxy, such as
   Authelia, protects its address: the browser now sends its cookies when it
   fetches the web manifest (#970).
+- The installed app no longer misses a new version. When the download of a new
+  version broke off once, as happens on a phone, the app never said that the
+  next attempt had succeeded. An app that is just opening now moves to a new
+  version by itself, and one that cannot update in the background gets it from
+  the server (#972).
 
 ## [3.21.1] — 2026-12-24
 
