@@ -6,19 +6,27 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.21.1] — 2026-12-24
+
+The phone's Accounts page uses the add panel for transfers.
+
+### Upgrading
+
+- No migration, no API change and no `CB_*` change.
+
 ### Changed
 
 - **Transfer on the Accounts page, on a phone, opens the add panel** on
   Transfer, as in the register, instead of the separate transfer window. That
-  window is gone.
+  window is gone (#967).
 
 ### Fixed
 
 - A transfer template whose account was closed later no longer posts to that
   account from the add panel: the closed account is left out, and To waits for
-  a choice.
+  a choice (#967).
 - The Income shortcut on the phone's home screen no longer asks to discard
-  changes when the untouched panel is closed.
+  changes when the untouched panel is closed (#967).
 
 ## [3.21.0] — 2026-12-22
 
@@ -1805,7 +1813,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.21.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.21.1...HEAD
+[3.21.1]: https://github.com/easly1989/cloudbank/compare/v3.21.0...v3.21.1
 [3.21.0]: https://github.com/easly1989/cloudbank/compare/v3.20.1...v3.21.0
 [3.20.1]: https://github.com/easly1989/cloudbank/compare/v3.20.0...v3.20.1
 [3.20.0]: https://github.com/easly1989/cloudbank/compare/v3.19.2...v3.20.0
