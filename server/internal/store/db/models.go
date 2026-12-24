@@ -695,6 +695,30 @@ type Split struct {
 	Position      int64
 }
 
+type SyncChange struct {
+	Tbl       string
+	RowID     int64
+	WalletID  sql.NullInt64
+	Seq       int64
+	ChangedAt string
+	Created   int64
+	Deleted   int64
+}
+
+type SyncRecord struct {
+	Tbl      string
+	RowID    int64
+	WalletID sql.NullInt64
+	Created  int64
+	Deleted  int64
+}
+
+type SyncState struct {
+	ID     int64
+	Linked int64
+	Seq    int64
+}
+
 type Tag struct {
 	ID       int64
 	WalletID int64

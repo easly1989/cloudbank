@@ -2,6 +2,7 @@ package store
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -90,5 +91,81 @@ func TestMailSourcesBackfill(t *testing.T) {
 	_ = db.QueryRow(`SELECT COUNT(*) FROM mail_patterns`).Scan(&patterns)
 	if mails != 1 || patterns != 0 {
 		t.Fatalf("after removing the source: %d mails without it, %d patterns", mails, patterns)
+	}
+}
+
+// 0083 rebuilds dashboard_pins and csv_mappings so that an id is never used
+// again: rows, indexes, foreign keys and revision triggers stay as they were.
+func TestPinsAndMappingsSurviveTheirRebuild(t *testing.T) {
+	db, err := openPool(filepath.Join(t.TempDir(), "cloudbank.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := migrateUpTo(db, "0082_backup_schedules.sql"); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	exec(`INSERT INTO users (id, username, password_hash) VALUES (1, 'ada', 'x')`)
+	exec(`INSERT INTO wallets (id, title) VALUES (1, 'W')`)
+	exec(`INSERT INTO wallet_members (wallet_id, user_id) VALUES (1, 1)`)
+	exec(`INSERT INTO currencies (id, wallet_id, iso_code, name) VALUES (1, 1, 'EUR', 'Euro')`)
+	exec(`INSERT INTO accounts (id, wallet_id, name, type, currency_id) VALUES (1, 1, 'Conto', 'bank', 1)`)
+	exec(`INSERT INTO dashboard_pins (id, wallet_id, user_id, kind, account_id, report, created_at) VALUES
+		(3, 1, 1, 'account', 1, NULL, '2026-12-01'), (7, 1, 1, 'report', NULL, 'acc=1%2C2', '2026-12-02')`)
+	exec(`INSERT INTO csv_mappings (id, wallet_id, header, mapping, date_format, decimal_char, invert_amount, created_at) VALUES
+		(2, 1, '["Data","Importo"]', '{"date":0}', 'dmy', ',', 1, '2026-12-01'), (9, 1, '["Date"]', '{}', 'iso', '.', 0, '2026-12-02')`)
+
+	kept := func() []string {
+		t.Helper()
+		out := texts(t, db, `SELECT quote(revision) FROM wallets`)
+		for _, table := range []string{"dashboard_pins", "csv_mappings"} {
+			for _, q := range []string{
+				`SELECT type || ' ' || name || ' ' || COALESCE(sql, '') FROM sqlite_master
+					WHERE tbl_name = ? AND type <> 'table' AND name NOT LIKE 'sync_%' ORDER BY 1`,
+				`SELECT name || "unique" || origin FROM pragma_index_list(?) ORDER BY 1`,
+				`SELECT id || "from" || "table" || "to" || on_delete FROM pragma_foreign_key_list(?) ORDER BY 1`,
+				`SELECT cid || name || type || "notnull" || COALESCE(dflt_value, '') || pk FROM pragma_table_info(?) ORDER BY cid`,
+			} {
+				out = append(out, texts(t, db, q, table)...)
+			}
+		}
+		out = append(out, texts(t, db, `SELECT quote(id) || quote(wallet_id) || quote(user_id) || quote(kind) || quote(account_id) ||
+			quote(category_id) || quote(goal_id) || quote(report) || quote(created_at) FROM dashboard_pins ORDER BY id`)...)
+		return append(out, texts(t, db, `SELECT quote(id) || quote(wallet_id) || quote(header) || quote(mapping) || quote(date_format) ||
+			quote(decimal_char) || quote(invert_amount) || quote(created_at) FROM csv_mappings ORDER BY id`)...)
+	}
+	before := kept()
+	// Rows an edit by hand left without a parent stay behind.
+	exec(`PRAGMA foreign_keys = OFF`)
+	exec(`INSERT INTO dashboard_pins (wallet_id, user_id, kind, account_id, report, created_at) VALUES
+		(1, 1, 'account', 99, NULL, 'c'), (1, 99, 'report', NULL, 'x', 'c')`)
+	exec(`INSERT INTO csv_mappings (wallet_id, header, mapping, date_format, decimal_char, invert_amount) VALUES (99, 'x', '{}', 'iso', '.', 0)`)
+	exec(`UPDATE wallets SET revision = ` + before[0])
+	exec(`PRAGMA foreign_keys = ON`)
+	// Dropping a table deletes its rows as far as foreign keys go, so nothing
+	// may refer to these two.
+	if refs := texts(t, db, `SELECT m.name FROM sqlite_master m, pragma_foreign_key_list(m.name) f
+		WHERE m.type = 'table' AND f."table" IN ('dashboard_pins', 'csv_mappings')`); len(refs) > 0 {
+		t.Fatalf("%v would lose rows", refs)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	if after := kept(); !slices.Equal(before, after) {
+		t.Errorf("before %q\nafter  %q", before, after)
+	}
+
+	exec(`DELETE FROM dashboard_pins WHERE id = 7`)
+	exec(`DELETE FROM csv_mappings WHERE id = 9`)
+	exec(`INSERT INTO dashboard_pins (wallet_id, user_id, kind, report, created_at) VALUES (1, 1, 'report', 'new', 'c')`)
+	exec(`INSERT INTO csv_mappings (wallet_id, header, mapping, date_format, decimal_char, invert_amount) VALUES (1, 'new', '{}', 'iso', '.', 0)`)
+	if got := texts(t, db, `SELECT 'pin ' || MAX(id) FROM dashboard_pins UNION ALL SELECT 'mapping ' || MAX(id) FROM csv_mappings`); !slices.Equal(got, []string{"pin 8", "mapping 10"}) {
+		t.Errorf("new rows = %v, want ids never used before", got)
 	}
 }
