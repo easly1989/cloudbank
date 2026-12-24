@@ -135,7 +135,6 @@
   },
   "transfers": {
     "add": "Transfer",
-    "addTitle": "New transfer",
     "editTitle": "Edit transfer",
     "transfer": "Transfer",
     "from": "From account",
@@ -1571,7 +1570,6 @@
     "noMatch": "No template matches.",
     "period": "Figures cover the last 12 months",
     "apply": "Use a template",
-    "applyPlaceholder": "Pick a template to pre-fill…",
     "saveAs": "Save as template",
     "namePrompt": "Template name:",
     "saved": "Template saved",

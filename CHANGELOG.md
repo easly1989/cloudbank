@@ -6,6 +6,20 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Transfer on the Accounts page, on a phone, opens the add panel** on
+  Transfer, as in the register, instead of the separate transfer window. That
+  window is gone.
+
+### Fixed
+
+- A transfer template whose account was closed later no longer posts to that
+  account from the add panel: From keeps the account it had, and To waits for a
+  choice.
+- The Income shortcut on the phone's home screen no longer asks to discard
+  changes when the untouched panel is closed.
+
 ## [3.21.0] — 2026-12-22
 
 Scheduled backups and a page for them, and an integrity check that lists the

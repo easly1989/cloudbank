@@ -1,5 +1,5 @@
 import { Button, Stack, UnstyledButton } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowsExchange, IconPlus, IconWallet } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -11,15 +11,14 @@ import {
   listAccounts,
   listCurrencies,
   listGoals,
-  listTemplates,
   type Account,
 } from "../api/client";
 import { AssetValuationsModal } from "../components/AssetValuationsModal";
 import { useConfirm } from "../components/confirmContext";
+import { useQuickEntry } from "../components/dashboard/useQuickEntry";
 import { EmptyState } from "../components/EmptyState";
 import { Kpi, KpiStrip } from "../components/KpiStrip";
 import { PageHeader } from "../components/PageHeader";
-import { TransferForm } from "../components/TransferForm";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
@@ -98,13 +97,8 @@ export function AccountsPage() {
   const [editing, setEditing] = useState<Account | null>(null);
   const [valuationsFor, setValuationsFor] = useState<Account | null>(null);
   // The phone's Filters slot holds Transfer (#923): this page has no filters.
-  const [transferOpened, transfer] = useDisclosure(false);
-  const open = accounts.filter((a) => !a.closed);
-  const templatesQuery = useQuery({
-    queryKey: ["templates", walletId],
-    queryFn: () => listTemplates(walletId),
-    enabled: walletId > 0 && transferOpened,
-  });
+  // It opens the add panel, already on Transfer.
+  const transfer = useQuickEntry(walletId, "transfer");
 
   const actions: AccountActions = {
     onOpen: (a) => navigate(`/transactions?account=${a.id}`),
@@ -168,7 +162,7 @@ export function AccountsPage() {
           filters: {
             label: t("transfers.add"),
             icon: IconArrowsExchange,
-            disabled: open.length < 2,
+            disabled: transfer.accounts.length < 2,
             onClick: transfer.open,
           },
         }}
@@ -246,16 +240,7 @@ export function AccountsPage() {
         actions={actions}
       />
 
-      <TransferForm
-        opened={transferOpened}
-        onClose={transfer.close}
-        walletId={walletId}
-        accounts={open}
-        editingId={null}
-        onSaved={invalidate}
-        templates={(templatesQuery.data ?? []).filter((tpl) => tpl.isTransfer)}
-        onTemplateSaved={() => void qc.invalidateQueries({ queryKey: ["templates", walletId] })}
-      />
+      {transfer.form}
 
       {valuationsFor && (
         <AssetValuationsModal

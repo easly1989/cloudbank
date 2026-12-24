@@ -128,7 +128,7 @@ export function TransactionForm({
   onSaved,
   templates,
   onTemplateSaved,
-  startDirection,
+  startKind,
   shared,
   listsOnOpen = false,
 }: {
@@ -146,8 +146,9 @@ export function TransactionForm({
   onSaved: (savedId?: number) => void;
   templates: Template[];
   onTemplateSaved: () => void;
-  /** The sign a new entry starts with: the home-screen shortcuts (#702). */
-  startDirection?: "expense" | "income";
+  /** What a new entry starts as: the home-screen shortcuts (#702), and
+      Transfer on the Accounts page. */
+  startKind?: EntryKind;
   /** Text shared from another app, such as a bank's notification (#702). */
   shared?: string;
   /** Load the lists when the sheet first opens, not with the page (#876). */
@@ -443,6 +444,8 @@ export function TransactionForm({
   if (openingKey !== seededFor) {
     setSeededFor(openingKey);
     if (openingKey !== null) {
+      const fresh = !editing && !duplicate;
+      const newTransfer = fresh && transferSourceId == null && startKind === "transfer";
       const init = initialValues(
         editing,
         duplicate,
@@ -451,8 +454,10 @@ export function TransactionForm({
         dc,
         startDate(),
         startStatus,
-        transferSourceId != null,
+        newTransfer || transferSourceId != null,
       );
+      if (newTransfer) init.toId = startAccounts(accounts, account.id).toId;
+      else if (fresh && startKind && startKind !== "transfer") init.direction = startKind;
       applyValues(init);
       setBaseline(fingerprint(init));
       setTemplateId(null);
@@ -460,8 +465,6 @@ export function TransactionForm({
       setMoreOpen(
         hasDetails(init, place, account.defaultPaymentMode) || (editing?.attachmentCount ?? 0) > 0,
       );
-      const fresh = !editing && !duplicate;
-      if (fresh && startDirection) setDirection(startDirection);
       setSharedText(fresh && shared ? shared : "");
       setToParse(fresh && shared ? { text: shared } : null);
       setQuickText(fresh && shared ? shared : "");
@@ -703,13 +706,16 @@ export function TransactionForm({
       const from = accounts.find((a) => a.id === tpl.accountId);
       const to = accounts.find((a) => a.id === tpl.toAccountId);
       if (!from || !to) return;
+      // An account closed since is not offered: From stays as it is, and To is
+      // left to choose, which holds Save.
+      const source = from.closed ? current : from;
       const mag = Math.abs(tpl.amount);
       const shown = (a: Account) =>
         mag === 0 ? "" : minorToInput(mag, a.currencyFracDigits, a.currencyDecimalChar);
       setIsTransfer(true);
-      setAccountId(String(from.id));
-      setToId(String(to.id));
-      setAmount(shown(from));
+      setAccountId(String(source.id));
+      setToId(to.closed ? null : String(to.id));
+      setAmount(shown(source));
       setToAmount(shown(to));
       setMemo(tpl.memo);
       setStatus(String(tpl.status));

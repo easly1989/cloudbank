@@ -135,7 +135,6 @@
   },
   "transfers": {
     "add": "Umbuchung",
-    "addTitle": "Neue Umbuchung",
     "editTitle": "Umbuchung bearbeiten",
     "transfer": "Umbuchung",
     "from": "Von Konto",
@@ -1571,7 +1570,6 @@
     "noMatch": "Keine Vorlage passt.",
     "period": "Die Zahlen gelten für die letzten 12 Monate",
     "apply": "Vorlage verwenden",
-    "applyPlaceholder": "Vorlage zum Ausfüllen wählen…",
     "saveAs": "Als Vorlage speichern",
     "namePrompt": "Name der Vorlage:",
     "saved": "Vorlage gespeichert",

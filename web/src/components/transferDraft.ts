@@ -1,6 +1,6 @@
-// What a transfer is made of, shared by the register's add panel and the
-// transfer drawer: the figures, the validity rule, the body sent, and how a
-// stored transfer fills the fields.
+// What a transfer is made of in the add panel: the figures, the validity rule,
+// the body sent, and how a stored transfer fills the fields. The schedule sheet
+// starts on the same accounts.
 
 import { type Account, type Transfer, type TransferInput } from "../api/client";
 import { minorToInput } from "../money";

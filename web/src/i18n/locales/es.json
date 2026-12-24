@@ -135,7 +135,6 @@
   },
   "transfers": {
     "add": "Transferencia",
-    "addTitle": "Nueva transferencia",
     "editTitle": "Editar transferencia",
     "transfer": "Transferencia",
     "from": "Cuenta de origen",
@@ -1571,7 +1570,6 @@
     "noMatch": "Ninguna plantilla coincide.",
     "period": "Las cifras cubren los últimos 12 meses",
     "apply": "Usar una plantilla",
-    "applyPlaceholder": "Elige una plantilla para rellenar…",
     "saveAs": "Guardar como plantilla",
     "namePrompt": "Nombre de la plantilla:",
     "saved": "Plantilla guardada",

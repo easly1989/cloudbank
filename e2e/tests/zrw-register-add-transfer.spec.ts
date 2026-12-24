@@ -55,6 +55,19 @@ test("a transfer is added from the add panel and swapped", async ({ page }) => {
         name: "Savings",
         type: "savings",
       });
+      // Its template outlives it: the account is closed.
+      const old = await call("POST", `${base}/accounts`, {
+        name: "Old account",
+        type: "savings",
+        closed: true,
+      });
+      await call("POST", `${base}/templates`, {
+        name: "To the old account",
+        isTransfer: true,
+        accountId: checking.id,
+        toAccountId: old.id,
+        amount: -1000,
+      });
       return {
         wallet: w.id as number,
         base,
@@ -102,4 +115,25 @@ test("a transfer is added from the add panel and swapped", async ({ page }) => {
   expect(legs).toHaveLength(1);
   expect(legs[0].amount).toBe(7500);
   expect(legs[0].transferId).not.toBeNull();
+
+  // A template whose account has been closed leaves To for the reader to pick.
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  await sheet.getByRole("button", { name: "Templates" }).click();
+  await page.getByRole("menuitem", { name: "To the old account" }).click();
+  await expect(sheet.getByLabel("Amount", { exact: true })).toHaveValue(
+    /^10[.,]00$/,
+  );
+  await expect(from).toHaveValue("Checking");
+  await expect(to).toHaveValue("");
+  await expect(
+    sheet.getByRole("button", { name: "Save", exact: true }),
+  ).toBeDisabled();
+
+  // The Income shortcut opens on Income, and closes untouched without asking.
+  await page.goto("/transactions?new=1&kind=income");
+  await expect(
+    sheet.getByRole("radio", { name: "Income", exact: true }),
+  ).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
