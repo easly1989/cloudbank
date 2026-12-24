@@ -1,9 +1,9 @@
 {
   "nightly": {
     "image": "ghcr.io/easly1989/cloudbank:latest",
-    "sha": "9a73aa498aba9ca7c4309e25d66915b6440fec76",
-    "published": "2026-12-22T11:17:48Z",
-    "version": "nightly-9a73aa4"
+    "sha": "1d4b8a42a4be72369f82cb8d83b7a75f4ebeece6",
+    "published": "2026-12-24T11:01:59Z",
+    "version": "nightly-1d4b8a4"
   },
   "stable": {
     "image": "ghcr.io/easly1989/cloudbank:main",
