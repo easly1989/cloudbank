@@ -44,7 +44,7 @@ without the same key loses those secrets, and they have to be set up again.
 - **What it leaves out:**
   - bank connections, which you connect again;
   - what you answered on Review and in the integrity check, such as "It's fine";
-  - the people, their preferences, two-factor, passkeys and API tokens.
+  - the people, their preferences, two-factor, passkeys, linked phones and API tokens.
 - **Restoring:** see [One wallet, from a wallet backup](#one-wallet-from-a-wallet-backup).
   Files up to 256 MiB are accepted. Behind nginx, raise its upload limit first
   ([the reverse-proxy guide](reverse-proxy.md)).
@@ -194,6 +194,10 @@ lists them. If the snapshot is a scheduled copy, **Backup & maintenance** says
 that the last database backup did not finish, until the next one is made: the
 copy was taken while that backup was running.
 
+A phone unlinked after the snapshot is linked again. Everyone who linked phones
+should look at **Settings › Account › Linked phones** and unlink again those
+they had removed.
+
 ### The whole server, from a copy of `/data`
 
 ```bash
@@ -201,6 +205,8 @@ docker compose stop cloudbank
 docker run --rm --volumes-from cloudbank -v "$PWD:/backup" alpine sh -c 'rm -rf /data/* && tar xzf /backup/cloudbank-2026-09-28.tar.gz -C /data && chown -R 65532:65532 /data'
 docker compose start cloudbank
 ```
+
+Linked phones come back as they were, as with a full database: check them too.
 
 ### Moving to another machine
 

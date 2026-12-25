@@ -63,7 +63,7 @@ exception: it is switched on per device, and its boxes can be set before.
 
 | Event | What it means | It opens |
 | --- | --- | --- |
-| A sign-in from a new device | Someone signed in from a browser or system your account has not used before, such as Firefox on Windows, or a script. The first device of an account, and a browser update, are not announced. | Security |
+| A sign-in from a new device | Someone signed in from a browser or system your account has not used before, such as Firefox on Windows, or a script. The first device of an account, and a browser update, are not announced. A new passkey and a newly linked phone are told here too, by name. | Security |
 | Two-factor authentication turned off | Your account signs in with the password alone from then on. | Security |
 | A new API token | A token was created on your account, with its name and whether it can write. | Security |
 | Bank sync fails | A scheduled [bank sync](bank-sync.md) did not go through. Told once, until a sync works again; a **Sync now** that fails is on screen already. Every member of the wallet hears of it. | Bank sync |

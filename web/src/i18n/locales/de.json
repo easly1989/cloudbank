@@ -3965,6 +3965,7 @@
   "password": {
     "title": "Passwort",
     "hint": "Ändere es, wann immer du willst. Andere Geräte müssen sich neu anmelden; dieses bleibt angemeldet.",
+    "phones": "Telefone bleiben verknüpft, bis du die Verknüpfung aufhebst.",
     "sso": "Du meldest dich über Single Sign-on an. Wenn du nie ein CloudBank-Passwort festgelegt hast, bitte einen Administrator, eins für dich festzulegen.",
     "current": "Aktuelles Passwort",
     "new": "Neues Passwort",
@@ -4029,7 +4030,8 @@
     "hourly_limit": "Zu viele Nachrichten in dieser Stunde. Versuche es später.",
     "no_data": "Dieser Monat hat keine Buchungen, über die sich schreiben ließe.",
     "ai_no_vision": "Der Anbieter hat das Foto abgelehnt: Das gewählte Modell liest vielleicht keine Bilder. Wähle unter Einstellungen › KI eines, das es kann.",
-    "ai_temperature": "Der Anbieter hat die Anfrage abgelehnt. Wenn das Modell keine Temperatur annimmt (neuere Claude-Modelle), leere sie unter Einstellungen › KI."
+    "ai_temperature": "Der Anbieter hat die Anfrage abgelehnt. Wenn das Modell keine Temperatur annimmt (neuere Claude-Modelle), leere sie unter Einstellungen › KI.",
+    "phone_limit": "Du hast schon 20 verknüpfte Telefone: Hebe zuerst eine Verknüpfung unter Einstellungen › Konto auf."
   },
   "insights": {
     "title": "KI-Auswertungen",
@@ -4286,6 +4288,46 @@
     "full": "{{max}} von {{max}}: Entferne einen, um einen weiteren hinzuzufügen",
     "addOne": "Passkey hinzufügen",
     "already": "Dieses Gerät hat schon einen Passkey für dieses Benutzerkonto."
+  },
+  "phones": {
+    "title": "Verknüpfte Telefone",
+    "hint": "Die Android-App liest und ändert deine Daten, auch ohne Netz.",
+    "count_one": "{{count}} verknüpft",
+    "count_other": "{{count}} verknüpft",
+    "manage": "Verwalten",
+    "metaToday": "Verknüpft am {{linked}}, aktualisiert heute um {{time}}",
+    "metaDays_one": "Verknüpft am {{linked}}, aktualisiert vor {{count}} Tag",
+    "metaDays_other": "Verknüpft am {{linked}}, aktualisiert vor {{count}} Tagen",
+    "name": "Name des Telefons",
+    "renameOne": "{{name}} umbenennen",
+    "unlinkOne": "Verknüpfung mit {{name}} aufheben",
+    "how": "Um ein weiteres zu verknüpfen, öffne die App auf dem Telefon und gib die Adresse dieses Servers ein.",
+    "howFirst": "Um ein Telefon zu verknüpfen, öffne darauf die App und gib die Adresse dieses Servers ein.",
+    "unlinkTitle": "Verknüpfung mit „{{name}}“ aufheben?",
+    "unlinkBody": "Ab sofort empfängt und sendet es nichts mehr. Sobald es wieder Netz hat, löscht es seine Kopie, auch noch nicht gesendete Änderungen.",
+    "unlinkOffline": "Solange es ohne Netz bleibt, ist die Kopie durch Fingerabdruck oder PIN geschützt.",
+    "unlink": "Aufheben",
+    "link": {
+      "title": "Dieses Telefon verknüpfen?",
+      "account": "Dein Konto auf {{host}}",
+      "notYou": "Nicht du? Abmelden",
+      "nameHint": "Damit du es in der Liste der verknüpften Telefone erkennst.",
+      "nameMissing": "Gib einen Namen ein",
+      "copy": "Behält eine Kopie deiner Haushaltsbücher",
+      "copyHint": "So funktioniert die App auch ohne Netz.",
+      "change": "Sieht und ändert deine Daten",
+      "changeHint": "Mit denselben Rechten, die du hast.",
+      "undo": "Du kannst es jederzeit trennen",
+      "undoHint": "Unter Einstellungen › Konto.",
+      "submit": "Verknüpfen",
+      "doneTitle": "Zurück zur App",
+      "doneBody": "Das Telefon wird verknüpft, sobald sich die App öffnet. Öffnet sie sich nicht von selbst, tippe innerhalb von 2 Minuten auf die Schaltfläche, sonst beginne in der App von vorn.",
+      "cancelledTitle": "Telefon nicht verknüpft",
+      "cancelledBody": "Es hat sich nichts geändert. Du kannst zur App zurückkehren.",
+      "openApp": "App öffnen",
+      "badTitle": "Dieser Link funktioniert nicht",
+      "badBody": "Die Adresse dieser Seite ist unvollständig oder falsch. Öffne die App auf dem Telefon und beginne dort von vorn."
+    }
   },
   "topbar": {
     "more": "Mehr"

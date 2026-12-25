@@ -1,13 +1,13 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import { ConfirmProvider } from "./components/confirm";
-import { i18nReady } from "./i18n";
+import i18n, { i18nReady } from "./i18n";
 
 type Routes = Record<string, { status?: number; body: unknown }>;
 
@@ -73,6 +73,17 @@ afterEach(() => {
   expect(unmatched, "the app requested endpoints the test does not mock").toEqual([]);
 });
 
+const admin = {
+  id: 1,
+  username: "admin",
+  email: "",
+  isAdmin: true,
+  locale: "en",
+  theme: "auto",
+  disabled: false,
+  createdAt: "2026-01-01T00:00:00Z",
+};
+
 describe("App routing", () => {
   it("shows the setup wizard on first run", async () => {
     mockFetch({
@@ -93,17 +104,6 @@ describe("App routing", () => {
     renderApp("/");
     expect(await screen.findByText("Sign in to CloudBank")).toBeInTheDocument();
   });
-
-  const admin = {
-    id: 1,
-    username: "admin",
-    email: "",
-    isAdmin: true,
-    locale: "en",
-    theme: "auto",
-    disabled: false,
-    createdAt: "2026-01-01T00:00:00Z",
-  };
 
   it("shows the first-wallet wizard when authenticated with no wallets", async () => {
     mockFetch({
@@ -211,5 +211,95 @@ describe("App routing", () => {
     renderApp("/");
     // Assert on data from the response, not on chrome that renders regardless.
     expect(await screen.findByText("Bank of Nowhere")).toBeInTheDocument();
+  });
+});
+
+describe("linking a phone", () => {
+  const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+  const APP = "io.github.easly1989.cloudbank://linked";
+
+  // The page as the app opens it, signed out: signing in comes back to it.
+  async function signInTo(query: string, locale = "en") {
+    mockFetch({
+      "/api/v1/setup/status": { body: { needsSetup: false } },
+      "/api/v1/auth/me": { status: 401, body: { error: { code: "unauthorized", message: "no" } } },
+      "/api/v1/auth/config": { body: { oidc: { enabled: false, name: "" }, passwordLogin: true } },
+      "/api/v1/auth/login": { body: { ...admin, locale } },
+      "/api/v1/wallets": { body: [] },
+      "/api/v1/catalog/currencies": { body: [] },
+      "/api/v1/auth/logout": { body: null },
+      "/api/v1/auth/phones/link": { status: 201, body: { code: "one-time" } },
+    });
+    renderApp(`/link-phone?${query}`);
+    await signIn();
+  }
+
+  async function signIn() {
+    fireEvent.change(await screen.findByLabelText(/Username/), { target: { value: "admin" } });
+    fireEvent.change(screen.getByLabelText(/Password/), { target: { value: "supersecret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  }
+
+  it("keeps the request across the sign-in and hands the code to the app alone", async () => {
+    // An address in the request changes nothing: the app's is fixed.
+    await signInTo(
+      `challenge=${challenge}&state=s-1&name=Pixel+8&redirect_uri=https://evil.example`,
+    );
+    expect(await screen.findByLabelText("Phone name")).toHaveValue("Pixel 8");
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    expect(await screen.findByRole("link", { name: "Open the app" })).toHaveAttribute(
+      "href",
+      `${APP}?code=one-time&state=s-1`,
+    );
+    const [, init] = vi
+      .mocked(fetch)
+      .mock.calls.find(([url]) => String(url).endsWith("/auth/phones/link"))!;
+    expect(JSON.parse(String(init?.body))).toEqual({ name: "Pixel 8", challenge });
+  });
+
+  it("links with Enter, but not without a name", async () => {
+    await signInTo(`challenge=${challenge}&state=s-1`);
+    const field = await screen.findByLabelText("Phone name");
+    expect(field).toHaveAccessibleDescription(/Type a name/);
+    fireEvent.submit(field.closest("form")!);
+    await new Promise((r) => setTimeout(r, 20)); // a request would have left by now
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/link"))).toBe(false);
+    fireEvent.change(field, { target: { value: "Pixel 8" } });
+    expect(screen.queryByText("Type a name")).toBeNull();
+    expect(screen.getByRole("button", { name: "Link" })).toHaveAttribute("type", "submit");
+    fireEvent.submit(field.closest("form")!);
+    expect(await screen.findByRole("heading", { name: "Back to the app" })).toHaveFocus();
+    const asked = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/link"));
+    expect(asked).toHaveLength(1);
+    expect(JSON.parse(String(asked[0][1]?.body)).name).toBe("Pixel 8");
+  });
+
+  it("lets someone else sign in, and keeps the request", async () => {
+    await signInTo(`challenge=${challenge}&state=s-1&name=Pixel+8`);
+    fireEvent.click(await screen.findByRole("button", { name: "Not you? Sign out" }));
+    await screen.findByRole("button", { name: "Sign in" });
+    await signIn();
+    expect(await screen.findByLabelText("Phone name")).toHaveValue("Pixel 8");
+  });
+
+  it("tells the app when the user says no", async () => {
+    await signInTo(`challenge=${challenge}&state=s-1&name=Pixel+8`);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("link", { name: "Open the app" })).toHaveAttribute(
+      "href",
+      `${APP}?error=cancelled&state=s-1`,
+    );
+  });
+
+  it("speaks the user's language, not the browser's", async () => {
+    await signInTo(`challenge=${challenge}&state=s-1&name=Pixel+8`, "it");
+    expect(await screen.findByText("Vuoi collegare questo telefono?")).toBeInTheDocument();
+    await i18n.changeLanguage("en");
+  });
+
+  it("asks nothing when the request is incomplete", async () => {
+    await signInTo("challenge=short&state=s-1&name=Pixel+8");
+    expect(await screen.findByText("This link does not work")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
   });
 });

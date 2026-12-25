@@ -82,6 +82,8 @@ export interface RowContext {
   ssoOnly: boolean;
   /** The server offers passkeys (#798). */
   passkeys: boolean;
+  /** The reader has a linked phone (#980), or the list did not load. */
+  phones: boolean;
   /** The reader owns the open wallet. */
   isOwner: boolean;
   /** A phone (under 768px), which has no register tips to set (#926). */
@@ -212,6 +214,10 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   }),
   row("account", "recovery-codes", IconLifebuoy, "accessCodes.title", "settings.row.codesHint", {
     when: (c) => !c.demo && c.ssoOnly,
+  }),
+  // When the app is on the Play Store, drop this condition and PhonesCard's.
+  row("account", "phones", IconDeviceMobile, "phones.title", "phones.hint", {
+    when: (c) => c.phones,
   }),
   row("account", "api-tokens", IconCode, "settings.apiTokens", "settings.apiTokensHint", {
     to: "account/tokens",

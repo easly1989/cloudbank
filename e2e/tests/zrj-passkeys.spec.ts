@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { expect, test } from "@playwright/test";
 
 // Passkeys (#798), with Chromium's virtual authenticator standing in for the
@@ -114,4 +116,91 @@ test("a passkey added in Settings signs in on its own", async ({
   expect(
     await (await page.request.get("/api/v1/auth/me/passkeys")).json(),
   ).toEqual([]);
+});
+
+// Linked phones (#980), with this test standing in for the Android app: it asks
+// from the browser, signed out, gets its credential for the code, and loses its
+// access when the user unlinks it.
+test("a phone links through the sign-in, and is unlinked in Settings", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const setup = await page.request.post("/api/v1/setup", {
+    headers: H,
+    data: ADMIN,
+  });
+  if (setup.status() === 201) {
+    await page.request.post("/api/v1/wallets", {
+      headers: H,
+      data: { title: "Demo", baseCurrency: "EUR" },
+    });
+  }
+  await page.request.post("/api/v1/auth/logout", { headers: H });
+
+  const name = `E2E phone ${Date.now()}`;
+  const verifier = "e2e-verifier-0123456789-0123456789-0123456789";
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  await page.goto(
+    `/link-phone?challenge=${challenge}&state=e2e-state&name=${encodeURIComponent(name)}`,
+  );
+  await page.getByLabel("Username").fill(ADMIN.username);
+  await page.getByRole("textbox", { name: "Password" }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByLabel("Phone name")).toHaveValue(name);
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+
+  // No app takes the address here, so the page stays, with its button.
+  const href = await page
+    .getByRole("link", { name: "Open the app" })
+    .getAttribute("href");
+  const answer = new URL(href!);
+  // An intent on Linux, which Android's browsers say too.
+  expect(href).toMatch(
+    /^(intent|io\.github\.easly1989\.cloudbank):\/\/linked\?/,
+  );
+  expect(answer.searchParams.get("state")).toBe("e2e-state");
+
+  const app = await playwright.request.newContext({ baseURL });
+  const linked = await app.post("/api/v1/app-sync/link", {
+    data: { code: answer.searchParams.get("code"), verifier },
+  });
+  expect(linked.status()).toBe(201);
+  const headers = {
+    Authorization: `Bearer ${(await linked.json()).credential}`,
+  };
+  const status = await app.get("/api/v1/app-sync/status", { headers });
+  expect((await status.json()).user.username).toBe(ADMIN.username);
+
+  await page.request.patch("/api/v1/auth/me", {
+    headers: H,
+    data: { preferences: { tutorialSeen: true, tourOffers: false } },
+  });
+  await page.goto("/settings/account");
+  await page
+    .getByTestId("phones")
+    .getByRole("button", { name: "Manage" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Linked phones" });
+  await expect(dialog.getByText(/updated today at/).first()).toBeVisible();
+  // Escape answers the field, then the question, and never closes the list.
+  await dialog.getByRole("button", { name: `Rename ${name}` }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("textbox")).toBeHidden();
+  await dialog.getByRole("button", { name: `Rename ${name}` }).click();
+  const renamed = `Renamed ${name}`;
+  await dialog.getByRole("textbox", { name: "Phone name" }).fill(renamed);
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText(renamed)).toBeVisible();
+  await dialog.getByRole("button", { name: `Unlink ${renamed}` }).click();
+  const ask = page.getByRole("dialog", { name: `Unlink “${renamed}”?` });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await dialog.getByRole("button", { name: `Unlink ${renamed}` }).click();
+  await ask.getByRole("button", { name: "Unlink" }).click();
+  await expect(dialog.getByText(renamed)).toBeHidden();
+  const gone = await app.get("/api/v1/app-sync/status", { headers });
+  expect(gone.status()).toBe(410);
+  await app.dispose();
 });

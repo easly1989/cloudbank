@@ -8,6 +8,7 @@ import { ApiError, changePassword } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
 import { notifyError } from "../notifyError";
 import { SettingRow } from "../pages/settings/SettingRow";
+import { usePhones } from "../pages/settings/rowContext";
 import { panelId } from "../pages/settings/sections";
 
 const MIN_LENGTH = 8;
@@ -24,6 +25,8 @@ export function PasswordCard() {
   const [repeat, setRepeat] = useState("");
   const [wrongCurrent, setWrongCurrent] = useState(false);
   const [open, setOpen] = useState(false);
+  // It signs out the browsers, not the phones: whoever lost one has to know.
+  const phones = usePhones().data?.length ? ` ${t("password.phones")}` : "";
 
   // Said once the repeat is as long as the new one, not at every keystroke.
   const mismatch = repeat.length >= next.length && repeat.length > 0 && repeat !== next;
@@ -36,7 +39,7 @@ export function PasswordCard() {
       setNext("");
       setRepeat("");
       setOpen(false);
-      notifications.show({ color: "teal", message: t("password.changed") });
+      notifications.show({ color: "teal", message: t("password.changed") + phones });
     },
     onError: (err: unknown) => {
       if (err instanceof ApiError && err.code === "invalid_password") {
@@ -54,6 +57,7 @@ export function PasswordCard() {
   return (
     <SettingRow
       id="password"
+      description={t("password.hint") + phones}
       open={open}
       onOpenChange={setOpen}
       control={

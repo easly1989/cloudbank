@@ -28,6 +28,12 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// s256 is the PKCE challenge of a verifier (RFC 7636).
+func s256(verifier string) string {
+	sum := sha256.Sum256([]byte(verifier))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
 // apiTokenPrefix tags personal API tokens so they are recognizable (in logs,
 // secret scanners, the UI) and distinct from session tokens.
 const apiTokenPrefix = "cbp_"

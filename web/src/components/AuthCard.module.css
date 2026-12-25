@@ -18,6 +18,22 @@
 .body {
   padding: 0 20px 16px;
 }
+.body[data-plain] {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 20px;
+}
+.body[data-plain] > :last-child {
+  flex: 1;
+}
+/* On this ground a card is the settings' and the ledger's, not a sheet's grey. */
+.body[data-plain] :global(:is(.mantine-Card-root, .mantine-Input-input)) {
+  background: var(--cb-ledger-surface);
+}
+.body[data-plain] :global(.mantine-Card-root) {
+  border-color: var(--cb-ledger-border);
+}
 .title {
   margin: 8px 0 18px;
   font-size: 24px;

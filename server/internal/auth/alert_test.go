@@ -16,7 +16,10 @@ type told struct {
 
 type fakeNotifier struct{ got []told }
 
-func (f *fakeNotifier) Notify(_ context.Context, userID int64, e notify.Event) error {
+func (f *fakeNotifier) Notify(ctx context.Context, userID int64, e notify.Event) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	f.got = append(f.got, told{userID, e})
 	return nil
 }
@@ -105,6 +108,23 @@ func TestSecurityAlerts(t *testing.T) {
 	}
 }
 
+// A client that hangs up at the right moment does not hide what it did.
+func TestAlertsOutliveTheRequest(t *testing.T) {
+	s, _ := newTestService(t)
+	n := &fakeNotifier{}
+	s.SetNotify(n)
+	u, _, err := s.Setup(context.Background(), "admin", "", "s3cret-pass", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s.tell(ctx, u.ID, notify.KindNewDevice, func(t alertText) (string, string) { return t.phoneTitle, t.phone })
+	if got := n.take(); len(got) != 1 {
+		t.Errorf("announced %+v, want one", got)
+	}
+}
+
 func TestDeviceOf(t *testing.T) {
 	for ua, want := range map[string][2]string{
 		firefoxWindows: {"Firefox", "Windows"},
@@ -128,7 +148,8 @@ func TestAlertLanguages(t *testing.T) {
 	for _, lang := range locale.Supported {
 		x, ok := alertTexts[lang]
 		if !ok || x.deviceTitle == "" || x.device == "" || x.on == "" || x.unknown == "" || x.twoFATitle == "" ||
-			x.twoFA == "" || x.tokenTitle == "" || x.token == "" || x.read == "" || x.write == "" {
+			x.twoFA == "" || x.tokenTitle == "" || x.token == "" || x.read == "" || x.write == "" ||
+			x.passkeyTitle == "" || x.passkey == "" || x.phoneTitle == "" || x.phone == "" {
 			t.Errorf("no complete security wording for %q", lang)
 		}
 	}

@@ -6,7 +6,8 @@ import { createContext, useContext } from "react";
 
 export interface ConfirmOptions {
   title: string;
-  /** What will happen. Name the consequence; do not repeat the title. */
+  /** What will happen. Name the consequence; do not repeat the title. A blank
+      line starts a new paragraph. */
   body?: string;
   /** The verb for the action, e.g. "Delete". Never "OK". */
   confirmLabel?: string;

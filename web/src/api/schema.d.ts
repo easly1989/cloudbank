@@ -451,6 +451,106 @@ export interface paths {
         patch: operations["renamePasskey"];
         trace?: never;
     };
+    "/api/v1/auth/phones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your linked phones, newest first (session only)
+         * @description An unlinked phone is not in the list. The demo build has none of the phones' endpoints (#980).
+         */
+        get: operations["listPhones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/phones/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let an app link a phone to your account (session only)
+         * @description What the page /link-phone asks for when the user confirms. The code goes back to the app, which exchanges it at /app-sync/link within 2 minutes; it works once, and only with the verifier of the challenge.
+         */
+        post: operations["createPhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/phones/{phoneId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                phoneId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink one of your phones (session only)
+         * @description Its credential answers 410 phone_unlinked from then on, and the app deletes its copy.
+         */
+        delete: operations["unlinkPhone"];
+        options?: never;
+        head?: never;
+        /** Rename one of your linked phones (session only) */
+        patch: operations["renamePhone"];
+        trace?: never;
+    };
+    "/api/v1/app-sync/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a code for a phone's credential
+         * @description For the Android app. A code is good for one try, right or wrong, and every failure is the same 400 link_failed; after 30 a minute from one address a failure answers 429, a right code still links. The credential is returned this once. It works only under /api/v1/app-sync/, as a Bearer token, and everything else refuses it; no session and no API token works there.
+         */
+        post: operations["linkPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-sync/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server and the account behind a phone's credential */
+        get: operations["getAppSyncStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/push/publickey": {
         parameters: {
             query?: never;
@@ -4670,6 +4770,25 @@ export interface components {
             /** @description UTC RFC3339; missing until the first sign-in */
             lastUsedAt?: string;
         };
+        Phone: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description UTC RFC3339 */
+            createdAt: string;
+            /** @description UTC RFC3339: its last contact, to the minute */
+            lastSeenAt: string;
+        };
+        PhoneName: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        PhoneUser: {
+            /** Format: int64 */
+            id: number;
+            username: string;
+        };
         UpdateMeRequest: {
             /** @description a language tag; a variant is saved as the language CloudBank speaks (it-CH as it, pt-PT as pt-BR), one it does not speak is refused with 400 invalid_locale */
             locale?: string;
@@ -8214,6 +8333,214 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             /** @description No such passkey of yours. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPhones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The phones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Phone"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPhoneCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description trimmed; empty becomes Phone */
+                    name: string;
+                    /** @description PKCE S256: the base64url SHA-256 of the app's verifier, without padding */
+                    challenge: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The code. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description phone_limit: 20 phones are linked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unlinkPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                phoneId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description No such phone of yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    renamePhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                phoneId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Renamed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description No such phone of yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    linkPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    verifier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Linked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description starts with cbd_ */
+                        credential: string;
+                        phone: components["schemas"]["PhoneName"];
+                        user: components["schemas"]["PhoneUser"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description Too many failures. The code is used up: wait a minute, then start linking again from the app. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAppSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The phone is linked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: string;
+                        /** @description the app syncs only with the version it speaks */
+                        syncVersion: number;
+                        phone: components["schemas"]["PhoneName"];
+                        user: components["schemas"]["PhoneUser"];
+                    };
+                };
+            };
+            /** @description unauthorized: the credential is unknown (a server restored from an older backup) or its user is disabled. The app stops syncing and keeps its copy. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description phone_unlinked: the user unlinked this phone. The app deletes its copy, on this answer only. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

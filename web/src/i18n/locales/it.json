@@ -3965,6 +3965,7 @@
   "password": {
     "title": "Password",
     "hint": "Cambiala quando vuoi. Gli altri dispositivi dovranno accedere di nuovo; questo resta dentro.",
+    "phones": "I telefoni restano collegati finché non li scolleghi.",
     "sso": "Accedi con il single sign-on. Se non hai mai impostato una password di CloudBank, chiedi a un amministratore di impostartene una.",
     "current": "Password attuale",
     "new": "Nuova password",
@@ -4029,7 +4030,8 @@
     "hourly_limit": "Troppi messaggi in quest'ora. Riprova più tardi.",
     "no_data": "Quel mese non ha transazioni di cui scrivere.",
     "ai_no_vision": "Il provider ha rifiutato la foto: il modello scelto potrebbe non leggere le immagini. Scegline uno che le legge in Impostazioni › AI.",
-    "ai_temperature": "Il provider ha rifiutato la richiesta. Se il modello non accetta la temperatura (i modelli Claude recenti), svuotala in Impostazioni › AI."
+    "ai_temperature": "Il provider ha rifiutato la richiesta. Se il modello non accetta la temperatura (i modelli Claude recenti), svuotala in Impostazioni › AI.",
+    "phone_limit": "Hai già 20 telefoni collegati: prima scollegane uno in Impostazioni › Account."
   },
   "insights": {
     "title": "Approfondimenti AI",
@@ -4286,6 +4288,46 @@
     "full": "{{max}} di {{max}}: rimuovine una per aggiungerne un'altra",
     "addOne": "Aggiungi passkey",
     "already": "Questo dispositivo ha già una passkey per questo account."
+  },
+  "phones": {
+    "title": "Telefoni collegati",
+    "hint": "L'app per Android legge e modifica i tuoi dati anche senza rete.",
+    "count_one": "{{count}} collegato",
+    "count_other": "{{count}} collegati",
+    "manage": "Gestisci",
+    "metaToday": "Collegato il {{linked}}, aggiornato oggi alle {{time}}",
+    "metaDays_one": "Collegato il {{linked}}, aggiornato {{count}} giorno fa",
+    "metaDays_other": "Collegato il {{linked}}, aggiornato {{count}} giorni fa",
+    "name": "Nome del telefono",
+    "renameOne": "Rinomina {{name}}",
+    "unlinkOne": "Scollega {{name}}",
+    "how": "Per collegarne un altro, apri l'app sul telefono e scrivi l'indirizzo di questo server.",
+    "howFirst": "Per collegare un telefono, apri lì l'app e scrivi l'indirizzo di questo server.",
+    "unlinkTitle": "Vuoi scollegare «{{name}}»?",
+    "unlinkBody": "Da subito non riceve e non invia più nulla. Quando torna in rete cancella la sua copia, comprese le modifiche non ancora inviate.",
+    "unlinkOffline": "Finché resta senza rete, la copia è protetta da impronta o PIN.",
+    "unlink": "Scollega",
+    "link": {
+      "title": "Vuoi collegare questo telefono?",
+      "account": "Il tuo account su {{host}}",
+      "notYou": "Non sei tu? Esci",
+      "nameHint": "Per riconoscerlo nell'elenco dei telefoni collegati.",
+      "nameMissing": "Scrivi un nome",
+      "copy": "Tiene una copia dei tuoi portafogli",
+      "copyHint": "Così l'app funziona anche senza rete.",
+      "change": "Vede e modifica i tuoi dati",
+      "changeHint": "Con gli stessi permessi che hai tu.",
+      "undo": "Lo scolleghi quando vuoi",
+      "undoHint": "Da Impostazioni › Account.",
+      "submit": "Collega",
+      "doneTitle": "Torna all'app",
+      "doneBody": "Il telefono si collega appena l'app si apre. Se non si apre da sola, tocca il pulsante entro 2 minuti, altrimenti ricomincia dall'app.",
+      "cancelledTitle": "Telefono non collegato",
+      "cancelledBody": "Non è cambiato nulla. Puoi tornare all'app.",
+      "openApp": "Apri l'app",
+      "badTitle": "Questo collegamento non funziona",
+      "badBody": "L'indirizzo di questa pagina è incompleto o sbagliato. Apri l'app sul telefono e ricomincia da lì."
+    }
   },
   "topbar": {
     "more": "Altro"

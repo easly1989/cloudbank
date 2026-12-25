@@ -1,21 +1,13 @@
-import {
-  AppShell,
-  Box,
-  Center,
-  Loader,
-  ScrollArea,
-  Stack,
-  useMantineColorScheme,
-} from "@mantine/core";
+import { AppShell, Box, Center, Loader, ScrollArea, Stack } from "@mantine/core";
 import { useHotkeys, useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router-dom";
 
 import { savePreferences } from "../api/client";
 import { DemoChrome } from "../demo/DemoChrome";
 import { useAuth } from "../auth/AuthProvider";
+import { useStoredLook } from "../auth/useStoredLook";
 import { loadFallbackLanguage } from "../i18n";
 import { togglePrivacy } from "../privacy";
 import { AppFooter } from "./AppFooter";
@@ -37,10 +29,8 @@ import { TopBar } from "./TopBar";
 import { TOP_BAR_HEIGHT, TopBarSlotsContext } from "./topBarSlots";
 
 export function AppLayout() {
-  const { i18n } = useTranslation();
   const { user } = useAuth();
   const qc = useQueryClient();
-  const { setColorScheme } = useMantineColorScheme();
   const location = useLocation();
   // The bar's three places, filled by each page's PageHeader (#811).
   const [titleEl, setTitleEl] = useState<HTMLElement | null>(null);
@@ -88,17 +78,8 @@ export function AppLayout() {
     void loadFallbackLanguage();
   }, []);
 
-  // Apply the user's server-persisted language and theme on load (and whenever
-  // they change them in Preferences). The header toggles still work locally.
-  useEffect(() => {
-    if (user?.locale && user.locale !== i18n.resolvedLanguage) {
-      void i18n.changeLanguage(user.locale);
-    }
-    if (user?.theme) {
-      setColorScheme(user.theme as "auto" | "light" | "dark");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.locale, user?.theme]);
+  // The header toggles still work locally.
+  useStoredLook();
 
   return (
     <TopBarSlotsContext.Provider value={slots}>

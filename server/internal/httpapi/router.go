@@ -193,6 +193,7 @@ func New(opts Options) http.Handler {
 	r.Use(requestLogger(logger))
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders(opts.SecureCookies))
+	r.Use(refusePhones)
 	r.Use(compress)
 	if !opts.noTimeout {
 		r.Use(middleware.Timeout(60 * time.Second))
@@ -317,6 +318,12 @@ func New(opts Options) http.Handler {
 			})
 		}
 	})
+
+	// The linked phones' own routes (#980), apart from what a session or an API
+	// token opens.
+	if opts.Auth != nil && opts.Demo == nil {
+		r.Route(appSyncPath, (&appSyncHandlers{svc: opts.Auth, version: version}).routes)
+	}
 
 	// The schedules' calendar at its private address (#694): no session, the
 	// token in the path is the credential.

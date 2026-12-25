@@ -742,7 +742,7 @@ it changes. Each page ends with related settings. Its sections:
 | Section | What is there |
 | --- | --- |
 | **Home** | How security (two-factor, passkeys), connections (banks and last sync, bank mails to review) and data (last backup, integrity) stand; what is worth doing now (a backup, a mail to review, two-factor); the version, the licence, the source code and the guide's links |
-| **Account** | Language, date format, start screen, page tours, smart amounts; password, two-factor sign-in, passkeys (recovery codes instead on an SSO-only server); API tokens |
+| **Account** | Language, date format, start screen, page tours, smart amounts; password, two-factor sign-in, passkeys (recovery codes instead on an SSO-only server); the phones linked to the Android app, once there is one; API tokens |
 | **Personalization** | Theme and accent, the footer, account balances in the sidebar, the balances shown on the overview and the register; the sidebar's navigation; which fields the entry sheet shows |
 | **Wallet** | Name and owner, default account, pre-registered schedules and the bills category; Import ([Importing transactions](import.md)), Export, Backup & integrity; deleting the wallet (its owner only) |
 | **Connections** | [Bank sync](bank-sync.md) and [Bank mails](bank-mails.md), each a page of its own |

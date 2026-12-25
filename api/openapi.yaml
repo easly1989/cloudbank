@@ -537,6 +537,119 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: No such passkey of yours. }
+  /api/v1/auth/phones:
+    get:
+      operationId: listPhones
+      summary: Your linked phones, newest first (session only)
+      description: An unlinked phone is not in the list. The demo build has none of the phones' endpoints (#980).
+      responses:
+        "200": { description: The phones., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Phone" } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/auth/phones/link:
+    post:
+      operationId: createPhoneCode
+      summary: Let an app link a phone to your account (session only)
+      description: >-
+        What the page /link-phone asks for when the user confirms. The code goes
+        back to the app, which exchanges it at /app-sync/link within 2 minutes;
+        it works once, and only with the verifier of the challenge.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 60, description: "trimmed; empty becomes Phone" }
+                challenge: { type: string, description: "PKCE S256: the base64url SHA-256 of the app's verifier, without padding" }
+              required: [name, challenge]
+      responses:
+        "201": { description: The code., content: { application/json: { schema: { type: object, properties: { code: { type: string } }, required: [code] } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "phone_limit: 20 phones are linked." }
+  /api/v1/auth/phones/{phoneId}:
+    parameters:
+      - { name: phoneId, in: path, required: true, schema: { type: integer, format: int64 } }
+    patch:
+      operationId: renamePhone
+      summary: Rename one of your linked phones (session only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string, maxLength: 60 } }, required: [name] }
+      responses:
+        "204": { description: Renamed. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: No such phone of yours. }
+    delete:
+      operationId: unlinkPhone
+      summary: Unlink one of your phones (session only)
+      description: Its credential answers 410 phone_unlinked from then on, and the app deletes its copy.
+      responses:
+        "204": { description: Unlinked. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: No such phone of yours. }
+  /api/v1/app-sync/link:
+    post:
+      operationId: linkPhone
+      summary: Exchange a code for a phone's credential
+      description: >-
+        For the Android app. A code is good for one try, right or wrong, and
+        every failure is the same 400 link_failed; after 30 a minute from one
+        address a failure answers 429, a right code still links. The credential is returned this once. It works only
+        under /api/v1/app-sync/, as a Bearer token, and everything else refuses
+        it; no session and no API token works there.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string }
+                verifier: { type: string }
+              required: [code, verifier]
+      responses:
+        "201":
+          description: Linked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  credential: { type: string, description: "starts with cbd_" }
+                  phone: { $ref: "#/components/schemas/PhoneName" }
+                  user: { $ref: "#/components/schemas/PhoneUser" }
+                required: [credential, phone, user]
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { description: "Too many failures. The code is used up: wait a minute, then start linking again from the app." }
+  /api/v1/app-sync/status:
+    get:
+      operationId: getAppSyncStatus
+      summary: The server and the account behind a phone's credential
+      responses:
+        "200":
+          description: The phone is linked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: { type: string }
+                  syncVersion: { type: integer, description: "the app syncs only with the version it speaks" }
+                  phone: { $ref: "#/components/schemas/PhoneName" }
+                  user: { $ref: "#/components/schemas/PhoneUser" }
+                required: [version, syncVersion, phone, user]
+        "401": { description: "unauthorized: the credential is unknown (a server restored from an older backup) or its user is disabled. The app stops syncing and keeps its copy." }
+        "410": { description: "phone_unlinked: the user unlinked this phone. The app deletes its copy, on this answer only." }
   /api/v1/push/publickey:
     get:
       operationId: getPushPublicKey
@@ -4708,6 +4821,26 @@ components:
         createdAt: { type: string, description: "UTC RFC3339" }
         lastUsedAt: { type: string, description: "UTC RFC3339; missing until the first sign-in" }
       required: [id, name, createdAt]
+    Phone:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        createdAt: { type: string, description: "UTC RFC3339" }
+        lastSeenAt: { type: string, description: "UTC RFC3339: its last contact, to the minute" }
+      required: [id, name, createdAt, lastSeenAt]
+    PhoneName:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+      required: [id, name]
+    PhoneUser:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        username: { type: string }
+      required: [id, username]
     UpdateMeRequest:
       type: object
       properties:

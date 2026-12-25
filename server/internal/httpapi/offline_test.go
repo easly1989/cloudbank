@@ -15,17 +15,23 @@ type unusedDeps struct {
 	HotBackuper
 }
 
-// Every route that changes something says what the app does with it offline.
-func TestEveryChangingRouteHasAnOfflineMode(t *testing.T) {
-	// Each service set, so that each route is mounted; none is called. The demo
-	// is left out: it only swaps handlers and adds its own start.
-	opts := Options{Health: unusedDeps{}, HotBackup: unusedDeps{}, RateProvider: stubRateProvider{}}
+// everyService sets each service opts leaves out, so that each route is mounted;
+// those are not to be called. The demo is left out: it only swaps handlers and
+// adds its own start.
+func everyService(opts Options) Options {
+	opts.Health, opts.HotBackup, opts.RateProvider = unusedDeps{}, unusedDeps{}, stubRateProvider{}
 	v := reflect.ValueOf(&opts).Elem()
 	for i := range v.NumField() {
 		if f := v.Field(i); f.Kind() == reflect.Pointer && f.IsNil() && v.Type().Field(i).Name != "Demo" {
 			f.Set(reflect.New(f.Type().Elem()))
 		}
 	}
+	return opts
+}
+
+// Every route that changes something says what the app does with it offline.
+func TestEveryChangingRouteHasAnOfflineMode(t *testing.T) {
+	opts := everyService(Options{})
 	seen := map[string]bool{}
 	for _, ssoOnly := range []bool{false, true} {
 		opts.SSOOnly = ssoOnly

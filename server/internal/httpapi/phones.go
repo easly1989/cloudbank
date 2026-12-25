@@ -1,0 +1,231 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/easly1989/cloudbank/server/internal/auth"
+)
+
+// Linked phones (#980). A signed-in user links, lists, renames and unlinks them
+// under /auth/phones; the phone's own credential works only under /app-sync/.
+// The demo build mounts neither.
+
+// syncVersion changes only when what a phone and the server exchange changes
+// shape; a phone that speaks another one does not sync.
+const syncVersion = 1
+
+const appSyncPath = "/api/v1/app-sync"
+
+type phoneResponse struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	CreatedAt  string `json:"createdAt"`
+	LastSeenAt string `json:"lastSeenAt"`
+}
+
+// phoneRoutes registers the user's own phones, inside requireAuth.
+func (h *authHandlers) phoneRoutes(r chi.Router) {
+	r.Get("/auth/phones", h.listPhones)
+	r.Post("/auth/phones/link", h.newPhoneCode)
+	r.Patch("/auth/phones/{phoneId}", h.renamePhone)
+	r.Delete("/auth/phones/{phoneId}", h.unlinkPhone)
+}
+
+func (h *authHandlers) listPhones(w http.ResponseWriter, r *http.Request) {
+	if !h.requireSession(w, r) {
+		return
+	}
+	list, err := h.svc.ListPhones(r.Context(), userFromContext(r.Context()).ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not list the phones")
+		return
+	}
+	out := make([]phoneResponse, 0, len(list))
+	for _, p := range list {
+		out = append(out, phoneResponse(p))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// newPhoneCode is the user's "Link": it answers the code that the page hands to
+// the app.
+func (h *authHandlers) newPhoneCode(w http.ResponseWriter, r *http.Request) {
+	if !h.requireSession(w, r) {
+		return
+	}
+	var in struct {
+		Name      string `json:"name"`
+		Challenge string `json:"challenge"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	code, err := h.svc.NewPhoneCode(r.Context(), userFromContext(r.Context()).ID, in.Name, in.Challenge)
+	switch {
+	case errors.Is(err, auth.ErrBadChallenge):
+		writeError(w, http.StatusBadRequest, "invalid", "challenge must be a base64url SHA-256")
+	case errors.Is(err, auth.ErrPhoneLimit):
+		writeError(w, http.StatusConflict, "phone_limit", "unlink a phone to link another")
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "internal", "could not link the phone")
+	default:
+		writeJSON(w, http.StatusCreated, map[string]string{"code": code})
+	}
+}
+
+func phoneID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "phoneId"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid", "invalid phone id")
+		return 0, false
+	}
+	return id, true
+}
+
+func (h *authHandlers) renamePhone(w http.ResponseWriter, r *http.Request) {
+	if !h.requireSession(w, r) {
+		return
+	}
+	id, ok := phoneID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Name string `json:"name"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	phoneChanged(w, h.svc.RenamePhone(r.Context(), userFromContext(r.Context()).ID, id, in.Name))
+}
+
+func (h *authHandlers) unlinkPhone(w http.ResponseWriter, r *http.Request) {
+	if !h.requireSession(w, r) {
+		return
+	}
+	id, ok := phoneID(w, r)
+	if !ok {
+		return
+	}
+	phoneChanged(w, h.svc.UnlinkPhone(r.Context(), userFromContext(r.Context()).ID, id))
+}
+
+func phoneChanged(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, auth.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "no such phone")
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "internal", "could not change the phone")
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// appSyncHandlers serves the phones themselves.
+type appSyncHandlers struct {
+	svc     *auth.Service
+	version string
+}
+
+// routes registers /app-sync. No cookie counts here, so it needs no CSRF header.
+func (h *appSyncHandlers) routes(r chi.Router) {
+	r.Use(noStore)
+	r.Post("/link", h.link)
+	r.Group(func(r chi.Router) {
+		r.Use(h.requirePhone)
+		r.Get("/status", h.status)
+	})
+}
+
+// phoneIdentity is who a phone's request comes from. It has a key of its own:
+// nothing that asks for a signed-in user finds one in a phone's request.
+type phoneIdentity struct {
+	phone auth.Phone
+	user  auth.User
+}
+
+const phoneCtxKey ctxKey = 20
+
+// requirePhone lets in the credential of a linked phone, and nothing else: no
+// session cookie, no API token. A phone deletes its copy on phone_unlinked, so
+// a failure of the server's own never answers that, nor "unknown".
+func (h *appSyncHandlers) requirePhone(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p, u, err := h.svc.AuthenticatePhone(r.Context(), bearerToken(r))
+		switch {
+		case errors.Is(err, auth.ErrPhoneUnlinked):
+			writeError(w, http.StatusGone, "phone_unlinked", "this phone was unlinked")
+		case errors.Is(err, auth.ErrUnauthorized):
+			writeError(w, http.StatusUnauthorized, "unauthorized", "authentication required")
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "internal", "could not check the phone")
+		default:
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), phoneCtxKey, phoneIdentity{p, u})))
+		}
+	})
+}
+
+// refusePhones refuses a phone's credential on every route but its own, the
+// public ones too. requireAuth does not know the credential either. The router
+// matches an escaped path as it was sent, so none of those is the phone's own.
+func refusePhones(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		own := r.URL.RawPath == "" && strings.HasPrefix(r.URL.Path, appSyncPath+"/")
+		if !own && strings.HasPrefix(bearerToken(r), auth.PhonePrefix) {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "authentication required")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+type phoneUser struct {
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+}
+
+type phoneName struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (h *appSyncHandlers) link(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Code     string `json:"code"`
+		Verifier string `json:"verifier"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	p, u, credential, err := h.svc.LinkPhone(r.Context(), clientIP(r), in.Code, in.Verifier)
+	switch {
+	case errors.Is(err, auth.ErrRateLimited):
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again later")
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		writeError(w, http.StatusBadRequest, "link_failed", "the code is not valid; start linking again")
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "internal", "could not link the phone")
+	default:
+		writeJSON(w, http.StatusCreated, map[string]any{
+			"credential": credential,
+			"phone":      phoneName{p.ID, p.Name},
+			"user":       phoneUser{u.ID, u.Username},
+		})
+	}
+}
+
+func (h *appSyncHandlers) status(w http.ResponseWriter, r *http.Request) {
+	who, _ := r.Context().Value(phoneCtxKey).(phoneIdentity)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"version":     h.version,
+		"syncVersion": syncVersion,
+		"phone":       phoneName{who.phone.ID, who.phone.Name},
+		"user":        phoneUser{who.user.ID, who.user.Username},
+	})
+}

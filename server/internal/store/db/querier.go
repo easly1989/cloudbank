@@ -71,6 +71,7 @@ type Querier interface {
 	// How many rows ListImportedUncategorized lists (#832).
 	CountImportedUncategorized(ctx context.Context, walletID int64) (int64, error)
 	CountKnownDevices(ctx context.Context, userID int64) (int64, error)
+	CountLinkedPhones(ctx context.Context, userID int64) (int64, error)
 	CountNotificationCodeAttempt(ctx context.Context, arg CountNotificationCodeAttemptParams) (int64, error)
 	CountOIDCIdentitiesForIssuer(ctx context.Context, issuer string) (int64, error)
 	CountOIDCIdentitiesForUser(ctx context.Context, userID int64) (int64, error)
@@ -95,6 +96,7 @@ type Querier interface {
 	CountUsersByEmail(ctx context.Context, email string) (int64, error)
 	CountVehiclesInWallet(ctx context.Context, arg CountVehiclesInWalletParams) (int64, error)
 	CountWalletCurrencies(ctx context.Context, walletID int64) (int64, error)
+	CreateLinkedPhone(ctx context.Context, arg CreateLinkedPhoneParams) (LinkedPhone, error)
 	CreatePasskey(ctx context.Context, arg CreatePasskeyParams) (Passkey, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
@@ -202,6 +204,7 @@ type Querier interface {
 	GetEBankingConfig(ctx context.Context, walletID int64) (BankEbankingConfig, error)
 	GetGoal(ctx context.Context, id int64) (Goal, error)
 	GetInstanceSetting(ctx context.Context, key string) (string, error)
+	GetLinkedPhoneByHash(ctx context.Context, credentialHash string) (LinkedPhone, error)
 	GetMailMessage(ctx context.Context, arg GetMailMessageParams) (MailMessage, error)
 	GetMailMessageByMessageID(ctx context.Context, arg GetMailMessageByMessageIDParams) (MailMessage, error)
 	// One mail with the account of the transaction it made, for the history.
@@ -393,6 +396,7 @@ type Querier interface {
 	// rows from the register index and only those are sorted: on 100k rows this
 	// takes 0.1 ms, where sorting the whole wallet took 360.
 	ListLatestTransactionsForWallet(ctx context.Context, arg ListLatestTransactionsForWalletParams) ([]ListLatestTransactionsForWalletRow, error)
+	ListLinkedPhones(ctx context.Context, userID int64) ([]LinkedPhone, error)
 	// Every low-balance threshold of a person still a member of the account's
 	// wallet, with the account's balance parts.
 	ListLowThresholds(ctx context.Context, today string) ([]ListLowThresholdsRow, error)
@@ -578,6 +582,7 @@ type Querier interface {
 	RecordMailboxCheck(ctx context.Context, arg RecordMailboxCheckParams) error
 	RefreshEBankingConnectionSession(ctx context.Context, arg RefreshEBankingConnectionSessionParams) (BankConnection, error)
 	RememberDevice(ctx context.Context, arg RememberDeviceParams) (int64, error)
+	RenameLinkedPhone(ctx context.Context, arg RenameLinkedPhoneParams) (int64, error)
 	RenamePasskey(ctx context.Context, arg RenamePasskeyParams) (int64, error)
 	RenameTag(ctx context.Context, arg RenameTagParams) error
 	// An expense put away as fine is flagged again once its amount has changed.
@@ -667,8 +672,10 @@ type Querier interface {
 	TemplateUsage(ctx context.Context, arg TemplateUsageParams) ([]TemplateUsageRow, error)
 	TouchAPIToken(ctx context.Context, id string) error
 	TouchBankConnection(ctx context.Context, id int64) error
+	TouchLinkedPhone(ctx context.Context, arg TouchLinkedPhoneParams) error
 	TouchMailboxLastMail(ctx context.Context, arg TouchMailboxLastMailParams) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
+	UnlinkPhone(ctx context.Context, arg UnlinkPhoneParams) (int64, error)
 	UnsetDigestKind(ctx context.Context, arg UnsetDigestKindParams) error
 	UpdateAccount(ctx context.Context, arg UpdateAccountParams) error
 	UpdateAccountPosition(ctx context.Context, arg UpdateAccountPositionParams) error

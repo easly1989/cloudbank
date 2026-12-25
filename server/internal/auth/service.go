@@ -120,9 +120,11 @@ type Service struct {
 	// notify announces the security events; nil announces nothing.
 	notify Notifier
 	// ceremonies holds the passkey challenges between begin and finish;
-	// begins bounds how many sign-in challenges one address asks for.
+	// begins bounds how many sign-in challenges one address asks for. links
+	// holds the phones whose app has yet to exchange its code.
 	ceremonies *ceremonyStore
 	adds       *ceremonyStore
+	links      *ceremonyStore
 	begins     *rateLimiter
 }
 
@@ -135,6 +137,7 @@ func NewService(q *db.Queries) *Service {
 		ttl:        sessionTTL,
 		ceremonies: newCeremonyStore(),
 		adds:       newCeremonyStore(),
+		links:      newCeremonyStore(),
 		begins:     newRateLimiter(beginsPerMinute, time.Minute),
 	}
 }
@@ -772,6 +775,8 @@ func (s *Service) Disable2FA(ctx context.Context, userID int64, password string)
 	if !ok {
 		return ErrInvalidCredentials
 	}
+	// From here on a client that hangs up cannot leave it off and unannounced.
+	ctx = context.WithoutCancel(ctx)
 	if err := s.q.ClearUserTOTP(ctx, userID); err != nil {
 		return err
 	}
