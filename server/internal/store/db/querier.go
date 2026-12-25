@@ -28,6 +28,8 @@ type Querier interface {
 	AccountBalanceDeltas(ctx context.Context, arg AccountBalanceDeltasParams) ([]AccountBalanceDeltasRow, error)
 	AddAIWalletOff(ctx context.Context, arg AddAIWalletOffParams) error
 	AddAssignmentTag(ctx context.Context, arg AddAssignmentTagParams) error
+	AddSyncAlias(ctx context.Context, arg AddSyncAliasParams) error
+	AddSyncReceipt(ctx context.Context, arg AddSyncReceiptParams) error
 	AddTransactionTag(ctx context.Context, arg AddTransactionTagParams) error
 	AddWalletMember(ctx context.Context, arg AddWalletMemberParams) error
 	AdvanceSchedule(ctx context.Context, arg AdvanceScheduleParams) error
@@ -184,6 +186,7 @@ type Querier interface {
 	FindMailboxByAddress(ctx context.Context, arg FindMailboxByAddressParams) (Mailbox, error)
 	FindNotificationCode(ctx context.Context, arg FindNotificationCodeParams) (FindNotificationCodeRow, error)
 	FindTransactionByImportRef(ctx context.Context, arg FindTransactionByImportRefParams) (int64, error)
+	ForgetSyncReceipts(ctx context.Context, arg ForgetSyncReceiptsParams) error
 	GetAIProposal(ctx context.Context, arg GetAIProposalParams) (GetAIProposalRow, error)
 	GetAISend(ctx context.Context, arg GetAISendParams) (GetAISendRow, error)
 	GetAISettings(ctx context.Context, userID int64) (GetAISettingsRow, error)
@@ -235,6 +238,10 @@ type Querier interface {
 	// The seq an epoch got to: where the next began, or now.
 	GetSyncEpochEnd(ctx context.Context, id string) (int64, error)
 	GetSyncPlace(ctx context.Context) (GetSyncPlaceRow, error)
+	GetSyncReceipt(ctx context.Context, arg GetSyncReceiptParams) (SyncReceipt, error)
+	GetSyncSeq(ctx context.Context) (int64, error)
+	// A refused one has none; the phone may have made it again under its token.
+	GetSyncToken(ctx context.Context, arg GetSyncTokenParams) (sql.NullString, error)
 	GetTag(ctx context.Context, id int64) (Tag, error)
 	GetTagByName(ctx context.Context, arg GetTagByNameParams) (Tag, error)
 	GetTemplate(ctx context.Context, id int64) (Template, error)
@@ -488,6 +495,8 @@ type Querier interface {
 	// does not say whose a dashboard pin was, so the ids of the other members'
 	// deleted pins are told too: a number, and nothing else of the pin. Accepted.
 	ListSyncChanges(ctx context.Context, arg ListSyncChangesParams) ([]ListSyncChangesRow, error)
+	// The rows made after since, or put back, that are still there.
+	ListSyncCreated(ctx context.Context, since int64) ([]ListSyncCreatedRow, error)
 	ListSyncWallets(ctx context.Context, userID int64) ([]int64, error)
 	ListTagsForWallet(ctx context.Context, walletID int64) ([]Tag, error)
 	ListTagsWithCounts(ctx context.Context, walletID int64) ([]ListTagsWithCountsRow, error)
@@ -677,6 +686,9 @@ type Querier interface {
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) error
 	SetUserTOTP(ctx context.Context, arg SetUserTOTPParams) error
 	SetWalletBackupSchedule(ctx context.Context, arg SetWalletBackupScheduleParams) error
+	// Whether something the user may see changed after since, but for what this
+	// phone's own requests did. The visible lines are ListSyncChanges'.
+	SyncChangedByOthers(ctx context.Context, arg SyncChangedByOthersParams) (int64, error)
 	// What each tag holds, per account currency: its transactions dated in
 	// [from_date, to_date], their sum, and the latest one on or before to_date.
 	// The caller adds the currencies up.

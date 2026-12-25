@@ -248,7 +248,8 @@ func run() error {
 	rateProvider := &currency.Frankfurter{BaseURL: cfg.RateProviderURL}
 	integritySvc := integrity.NewServiceWithRead(st.Read(), st.Write())
 	backupSvc := backup.NewService(st.Write())
-	attachmentSvc := attachment.NewService(st.Write(), filepath.Join(cfg.DataDir, "attachments"))
+	attachmentsDir := filepath.Join(cfg.DataDir, "attachments")
+	attachmentSvc := attachment.NewService(st.Write(), attachmentsDir)
 	// Remove an attachment's file when its transaction is deleted (rows cascade).
 	transactionSvc.SetAttachmentPurger(attachmentSvc.PurgeTransactions)
 	// Include attachment files in wallet backup/restore.
@@ -292,6 +293,7 @@ func run() error {
 		Health:            st,
 		Auth:              authSvc,
 		AppSync:           appsync.NewService(st.Read()),
+		Replay:            httpapi.NewReplay(st.Write(), attachmentsDir, logger),
 		Wallets:           walletSvc,
 		Currencies:        currencySvc,
 		Accounts:          accountSvc,

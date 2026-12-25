@@ -272,7 +272,7 @@ func (s *Service) LastCleanup(ctx context.Context, walletID int64) (CleanupSumma
 // UndoCleanup puts the wallet's last cleanup back: the rules it made go, the
 // merged payees return with the transactions, templates and rules it moved
 // that still point where it moved them, and the clean payees get their names
-// and default categories back.
+// and default categories back. A category deleted since is left out.
 func (s *Service) UndoCleanup(ctx context.Context, walletID int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -292,6 +292,17 @@ func (s *Service) UndoCleanup(ctx context.Context, walletID int64) error {
 		return err
 	}
 
+	category := func(id *int64) (sql.NullInt64, error) {
+		if id == nil {
+			return sql.NullInt64{}, nil
+		}
+		_, err := qtx.GetCategory(ctx, *id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return sql.NullInt64{}, nil
+		}
+		return nullID(id), err
+	}
+
 	for ids := range chunks(undo.Rules) {
 		if err := qtx.DeleteAssignmentsByIDs(ctx, db.DeleteAssignmentsByIDsParams{WalletID: walletID, Ids: ids}); err != nil {
 			return err
@@ -306,8 +317,12 @@ func (s *Service) UndoCleanup(ctx context.Context, walletID int64) error {
 		if err != nil {
 			return err
 		}
+		def, err := category(r.DefaultCategoryID)
+		if err != nil {
+			return err
+		}
 		if err := qtx.UpdatePayee(ctx, db.UpdatePayeeParams{
-			Name: r.Name, DefaultCategoryID: nullID(r.DefaultCategoryID), DefaultPaymentMode: p.DefaultPaymentMode, ID: r.ID,
+			Name: r.Name, DefaultCategoryID: def, DefaultPaymentMode: p.DefaultPaymentMode, ID: r.ID,
 		}); err != nil {
 			if isUnique(err) {
 				return ErrUndoConflict
@@ -316,9 +331,13 @@ func (s *Service) UndoCleanup(ctx context.Context, walletID int64) error {
 		}
 	}
 	for _, m := range undo.Merged {
+		def, err := category(m.DefaultCategoryID)
+		if err != nil {
+			return err
+		}
 		if err := qtx.InsertPayeeWithID(ctx, db.InsertPayeeWithIDParams{
 			ID: m.ID, WalletID: walletID, Name: m.Name,
-			DefaultCategoryID: nullID(m.DefaultCategoryID), DefaultPaymentMode: nullID(m.DefaultPaymentMode),
+			DefaultCategoryID: def, DefaultPaymentMode: nullID(m.DefaultPaymentMode),
 		}); err != nil {
 			if isUnique(err) {
 				return ErrUndoConflict

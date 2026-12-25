@@ -29,6 +29,8 @@ var unrevisioned = map[string]string{
 	"sync_state":                "what linked phones still have to fetch",
 	"sync_changes":              "what linked phones still have to fetch",
 	"sync_epochs":               "what linked phones still have to fetch",
+	"sync_receipts":             "which requests of a linked phone have run",
+	"sync_aliases":              "which requests of a linked phone have run",
 }
 
 // Every table either moves a revision on insert, update and delete, or is

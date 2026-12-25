@@ -70,11 +70,20 @@ type testClient struct {
 	st *store.Store
 	// kept writes the scheduled backups the scheduler would (#959).
 	kept *backup.Kept
+	// dir is where the database and the attachments are, and replay what runs a
+	// phone's requests on them (#986).
+	dir    string
+	replay *Replay
 }
 
 func newTestAPI(t *testing.T) *testClient {
 	t.Helper()
-	st, err := store.Open(t.TempDir())
+	return openTestAPI(t, t.TempDir())
+}
+
+func openTestAPI(t *testing.T, dir string) *testClient {
+	t.Helper()
+	st, err := store.Open(dir)
 	if err != nil {
 		t.Fatalf("store.Open: %v", err)
 	}
@@ -111,7 +120,8 @@ func newTestAPI(t *testing.T) *testClient {
 	csvsvc := importio.NewService(write, tsvc, asvc2, asvc)
 	intsvc := integrity.NewService(write)
 	bksvc := backup.NewService(write)
-	attsvc := attachment.NewService(write, filepath.Join(t.TempDir(), "attachments"))
+	files := filepath.Join(dir, "attachments")
+	attsvc := attachment.NewService(write, files)
 	attsvc.SetOps(ops)
 	tsvc.SetAttachmentPurger(attsvc.PurgeTransactions)
 	bksvc.SetAttachments(attsvc)
@@ -125,8 +135,9 @@ func newTestAPI(t *testing.T) *testClient {
 	insightsvc.SetNotify(nsvc)
 	mailsvc := mailingest.NewService(read, write, mailingest.NewMicrosoft("test-client", "http://127.0.0.1:1", nil))
 	kept := backup.NewKept(write, t.TempDir(), st, bksvc, true)
+	replay := NewReplay(st.Write(), files, nil)
 	handler := New(Options{
-		Auth: svc, AppSync: appsync.NewService(read), Wallets: wsvc, Currencies: csvc, Accounts: asvc, AssetValuations: assetvaluation.NewService(write),
+		Auth: svc, AppSync: appsync.NewService(read), Replay: replay, Wallets: wsvc, Currencies: csvc, Accounts: asvc, AssetValuations: assetvaluation.NewService(write),
 		Categories: catsvc, Payees: psvc, Transactions: tsvc, Tags: tagsvc, Vehicles: vehsvc, Goals: goalsvc, Transfers: xsvc, Dashboard: dsvc, Pins: pin.NewService(write), Bills: bills.NewService(read), Templates: tplsvc, Schedules: ssvc, Assignments: asvc2, Budgets: bsvc, Reports: rsvc, Import: impsvc, CSV: csvsvc, RateProvider: stubRateProvider{},
 		Integrity: intsvc, Backup: bksvc, Attachments: attsvc, Mail: mailsvc, Notifications: nsvc, AI: aisvc, Insights: insightsvc, HotBackup: st, DataDir: t.TempDir(), KeptBackups: kept, Health: st,
 		// A local build: the check follows no channel, so it never goes online.
@@ -140,14 +151,14 @@ func newTestAPI(t *testing.T) *testClient {
 	t.Cleanup(srv.Close)
 
 	jar, _ := cookiejar.New(nil)
-	return &testClient{t: t, base: srv.URL, hc: &http.Client{Jar: jar}, st: st, kept: kept}
+	return &testClient{t: t, base: srv.URL, hc: &http.Client{Jar: jar}, st: st, kept: kept, dir: dir, replay: replay}
 }
 
 // fork returns a second client against the same server with its own cookie jar,
 // for testing cross-user isolation.
 func (c *testClient) fork() *testClient {
 	jar, _ := cookiejar.New(nil)
-	return &testClient{t: c.t, base: c.base, hc: &http.Client{Jar: jar}, st: c.st, kept: c.kept}
+	return &testClient{t: c.t, base: c.base, hc: &http.Client{Jar: jar}, st: c.st, kept: c.kept, dir: c.dir, replay: c.replay}
 }
 
 // do issues a request. When csrf is true the X-Requested-With header is sent.

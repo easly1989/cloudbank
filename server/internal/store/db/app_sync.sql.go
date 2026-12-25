@@ -7,7 +7,64 @@ package db
 
 import (
 	"context"
+	"database/sql"
+	"strings"
 )
+
+const addSyncAlias = `-- name: AddSyncAlias :exec
+INSERT INTO sync_aliases (phone_id, tbl, phone_row, server_row, adopted, request_id) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type AddSyncAliasParams struct {
+	PhoneID   int64
+	Tbl       string
+	PhoneRow  int64
+	ServerRow int64
+	Adopted   int64
+	RequestID string
+}
+
+func (q *Queries) AddSyncAlias(ctx context.Context, arg AddSyncAliasParams) error {
+	_, err := q.db.ExecContext(ctx, addSyncAlias,
+		arg.PhoneID,
+		arg.Tbl,
+		arg.PhoneRow,
+		arg.ServerRow,
+		arg.Adopted,
+		arg.RequestID,
+	)
+	return err
+}
+
+const addSyncReceipt = `-- name: AddSyncReceipt :exec
+INSERT INTO sync_receipts (phone_id, request_id, request_hash, answer, seq_from, seq_to, phone_token, server_token)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type AddSyncReceiptParams struct {
+	PhoneID     int64
+	RequestID   string
+	RequestHash string
+	Answer      string
+	SeqFrom     int64
+	SeqTo       int64
+	PhoneToken  sql.NullString
+	ServerToken sql.NullString
+}
+
+func (q *Queries) AddSyncReceipt(ctx context.Context, arg AddSyncReceiptParams) error {
+	_, err := q.db.ExecContext(ctx, addSyncReceipt,
+		arg.PhoneID,
+		arg.RequestID,
+		arg.RequestHash,
+		arg.Answer,
+		arg.SeqFrom,
+		arg.SeqTo,
+		arg.PhoneToken,
+		arg.ServerToken,
+	)
+	return err
+}
 
 const beginSyncEpoch = `-- name: BeginSyncEpoch :exec
 INSERT INTO sync_epochs (id, seq) SELECT lower(hex(randomblob(16))), seq FROM sync_state WHERE linked = 1
@@ -16,6 +73,31 @@ INSERT INTO sync_epochs (id, seq) SELECT lower(hex(randomblob(16))), seq FROM sy
 // The server started: see 0086. Nothing to do while no phone is linked.
 func (q *Queries) BeginSyncEpoch(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, beginSyncEpoch)
+	return err
+}
+
+const forgetSyncReceipts = `-- name: ForgetSyncReceipts :exec
+DELETE FROM sync_receipts WHERE phone_id = ?1 AND request_id IN (/*SLICE:ids*/?)
+`
+
+type ForgetSyncReceiptsParams struct {
+	PhoneID int64
+	Ids     []string
+}
+
+func (q *Queries) ForgetSyncReceipts(ctx context.Context, arg ForgetSyncReceiptsParams) error {
+	query := forgetSyncReceipts
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.PhoneID)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	_, err := q.db.ExecContext(ctx, query, queryParams...)
 	return err
 }
 
@@ -46,6 +128,59 @@ func (q *Queries) GetSyncPlace(ctx context.Context) (GetSyncPlaceRow, error) {
 	var i GetSyncPlaceRow
 	err := row.Scan(&i.Epoch, &i.Seq)
 	return i, err
+}
+
+const getSyncReceipt = `-- name: GetSyncReceipt :one
+SELECT phone_id, request_id, request_hash, answer, seq_from, seq_to, phone_token, server_token FROM sync_receipts WHERE phone_id = ? AND request_id = ?
+`
+
+type GetSyncReceiptParams struct {
+	PhoneID   int64
+	RequestID string
+}
+
+func (q *Queries) GetSyncReceipt(ctx context.Context, arg GetSyncReceiptParams) (SyncReceipt, error) {
+	row := q.db.QueryRowContext(ctx, getSyncReceipt, arg.PhoneID, arg.RequestID)
+	var i SyncReceipt
+	err := row.Scan(
+		&i.PhoneID,
+		&i.RequestID,
+		&i.RequestHash,
+		&i.Answer,
+		&i.SeqFrom,
+		&i.SeqTo,
+		&i.PhoneToken,
+		&i.ServerToken,
+	)
+	return i, err
+}
+
+const getSyncSeq = `-- name: GetSyncSeq :one
+SELECT seq FROM sync_state
+`
+
+func (q *Queries) GetSyncSeq(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getSyncSeq)
+	var seq int64
+	err := row.Scan(&seq)
+	return seq, err
+}
+
+const getSyncToken = `-- name: GetSyncToken :one
+SELECT server_token FROM sync_receipts WHERE phone_id = ? AND phone_token = ? AND server_token IS NOT NULL
+`
+
+type GetSyncTokenParams struct {
+	PhoneID    int64
+	PhoneToken sql.NullString
+}
+
+// A refused one has none; the phone may have made it again under its token.
+func (q *Queries) GetSyncToken(ctx context.Context, arg GetSyncTokenParams) (sql.NullString, error) {
+	row := q.db.QueryRowContext(ctx, getSyncToken, arg.PhoneID, arg.PhoneToken)
+	var server_token sql.NullString
+	err := row.Scan(&server_token)
+	return server_token, err
 }
 
 const listSyncChanges = `-- name: ListSyncChanges :many
@@ -101,6 +236,41 @@ func (q *Queries) ListSyncChanges(ctx context.Context, arg ListSyncChangesParams
 	return items, nil
 }
 
+const listSyncCreated = `-- name: ListSyncCreated :many
+SELECT tbl, row_id, wallet_id FROM sync_changes
+WHERE seq > ?1 AND created > ?1 AND deleted = 0 ORDER BY tbl, row_id
+`
+
+type ListSyncCreatedRow struct {
+	Tbl      string
+	RowID    int64
+	WalletID sql.NullInt64
+}
+
+// The rows made after since, or put back, that are still there.
+func (q *Queries) ListSyncCreated(ctx context.Context, since int64) ([]ListSyncCreatedRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSyncCreated, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSyncCreatedRow{}
+	for rows.Next() {
+		var i ListSyncCreatedRow
+		if err := rows.Scan(&i.Tbl, &i.RowID, &i.WalletID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSyncWallets = `-- name: ListSyncWallets :many
 SELECT wallet_id FROM wallet_members WHERE user_id = ? ORDER BY wallet_id
 `
@@ -136,4 +306,31 @@ DELETE FROM sync_epochs WHERE n <= (SELECT MAX(n) FROM sync_epochs) - 1000
 func (q *Queries) PruneSyncEpochs(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, pruneSyncEpochs)
 	return err
+}
+
+const syncChangedByOthers = `-- name: SyncChangedByOthers :one
+SELECT CAST(EXISTS (
+    SELECT 1 FROM sync_changes c
+    WHERE c.seq > ?1 AND (
+        c.wallet_id IN (SELECT m.wallet_id FROM wallet_members m WHERE m.user_id = ?2)
+        OR (c.tbl = 'user_profile' AND c.row_id = ?2))
+    AND NOT EXISTS (
+        SELECT 1 FROM sync_receipts r
+        WHERE r.phone_id = ?3 AND r.seq_to >= c.seq AND r.seq_from < c.seq)
+) AS INTEGER) AS changed
+`
+
+type SyncChangedByOthersParams struct {
+	Since   int64
+	UserID  int64
+	PhoneID int64
+}
+
+// Whether something the user may see changed after since, but for what this
+// phone's own requests did. The visible lines are ListSyncChanges'.
+func (q *Queries) SyncChangedByOthers(ctx context.Context, arg SyncChangedByOthersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, syncChangedByOthers, arg.Since, arg.UserID, arg.PhoneID)
+	var changed int64
+	err := row.Scan(&changed)
+	return changed, err
 }
