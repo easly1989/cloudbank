@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/easly1989/cloudbank/server/internal/currency"
 	"github.com/easly1989/cloudbank/server/internal/dbconv"
 	"github.com/easly1989/cloudbank/server/internal/provenance"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
@@ -105,6 +106,9 @@ func (s *Service) ImportXHB(ctx context.Context, userID int64, x *XHB) (Result, 
 	curID := map[int]int64{} // xhb currency key → our id
 	curFrac := map[int]int{} // our currency id → frac digits
 	for _, c := range x.Currencies {
+		if !currency.ValidRate(c.Rate) { // a file can say "inf"
+			c.Rate = 0 // never set
+		}
 		row, err := q.InsertCurrency(ctx, db.InsertCurrencyParams{
 			WalletID: w.ID, IsoCode: c.ISO, Name: orDefault(c.Name, c.ISO), Symbol: c.Symb,
 			SymbolPrefix: int64(c.Syprf), DecimalChar: orDefault(c.Dchar, "."), GroupChar: groupChar(c.Gchar),

@@ -207,6 +207,43 @@ func TestSetBaseReworksRates(t *testing.T) {
 	}
 }
 
+// A rate that is no number, or that would turn another into none, is refused:
+// neither JSON nor a linked phone can take one (#981).
+func TestRatesStayUsable(t *testing.T) {
+	s, q := newTestService(t)
+	ctx := context.Background()
+	wid := seedWallet(t, q)
+	_, _ = s.AddCurrency(ctx, wid, "EUR", false, "") // base
+	usd, _ := s.AddCurrency(ctx, wid, "USD", false, "")
+	gbp, _ := s.AddCurrency(ctx, wid, "GBP", false, "")
+	for _, bad := range []float64{0, -1, math.Inf(1), math.NaN()} {
+		if err := s.UpdateRate(ctx, usd.ID, bad); err != ErrInvalidRate {
+			t.Errorf("rate %v = %v, want ErrInvalidRate", bad, err)
+		}
+	}
+	for _, r := range [][2]float64{{1e-320, 1e-320}, {1e-200, 1e200}, {1e200, 1e-200}} {
+		if err := s.UpdateRate(ctx, usd.ID, r[0]); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.UpdateRate(ctx, gbp.ID, r[1]); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetBase(ctx, wid, usd.ID); err != ErrInvalidRate {
+			t.Errorf("a base worth %v beside %v = %v, want ErrInvalidRate", r[0], r[1], err)
+		}
+	}
+	res, err := s.RefreshRates(ctx, wid, fixedRates{"USD": 1e-320, "GBP": 2})
+	if err != nil || len(res.Updated) != 1 || len(res.Unsupported) != 1 || res.Unsupported[0] != "USD" {
+		t.Errorf("refresh = %+v (%v), want USD left alone", res, err)
+	}
+}
+
+type fixedRates map[string]float64
+
+func (f fixedRates) Latest(context.Context, string) (map[string]float64, string, error) {
+	return f, "2026-01-01", nil
+}
+
 func TestDeleteInUseRejected(t *testing.T) {
 	s, q := newTestService(t)
 	ctx := context.Background()

@@ -7,48 +7,23 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/easly1989/cloudbank/server/internal/appsync"
 )
+
+type capturedTable struct{ name, as, by string }
 
 // captured are the tables a phone gets: the name a change is recorded under and
 // the column holding the recorded row's id. A table with rows of its own is
-// recorded as itself, the others as the row they belong to.
-var captured = []struct{ name, as, by string }{
-	{"accounts", "accounts", "id"},
-	{"asset_valuations", "asset_valuations", "id"},
-	{"assignments", "assignments", "id"},
-	{"attachments", "attachments", "id"},
-	{"budgets", "budgets", "id"},
-	{"categories", "categories", "id"},
-	{"csv_mappings", "csv_mappings", "id"},
-	{"currencies", "currencies", "id"},
-	{"dashboard_pins", "dashboard_pins", "id"},
-	{"duplicate_dismissals", "duplicate_dismissals", "id"},
-	{"exchange_rates", "exchange_rates", "id"},
-	{"goal_contributions", "goal_contributions", "id"},
-	{"goal_repeats", "goal_repeats", "id"},
-	{"goals", "goals", "id"},
-	{"payees", "payees", "id"},
-	{"schedules", "schedules", "id"},
-	{"tags", "tags", "id"},
-	{"templates", "templates", "id"},
-	{"transactions", "transactions", "id"},
-	{"transfers", "transfers", "id"},
-	{"vehicles", "vehicles", "id"},
-	{"wallets", "wallets", "id"},
-
-	{"assignment_tags", "assignments", "assignment_id"},
-	{"integrity_ignored", "transactions", "transaction_id"},
-	{"merged_import_refs", "accounts", "account_id"},
-	{"payee_cleanups", "wallets", "wallet_id"},
-	{"recurring_ignored", "payees", "payee_id"},
-	{"review_snoozes", "transactions", "transaction_id"},
-	{"review_waiting", "transactions", "transaction_id"},
-	{"splits", "transactions", "transaction_id"},
-	{"template_splits", "templates", "template_id"},
-	{"transaction_merges", "wallets", "wallet_id"},
-	{"transaction_tags", "transactions", "transaction_id"},
-	{"wallet_members", "wallets", "wallet_id"},
-}
+// recorded as itself, the others as the row they belong to. users is apart.
+var captured = func() (out []capturedTable) {
+	for _, t := range appsync.Tables {
+		if t.Wallet != "" {
+			out = append(out, capturedTable{t.Name, t.Record, t.By})
+		}
+	}
+	return out
+}()
 
 // uncaptured are the tables no phone gets, each with why.
 var uncaptured = map[string]string{
@@ -57,6 +32,7 @@ var uncaptured = map[string]string{
 	"data_revision":             "each side counts its own",
 	"sync_state":                "the recording itself",
 	"sync_changes":              "the recording itself",
+	"sync_epochs":               "the recording itself",
 	"sessions":                  "sign-in",
 	"known_devices":             "sign-in",
 	"api_tokens":                "sign-in",
@@ -104,8 +80,11 @@ var uncaptured = map[string]string{
 // The columns of users a phone gets for its own user, recorded as
 // "user_profile", and the ones it never does.
 var (
-	profileColumns = []string{"username", "email", "is_admin", "locale", "theme", "preferences", "preferences_rev"}
-	serverColumns  = map[string]string{
+	profileColumns = func() []string {
+		i := slices.IndexFunc(appsync.Tables, func(t appsync.Table) bool { return t.Name == "user_profile" })
+		return strings.Split(strings.TrimPrefix(appsync.Tables[i].Columns, "id, "), ", ")
+	}()
+	serverColumns = map[string]string{
 		"id":            "never changes",
 		"created_at":    "never changes",
 		"password_hash": "a secret",
@@ -114,6 +93,43 @@ var (
 		"disabled":      "a disabled user's phone gets nothing",
 	}
 )
+
+// leftOut are the columns of captured tables that no phone gets, each with why.
+var leftOut = map[string]string{
+	"wallets.revision":        "each side counts its own writes",
+	"attachments.storage_key": "names the file on the server's disk; a phone asks for the file by id",
+}
+
+// A new column of a table a phone gets has to be sent, or left out for a reason.
+func TestEveryColumnIsSentOrLeftOut(t *testing.T) {
+	s := newTestStore(t)
+	seen := map[string]bool{}
+	for _, tbl := range appsync.Tables {
+		if tbl.SQLName() == "users" {
+			continue // TestUsersAreCapturedWithoutSecrets
+		}
+		sent := strings.Split(tbl.Columns, ", ")
+		have := texts(t, s.Read(), `SELECT name FROM pragma_table_info(?)`, tbl.Name)
+		for _, col := range have {
+			name := tbl.Name + "." + col
+			seen[name] = true
+			reason, out := leftOut[name]
+			if out == slices.Contains(sent, col) || out && reason == "" {
+				t.Errorf("%s: list it in appsync.Tables, and raise appsync.Version, or list it in leftOut with a reason", name)
+			}
+		}
+		for _, col := range sent {
+			if !slices.Contains(have, col) {
+				t.Errorf("%s.%s is sent and does not exist", tbl.Name, col)
+			}
+		}
+	}
+	for name := range leftOut {
+		if !seen[name] {
+			t.Errorf("leftOut lists %s, which no longer exists", name)
+		}
+	}
+}
 
 func mustExec(t *testing.T, s *Store, q string, args ...any) {
 	t.Helper()
@@ -191,7 +207,7 @@ func TestEveryTableIsCapturedOrLeftOut(t *testing.T) {
 
 	// A phone must not take a new row for one it saw deleted.
 	for _, table := range want {
-		own := table == "users" || slices.ContainsFunc(captured, func(c struct{ name, as, by string }) bool {
+		own := table == "users" || slices.ContainsFunc(captured, func(c capturedTable) bool {
 			return c.name == table && c.as == table
 		})
 		if own && !strings.Contains(texts(t, s.Read(), `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, table)[0], "AUTOINCREMENT") {
@@ -483,13 +499,21 @@ func TestRecordedRowsBringAnOldCopyUpToDate(t *testing.T) {
 	}{
 		{"transactions", 105, "wallet 1 created 1 deleted 0"},
 		{"payees", 190, "wallet 1 created 1 deleted 1"},
-		// The cascade took the goal, which names its wallet, first.
-		{"goal_contributions", 102, "wallet none created 0 deleted 1"},
+		// The cascade took the parent, which names the wallet, first (0086).
+		{"goal_contributions", 102, "wallet 1 created 0 deleted 1"},
+		{"asset_valuations", 101, "wallet 1 created 0 deleted 1"},
+		{"transfers", 101, "wallet 1 created 0 deleted 1"},
+		{"goal_repeats", 201, "wallet 2 created 0 deleted 1"},
+		{"exchange_rates", 201, "wallet 2 created 0 deleted 1"},
 		{"wallets", 2, "wallet 2 created 0 deleted 1"},
 	} {
 		if got := line(c.tbl, c.id); got != c.want {
 			t.Errorf("%s %d: %s, want %s", c.tbl, c.id, got, c.want)
 		}
+	}
+
+	if lost := texts(t, s.Read(), `SELECT tbl || ' ' || row_id FROM sync_changes WHERE wallet_id IS NULL AND tbl <> 'user_profile'`); len(lost) > 0 {
+		t.Errorf("lines that say no wallet: %v", lost)
 	}
 
 	pull(t, old, s)
@@ -517,8 +541,16 @@ func TestRecordingFollowsTheLinkedPhones(t *testing.T) {
 	}
 	// check writes a row and says whether it was recorded; with no phone left,
 	// nothing recorded before is either.
+	epochs := map[string]bool{}
 	check := func(when string, linked int64) {
 		t.Helper()
+		now := texts(t, s.Read(), `SELECT id FROM sync_epochs`)
+		if len(now) != int(linked) {
+			t.Errorf("%s: %d epochs", when, len(now))
+		}
+		for _, id := range now {
+			epochs[id] = true
+		}
 		mustExec(t, s, `UPDATE payees SET name = name WHERE id = 101`)
 		if got := number(t, s, `SELECT linked FROM sync_state`); got != linked {
 			t.Errorf("%s: linked = %d, want %d", when, got, linked)
@@ -553,4 +585,7 @@ func TestRecordingFollowsTheLinkedPhones(t *testing.T) {
 		t.Errorf("the last one unlinked: %d lines left", got)
 	}
 	check("the last one unlinked", 0)
+	if len(epochs) != 2 {
+		t.Errorf("%d epochs for two runs of the recording", len(epochs))
+	}
 }

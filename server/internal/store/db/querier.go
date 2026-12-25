@@ -32,6 +32,8 @@ type Querier interface {
 	AddWalletMember(ctx context.Context, arg AddWalletMemberParams) error
 	AdvanceSchedule(ctx context.Context, arg AdvanceScheduleParams) error
 	AttachmentBytesForWallet(ctx context.Context, walletID int64) (int64, error)
+	// The server started: see 0086. Nothing to do while no phone is linked.
+	BeginSyncEpoch(ctx context.Context) error
 	// What each category holds, per account currency: its lines dated in
 	// [from_date, to_date], their sum, and the latest line on or before to_date.
 	// Plain transactions and split lines are summed apart, so a category and
@@ -230,6 +232,9 @@ type Querier interface {
 	// and how many of the transactions it registered have no payee (#723).
 	GetScheduleWithTemplate(ctx context.Context, id int64) (GetScheduleWithTemplateRow, error)
 	GetSession(ctx context.Context, id string) (Session, error)
+	// The seq an epoch got to: where the next began, or now.
+	GetSyncEpochEnd(ctx context.Context, id string) (int64, error)
+	GetSyncPlace(ctx context.Context) (GetSyncPlaceRow, error)
 	GetTag(ctx context.Context, id int64) (Tag, error)
 	GetTagByName(ctx context.Context, arg GetTagByNameParams) (Tag, error)
 	GetTemplate(ctx context.Context, id int64) (Template, error)
@@ -478,6 +483,12 @@ type Querier interface {
 	// The schedules a subscription proposal (#699) looks at: expenses to a payee,
 	// not transfers, still running, with their account's currency.
 	ListSubscriptionSchedules(ctx context.Context, walletID int64) ([]ListSubscriptionSchedulesRow, error)
+	// What changed in the user's wallets, and their own profile. Lines of wallets
+	// that are not theirs, deleted rows included, are not theirs to see. A line
+	// does not say whose a dashboard pin was, so the ids of the other members'
+	// deleted pins are told too: a number, and nothing else of the pin. Accepted.
+	ListSyncChanges(ctx context.Context, arg ListSyncChangesParams) ([]ListSyncChangesRow, error)
+	ListSyncWallets(ctx context.Context, userID int64) ([]int64, error)
 	ListTagsForWallet(ctx context.Context, walletID int64) ([]Tag, error)
 	ListTagsWithCounts(ctx context.Context, walletID int64) ([]ListTagsWithCountsRow, error)
 	ListTemplateIDsWithPayee(ctx context.Context, payeeID sql.NullInt64) ([]int64, error)
@@ -566,6 +577,8 @@ type Querier interface {
 	PayeePaymentCounts(ctx context.Context, arg PayeePaymentCountsParams) ([]PayeePaymentCountsRow, error)
 	PruneBankSyncRuns(ctx context.Context, arg PruneBankSyncRunsParams) error
 	PruneMailMessages(ctx context.Context, arg PruneMailMessagesParams) error
+	// A phone that comes back after this many starts takes a full copy.
+	PruneSyncEpochs(ctx context.Context) error
 	PurgeAISends(ctx context.Context, arg PurgeAISendsParams) error
 	PurgeNotificationsBefore(ctx context.Context, createdAt string) (int64, error)
 	ReassignAssignmentPayee(ctx context.Context, arg ReassignAssignmentPayeeParams) error

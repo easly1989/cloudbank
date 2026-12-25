@@ -2,6 +2,7 @@ package importer
 
 import (
 	"context"
+	"math"
 	"os"
 	"testing"
 
@@ -32,9 +33,14 @@ func TestImportGoldenFile(t *testing.T) {
 		t.Fatalf("ParseXHB: %v", err)
 	}
 
+	x.Currencies[1].Rate = math.Inf(1) // what "inf" in a file is read as
+
 	res, err := NewService(st.Write()).ImportXHB(ctx, user.ID, x)
 	if err != nil {
 		t.Fatalf("ImportXHB: %v", err)
+	}
+	if list, err := q.ListCurrenciesForWallet(ctx, res.WalletID); err != nil || len(list) != 2 || list[0].Rate != 0 || list[1].Rate != 0 {
+		t.Errorf("currencies = %+v (%v), want no rates", list, err)
 	}
 
 	wantCounts := map[string]int{

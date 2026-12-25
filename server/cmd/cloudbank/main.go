@@ -17,6 +17,7 @@ import (
 
 	"github.com/easly1989/cloudbank/server/internal/account"
 	"github.com/easly1989/cloudbank/server/internal/ai"
+	"github.com/easly1989/cloudbank/server/internal/appsync"
 	"github.com/easly1989/cloudbank/server/internal/assetvaluation"
 	"github.com/easly1989/cloudbank/server/internal/assignment"
 	"github.com/easly1989/cloudbank/server/internal/attachment"
@@ -290,6 +291,7 @@ func run() error {
 		Logger:            logger,
 		Health:            st,
 		Auth:              authSvc,
+		AppSync:           appsync.NewService(st.Read()),
 		Wallets:           walletSvc,
 		Currencies:        currencySvc,
 		Accounts:          accountSvc,

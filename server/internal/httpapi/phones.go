@@ -3,22 +3,20 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/easly1989/cloudbank/server/internal/appsync"
 	"github.com/easly1989/cloudbank/server/internal/auth"
 )
 
 // Linked phones (#980). A signed-in user links, lists, renames and unlinks them
 // under /auth/phones; the phone's own credential works only under /app-sync/.
 // The demo build mounts neither.
-
-// syncVersion changes only when what a phone and the server exchange changes
-// shape; a phone that speaks another one does not sync.
-const syncVersion = 1
 
 const appSyncPath = "/api/v1/app-sync"
 
@@ -130,6 +128,7 @@ func phoneChanged(w http.ResponseWriter, err error) {
 // appSyncHandlers serves the phones themselves.
 type appSyncHandlers struct {
 	svc     *auth.Service
+	data    *appsync.Service // nil mounts no data
 	version string
 }
 
@@ -140,6 +139,13 @@ func (h *appSyncHandlers) routes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(h.requirePhone)
 		r.Get("/status", h.status)
+		if h.data != nil {
+			r.Group(func(r chi.Router) {
+				r.Use(sameSyncVersion)
+				r.Get("/changes", h.changes)
+				r.Get("/copy", h.copy)
+			})
+		}
 	})
 }
 
@@ -224,8 +230,63 @@ func (h *appSyncHandlers) status(w http.ResponseWriter, r *http.Request) {
 	who, _ := r.Context().Value(phoneCtxKey).(phoneIdentity)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":     h.version,
-		"syncVersion": syncVersion,
+		"syncVersion": appsync.Version,
 		"phone":       phoneName{who.phone.ID, who.phone.Name},
 		"user":        phoneUser{who.user.ID, who.user.Username},
 	})
+}
+
+// sameSyncVersion stops a phone and a server that would misread each other. The
+// app updates on the first code, and waits for the server on the second.
+func sameSyncVersion(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		v, err := strconv.Atoi(r.URL.Query().Get("syncVersion"))
+		switch {
+		case err != nil:
+			writeError(w, http.StatusBadRequest, "invalid", "syncVersion must be the version the app speaks")
+		case v < appsync.Version:
+			writeError(w, http.StatusConflict, "app_too_old", "the app is too old for this server: update the app")
+		case v > appsync.Version:
+			writeError(w, http.StatusConflict, "server_too_old", "this server is too old for the app: update CloudBank")
+		default:
+			next.ServeHTTP(w, r)
+		}
+	})
+}
+
+func (h *appSyncHandlers) changes(w http.ResponseWriter, r *http.Request) {
+	who, _ := r.Context().Value(phoneCtxKey).(phoneIdentity)
+	q := r.URL.Query()
+	out, err := h.data.Changes(r.Context(), who.user.ID, q.Get("cursor"), q.Get("check") == "true")
+	writeSync(w, r, out, err)
+}
+
+func (h *appSyncHandlers) copy(w http.ResponseWriter, r *http.Request) {
+	who, _ := r.Context().Value(phoneCtxKey).(phoneIdentity)
+	q := r.URL.Query()
+	wallet, err := strconv.ParseInt(q.Get("wallet"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", "invalid wallet id")
+		return
+	}
+	out, err := h.data.Copy(r.Context(), who.user.ID, wallet, q.Get("cursor"), q.Get("after"))
+	writeSync(w, r, out, err)
+}
+
+func writeSync(w http.ResponseWriter, r *http.Request, out any, err error) {
+	switch {
+	case errors.Is(err, appsync.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid", "cursor and after must be ones the server answered")
+	case errors.Is(err, appsync.ErrFullCopy):
+		writeError(w, http.StatusConflict, "full_copy_required", "the server cannot tell what changed since: delete the whole copy, then start without a cursor")
+	case errors.Is(err, appsync.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "no such wallet")
+	case err != nil:
+		if !errors.Is(r.Context().Err(), context.Canceled) { // the phone hung up
+			slog.Error("app sync: could not read the data", "path", r.URL.Path, "error", err)
+		}
+		writeError(w, http.StatusInternalServerError, "internal", "could not read the data to sync")
+	default:
+		writeJSON(w, http.StatusOK, out)
+	}
 }

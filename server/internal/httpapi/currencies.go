@@ -217,6 +217,10 @@ func (h *currencyHandlers) update(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadRequest, "base_currency", "the base currency rate is always 1")
 				return
 			}
+			if errors.Is(err, currency.ErrInvalidRate) {
+				writeError(w, http.StatusBadRequest, "invalid_rate", "the rate must be above zero")
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "internal", "could not update rate")
 			return
 		}
@@ -235,6 +239,10 @@ func (h *currencyHandlers) setBase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.SetBase(r.Context(), c.WalletID, c.ID); err != nil {
+		if errors.Is(err, currency.ErrInvalidRate) {
+			writeError(w, http.StatusBadRequest, "invalid_rate", "the currency's rate is too large or too small to work the others out from: correct it first")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "internal", "could not set base currency")
 		return
 	}

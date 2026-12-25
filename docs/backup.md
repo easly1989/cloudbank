@@ -196,7 +196,10 @@ copy was taken while that backup was running.
 
 A phone unlinked after the snapshot is linked again. Everyone who linked phones
 should look at **Settings › Account › Linked phones** and unlink again those
-they had removed.
+they had removed. The next time a phone that had synced after the snapshot
+reaches the server, it takes a new copy of everything. A phone linked after the
+snapshot is unknown to the server: it stops syncing, keeps the copy it has, and
+must be linked again.
 
 ### The whole server, from a copy of `/data`
 

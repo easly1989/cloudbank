@@ -94,6 +94,33 @@ func TestMailSourcesBackfill(t *testing.T) {
 	}
 }
 
+// 0086 puts back to "never set" the rates no phone could be sent (#981).
+func TestInfiniteRatesAreUnset(t *testing.T) {
+	db, err := openPool(filepath.Join(t.TempDir(), "cloudbank.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := migrateUpTo(db, "0085_goal_repeats.sql"); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO wallets (id, title) VALUES (1, 'W')`,
+		`INSERT INTO currencies (id, wallet_id, iso_code, name, rate) VALUES (1, 1, 'EUR', 'Euro', 1), (2, 1, 'USD', 'Dollar', 9e999), (3, 1, 'GBP', 'Pound', -9e999), (4, 1, 'JPY', 'Yen', 1e300)`,
+		`INSERT INTO exchange_rates (currency_id, date, rate) VALUES (2, '2026-01-01', 9e999), (2, '2026-01-02', 1.1)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	if got := texts(t, db, `SELECT quote(rate) FROM (SELECT rate FROM currencies ORDER BY id) UNION ALL SELECT quote(rate) FROM (SELECT rate FROM exchange_rates ORDER BY id)`); !slices.Equal(got, []string{"1.0", "0.0", "0.0", "1.0e+300", "0.0", "1.1"}) {
+		t.Errorf("rates = %v", got)
+	}
+}
+
 // 0083 rebuilds dashboard_pins and csv_mappings so that an id is never used
 // again: rows, indexes, foreign keys and revision triggers stay as they were.
 func TestPinsAndMappingsSurviveTheirRebuild(t *testing.T) {

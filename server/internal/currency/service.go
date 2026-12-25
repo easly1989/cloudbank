@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"strings"
 	"time"
 
@@ -22,7 +23,13 @@ var (
 	ErrInUse = errors.New("currency: used by an account")
 	// ErrInvalidFormat is a symbol, separator or decimals that cannot format an amount.
 	ErrInvalidFormat = errors.New("currency: invalid format")
+	// ErrInvalidRate is a rate no amount can be converted at.
+	ErrInvalidRate = errors.New("currency: invalid rate")
 )
+
+// ValidRate says whether a rate can be kept: above zero, and finite, or no JSON
+// that has it could be written.
+func ValidRate(rate float64) bool { return rate > 0 && !math.IsInf(rate, 1) }
 
 // Currency is the public representation of a wallet currency.
 type Currency struct {
@@ -210,6 +217,18 @@ func (s *Service) SetBase(ctx context.Context, walletID, currencyID int64) error
 	}
 	// A rate of zero was never set: there is nothing to work the others out from.
 	if next.IsBase == 0 && next.Rate > 0 {
+		all, err := qtx.ListCurrenciesForWallet(ctx, walletID)
+		if err != nil {
+			return err
+		}
+		if !ValidRate(1 / next.Rate) {
+			return ErrInvalidRate
+		}
+		for _, c := range all {
+			if c.Rate > 0 && !ValidRate(c.Rate/next.Rate) {
+				return ErrInvalidRate
+			}
+		}
 		if err := qtx.ScaleWalletRates(ctx, db.ScaleWalletRatesParams{Divisor: next.Rate, WalletID: walletID}); err != nil {
 			return err
 		}
@@ -258,6 +277,9 @@ func (s *Service) UpdateRate(ctx context.Context, currencyID int64, rate float64
 
 // setRate writes a currency's current rate and appends a history record.
 func (s *Service) setRate(ctx context.Context, currencyID int64, rate float64, date, source string) error {
+	if !ValidRate(rate) {
+		return ErrInvalidRate
+	}
 	if err := s.q.UpdateCurrencyRate(ctx, db.UpdateCurrencyRateParams{Rate: rate, ID: currencyID}); err != nil {
 		return err
 	}
@@ -317,13 +339,13 @@ func (s *Service) RefreshRates(ctx context.Context, walletID int64, provider Rat
 	}
 
 	for _, c := range others {
-		perBase, ok := rates[c.IsoCode]
-		if !ok || perBase == 0 {
+		// Provider gives units-of-c per one base; we store base per one unit of c.
+		// One it does not have is zero here, and its inverse no valid rate.
+		rate := 1.0 / rates[c.IsoCode]
+		if !ValidRate(rate) {
 			res.Unsupported = append(res.Unsupported, c.IsoCode)
 			continue
 		}
-		// Provider gives units-of-c per one base; we store base per one unit of c.
-		rate := 1.0 / perBase
 		if err := s.setRate(ctx, c.ID, rate, date, "frankfurter"); err != nil {
 			return res, err
 		}

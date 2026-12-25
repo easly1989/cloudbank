@@ -38,6 +38,12 @@ mode (`tsc -b`) is what actually checks `src/`.
   `Ops` runs a request and its bookkeeping as one transaction, for the Android app's sync:
   services built on `ops.DB()` have their own transactions nested in it. File changes go through
   `OnCommit` and `OnRollback`.
+- `internal/appsync` — what a linked phone gets: `Tables` lists every table and column, with the
+  one condition that keeps wallets apart, and drives the first copy, the changes and the checksums.
+  Changing what is sent raises `appsync.Version`, and phones on another version stop syncing until
+  updated. Tests in `internal/store` fail for a new column that is neither sent nor left out with a
+  reason, and for a change without a new version. A cursor survives a restart, not a restored
+  backup (`0086_sync_epochs.sql`).
 - `internal/<domain>` (account, transaction, schedule, budget, banksync, …) — one package per
   domain, each exposing a `Service` with plain methods. Aggregation lives in SQL via sqlc, not
   in Go and not in an ORM.
