@@ -14,6 +14,7 @@ import (
 
 	"github.com/easly1989/cloudbank/server/internal/account"
 	"github.com/easly1989/cloudbank/server/internal/ai"
+	"github.com/easly1989/cloudbank/server/internal/appsync"
 	"github.com/easly1989/cloudbank/server/internal/assetvaluation"
 	"github.com/easly1989/cloudbank/server/internal/assignment"
 	"github.com/easly1989/cloudbank/server/internal/attachment"
@@ -63,6 +64,8 @@ type Options struct {
 	Health HealthChecker
 	// Auth, if non-nil, mounts the authentication, setup and admin endpoints.
 	Auth *auth.Service
+	// AppSync, if non-nil, sends linked phones their copy (requires Auth).
+	AppSync *appsync.Service
 	// Wallets, if non-nil, mounts the wallet endpoints (requires Auth).
 	Wallets *wallet.Service
 	// Currencies, if non-nil, mounts the currency endpoints (requires Wallets).
@@ -322,7 +325,7 @@ func New(opts Options) http.Handler {
 	// The linked phones' own routes (#980), apart from what a session or an API
 	// token opens.
 	if opts.Auth != nil && opts.Demo == nil {
-		r.Route(appSyncPath, (&appSyncHandlers{svc: opts.Auth, version: version}).routes)
+		r.Route(appSyncPath, (&appSyncHandlers{svc: opts.Auth, data: opts.AppSync, version: version}).routes)
 	}
 
 	// The schedules' calendar at its private address (#694): no session, the

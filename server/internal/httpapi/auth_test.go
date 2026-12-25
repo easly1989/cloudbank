@@ -16,6 +16,7 @@ import (
 
 	"github.com/easly1989/cloudbank/server/internal/account"
 	"github.com/easly1989/cloudbank/server/internal/ai"
+	"github.com/easly1989/cloudbank/server/internal/appsync"
 	"github.com/easly1989/cloudbank/server/internal/assetvaluation"
 	"github.com/easly1989/cloudbank/server/internal/assignment"
 	"github.com/easly1989/cloudbank/server/internal/attachment"
@@ -125,7 +126,7 @@ func newTestAPI(t *testing.T) *testClient {
 	mailsvc := mailingest.NewService(read, write, mailingest.NewMicrosoft("test-client", "http://127.0.0.1:1", nil))
 	kept := backup.NewKept(write, t.TempDir(), st, bksvc, true)
 	handler := New(Options{
-		Auth: svc, Wallets: wsvc, Currencies: csvc, Accounts: asvc, AssetValuations: assetvaluation.NewService(write),
+		Auth: svc, AppSync: appsync.NewService(read), Wallets: wsvc, Currencies: csvc, Accounts: asvc, AssetValuations: assetvaluation.NewService(write),
 		Categories: catsvc, Payees: psvc, Transactions: tsvc, Tags: tagsvc, Vehicles: vehsvc, Goals: goalsvc, Transfers: xsvc, Dashboard: dsvc, Pins: pin.NewService(write), Bills: bills.NewService(read), Templates: tplsvc, Schedules: ssvc, Assignments: asvc2, Budgets: bsvc, Reports: rsvc, Import: impsvc, CSV: csvsvc, RateProvider: stubRateProvider{},
 		Integrity: intsvc, Backup: bksvc, Attachments: attsvc, Mail: mailsvc, Notifications: nsvc, AI: aisvc, Insights: insightsvc, HotBackup: st, DataDir: t.TempDir(), KeptBackups: kept, Health: st,
 		// A local build: the check follows no channel, so it never goes online.

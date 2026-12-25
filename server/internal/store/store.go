@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // pure-Go driver, registered as "sqlite"
+
+	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
 // Store holds the database handles. SQLite allows only one writer at a time, so
@@ -70,6 +73,12 @@ func Open(dataDir string) (*Store, error) {
 	if err := migrate(s.write); err != nil {
 		_ = s.Close()
 		return nil, err
+	}
+	// The database may be a restored backup: linked phones have to notice (0086).
+	q := db.New(s.write)
+	if err := errors.Join(q.BeginSyncEpoch(context.Background()), q.PruneSyncEpochs(context.Background())); err != nil {
+		_ = s.Close()
+		return nil, fmt.Errorf("begin sync epoch: %w", err)
 	}
 	return s, nil
 }

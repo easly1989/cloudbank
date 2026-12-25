@@ -551,6 +551,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app-sync/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What changed since a phone last asked, or where its first copy starts
+         * @description For the Android app. Without a cursor it answers where to start: a cursor, the user's wallets, and what belongs to no wallet. The app then copies each wallet from /app-sync/copy, and asks here for the changes since. With a cursor it answers pages of changes, until more is false.
+         *
+         *     The app deletes its whole copy, the cursor included, and then starts without a cursor, when the answer is full_copy_required, when checks do not match, and when a wallet that was in the last answer's wallets is missing from this one's: it may have rows of that wallet it cannot tell apart. It does not apply such an answer. Rows left from an old copy would stay for good, because nothing says that they are gone. Changes the user made on the phone and has not sent yet are kept apart from the copy, and are never deleted with it.
+         *
+         *     The app keeps the cursor and the wallets of every answer, in the same transaction as the answer's rows, and sends it with the next request of either kind. A page read twice, or a row it already has, changes nothing.
+         *
+         *     To apply an answer, of either kind: with foreign keys off, delete what deleted lists, delete the records that tables holds together with the rows of other tables that go with them, then insert the rows, each replacing any row it collides with on a UNIQUE key (that one is out of date, and comes again). Until more is false and every wallet is copied, rows may name others that are still to come. After that, only a transaction's created_by can: it may be someone who left the wallet, of whom the app gets no name and keeps a nameless user. Which rows go with which record, and every table's columns in order, are in server/internal/appsync/tables.go; a test holds them to syncVersion.
+         */
+        get: operations["getAppSyncChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-sync/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A page of one wallet, for a phone that does not have it
+         * @description For the Android app: each wallet of the first copy, and later one the user joined. It can stop and go on at any time, even days later: what changed meanwhile is in the changes since the cursor, which the app got before the first page. How to apply an answer: see /app-sync/changes.
+         */
+        get: operations["getAppSyncCopy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/push/publickey": {
         parameters: {
             query?: never;
@@ -4765,6 +4811,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Rows by table. A row is an array of the table's columns, in the order of this syncVersion, with the server's ids and SQLite's own values. "users" has the id and the name of everyone the user shares a wallet with, whole in every answer of /app-sync/changes; "user_profile" is the user's own. */
+        SyncTables: {
+            [key: string]: unknown[][];
+        };
         Health: {
             /** @enum {string} */
             status: "ok" | "unhealthy";
@@ -6097,6 +6147,7 @@ export interface components {
             makeBase?: boolean;
         };
         CurrencyUpdate: {
+            /** @description above zero, or invalid_rate */
             rate?: number;
             symbol?: string;
             symbolPrefix?: boolean;
@@ -7584,6 +7635,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description app_too_old or server_too_old: the two speak different sync versions; nothing was read, and the one named has to be updated. full_copy_required: the server cannot tell what changed since the cursor, because a backup was restored, no phone was linked for a while, or the cursor is of another syncVersion. The app deletes its whole copy, then starts without a cursor and copies every wallet. Changes not sent yet are not part of the copy, and stay. */
+        SyncConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Invalid request. */
         BadRequest: {
             headers: {
@@ -7621,7 +7681,10 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description The version the app speaks. The server answers only its own, which /app-sync/status says. */
+        SyncVersion: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -8625,6 +8688,111 @@ export interface operations {
                 content?: never;
             };
             /** @description phone_unlinked: the user unlinked this phone. The app deletes its copy, on this answer only. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAppSyncChanges: {
+        parameters: {
+            query: {
+                /** @description The version the app speaks. The server answers only its own, which /app-sync/status says. */
+                syncVersion: components["parameters"]["SyncVersion"];
+                /** @description the last answer's; none to start, with no copy */
+                cursor?: string;
+                /** @description true adds checks to the last page */
+                check?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cursor: string;
+                        /** @description ask again with the new cursor */
+                        more: boolean;
+                        /** @description The user's wallets. The app copies one it does not have. If one of the last answer's is missing, it deletes its whole copy, then starts without a cursor. */
+                        wallets: number[];
+                        tables: components["schemas"]["SyncTables"];
+                        /** @description ids of deleted records by table, of ones the app never had too; what goes with a record goes with it */
+                        deleted: {
+                            [key: string]: number[];
+                        };
+                        /** @description For each table, over all that this user is sent, as it was at cursor. An app that has every wallet and other sums on its own copy deletes the whole copy, then starts without a cursor. */
+                        checks?: {
+                            [key: string]: {
+                                count: number;
+                                sum: string;
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["SyncConflict"];
+            /** @description phone_unlinked: see /app-sync/status. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAppSyncCopy: {
+        parameters: {
+            query: {
+                /** @description The version the app speaks. The server answers only its own, which /app-sync/status says. */
+                syncVersion: components["parameters"]["SyncVersion"];
+                wallet: number;
+                /** @description the last answer's, of either kind */
+                cursor: string;
+                /** @description the last page's next; none for the first page */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the wallet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cursor: string;
+                        /** @description empty on the last page */
+                        next: string;
+                        tables: components["schemas"]["SyncTables"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description not_found: not a wallet of the user's, or no longer. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["SyncConflict"];
+            /** @description phone_unlinked: see /app-sync/status. */
             410: {
                 headers: {
                     [name: string]: unknown;
@@ -12411,6 +12579,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description invalid_rate: its rate is too large or too small to work the others out from. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             404: components["responses"]["NotFound"];
         };

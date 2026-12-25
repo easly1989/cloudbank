@@ -729,6 +729,12 @@ type SyncChange struct {
 	Deleted   int64
 }
 
+type SyncEpoch struct {
+	N   int64
+	ID  string
+	Seq int64
+}
+
 type SyncRecord struct {
 	Tbl      string
 	RowID    int64

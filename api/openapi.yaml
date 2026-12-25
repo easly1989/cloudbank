@@ -650,6 +650,99 @@ paths:
                 required: [version, syncVersion, phone, user]
         "401": { description: "unauthorized: the credential is unknown (a server restored from an older backup) or its user is disabled. The app stops syncing and keeps its copy." }
         "410": { description: "phone_unlinked: the user unlinked this phone. The app deletes its copy, on this answer only." }
+  /api/v1/app-sync/changes:
+    get:
+      operationId: getAppSyncChanges
+      summary: What changed since a phone last asked, or where its first copy starts
+      description: >-
+        For the Android app. Without a cursor it answers where to start: a
+        cursor, the user's wallets, and what belongs to no wallet. The app then
+        copies each wallet from /app-sync/copy, and asks here for the changes
+        since. With a cursor it answers pages of changes, until more is false.
+
+
+        The app deletes its whole copy, the cursor included, and then starts
+        without a cursor, when the answer is full_copy_required, when checks do
+        not match, and when a wallet that was in the last answer's wallets is
+        missing from this one's: it may have rows of that wallet it cannot tell
+        apart. It does not apply such an answer. Rows left from an old copy would
+        stay for good, because nothing says that they are gone. Changes the user
+        made on the phone and has not sent yet are kept apart from the copy, and
+        are never deleted with it.
+
+
+        The app keeps the cursor and the wallets of every answer, in the same transaction as the
+        answer's rows, and sends it with the next request of either kind. A page
+        read twice, or a row it already has, changes nothing.
+
+
+        To apply an answer, of either kind: with foreign keys off, delete what
+        deleted lists, delete the records that tables holds together with the
+        rows of other tables that go with them, then insert the rows, each
+        replacing any row it collides with on a UNIQUE key (that one is out of
+        date, and comes again). Until more is false and every wallet is copied,
+        rows may name others that are still to come. After that, only a
+        transaction's created_by can: it may be someone who left the wallet, of
+        whom the app gets no name and keeps a nameless user. Which rows go with which
+        record, and every table's columns in order, are in
+        server/internal/appsync/tables.go; a test holds them to syncVersion.
+      parameters:
+        - { $ref: "#/components/parameters/SyncVersion" }
+        - { name: cursor, in: query, schema: { type: string }, description: "the last answer's; none to start, with no copy" }
+        - { name: check, in: query, schema: { type: boolean }, description: "true adds checks to the last page" }
+      responses:
+        "200":
+          description: A page of changes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cursor: { type: string }
+                  more: { type: boolean, description: "ask again with the new cursor" }
+                  wallets: { type: array, items: { type: integer, format: int64 }, description: "The user's wallets. The app copies one it does not have. If one of the last answer's is missing, it deletes its whole copy, then starts without a cursor." }
+                  tables: { $ref: "#/components/schemas/SyncTables" }
+                  deleted: { type: object, additionalProperties: { type: array, items: { type: integer, format: int64 } }, description: "ids of deleted records by table, of ones the app never had too; what goes with a record goes with it" }
+                  checks:
+                    type: object
+                    description: "For each table, over all that this user is sent, as it was at cursor. An app that has every wallet and other sums on its own copy deletes the whole copy, then starts without a cursor."
+                    additionalProperties: { type: object, properties: { count: { type: integer }, sum: { type: string } }, required: [count, sum] }
+                required: [cursor, more, wallets, tables, deleted]
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/SyncConflict" }
+        "410": { description: "phone_unlinked: see /app-sync/status." }
+  /api/v1/app-sync/copy:
+    get:
+      operationId: getAppSyncCopy
+      summary: A page of one wallet, for a phone that does not have it
+      description: >-
+        For the Android app: each wallet of the first copy, and later one the
+        user joined. It can stop and go on at any time, even days later: what
+        changed meanwhile is in the changes since the cursor, which the app got
+        before the first page. How to apply an answer: see /app-sync/changes.
+      parameters:
+        - { $ref: "#/components/parameters/SyncVersion" }
+        - { name: wallet, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: cursor, in: query, required: true, schema: { type: string }, description: "the last answer's, of either kind" }
+        - { name: after, in: query, schema: { type: string }, description: "the last page's next; none for the first page" }
+      responses:
+        "200":
+          description: A page of the wallet.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cursor: { type: string }
+                  next: { type: string, description: "empty on the last page" }
+                  tables: { $ref: "#/components/schemas/SyncTables" }
+                required: [cursor, next, tables]
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: "not_found: not a wallet of the user's, or no longer." }
+        "409": { $ref: "#/components/responses/SyncConflict" }
+        "410": { description: "phone_unlinked: see /app-sync/status." }
   /api/v1/push/publickey:
     get:
       operationId: getPushPublicKey
@@ -2546,6 +2639,7 @@ paths:
         the provider's rates are then fetched for the new base, where it has them.
       responses:
         "204": { description: Base currency set. }
+        "400": { description: "invalid_rate: its rate is too large or too small to work the others out from.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/currencies/{currencyId}/rates:
     parameters:
@@ -4792,7 +4886,27 @@ paths:
         "204": { description: Deleted. }
         "404": { $ref: "#/components/responses/NotFound" }
 components:
+  parameters:
+    SyncVersion:
+      name: syncVersion
+      in: query
+      required: true
+      schema: { type: integer }
+      description: The version the app speaks. The server answers only its own, which /app-sync/status says.
   responses:
+    SyncConflict:
+      description: >-
+        app_too_old or server_too_old: the two speak different sync versions;
+        nothing was read, and the one named has to be updated.
+        full_copy_required: the server cannot tell what changed since the
+        cursor, because a backup was restored, no phone was linked for a while,
+        or the cursor is of another syncVersion. The app deletes its whole copy,
+        then starts without a cursor and copies every wallet. Changes not sent
+        yet are not part of the copy, and stay.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     BadRequest:
       description: Invalid request.
       content:
@@ -4818,6 +4932,14 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    SyncTables:
+      type: object
+      description: >-
+        Rows by table. A row is an array of the table's columns, in the order of
+        this syncVersion, with the server's ids and SQLite's own values. "users"
+        has the id and the name of everyone the user shares a wallet with, whole
+        in every answer of /app-sync/changes; "user_profile" is the user's own.
+      additionalProperties: { type: array, items: { type: array, items: {} } }
     Health:
       type: object
       properties:
@@ -5918,7 +6040,7 @@ components:
     CurrencyUpdate:
       type: object
       properties:
-        rate: { type: number }
+        rate: { type: number, description: "above zero, or invalid_rate" }
         symbol: { type: string }
         symbolPrefix: { type: boolean }
         decimalChar: { type: string }

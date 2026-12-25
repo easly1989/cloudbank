@@ -112,6 +112,24 @@ func TestAddAndRateCurrency(t *testing.T) {
 		t.Fatalf("rate = %v, want 1.08", updated.Rate)
 	}
 
+	// No amount converts at zero, and the others cannot be worked out from the least there is.
+	eurPath := base + "/" + strconv.FormatInt(eur.ID, 10)
+	for _, tc := range []struct {
+		method, path string
+		rate         float64
+		want         int
+	}{
+		{http.MethodPatch, eurPath, 0, http.StatusBadRequest},
+		{http.MethodPatch, eurPath, 1e-320, http.StatusOK},
+		{http.MethodPost, eurPath + "/base", 0, http.StatusBadRequest},
+	} {
+		resp = c.do(tc.method, tc.path, map[string]any{"rate": tc.rate}, true)
+		resp.Body.Close()
+		if resp.StatusCode != tc.want {
+			t.Errorf("%s %s with rate %v = %d, want %d", tc.method, tc.path, tc.rate, resp.StatusCode, tc.want)
+		}
+	}
+
 	// Duplicate add is a conflict.
 	resp = c.do(http.MethodPost, base, map[string]any{"isoCode": "EUR"}, true)
 	if resp.StatusCode != http.StatusConflict {

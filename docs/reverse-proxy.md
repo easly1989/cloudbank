@@ -79,7 +79,11 @@ access_control:
 
 This is safe because CloudBank checks every request there itself. It takes only
 the credential of a phone you linked, which opens nothing else and stops working
-as soon as you unlink the phone in Settings › Account. The one call without a
+as soon as you unlink the phone in Settings › Account. With it the phone gets a
+copy of its user's own wallets, with everything typed in them, account numbers
+and notes included. Of the other people in those wallets it gets the name, the
+number CloudBank knows them by, their role, and which transactions they entered.
+No password, key or bank access is ever in it. The one call without a
 credential exchanges the one-time code of a phone you have just confirmed: the
 code lasts two minutes, works once and only for the app that asked. Wrong codes
 are limited to 30 a minute per address, which behind a proxy is 30 a minute for
