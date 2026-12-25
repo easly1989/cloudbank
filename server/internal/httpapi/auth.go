@@ -573,7 +573,7 @@ func clientIP(r *http.Request) string {
 }
 
 func isUniqueViolation(err error) bool {
-	// modernc.org/sqlite surfaces constraint violations in the error text.
+	// Both SQLite drivers surface constraint violations in the error text.
 	return err != nil && strings.Contains(strings.ToLower(err.Error()), "unique")
 }
 

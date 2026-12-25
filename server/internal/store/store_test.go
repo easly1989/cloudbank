@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -65,6 +66,16 @@ func TestForeignKeysEnforced(t *testing.T) {
 	)
 	if err == nil {
 		t.Fatal("expected foreign key violation, got nil")
+	}
+}
+
+// Each driver spells the pragmas its own way, and ignores what it does not know.
+func TestStandardPragmas(t *testing.T) {
+	s := newTestStore(t)
+	for pragma, want := range map[string]string{"journal_mode": "wal", "foreign_keys": "1", "busy_timeout": "5000", "synchronous": "1"} {
+		if got := texts(t, s.Read(), `PRAGMA `+pragma); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s = %v, want %s", pragma, got, want)
+		}
 	}
 }
 

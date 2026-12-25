@@ -7,6 +7,7 @@ Moved from CLAUDE.md. Read the section that matches the task.
 ```bash
 cd server && go test ./internal/httpapi -run TestAccountsCreate -race -count=1
 cd server && CB_TEST_OP=1 go test ./internal/httpapi   # each request as one transaction (Ops)
+cd server && go test -tags phone ./...         # on the Android app's SQLite; needs a C compiler
 cd web && npx vitest run src/money.test.ts     # single file
 cd web && npm run typecheck                    # tsc -b --noEmit (plain --noEmit checks nothing: see below)
 cd web && npm run check:i18n                   # locale parity, plurals, placeholders (CI gate)
@@ -38,6 +39,16 @@ mode (`tsc -b`) is what actually checks `src/`.
   `Ops` runs a request and its bookkeeping as one transaction, for the Android app's sync:
   services built on `ops.DB()` have their own transactions nested in it. File changes go through
   `OnCommit` and `OnRollback`.
+- There are **two SQLite drivers**, chosen when building (`driver_go.go`, `driver_c.go`). Android stops
+  the pure-Go one, so Android builds, and any build with the tag `phone`, use the C one
+  (`mattn/go-sqlite3`, needs cgo). Servers, the image and the demo stay on `modernc.org/sqlite`, and CI
+  checks it. SQL has to work on both: the C one is built without the math functions and FTS5, and turns
+  columns declared `BOOLEAN`, `DATE`, `DATETIME` or `TIMESTAMP` into Go values, so declare `INTEGER` or
+  `TEXT`. Recognise a database error by its text, never by a driver's type. A new pragma goes in both
+  files: each ignores what it does not know. `driver_both_test.go` moves a database between the two.
+- To build for Android as the CI job `server-android` does, use its NDK version. On Windows `CC` is the
+  `.cmd` in `toolchains/llvm/prebuilt/windows-x86_64/bin`. `.github/scripts/check_16kb.py` checks that
+  the result runs on phones with 16 KB memory pages, as Google Play requires.
 - `internal/appsync` — what a linked phone gets: `Tables` lists every table and column, with the
   one condition that keeps wallets apart, and drives the first copy, the changes and the checksums.
   Changing what is sent raises `appsync.Version`, and phones on another version stop syncing until

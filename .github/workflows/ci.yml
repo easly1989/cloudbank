@@ -75,6 +75,105 @@ jobs:
         run: CGO_ENABLED=0 go build ./...
       - name: Build the demo
         run: CGO_ENABLED=0 go build -tags demo ./...
+      - name: Each build has its own SQLite library
+        # Only the phone's has the C one (#990); the image is built like the others.
+        run: |
+          sqlite() { go list -deps -tags "$1" ./cmd/cloudbank | grep -xE 'modernc.org/sqlite|github.com/mattn/go-sqlite3'; }
+          test "$(sqlite '')" = modernc.org/sqlite
+          test "$(sqlite demo)" = modernc.org/sqlite
+          test "$(sqlite phone)" = github.com/mattn/go-sqlite3
+
+  # The server as the Android app contains it, on the C version of SQLite (#990).
+  # The phone tag gives that build on Linux too.
+  server-phone:
+    name: Server (phone build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test
+        run: go test -tags phone ./... -count=1
+      - name: Test the API inside ops
+        env:
+          CB_TEST_OP: "1"
+        run: go test -tags phone ./internal/httpapi -count=1
+
+  server-phone-lint:
+    name: Lint (phone build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        id: setup-go
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Vet
+        run: go vet -tags phone ./...
+      - name: Cache golangci-lint binary
+        uses: actions/cache@v6
+        with:
+          # The same key as in the server job, which says why.
+          path: ~/go/bin/golangci-lint
+          key: golangci-lint-${{ runner.os }}-v2.14.0-go${{ steps.setup-go.outputs.go-version }}
+      - name: golangci-lint
+        run: |
+          bin="$(go env GOPATH)/bin/golangci-lint"
+          if [ ! -x "$bin" ]; then
+            go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+          fi
+          "$bin" run --build-tags phone ./...
+
+  server-android:
+    name: Server for Android (${{ matrix.goarch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goarch: arm64 # phones
+            clang: aarch64-linux-android29-clang
+          - goarch: amd64 # the emulator
+            clang: x86_64-linux-android29-clang
+    defaults:
+      run:
+        working-directory: server
+    env:
+      NDK_VERSION: 28.2.13676358
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Install the Android NDK
+        # The runner has other versions, which change with its image.
+        run: |
+          if [ ! -d "$ANDROID_HOME/ndk/$NDK_VERSION" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          fi
+      - name: Build
+        env:
+          CGO_ENABLED: "1"
+          GOOS: android
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          CC="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.clang }}" \
+            go build -ldflags "-s -w" -o "$RUNNER_TEMP/cloudbank" ./cmd/cloudbank
+      - name: Suits phones with 16 KB memory pages
+        run: python3 ../.github/scripts/check_16kb.py "$RUNNER_TEMP/cloudbank"
 
   readmes:
     name: READMEs in sync
@@ -100,11 +199,12 @@ jobs:
           cache-dependency-path: server/go.sum
       - name: govulncheck
         # Known vulnerabilities in the modules and the standard library that the
-        # server actually calls, for both builds (#543). A finding in the standard
+        # server actually calls, for every build (#543). A finding in the standard
         # library is fixed by bumping the go directive in go.mod.
         run: |
           go run golang.org/x/vuln/cmd/govulncheck@latest ./...
           go run golang.org/x/vuln/cmd/govulncheck@latest -tags demo ./...
+          go run golang.org/x/vuln/cmd/govulncheck@latest -tags phone ./...
 
   web:
     name: Web (React)
