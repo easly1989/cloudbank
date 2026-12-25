@@ -66,6 +66,9 @@ type Options struct {
 	Auth *auth.Service
 	// AppSync, if non-nil, sends linked phones their copy (requires Auth).
 	AppSync *appsync.Service
+	// Replay, if non-nil, runs what they recorded offline (requires AppSync and
+	// Currencies).
+	Replay *Replay
 	// Wallets, if non-nil, mounts the wallet endpoints (requires Auth).
 	Wallets *wallet.Service
 	// Currencies, if non-nil, mounts the currency endpoints (requires Wallets).
@@ -199,7 +202,7 @@ func New(opts Options) http.Handler {
 	r.Use(refusePhones)
 	r.Use(compress)
 	if !opts.noTimeout {
-		r.Use(middleware.Timeout(60 * time.Second))
+		r.Use(timeout)
 	}
 
 	r.Get("/healthz", healthHandler(opts.Health))
@@ -325,7 +328,10 @@ func New(opts Options) http.Handler {
 	// The linked phones' own routes (#980), apart from what a session or an API
 	// token opens.
 	if opts.Auth != nil && opts.Demo == nil {
-		r.Route(appSyncPath, (&appSyncHandlers{svc: opts.Auth, data: opts.AppSync, version: version}).routes)
+		r.Route(appSyncPath, (&appSyncHandlers{
+			svc: opts.Auth, data: opts.AppSync, version: version,
+			replay: opts.Replay, currencies: opts.Currencies, rates: opts.RateProvider,
+		}).routes)
 	}
 
 	// The schedules' calendar at its private address (#694): no session, the
@@ -339,6 +345,19 @@ func New(opts Options) http.Handler {
 
 	root = r
 	return r
+}
+
+// timeout ends a request after a minute, but for a replay: that one bounds
+// itself, and a phone on a slow line can take longer to send it.
+func timeout(next http.Handler) http.Handler {
+	limited := middleware.Timeout(60 * time.Second)(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == replayPath {
+			next.ServeHTTP(w, r)
+			return
+		}
+		limited.ServeHTTP(w, r)
+	})
 }
 
 func healthHandler(h HealthChecker) http.HandlerFunc {

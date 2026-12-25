@@ -597,6 +597,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app-sync/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the requests a phone recorded offline, each exactly once
+         * @description For the Android app. It asks for the changes, puts its waiting requests on top of them, and sends them here in the order they were made, with the cursor of those changes. The server runs them one by one, each with the checks and the permissions it would meet online at that moment, and saves each answer together with what the request did.
+         *
+         *     Sending again: a batch whose answer did not arrive is sent again as it was, before anything else, the changes included. What had run is not run again: the app gets the answer it missed. A request keeps its id for as long as it is the same; one that the app changes after having sent it is a new request, with a new id, and only once the answer of the old one is known. One batch at a time.
+         *
+         *     Ids: what the app creates offline gets numbers from 2^52 up, in a block for each table (server/internal/appsync/blocks.go), never used twice, not even after a full copy. In requests they go wherever an id goes, and the answer says which row of the server each became. Later requests may use either number, until the app names the request in forget. After a batch the app asks for the changes, and drops its own rows of the requests that are done: they come back with the server's ids.
+         *
+         *     Forgetting: the server keeps the answers until forget names them. The app does so once an answer is stored, the changes after it are applied, and nothing it holds, a waiting request or a preference, has a number of a row that request created, or its token. The simplest time is when no request is waiting. A forgotten request must never be sent again: one that is in both requests and forget is a 400.
+         *
+         *     Size: a request is refused with too_large when its body is over 1 MiB, as online, when a list in it has over 2,000 entries (each row holds up every other write for a moment; an import's rows are not counted), when it names over 2,000 preferenceKeys, or when it created over 30,000 rows. The app records a bulk edit of more rows as several requests.
+         *
+         *     A batch over 1 MiB, or sent without a Content-Length, is large. Of these the server reads two at a time, and takes one from each user until it is answered: any other gets 429 replay_busy, at once or after waiting 30 seconds for its turn, and nothing of it ran. One that sends nothing for 30 seconds, or takes more than five minutes to arrive, gets 408 too_slow, or finds the connection closed: nothing of it ran either, and the app sends fewer requests at once, or tries later. After a lost connection the app sends the batch again as it is, and on a 429 once more some seconds later: the server may take up to 30 to see that the first one is gone.
+         */
+        post: operations["replayAppSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/push/publickey": {
         parameters: {
             query?: never;
@@ -2909,7 +2939,10 @@ export interface paths {
          * @description A group merges into the payee that already has its name, else its first payee takes the name and the others merge into it: transactions, templates, rules and ignored recurring payments follow. A rule text adds a "payee contains" rule setting the clean payee. The cleanup replaces the wallet's last one, which an undo puts back.
          */
         post: operations["cleanUpPayees"];
-        /** Undo the wallet's last payee cleanup */
+        /**
+         * Undo the wallet's last payee cleanup
+         * @description A default category that was deleted since does not come back.
+         */
         delete: operations["undoPayeeCleanup"];
         options?: never;
         head?: never;
@@ -4814,6 +4847,81 @@ export interface components {
         /** @description Rows by table. A row is an array of the table's columns, in the order of this syncVersion, with the server's ids and SQLite's own values. "users" has the id and the name of everyone the user shares a wallet with, whole in every answer of /app-sync/changes; "user_profile" is the user's own. */
         SyncTables: {
             [key: string]: unknown[][];
+        };
+        /** @description A request the phone answered by itself, as it was made there. */
+        ReplayRequest: {
+            /** @description a random UUID, new for each request */
+            id: string;
+            /** @enum {string} */
+            method: "POST" | "PUT" | "PATCH" | "DELETE";
+            /** @description from /api/v1 on, with its query */
+            path: string;
+            /** @description the JSON body, if it has one */
+            body?: unknown;
+            /** @description For PATCH /auth/me with preferences: the names of the preferences the user changed, at the top level of that object, from what they were just before to what they are in the body. Only these are saved, on the ones the server has now; one that is not in the body is removed. Of lastBackupAt the later date of each wallet is kept, and none is removed. The body's preferencesRevision counts for nothing. Without this the request is refused with no_preference_keys. */
+            preferenceKeys?: string[];
+            /** @description for POST attachments, whose body is then {transactionId} */
+            file?: {
+                name: string;
+                /** @description its content type */
+                type?: string;
+                /** Format: byte */
+                data: string;
+            };
+            /** @description Every row the request created on the phone, or put back (an undo), that has an id of its own: what sync_changes says there, but for splits and template_splits. */
+            created?: {
+                table: string;
+                /** Format: int64 */
+                id: number;
+                /** @description of payees, tags and categories; the ISO code of currencies; the date of goal_contributions, as YYYY-MM-DD */
+                name?: string;
+                /**
+                 * Format: int64
+                 * @description of categories that have one
+                 */
+                parentId?: number;
+            }[];
+            /** @description What an undo knows it by. For a merge of transactions, the token it answered on the phone, which its undo has in its path. For a cleanup of payees, the createdAt it answered; for the undo of a cleanup, the createdAt of the one the phone undid, its own or one it got from the server. */
+            token?: string;
+            /** @description for a schedule's post and skip, the date they were about: its nextDue just before */
+            nextDue?: string;
+        };
+        ReplayResult: {
+            id: string;
+            /**
+             * @description done: it ran, now or when it was first sent. The app removes it from its queue. adopted: the payee, category, tag or currency was there already, by name, and the phone's is that one; a payee took the phone's defaults where it had none. A currency that was to become the base is refused instead. dropped: left out, with nothing to say to the user: a snooze whose day had passed; or a delete of a payee, category, tag or currency by the number the phone gave it, or its merge into another, where that row was here before the phone's: the others who use it keep it.
+             *
+             *     refused: it did not run, and never will under this id. status, code and message are what the same request answers online. Besides those: not_allowed (a request that is never queued), occurrence_moved (the schedule is past nextDue: someone posted or skipped it already), undo_stale (of a cleanup too: another one came after), payee_adopted (a cleanup of payees names one, by the number the phone gave it, that was here before the phone's, and that others use), too_large and no_preference_keys (see the request), invalid_body for a profile with a field that is not spelled as in its contract, capitals included, result_differs (it would have made other rows than on the phone), id_reused (this id ran with another content: the app sent a changed request without a new id). The app takes it out of the queue and shows it to the user, who changes it, which makes a new request that may use the same numbers for what it creates, or gives it up. A refused DELETE with not_found needs no word: it is gone.
+             *
+             *     waiting: it did not run, because the numbers in waitingFor belong to no row here: what would have created them was refused or is itself waiting. The app keeps it, and sends it again under the same id once that is settled, or gives it up with it. When nothing in the queue, nor any refused request the user has yet to decide on, creates one of the names in waitingFor, it never will run: the app treats it as refused. A request set aside after failed counts as a refused one the user has yet to decide on. A merge that someone else undid or followed with another is how that happens.
+             *
+             *     changes: it did not run, because the wallets have changed since cursor, by someone else or by the server: after a batch that added a currency, for one, it looks up the rates. The app asks for the changes, checks its waiting requests against them again, and sends them with the new cursor.
+             *
+             *     failed: an error of the server's own; nothing of it is kept, and the ones after it are later. The app sends it again some time later. When the same request has failed in five batches, over at least a day, the app sets it aside, tells the user, and sends the rest: what needs it is then waiting. One set aside is never sent again as it is, or the older edit would win over later ones: the user gives it up, or makes it again on the data of that moment, as a new request.
+             *
+             *     later: its turn did not come within the time of one batch, or after a failure. The app sends it with the next batch.
+             * @enum {string}
+             */
+            result: "done" | "refused" | "waiting" | "changes" | "failed" | "later";
+            /** @description refused: the HTTP status it answers online */
+            status?: number;
+            code?: string;
+            /** @description in English, for the log */
+            message?: string;
+            /** @description done: which row of the server each row created on the phone became. Budgets, rates and dismissed duplicates are left out: no request names them. A repeat of a goal that ended by the time it ran has a row that is gone already. Its contributions go by their date: one that the server had added by itself may stand for the phone's; one that is not here is left out, and a request about it is waiting for ever; the ones the phone did not add are in the changes. */
+            rows?: {
+                table: string;
+                /** Format: int64 */
+                phone: number;
+                /** Format: int64 */
+                server: number;
+            }[];
+            adopted?: boolean;
+            dropped?: boolean;
+            /** @description the phone's numbers, or the token of a merge or cleanup; the first 100 */
+            waitingFor?: string[];
+            /** @description done, a merge of transactions or a cleanup of payees: the token its undo goes by here. Later requests may use either. */
+            token?: string;
         };
         Health: {
             /** @enum {string} */
@@ -8794,6 +8902,91 @@ export interface operations {
             409: components["responses"]["SyncConflict"];
             /** @description phone_unlinked: see /app-sync/status. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replayAppSync: {
+        parameters: {
+            query: {
+                /** @description The version the app speaks. The server answers only its own, which /app-sync/status says. */
+                syncVersion: components["parameters"]["SyncVersion"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description of the changes the requests were checked against */
+                    cursor: string;
+                    requests: components["schemas"]["ReplayRequest"][];
+                    /** @description ids of earlier requests whose answers the server may delete */
+                    forget?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description An answer for each request, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: components["schemas"]["ReplayResult"][];
+                    };
+                };
+            };
+            /** @description invalid: the batch, or how a request is written, is not as described here. Nothing ran. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized: see /app-sync/status. What ran before the user was disabled is kept, and answered when the batch is sent again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_slow: the batch did not arrive in time. Nothing ran: the app sends fewer requests at once, or tries later. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["SyncConflict"];
+            /** @description phone_unlinked: see /app-sync/status. Waiting requests are lost with the copy. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_large: send fewer requests at once. Nothing ran. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description replay_busy: another large batch is being read. Nothing ran: the app sends this one again some seconds later. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The server could not go on. What ran is kept: the app sends the batch again later. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

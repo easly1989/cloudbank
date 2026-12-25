@@ -302,6 +302,7 @@ func (h *scheduleHandlers) postNow(w http.ResponseWriter, r *http.Request) {
 	}
 	err := h.svc.PostNowWith(r.Context(), sc.ID, ov)
 	if !mapError(w, err, "could not post schedule",
+		errCase{schedule.ErrTemplateNoAcct, http.StatusBadRequest, "template_no_account", "template must target an account"},
 		errCase{schedule.ErrInvalidDate, http.StatusBadRequest, "invalid_date", "invalid date (want YYYY-MM-DD)"},
 		errCase{schedule.ErrSplitAmount, http.StatusBadRequest, "split_amount", "a split schedule's amount is changed in the schedule"},
 		errCase{transaction.ErrInvalidStatus, http.StatusBadRequest, "invalid_status", "invalid status"},

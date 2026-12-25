@@ -719,6 +719,15 @@ type Split struct {
 	Position      int64
 }
 
+type SyncAlias struct {
+	PhoneID   int64
+	Tbl       string
+	PhoneRow  int64
+	ServerRow int64
+	Adopted   int64
+	RequestID string
+}
+
 type SyncChange struct {
 	Tbl       string
 	RowID     int64
@@ -733,6 +742,17 @@ type SyncEpoch struct {
 	N   int64
 	ID  string
 	Seq int64
+}
+
+type SyncReceipt struct {
+	PhoneID     int64
+	RequestID   string
+	RequestHash string
+	Answer      string
+	SeqFrom     int64
+	SeqTo       int64
+	PhoneToken  sql.NullString
+	ServerToken sql.NullString
 }
 
 type SyncRecord struct {

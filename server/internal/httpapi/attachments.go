@@ -55,6 +55,9 @@ func (h *attachmentHandlers) upload(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("upload exceeds the %d-byte limit or is malformed", h.svc.MaxSize()))
 		return
 	}
+	// The server does so only for the request it made, not for the copy of it
+	// that the middleware hands on: a large file would stay in the temp folder.
+	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	txnID, err := strconv.ParseInt(r.FormValue("transactionId"), 10, 64)
 	if err != nil || txnID <= 0 {
 		writeError(w, http.StatusBadRequest, "invalid_request", "transactionId is required")

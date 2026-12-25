@@ -12,6 +12,7 @@ import (
 
 	"github.com/easly1989/cloudbank/server/internal/appsync"
 	"github.com/easly1989/cloudbank/server/internal/auth"
+	"github.com/easly1989/cloudbank/server/internal/currency"
 )
 
 // Linked phones (#980). A signed-in user links, lists, renames and unlinks them
@@ -130,6 +131,10 @@ type appSyncHandlers struct {
 	svc     *auth.Service
 	data    *appsync.Service // nil mounts no data
 	version string
+	replay  *Replay // nil runs nothing
+	// For the rates of what a replay added, once the database is free.
+	currencies *currency.Service
+	rates      currency.RateProvider
 }
 
 // routes registers /app-sync. No cookie counts here, so it needs no CSRF header.
@@ -144,6 +149,9 @@ func (h *appSyncHandlers) routes(r chi.Router) {
 				r.Use(sameSyncVersion)
 				r.Get("/changes", h.changes)
 				r.Get("/copy", h.copy)
+				if h.replay != nil {
+					r.Post("/replay", h.runReplay)
+				}
 			})
 		}
 	})
@@ -164,17 +172,28 @@ const phoneCtxKey ctxKey = 20
 func (h *appSyncHandlers) requirePhone(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, u, err := h.svc.AuthenticatePhone(r.Context(), bearerToken(r))
-		switch {
-		case errors.Is(err, auth.ErrPhoneUnlinked):
-			writeError(w, http.StatusGone, "phone_unlinked", "this phone was unlinked")
-		case errors.Is(err, auth.ErrUnauthorized):
-			writeError(w, http.StatusUnauthorized, "unauthorized", "authentication required")
-		case err != nil:
-			writeError(w, http.StatusInternalServerError, "internal", "could not check the phone")
-		default:
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), phoneCtxKey, phoneIdentity{p, u})))
+		if !writePhoneError(w, err) {
+			return
 		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "internal", "could not check the phone")
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), phoneCtxKey, phoneIdentity{p, u})))
 	})
+}
+
+// writePhoneError answers a phone that may not go on, and returns false then.
+func writePhoneError(w http.ResponseWriter, err error) bool {
+	switch {
+	case errors.Is(err, auth.ErrPhoneUnlinked):
+		writeError(w, http.StatusGone, "phone_unlinked", "this phone was unlinked")
+	case errors.Is(err, auth.ErrUnauthorized):
+		writeError(w, http.StatusUnauthorized, "unauthorized", "authentication required")
+	default:
+		return true
+	}
+	return false
 }
 
 // refusePhones refuses a phone's credential on every route but its own, the

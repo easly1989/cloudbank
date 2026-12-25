@@ -33,6 +33,8 @@ var uncaptured = map[string]string{
 	"sync_state":                "the recording itself",
 	"sync_changes":              "the recording itself",
 	"sync_epochs":               "the recording itself",
+	"sync_receipts":             "what the server remembers of a phone's own requests",
+	"sync_aliases":              "what the server remembers of a phone's own requests",
 	"sessions":                  "sign-in",
 	"known_devices":             "sign-in",
 	"api_tokens":                "sign-in",

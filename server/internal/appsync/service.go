@@ -127,6 +127,16 @@ func find(ctx context.Context, q *db.Queries, cursor string) (place, error) {
 	return at, err
 }
 
+// Since is the counter up to which whoever holds cursor has every change: what
+// requests checked against it may take for known.
+func Since(ctx context.Context, q *db.Queries, cursor string) (int64, error) {
+	if cursor == "" {
+		return 0, ErrInvalid
+	}
+	at, err := find(ctx, q, cursor)
+	return at.since, err
+}
+
 // Changes answers what changed for user since cursor. Without one it answers
 // where to start: the cursor to keep, the wallets to copy, and what belongs to
 // no wallet. check adds the sums to the last answer, over the very state its

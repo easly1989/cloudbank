@@ -27,3 +27,41 @@ WHERE seq > sqlc.arg(since) AND (
     wallet_id IN (SELECT m.wallet_id FROM wallet_members m WHERE m.user_id = sqlc.arg(user_id))
     OR (tbl = 'user_profile' AND row_id = sqlc.arg(user_id)))
 ORDER BY seq LIMIT sqlc.arg(max);
+
+-- name: GetSyncSeq :one
+SELECT seq FROM sync_state;
+
+-- name: SyncChangedByOthers :one
+-- Whether something the user may see changed after since, but for what this
+-- phone's own requests did. The visible lines are ListSyncChanges'.
+SELECT CAST(EXISTS (
+    SELECT 1 FROM sync_changes c
+    WHERE c.seq > sqlc.arg(since) AND (
+        c.wallet_id IN (SELECT m.wallet_id FROM wallet_members m WHERE m.user_id = sqlc.arg(user_id))
+        OR (c.tbl = 'user_profile' AND c.row_id = sqlc.arg(user_id)))
+    AND NOT EXISTS (
+        SELECT 1 FROM sync_receipts r
+        WHERE r.phone_id = sqlc.arg(phone_id) AND r.seq_to >= c.seq AND r.seq_from < c.seq)
+) AS INTEGER) AS changed;
+
+-- name: ListSyncCreated :many
+-- The rows made after since, or put back, that are still there.
+SELECT tbl, row_id, wallet_id FROM sync_changes
+WHERE seq > sqlc.arg(since) AND created > sqlc.arg(since) AND deleted = 0 ORDER BY tbl, row_id;
+
+-- name: GetSyncReceipt :one
+SELECT * FROM sync_receipts WHERE phone_id = ? AND request_id = ?;
+
+-- name: AddSyncReceipt :exec
+INSERT INTO sync_receipts (phone_id, request_id, request_hash, answer, seq_from, seq_to, phone_token, server_token)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: ForgetSyncReceipts :exec
+DELETE FROM sync_receipts WHERE phone_id = sqlc.arg(phone_id) AND request_id IN (sqlc.slice(ids));
+
+-- name: AddSyncAlias :exec
+INSERT INTO sync_aliases (phone_id, tbl, phone_row, server_row, adopted, request_id) VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: GetSyncToken :one
+-- A refused one has none; the phone may have made it again under its token.
+SELECT server_token FROM sync_receipts WHERE phone_id = ? AND phone_token = ? AND server_token IS NOT NULL;

@@ -44,6 +44,15 @@ mode (`tsc -b`) is what actually checks `src/`.
   updated. Tests in `internal/store` fail for a new column that is neither sent nor left out with a
   reason, and for a change without a new version. A cursor survives a restart, not a restored
   backup (`0086_sync_epochs.sql`).
+- The other way, `httpapi/replay.go` runs the requests a phone recorded offline through the same
+  handlers, each in an op of its own, on services that exist only for that: no rate provider and no
+  loop may ever use them. The receipt (`0087_sync_receipts.sql`) commits with what the request did,
+  so sending it again answers the same and does nothing. `replay_ids.go` lists the fields that hold
+  ids: a queued route with a new one needs its line there and a request in `everything`
+  (`replay_routes_test.go`), which fails for a queued route it has none of. A new table a phone can
+  add rows to goes at the end of `appsync/blocks.go`, never between. A queued route that answers 500
+  for something a user can cause stops the phone's queue: map the error. The limits are at the top of
+  `replay.go`; what one request does holds the only write connection.
 - `internal/<domain>` (account, transaction, schedule, budget, banksync, …) — one package per
   domain, each exposing a `Service` with plain methods. Aggregation lives in SQL via sqlc, not
   in Go and not in an ORM.
@@ -51,7 +60,7 @@ mode (`tsc -b`) is what actually checks `src/`.
   service; a nil service simply does not mount its routes, which is how tests build a router
   with only the pieces they need (`httptest.NewServer(New(Options{...}))`).
   A route that is not a read also needs a line in `offline.go`: what the Android app does with it
-  without a network.
+  without a network. `offlineQueue` also lets phones send it to the replay.
 
 
 **Frontend (`web/`)** — React 19 + Vite + TypeScript, Mantine UI, TanStack Query/Table/Virtual,
