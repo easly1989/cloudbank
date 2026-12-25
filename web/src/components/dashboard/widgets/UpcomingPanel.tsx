@@ -83,7 +83,7 @@ export function UpcomingPanel({ walletId, base }: { walletId: number; base?: Cur
         </Text>
         <Text size="xs" c="dimmed">
           {fmtDate(s.nextDue)}
-          {` · ${t("schedules.cadence", { n: s.everyN, unit: t(`schedules.units.${s.unit}`) })}`}
+          {` · ${t("schedules.cadence", { n: s.everyN, unit: t(`schedules.units.${s.unit}`, { count: s.everyN }) })}`}
         </Text>
       </Box>
       <Group gap={4} wrap="nowrap">

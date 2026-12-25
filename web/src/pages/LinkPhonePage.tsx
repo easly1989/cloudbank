@@ -96,6 +96,7 @@ function Ask({ request }: { request: LinkRequest }) {
             fz={13.5}
             ml={36}
             mt={4}
+            mb={-6}
             py={6}
             ta="left"
             disabled={busy}

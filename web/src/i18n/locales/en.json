@@ -605,10 +605,14 @@
     "save": "Save",
     "cancel": "Cancel",
     "units": {
-      "day": "day(s)",
-      "week": "week(s)",
-      "month": "month(s)",
-      "year": "year(s)"
+      "day_one": "day",
+      "day_other": "days",
+      "week_one": "week",
+      "week_other": "weeks",
+      "month_one": "month",
+      "month_other": "months",
+      "year_one": "year",
+      "year_other": "years"
     },
     "weekend": {
       "0": "Keep weekend date",
@@ -984,19 +988,20 @@
       "mark": "{{note}}, scheduled",
       "markOnly": "Scheduled",
       "done": "Movement scheduled",
-      "editTitle": "Edit scheduled movement of {{name}}",
+      "editTitle": "Edit schedule",
       "then": "Then: {{dates}}.",
       "everyError": "From 1 to 1000.",
       "endMissing": "Choose an end date.",
       "endEarly": "The end date is before the first date.",
-      "nowIn_one": "{{count}} is added at once.",
-      "nowIn_other": "{{count}} are added at once.",
-      "nowOut_one": "{{count}} is taken out at once.",
-      "nowOut_other": "{{count}} are taken out at once.",
-      "nowOutCapped_one": "{{count}} is taken out at once: {{amount}}, all there is.",
-      "nowOutCapped_other": "{{count}} are taken out at once: {{amount}} in all, all there is.",
+      "nowIn_one": "{{count}} put-in is added at once.",
+      "nowIn_other": "{{count}} put-ins are added at once.",
+      "nowOut_one": "{{count}} take-out is made at once.",
+      "nowOut_other": "{{count}} take-outs are made at once.",
+      "nowOutCapped_one": "{{count}} take-out is made at once: {{amount}}, all there is.",
+      "nowOutCapped_other": "{{count}} take-outs are made at once: {{amount}} in all, all there is.",
       "confirmDeleteBodyIn": "“{{name}}” will not be added any more. What it already added stays.",
-      "confirmDeleteBodyOut": "“{{name}}” will not be taken out any more. What it already took out stays."
+      "confirmDeleteBodyOut": "“{{name}}” will not be taken out any more. What it already took out stays.",
+      "nextDate": "Next date"
     },
     "sheet": {
       "addTitle": "New goal",
@@ -1035,7 +1040,8 @@
       "closeOnceIn": "Close the goal once it is in",
       "closeOnceInNote": "Closing moves it to the history, where it stops counting as money set aside. Leave it unticked to close it later.",
       "putInAndClose": "Put in and close",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "tooMuch": "The goal has only {{saved}}."
     },
     "empty": {
       "title": "Put money aside for something",

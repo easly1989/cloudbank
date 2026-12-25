@@ -131,17 +131,17 @@ test("the register, its entry sheet and its confirmation work from the keyboard"
       exact: true,
     });
     const keep = confirm.getByRole("button", { name: "Keep editing" });
-    await expect(discard).toBeFocused();
+    await expect(keep).toBeFocused();
 
     // Keep editing: the confirmation goes, the sheet and the edit stay.
-    await page.keyboard.press("Shift+Tab");
-    await expect(keep).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(confirm).toHaveCount(0);
     await expect(memo).toHaveValue("edited, never saved");
 
     // Discard: both go, and the edit is gone with them.
     await page.keyboard.press("Escape");
+    await expect(keep).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(discard).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog")).toHaveCount(0);

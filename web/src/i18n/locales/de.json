@@ -605,10 +605,14 @@
     "save": "Speichern",
     "cancel": "Abbrechen",
     "units": {
-      "day": "Tag(e)",
-      "week": "Woche(n)",
-      "month": "Monat(e)",
-      "year": "Jahr(e)"
+      "day_one": "Tag",
+      "day_other": "Tage",
+      "week_one": "Woche",
+      "week_other": "Wochen",
+      "month_one": "Monat",
+      "month_other": "Monate",
+      "year_one": "Jahr",
+      "year_other": "Jahre"
     },
     "weekend": {
       "0": "Wochenenddatum beibehalten",
@@ -984,19 +988,20 @@
       "mark": "{{note}}, geplant",
       "markOnly": "Geplant",
       "done": "Buchung geplant",
-      "editTitle": "Geplante Buchung von {{name}} bearbeiten",
+      "editTitle": "Planung bearbeiten",
       "then": "Danach: {{dates}}.",
       "everyError": "Von 1 bis 1000.",
       "endMissing": "Wähle ein Enddatum.",
       "endEarly": "Das Enddatum liegt vor dem ersten Datum.",
-      "nowIn_one": "{{count}} wird sofort eingezahlt.",
-      "nowIn_other": "{{count}} werden sofort eingezahlt.",
-      "nowOut_one": "{{count}} wird sofort entnommen.",
-      "nowOut_other": "{{count}} werden sofort entnommen.",
-      "nowOutCapped_one": "{{count}} wird sofort entnommen: {{amount}}, alles, was da ist.",
-      "nowOutCapped_other": "{{count}} werden sofort entnommen: zusammen {{amount}}, alles, was da ist.",
+      "nowIn_one": "{{count}} Einzahlung wird sofort hinzugefügt.",
+      "nowIn_other": "{{count}} Einzahlungen werden sofort hinzugefügt.",
+      "nowOut_one": "{{count}} Entnahme erfolgt sofort.",
+      "nowOut_other": "{{count}} Entnahmen erfolgen sofort.",
+      "nowOutCapped_one": "{{count}} Entnahme erfolgt sofort: {{amount}}, alles, was da ist.",
+      "nowOutCapped_other": "{{count}} Entnahmen erfolgen sofort: zusammen {{amount}}, alles, was da ist.",
       "confirmDeleteBodyIn": "„{{name}}“ wird nicht mehr eingezahlt. Was bereits eingezahlt wurde, bleibt.",
-      "confirmDeleteBodyOut": "„{{name}}“ wird nicht mehr entnommen. Was bereits entnommen wurde, bleibt."
+      "confirmDeleteBodyOut": "„{{name}}“ wird nicht mehr entnommen. Was bereits entnommen wurde, bleibt.",
+      "nextDate": "Nächstes Datum"
     },
     "sheet": {
       "addTitle": "Neues Sparziel",
@@ -1035,7 +1040,8 @@
       "closeOnceIn": "Sparziel nach der Einzahlung abschließen",
       "closeOnceInNote": "Abschließen verschiebt es in den Verlauf, wo es nicht mehr als zurückgelegtes Geld zählt. Lass das Häkchen weg, um es später abzuschließen.",
       "putInAndClose": "Einzahlen und abschließen",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "tooMuch": "Im Ziel sind nur {{saved}}."
     },
     "empty": {
       "title": "Leg Geld für etwas zurück",

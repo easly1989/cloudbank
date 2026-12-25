@@ -605,10 +605,14 @@
     "save": "Guardar",
     "cancel": "Cancelar",
     "units": {
-      "day": "día(s)",
-      "week": "semana(s)",
-      "month": "mes(es)",
-      "year": "año(s)"
+      "day_one": "día",
+      "day_other": "días",
+      "week_one": "semana",
+      "week_other": "semanas",
+      "month_one": "mes",
+      "month_other": "meses",
+      "year_one": "año",
+      "year_other": "años"
     },
     "weekend": {
       "0": "Mantener la fecha del fin de semana",
@@ -984,19 +988,20 @@
       "mark": "{{note}}, programado",
       "markOnly": "Programado",
       "done": "Movimiento programado",
-      "editTitle": "Editar programado de {{name}}",
+      "editTitle": "Editar programación",
       "then": "Después: {{dates}}.",
       "everyError": "De 1 a 1000.",
       "endMissing": "Elige una fecha final.",
       "endEarly": "La fecha final es anterior a la primera fecha.",
-      "nowIn_one": "{{count}} se añade enseguida.",
-      "nowIn_other": "{{count}} se añaden enseguida.",
-      "nowOut_one": "{{count}} se retira enseguida.",
-      "nowOut_other": "{{count}} se retiran enseguida.",
-      "nowOutCapped_one": "{{count}} se retira enseguida: {{amount}}, todo lo que hay.",
-      "nowOutCapped_other": "{{count}} se retiran enseguida: {{amount}} en total, todo lo que hay.",
+      "nowIn_one": "{{count}} aportación se añade enseguida.",
+      "nowIn_other": "{{count}} aportaciones se añaden enseguida.",
+      "nowOut_one": "{{count}} retirada se hace enseguida.",
+      "nowOut_other": "{{count}} retiradas se hacen enseguida.",
+      "nowOutCapped_one": "{{count}} retirada se hace enseguida: {{amount}}, todo lo que hay.",
+      "nowOutCapped_other": "{{count}} retiradas se hacen enseguida: {{amount}} en total, todo lo que hay.",
       "confirmDeleteBodyIn": "«{{name}}» dejará de añadirse. Lo que ya se añadió se queda.",
-      "confirmDeleteBodyOut": "«{{name}}» dejará de retirarse. Lo que ya se retiró se queda retirado."
+      "confirmDeleteBodyOut": "«{{name}}» dejará de retirarse. Lo que ya se retiró se queda retirado.",
+      "nextDate": "Próxima fecha"
     },
     "sheet": {
       "addTitle": "Nueva meta",
@@ -1035,7 +1040,8 @@
       "closeOnceIn": "Cerrar la meta una vez aportado",
       "closeOnceInNote": "Al cerrarla pasa al historial, donde deja de contar como dinero reservado. Déjalo sin marcar para cerrarla más tarde.",
       "putInAndClose": "Aportar y cerrar",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "tooMuch": "En el objetivo solo hay {{saved}}."
     },
     "empty": {
       "title": "Reserva dinero para algo",

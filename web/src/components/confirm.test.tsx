@@ -57,6 +57,13 @@ describe("useConfirm", () => {
     expect(screen.getByRole("button", { name: "Keep them" })).toBeInTheDocument();
   });
 
+  it("starts on the way out when the action cannot be undone", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "ask" }));
+    const keep = await screen.findByRole("button", { name: "Keep them" });
+    await waitFor(() => expect(keep).toHaveFocus());
+  });
+
   it("resolves true when the action is confirmed", async () => {
     const { results } = setup();
     fireEvent.click(screen.getByRole("button", { name: "ask" }));

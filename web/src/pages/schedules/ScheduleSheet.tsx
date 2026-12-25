@@ -534,7 +534,10 @@ export function ScheduleSheet({
         <NumberInput label={t("schedules.everyN")} min={1} value={everyN} onChange={setEveryN} />
         <Select
           label={t("schedules.unit")}
-          data={UNITS.map((u) => ({ value: u, label: t(`schedules.units.${u}`) }))}
+          data={UNITS.map((u) => ({
+            value: u,
+            label: t(`schedules.units.${u}`, { count: Number(everyN) || 1 }),
+          }))}
           value={unit}
           onChange={(v) => v && setUnit(v as ScheduleUnit)}
           allowDeselect={false}

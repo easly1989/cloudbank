@@ -605,10 +605,14 @@
     "save": "Salvar",
     "cancel": "Cancelar",
     "units": {
-      "day": "dia(s)",
-      "week": "semana(s)",
-      "month": "mês(es)",
-      "year": "ano(s)"
+      "day_one": "dia",
+      "day_other": "dias",
+      "week_one": "semana",
+      "week_other": "semanas",
+      "month_one": "mês",
+      "month_other": "meses",
+      "year_one": "ano",
+      "year_other": "anos"
     },
     "weekend": {
       "0": "Manter a data no fim de semana",
@@ -984,19 +988,20 @@
       "mark": "{{note}}, programado",
       "markOnly": "Programado",
       "done": "Movimento programado",
-      "editTitle": "Editar programado de {{name}}",
+      "editTitle": "Editar programação",
       "then": "Depois: {{dates}}.",
       "everyError": "De 1 a 1000.",
       "endMissing": "Escolha uma data final.",
       "endEarly": "A data final é anterior à primeira data.",
-      "nowIn_one": "{{count}} é adicionado agora.",
-      "nowIn_other": "{{count}} são adicionados agora.",
-      "nowOut_one": "{{count}} é retirado agora.",
-      "nowOut_other": "{{count}} são retirados agora.",
-      "nowOutCapped_one": "{{count}} é retirado agora: {{amount}}, tudo o que há.",
-      "nowOutCapped_other": "{{count}} são retirados agora: {{amount}} no total, tudo o que há.",
+      "nowIn_one": "{{count}} depósito é adicionado agora.",
+      "nowIn_other": "{{count}} depósitos são adicionados agora.",
+      "nowOut_one": "{{count}} retirada é feita agora.",
+      "nowOut_other": "{{count}} retiradas são feitas agora.",
+      "nowOutCapped_one": "{{count}} retirada é feita agora: {{amount}}, tudo o que há.",
+      "nowOutCapped_other": "{{count}} retiradas são feitas agora: {{amount}} no total, tudo o que há.",
       "confirmDeleteBodyIn": "“{{name}}” deixa de ser adicionado. O que já foi adicionado fica.",
-      "confirmDeleteBodyOut": "“{{name}}” deixa de ser retirado. O que já foi retirado continua retirado."
+      "confirmDeleteBodyOut": "“{{name}}” deixa de ser retirado. O que já foi retirado continua retirado.",
+      "nextDate": "Próxima data"
     },
     "sheet": {
       "addTitle": "Nova meta",
@@ -1035,7 +1040,8 @@
       "closeOnceIn": "Encerrar a meta depois de guardar",
       "closeOnceInNote": "Encerrar a move para o histórico, onde deixa de contar como dinheiro guardado. Deixe desmarcado para encerrar depois.",
       "putInAndClose": "Guardar e encerrar",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "tooMuch": "A meta tem só {{saved}}."
     },
     "empty": {
       "title": "Guarde dinheiro para alguma coisa",

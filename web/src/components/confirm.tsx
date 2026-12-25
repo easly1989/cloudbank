@@ -87,13 +87,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           {/* The board sets a confirmation's buttons level with each other:
               40px, 13px, the filled one no louder than the outlined (#465). */}
           <Group className="cb-quiet-primary" justify="flex-end">
-            <Button variant="default" onClick={() => settle(false)}>
+            {/* On something irreversible, one Enter too many must not do it. */}
+            <Button
+              variant="default"
+              onClick={() => settle(false)}
+              data-autofocus={pending?.danger || undefined}
+            >
               {pending?.cancelLabel ?? t("common.cancel")}
             </Button>
             <Button
               color={pending?.danger ? "red" : undefined}
               onClick={() => settle(true)}
-              data-autofocus
+              data-autofocus={!pending?.danger || undefined}
             >
               {pending?.confirmLabel ?? t("common.confirm")}
             </Button>
