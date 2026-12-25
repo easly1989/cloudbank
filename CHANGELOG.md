@@ -6,6 +6,54 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.22.0] — 2026-12-25
+
+Goals can repeat a put-in or a take-out, and the server is ready for the coming
+Android app.
+
+### Upgrading
+
+- Migrations 0083 to 0087 run by themselves at startup. No `CB_*` change.
+- The Android app is not out yet. Until a phone is linked, everything works as
+  before.
+- If a sign-in proxy such as Authelia protects your address, the app will need
+  `/api/v1/app-sync/` let through. [The
+  guide](https://github.com/easly1989/cloudbank/blob/v3.22.0/docs/reverse-proxy.md)
+  has the rule and says why it is safe. Nothing to do until you use the app.
+
+### Added
+
+- **Repeat on goals.** *Put in* and *Take out* can repeat every so many days,
+  weeks, months or years, until the goal is reached, until a date, or always.
+  The goal's sheet lists what is scheduled, with buttons to change or delete it
+  (#966).
+- **For the Android app:** link a phone and unlink it in Settings › Account,
+  send it a copy of its user's wallets and what changed since, and run what it
+  recorded without a network, each change exactly once (#975).
+
+### Changed
+
+- A confirmation of something that cannot be undone starts on *Cancel*, so one
+  Enter too many deletes nothing (#984).
+- Schedules, goals and the dashboard say "month" or "months" according to the
+  number, instead of "month(s)" (#984).
+- An exchange rate has to be above zero and finite. Infinite ones already stored
+  become 0, which means "never set" (#981).
+- Escape closes only the top sheet or question when one is open over another
+  (#966).
+
+### Fixed
+
+- An upload over 4 MiB left a copy of the file in the server's temp folder.
+  Updating the container removes the copies left behind (#986).
+- Posting a schedule without an account answers with a clear error instead of a
+  server error (#986).
+- A payee cleanup can be undone even when one of its categories has been deleted
+  since (#986).
+- Closing the connection right after creating a token or a passkey, turning
+  two-factor off or signing in from a new device could keep the security
+  notification from being sent (#980).
+
 ## [3.21.2] — 2026-12-24
 
 The app can be installed behind a sign-in proxy, and once installed it no longer
@@ -1835,7 +1883,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.21.2...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.22.0...HEAD
+[3.22.0]: https://github.com/easly1989/cloudbank/compare/v3.21.2...v3.22.0
 [3.21.2]: https://github.com/easly1989/cloudbank/compare/v3.21.1...v3.21.2
 [3.21.1]: https://github.com/easly1989/cloudbank/compare/v3.21.0...v3.21.1
 [3.21.0]: https://github.com/easly1989/cloudbank/compare/v3.20.1...v3.21.0
