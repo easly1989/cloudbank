@@ -586,7 +586,6 @@
     "remaining": "Échéances restantes",
     "autoPost": "Saisir automatiquement",
     "cadenceLabel": "Se répète",
-    "cadence": "Tous les {{n}} {{unit}}",
     "income": "Revenus",
     "expense": "Dépenses",
     "net": "Net",
@@ -605,10 +604,14 @@
     "save": "Enregistrer",
     "cancel": "Annuler",
     "units": {
-      "day": "jour(s)",
-      "week": "semaine(s)",
-      "month": "mois",
-      "year": "an(s)"
+      "day_one": "jour",
+      "day_other": "jours",
+      "week_one": "semaine",
+      "week_other": "semaines",
+      "month_one": "mois",
+      "month_other": "mois",
+      "year_one": "an",
+      "year_other": "ans"
     },
     "weekend": {
       "0": "Garder la date du week-end",
@@ -984,19 +987,20 @@
       "mark": "{{note}}, programmé",
       "markOnly": "Programmé",
       "done": "Mouvement programmé",
-      "editTitle": "Modifier le programmé de {{name}}",
+      "editTitle": "Modifier la programmation",
       "then": "Puis : {{dates}}.",
       "everyError": "De 1 à 1000.",
       "endMissing": "Choisissez une date de fin.",
       "endEarly": "La date de fin précède la première date.",
-      "nowIn_one": "{{count}} est ajouté tout de suite.",
-      "nowIn_other": "{{count}} sont ajoutés tout de suite.",
-      "nowOut_one": "{{count}} est retiré tout de suite.",
-      "nowOut_other": "{{count}} sont retirés tout de suite.",
-      "nowOutCapped_one": "{{count}} est retiré tout de suite : {{amount}}, tout ce qu’il y a.",
-      "nowOutCapped_other": "{{count}} sont retirés tout de suite : {{amount}} en tout, tout ce qu’il y a.",
+      "nowIn_one": "{{count}} versement est ajouté tout de suite.",
+      "nowIn_other": "{{count}} versements sont ajoutés tout de suite.",
+      "nowOut_one": "{{count}} retrait est fait tout de suite.",
+      "nowOut_other": "{{count}} retraits sont faits tout de suite.",
+      "nowOutCapped_one": "{{count}} retrait est fait tout de suite : {{amount}}, tout ce qu’il y a.",
+      "nowOutCapped_other": "{{count}} retraits sont faits tout de suite : {{amount}} en tout, tout ce qu’il y a.",
       "confirmDeleteBodyIn": "« {{name}} » ne sera plus ajouté. Ce qu’il a déjà ajouté reste.",
-      "confirmDeleteBodyOut": "« {{name}} » ne sera plus retiré. Ce qu’il a déjà retiré reste retiré."
+      "confirmDeleteBodyOut": "« {{name}} » ne sera plus retiré. Ce qu’il a déjà retiré reste retiré.",
+      "nextDate": "Prochaine date"
     },
     "sheet": {
       "addTitle": "Nouvel objectif",
@@ -1035,7 +1039,8 @@
       "closeOnceIn": "Clôturer l’objectif une fois le versement fait",
       "closeOnceInNote": "Le clôturer le déplace dans l’historique, où il ne compte plus comme argent mis de côté. Laissez la case vide pour le clôturer plus tard.",
       "putInAndClose": "Verser et clôturer",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "tooMuch": "L’objectif ne contient que {{saved}}."
     },
     "empty": {
       "title": "Mettez de l’argent de côté pour quelque chose",

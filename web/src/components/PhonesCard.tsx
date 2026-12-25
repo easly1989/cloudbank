@@ -147,6 +147,7 @@ function PhonesModal({
       title={t("phones.title")}
       size={540}
       closeOnEscape={!asking}
+      styles={{ title: { fontSize: 17, fontWeight: 600 } }}
     >
       <Stack gap={12} ref={body}>
         {phones.map((p, i) => (

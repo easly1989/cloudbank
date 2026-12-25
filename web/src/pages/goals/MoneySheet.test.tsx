@@ -20,6 +20,11 @@ vi.mock("../../useAmountParser", () => ({
   useAmountParser: () => (v: string) => Math.round(Number(v) * 100),
 }));
 
+vi.mock("../../dates", async (original) => ({
+  ...(await original<typeof import("../../dates")>()),
+  useDateFormat: () => (d: string) => d,
+}));
+
 beforeAll(async () => {
   await i18nReady;
 });
@@ -107,8 +112,8 @@ describe("a scheduled put-in", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: past.toISOString().slice(0, 10) },
     });
-    const preview = await screen.findByText(/are added at once.*With 8/);
-    expect(preview.textContent).toMatch(/^2 are added at once\. Then: .+With 8 put-ins/);
+    screen.getByText("2 put-ins are added at once.");
+    expect((await screen.findByText(/With 8 put-ins/)).textContent).toContain("once.Then: ");
   });
 
   it("says what is wrong with the cadence and the end date", () => {
@@ -132,7 +137,9 @@ describe("a scheduled put-in", () => {
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "5000" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Repeat" }));
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2000-01-01" } });
-    expect(await screen.findByText(/1 is taken out at once: 1200, all there is\./)).toBeTruthy();
+    expect(
+      await screen.findByText(/1 take-out is made at once: 1200, all there is\./),
+    ).toBeTruthy();
     const every = screen.getByLabelText<HTMLInputElement>("Every");
     fireEvent.change(every, { target: { value: "0" } });
     fireEvent.blur(every);
@@ -156,7 +163,8 @@ describe("a scheduled put-in", () => {
         endDate: null,
       },
     });
-    screen.getByText("Edit scheduled movement of Japan");
+    screen.getByText("Edit schedule");
+    screen.getByLabelText("Next date");
     expect(screen.queryByRole("checkbox", { name: "Repeat" })).toBeNull();
     const until = () => screen.getByRole<HTMLInputElement>("combobox", { name: "Until" }).value;
     expect(until()).toBe("Goal reached");

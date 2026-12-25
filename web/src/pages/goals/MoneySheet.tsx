@@ -31,7 +31,7 @@ import { type Money, useMonthName } from "./goalWords";
 import classes from "./goals.module.css";
 import { notifyError } from "../../notifyError";
 import { WrapText } from "../../components/WrapText";
-import { useDayMonth } from "../categories/labels";
+import { useDateFormat } from "../../dates";
 
 export type Direction = "in" | "out";
 
@@ -71,7 +71,7 @@ export function MoneySheet({
   const { t } = useTranslation();
   const parseAmount = useAmountParser();
   const month = useMonthName();
-  const day = useDayMonth(today);
+  const showDate = useDateFormat();
   const everyErrorId = useId();
   const input = (minor: number) => minorToInput(minor, fmt.fracDigits, fmt.decimalChar);
 
@@ -170,14 +170,15 @@ export function MoneySheet({
   const next = dates.slice(due, due + 3);
   // The last take-out due gets only what is left.
   const capped = direction === "out" && due * magnitude > saved;
-  const preview = [
+  const now =
     added > 0 &&
-      (capped
-        ? t("goals.repeat.nowOutCapped", { count: added, amount: money(saved) })
-        : t(direction === "in" ? "goals.repeat.nowIn" : "goals.repeat.nowOut", { count: added })),
+    (capped
+      ? t("goals.repeat.nowOutCapped", { count: added, amount: money(saved) })
+      : t(direction === "in" ? "goals.repeat.nowIn" : "goals.repeat.nowOut", { count: added }));
+  const later = [
     next.length > 0 &&
       t(added > 0 ? "goals.repeat.then" : "goals.repeat.next", {
-        dates: next.map(day).join(", "),
+        dates: next.map((d) => showDate(d)).join(", "),
       }),
     count > 0 && t("goals.repeat.count", { count }),
   ]
@@ -254,7 +255,7 @@ export function MoneySheet({
       testId="goal-money-sheet"
       title={
         repeat
-          ? t("goals.repeat.editTitle", { name: goal.name })
+          ? t("goals.repeat.editTitle")
           : direction === "in"
             ? t("goals.money.titleIn", { name: goal.name })
             : t("goals.money.titleOut", { name: goal.name })
@@ -316,6 +317,11 @@ export function MoneySheet({
             {fmt.symbol}
           </Text>
         }
+        error={
+          tooMuch && (
+            <span data-cb-sensitive>{t("goals.money.tooMuch", { saved: money(saved) })}</span>
+          )
+        }
         data-autofocus
         onKeyDown={(e) => {
           if (e.key !== "Enter" || save.isPending) return;
@@ -337,7 +343,7 @@ export function MoneySheet({
       <div className={classes.pair}>
         <TextInput
           type="date"
-          label={t("goals.money.date")}
+          label={t(repeat ? "goals.repeat.nextDate" : "goals.money.date")}
           value={date}
           onChange={(e) => setDate(e.currentTarget.value)}
         />
@@ -378,7 +384,10 @@ export function MoneySheet({
                   />
                   <Select
                     aria-label={t("schedules.unit")}
-                    data={UNITS.map((u) => ({ value: u, label: t(`schedules.units.${u}`) }))}
+                    data={UNITS.map((u) => ({
+                      value: u,
+                      label: t(`schedules.units.${u}`, { count: every || 1 }),
+                    }))}
                     value={unit}
                     onChange={(v) => v && setUnit(v as ScheduleUnit)}
                     allowDeselect={false}
@@ -413,10 +422,15 @@ export function MoneySheet({
                 onChange={(e) => setEndDate(e.currentTarget.value)}
               />
             )}
-            {preview && (
-              <span className={classes.note} data-cb-sensitive>
-                {preview}
-              </span>
+            {(now || later) && (
+              <div className={classes.note} data-cb-sensitive>
+                {now && (
+                  <span className={classes.note} data-now>
+                    {now}
+                  </span>
+                )}
+                {later}
+              </div>
             )}
           </>
         )}

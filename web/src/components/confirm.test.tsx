@@ -57,6 +57,42 @@ describe("useConfirm", () => {
     expect(screen.getByRole("button", { name: "Keep them" })).toBeInTheDocument();
   });
 
+  it("starts on the way out when the action cannot be undone", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "ask" }));
+    const keep = await screen.findByRole("button", { name: "Keep them" });
+    await waitFor(() => expect(keep).toHaveFocus());
+  });
+
+  // The dialog stays open between the two, so nothing focuses it anew.
+  it("starts on the way out again when a second question takes its place", async () => {
+    function Asker() {
+      const confirm = useConfirm();
+      return ["First?", "Second?"].map((title) => (
+        <button
+          key={title}
+          type="button"
+          data-testid={title}
+          onClick={() =>
+            void confirm({ title, confirmLabel: "Delete", cancelLabel: "Keep", danger: true })
+          }
+        />
+      ));
+    }
+    render(
+      <MantineProvider>
+        <ConfirmProvider>
+          <Asker />
+        </ConfirmProvider>
+      </MantineProvider>,
+    );
+    fireEvent.click(screen.getByTestId("First?"));
+    (await screen.findByRole("button", { name: "Delete" })).focus();
+    fireEvent.click(screen.getByTestId("Second?"));
+    await screen.findByText("Second?");
+    expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
+  });
+
   it("resolves true when the action is confirmed", async () => {
     const { results } = setup();
     fireEvent.click(screen.getByRole("button", { name: "ask" }));

@@ -26,7 +26,6 @@ import { SideSheet } from "../../components/SideSheet";
 import { ENTRY_SHEET } from "../../components/entrySheetTheme";
 import { type MoneyFormat, minorToInput } from "../../money";
 import { useAmountParser } from "../../useAmountParser";
-import { useDayMonth } from "../categories/labels";
 import { type GoalLine, monthIndex } from "./goalList";
 import { type GoalActions, type Money, useGoalWords, useMonthName } from "./goalWords";
 import classes from "./goals.module.css";
@@ -85,10 +84,9 @@ export function GoalSheet({
   covered: boolean;
 }) {
   const { t } = useTranslation();
-  const cellDate = useDateFormat();
+  const date = useDateFormat();
   const confirm = useConfirm();
   const parseAmount = useAmountParser();
-  const day = useDayMonth(today);
   const month = useMonthName();
   const { status } = useGoalWords(today, money);
 
@@ -140,10 +138,10 @@ export function GoalSheet({
     });
   const repeatSub = (r: GoalRepeat) =>
     r.untilReached
-      ? t("goals.repeat.nextReached", { date: day(r.nextDate) })
+      ? t("goals.repeat.nextReached", { date: date(r.nextDate) })
       : r.endDate
-        ? t("goals.repeat.nextUntil", { date: day(r.nextDate), end: day(r.endDate) })
-        : t("goals.repeat.nextAlways", { date: day(r.nextDate) });
+        ? t("goals.repeat.nextUntil", { date: date(r.nextDate), end: date(r.endDate) })
+        : t("goals.repeat.nextAlways", { date: date(r.nextDate) });
 
   const askRemoveRepeat = async (r: GoalRepeat) => {
     const ok = await confirm({
@@ -187,12 +185,12 @@ export function GoalSheet({
     onSuccess: onSaved,
     onError: showError,
   });
-  const askRemoveMove = async (id: number, amount: number, date: string) => {
+  const askRemoveMove = async (id: number, amount: number, on: string) => {
     const ok = await confirm({
       title: t("goals.confirmDeleteMoveTitle"),
       body: t("goals.confirmDeleteMoveBody", {
         amount: `${amount < 0 ? "−" : "+"}${money(Math.abs(amount))}`,
-        date: day(date),
+        date: date(on),
       }),
       confirmLabel: t("goals.confirmDeleteMove"),
       danger: true,
@@ -385,7 +383,7 @@ export function GoalSheet({
           </div>
           {closed && (
             <span className={classes.note}>
-              {t("goals.sheet.closedNote", { date: day(goal.closedOn!) })}
+              {t("goals.sheet.closedNote", { date: date(goal.closedOn!) })}
             </span>
           )}
           <div className={classes.moves} data-testid="goal-moves">
@@ -396,7 +394,7 @@ export function GoalSheet({
             ) : (
               (moves.data ?? []).map((c) => (
                 <div key={c.id} className={classes.move}>
-                  <span className={classes.dim}>{cellDate(c.date)}</span>
+                  <span className={classes.dim}>{date(c.date)}</span>
                   <span className={classes.dim} data-scheduled={c.scheduled || undefined}>
                     {!c.scheduled
                       ? c.note
