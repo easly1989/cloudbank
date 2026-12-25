@@ -586,7 +586,6 @@
     "remaining": "Échéances restantes",
     "autoPost": "Saisir automatiquement",
     "cadenceLabel": "Se répète",
-    "cadence": "Tous les {{n}} {{unit}}",
     "income": "Revenus",
     "expense": "Dépenses",
     "net": "Net",

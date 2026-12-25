@@ -1,5 +1,5 @@
 import { Button, Group, Modal, Stack, Text, getDefaultZIndex } from "@mantine/core";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { type Ask, ConfirmContext, ConfirmingContext, type ConfirmOptions } from "./confirmContext";
 import { useTranslation } from "react-i18next";
@@ -64,6 +64,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ask, [ask]);
 
+  // A question asked on answering another keeps the same open dialog, and so
+  // the focus on the button just pressed.
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (pending?.danger) cancel.current?.focus();
+  }, [pending]);
+
   return (
     <ConfirmContext.Provider value={value}>
       <ConfirmingContext.Provider value={pending !== null}>{children}</ConfirmingContext.Provider>
@@ -89,6 +96,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           <Group className="cb-quiet-primary" justify="flex-end">
             {/* On something irreversible, one Enter too many must not do it. */}
             <Button
+              ref={cancel}
               variant="default"
               onClick={() => settle(false)}
               data-autofocus={pending?.danger || undefined}

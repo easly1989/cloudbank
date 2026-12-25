@@ -586,7 +586,6 @@
     "remaining": "Scadenze rimaste",
     "autoPost": "Registra automaticamente",
     "cadenceLabel": "Ricorrenza",
-    "cadence": "Ogni {{n}} {{unit}}",
     "income": "Entrate",
     "expense": "Uscite",
     "net": "Netto",

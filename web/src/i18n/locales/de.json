@@ -586,7 +586,6 @@
     "remaining": "Verbleibende Fälligkeiten",
     "autoPost": "Automatisch erfassen",
     "cadenceLabel": "Wiederholung",
-    "cadence": "Alle {{n}} {{unit}}",
     "income": "Einnahme",
     "expense": "Ausgabe",
     "net": "Netto",

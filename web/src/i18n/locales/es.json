@@ -586,7 +586,6 @@
     "remaining": "Vencimientos restantes",
     "autoPost": "Registrar automáticamente",
     "cadenceLabel": "Se repite",
-    "cadence": "Cada {{n}} {{unit}}",
     "income": "Ingresos",
     "expense": "Gastos",
     "net": "Neto",

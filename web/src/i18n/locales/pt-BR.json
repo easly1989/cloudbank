@@ -586,7 +586,6 @@
     "remaining": "Vencimentos restantes",
     "autoPost": "Lançar automaticamente",
     "cadenceLabel": "Repete",
-    "cadence": "A cada {{n}} {{unit}}",
     "income": "Receita",
     "expense": "Despesa",
     "net": "Líquido",

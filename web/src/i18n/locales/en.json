@@ -586,7 +586,6 @@
     "remaining": "Occurrences left",
     "autoPost": "Post automatically",
     "cadenceLabel": "Repeats",
-    "cadence": "Every {{n}} {{unit}}",
     "income": "Income",
     "expense": "Expense",
     "net": "Net",

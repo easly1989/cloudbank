@@ -17,6 +17,7 @@ import { formatMinor } from "../../../money";
 import { todayCivil } from "../../../civilDate";
 import { amountColor } from "../../../amountTone";
 import { notifyError } from "../../../notifyError";
+import { everyKey } from "../../../pages/templates/templateList";
 
 // UpcomingPanel lists scheduled transactions in three tabs — the next due
 // occurrences (with Post now / Skip), every active schedule, and the manual
@@ -74,6 +75,11 @@ export function UpcomingPanel({ walletId, base }: { walletId: number; base?: Cur
     onError,
   });
 
+  const every = (s: Schedule) => {
+    const { key, n } = everyKey(s);
+    return t(key, { n });
+  };
+
   // Each row offers post / skip / edit-before-post (edit opens the Schedules page).
   const row = (s: Schedule) => (
     <Group key={s.id} justify="space-between" wrap="nowrap" gap="xs">
@@ -83,7 +89,7 @@ export function UpcomingPanel({ walletId, base }: { walletId: number; base?: Cur
         </Text>
         <Text size="xs" c="dimmed">
           {fmtDate(s.nextDue)}
-          {` · ${t("schedules.cadence", { n: s.everyN, unit: t(`schedules.units.${s.unit}`, { count: s.everyN }) })}`}
+          {` · ${every(s)}`}
         </Text>
       </Box>
       <Group gap={4} wrap="nowrap">
