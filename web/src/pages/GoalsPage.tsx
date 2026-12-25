@@ -9,6 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   closeGoal,
   deleteGoal,
+  type GoalRepeat,
   listAccounts,
   listCurrencies,
   listGoalContributions,
@@ -98,6 +99,7 @@ export function GoalsPage() {
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["goals", walletId] });
     void qc.invalidateQueries({ queryKey: ["goalContributions", walletId] });
+    void qc.invalidateQueries({ queryKey: ["goalRepeats", walletId] });
   };
   const showError = (err: unknown) => notifyError(err);
 
@@ -112,11 +114,12 @@ export function GoalsPage() {
     open: boolean;
     id: number | null;
     direction: Direction;
-  }>({ open: false, id: null, direction: "in" });
+    repeat: GoalRepeat | null;
+  }>({ open: false, id: null, direction: "in", repeat: null });
   const openGoal = (id: number | null, preset: GoalPreset | null = null) =>
     setGoalSheet({ open: true, id, preset });
-  const openMoney = (id: number, direction: Direction) =>
-    setMoneySheet({ open: true, id, direction });
+  const openMoney = (id: number, direction: Direction, repeat: GoalRepeat | null = null) =>
+    setMoneySheet({ open: true, id, direction, repeat });
   const closeSheets = () => {
     setGoalSheet((s) => ({ ...s, open: false }));
     setMoneySheet((s) => ({ ...s, open: false }));
@@ -378,6 +381,8 @@ export function GoalsPage() {
           applied(goalSheet.id);
         }}
         actions={actions}
+        onEditRepeat={(l, r) => openMoney(l.id, r.amount > 0 ? "in" : "out", r)}
+        covered={moneySheet.open}
       />
       <MoneySheet
         opened={moneySheet.open}
@@ -388,6 +393,7 @@ export function GoalsPage() {
         walletId={walletId}
         goal={lineById(moneySheet.id)}
         direction={moneySheet.direction}
+        repeat={moneySheet.repeat}
         fmt={fmt}
         money={money}
         today={today}

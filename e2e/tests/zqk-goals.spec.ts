@@ -261,6 +261,47 @@ test("goals: figures, rows, closing, giving up, reopening and the history", asyn
   await expect(table).toBeVisible();
 });
 
+test("goals: a repeating put-in is added, listed and deleted", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const ids = await seed(page);
+  await page.goto("/goals");
+  // The money sheet's first opening on the page, from inside the goal sheet.
+  await page.getByTestId(`goal-row-${ids.fund}`).click();
+  const sheet = page.getByTestId("goal-sheet");
+  const putIn = sheet.getByRole("button", { name: "Put in", exact: true });
+  await putIn.click();
+  const money = page.getByTestId("goal-money-sheet");
+  await money.getByLabel("Amount").fill("100");
+  // The server's today is UTC: after local midnight it is still yesterday's.
+  await money.getByLabel("Date").fill(new Date().toISOString().slice(0, 10));
+  await money.getByLabel("Repeat", { exact: true }).check();
+  await expect(money).toContainText("With 34 put-ins you reach the goal.");
+  await money.getByRole("button", { name: "Schedule" }).click();
+  await expect(money).toBeHidden();
+
+  // The focus goes back into the goal sheet, and its trap holds it there.
+  await expect(putIn).toBeFocused();
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press("Tab");
+    await expect(sheet.locator(":focus")).toHaveCount(1);
+  }
+
+  await expect(sheet.getByTestId("goal-repeat")).toContainText("every month");
+  // Today's was added at once.
+  await expect(sheet.getByTestId("goal-moves")).toContainText("Scheduled");
+  await sheet
+    .getByRole("button", { name: "Delete this scheduled movement" })
+    .click();
+  await page
+    .getByRole("dialog")
+    .filter({ hasText: "Delete this scheduled movement?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(sheet.getByTestId("goal-repeat")).toHaveCount(0);
+});
+
 test("goals outside the page: accounts, the register and the overview", async ({
   page,
 }) => {

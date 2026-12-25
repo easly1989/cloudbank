@@ -526,6 +526,12 @@ balance, and the account a goal is kept in is only a reference.
 - **Putting money in.** **Put in** opens the sheet beside the page, starting
   from this month's share; **Take out** is the same sheet the other way. Money
   that reaches the target can close the goal with it.
+- **Repeating it.** Tick **Repeat** in that sheet to put money in, or take it
+  out, every so many days, weeks, months or years, until the goal is reached, a
+  date, or always. A first date of today or earlier is added at once, the rest
+  on their day. The goal's sheet lists them under **Scheduled**, to change or
+  delete. A scheduled take-out takes no more than there is, a closed goal's add
+  nothing, and reopening it does not make up the time it was closed.
 - **Reached goals** wait in a band of their own, still counted as set aside,
   with **Close** on each. The overview reminds you of them.
 - **The history.** A closed goal, reached or given up on from its **⋯**, moves

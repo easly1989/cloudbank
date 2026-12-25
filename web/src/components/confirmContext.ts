@@ -20,6 +20,9 @@ export type Ask = (options: ConfirmOptions) => Promise<boolean>;
 
 export const ConfirmContext = createContext<Ask | null>(null);
 
+/** True while a question is open, so what lies under it can leave Escape to it. */
+export const ConfirmingContext = createContext(false);
+
 /**
  * Ask the user to confirm something irreversible. Resolves true if they went
  * ahead, false on every other route out — button, Escape or the overlay.

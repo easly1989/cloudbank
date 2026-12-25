@@ -1,8 +1,9 @@
 import { Drawer, Group, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ConfirmingContext } from "./confirmContext";
 import { ENTRY_SHEET } from "./entrySheetTheme";
 
 /**
@@ -25,6 +26,7 @@ export function SideSheet({
   testId,
   titleSensitive = false,
   subtitleSensitive = false,
+  covered = false,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -41,13 +43,18 @@ export function SideSheet({
       in privacy mode (#626). */
   titleSensitive?: boolean;
   subtitleSensitive?: boolean;
+  /** Another sheet is open over this one, and Escape is for that one. */
+  covered?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  // A question asked over the sheet takes Escape too.
+  const confirming = useContext(ConfirmingContext);
   return (
     <Drawer.Root
       opened={opened}
       onClose={onClose}
+      closeOnEscape={!covered && !confirming}
       position={phone ? "bottom" : "right"}
       size={phone ? "92%" : ENTRY_SHEET.width}
       classNames={{ content: "txnFormContent cb-entry", body: "txnFormInner" }}
@@ -62,6 +69,7 @@ export function SideSheet({
                 size="sm"
                 c="dimmed"
                 component="div"
+                data-subtitle
                 data-cb-sensitive={subtitleSensitive || undefined}
               >
                 {subtitle}

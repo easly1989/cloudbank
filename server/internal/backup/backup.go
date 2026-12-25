@@ -14,6 +14,7 @@ import (
 
 	"github.com/easly1989/cloudbank/server/internal/attachment"
 	"github.com/easly1989/cloudbank/server/internal/dbconv"
+	"github.com/easly1989/cloudbank/server/internal/goal"
 	"github.com/easly1989/cloudbank/server/internal/provenance"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 	"github.com/easly1989/cloudbank/server/internal/wallet"
@@ -263,6 +264,7 @@ type Goal struct {
 	Position      int64              `json:"position"`
 	ClosedOn      string             `json:"closedOn,omitempty"`
 	Contributions []GoalContribution `json:"contributions,omitempty"`
+	Repeats       []GoalRepeat       `json:"repeats,omitempty"`
 }
 
 // GoalContribution is one signed top-up (+) or withdrawal (−) of a goal.
@@ -270,6 +272,20 @@ type GoalContribution struct {
 	Date   string `json:"date"`
 	Amount int64  `json:"amount"`
 	Note   string `json:"note"`
+	// Scheduled marks a movement a repeat added.
+	Scheduled bool `json:"scheduled,omitempty"`
+}
+
+// GoalRepeat is a scheduled put-in (+) or take-out (−) of a goal.
+type GoalRepeat struct {
+	Amount       int64  `json:"amount"`
+	Note         string `json:"note"`
+	Unit         string `json:"unit"`
+	EveryN       int64  `json:"everyN"`
+	StartDate    string `json:"startDate"`
+	Done         int64  `json:"done"`
+	UntilReached bool   `json:"untilReached,omitempty"`
+	EndDate      string `json:"endDate,omitempty"`
 }
 
 // Service exports and restores wallets.
@@ -516,7 +532,17 @@ func (s *Service) Export(ctx context.Context, walletID int64) (*Document, error)
 		}
 		for _, c := range contribs {
 			gd.Contributions = append(gd.Contributions, GoalContribution{
-				Date: c.Date, Amount: c.Amount, Note: c.Note,
+				Date: c.Date, Amount: c.Amount, Note: c.Note, Scheduled: c.Scheduled != 0,
+			})
+		}
+		repeats, err := q.ListRepeatsForGoal(ctx, g.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range repeats {
+			gd.Repeats = append(gd.Repeats, GoalRepeat{
+				Amount: r.Amount, Note: r.Note, Unit: r.Unit, EveryN: r.EveryN, StartDate: r.StartDate,
+				Done: r.Done, UntilReached: r.UntilReached != 0, EndDate: r.EndDate.String,
 			})
 		}
 		doc.Goals = append(doc.Goals, gd)
@@ -901,8 +927,21 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 		}
 		for _, c := range g.Contributions {
 			if _, err := q.InsertContribution(ctx, db.InsertContributionParams{
-				GoalID: row.ID, Date: c.Date, Amount: c.Amount, Note: c.Note,
+				GoalID: row.ID, Date: c.Date, Amount: c.Amount, Note: c.Note, Scheduled: dbconv.B2i(c.Scheduled),
 			}); err != nil {
+				return 0, err
+			}
+		}
+		for _, r := range g.Repeats {
+			rp := db.InsertGoalRepeatParams{
+				GoalID: row.ID, Amount: r.Amount, Note: r.Note, Unit: r.Unit, EveryN: r.EveryN,
+				StartDate: r.StartDate, Done: r.Done, UntilReached: dbconv.B2i(r.UntilReached),
+				EndDate: sql.NullString{String: r.EndDate, Valid: r.EndDate != ""},
+			}
+			if err := goal.CheckRepeat(rp); err != nil {
+				return 0, fmt.Errorf("goal %q: %w", g.Name, err)
+			}
+			if _, err := q.InsertGoalRepeat(ctx, rp); err != nil {
 				return 0, err
 			}
 		}

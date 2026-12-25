@@ -1,3 +1,4 @@
+import type { ScheduleUnit } from "./automation";
 import { api } from "./core";
 
 // --- Wallets ---
@@ -411,6 +412,8 @@ export interface GoalContribution {
   date: string;
   amount: number;
   note: string;
+  /** Added by a repeat. */
+  scheduled?: boolean;
 }
 
 export interface GoalContributionInput {
@@ -448,6 +451,52 @@ export const addGoalContribution = (
 
 export const deleteGoalContribution = (walletId: number, goalId: number, contribId: number) =>
   api.del<void>(`/api/v1/wallets/${walletId}/goals/${goalId}/contributions/${contribId}`);
+
+/** A scheduled put-in (+) or take-out (−) of a goal (#966). */
+export interface GoalRepeat {
+  id: number;
+  goalId: number;
+  amount: number;
+  note: string;
+  unit: ScheduleUnit;
+  everyN: number;
+  /** The first date, and how many occurrences are behind. */
+  startDate: string;
+  done: number;
+  nextDate: string;
+  untilReached: boolean;
+  endDate: string | null;
+}
+
+export interface GoalRepeatInput {
+  /** The next occurrence. */
+  date: string;
+  amount: number;
+  note?: string;
+  unit: ScheduleUnit;
+  everyN: number;
+  untilReached?: boolean;
+  endDate?: string | null;
+}
+
+const goalRepeats = (walletId: number, goalId: number) =>
+  `/api/v1/wallets/${walletId}/goals/${goalId}/repeats`;
+
+export const listGoalRepeats = (walletId: number, goalId: number) =>
+  api.get<GoalRepeat[]>(goalRepeats(walletId, goalId));
+
+export const createGoalRepeat = (walletId: number, goalId: number, body: GoalRepeatInput) =>
+  api.post<GoalRepeat>(goalRepeats(walletId, goalId), body);
+
+export const updateGoalRepeat = (
+  walletId: number,
+  goalId: number,
+  id: number,
+  body: GoalRepeatInput,
+) => api.patch<GoalRepeat>(`${goalRepeats(walletId, goalId)}/${id}`, body);
+
+export const deleteGoalRepeat = (walletId: number, goalId: number, id: number) =>
+  api.del<void>(`${goalRepeats(walletId, goalId)}/${id}`);
 
 // --- Asset valuations (asset/investment accounts) ---
 

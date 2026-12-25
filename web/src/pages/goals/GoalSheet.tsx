@@ -1,5 +1,12 @@
 import { ActionIcon, Button, Menu, Select, Text, TextInput } from "@mantine/core";
-import { IconDots, IconMinus, IconPlus, IconTrash } from "@tabler/icons-react";
+import {
+  IconDots,
+  IconMinus,
+  IconPencil,
+  IconPlus,
+  IconRepeat,
+  IconTrash,
+} from "@tabler/icons-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +15,10 @@ import {
   type Account,
   createGoal,
   deleteGoalContribution,
+  deleteGoalRepeat,
+  type GoalRepeat,
   listGoalContributions,
+  listGoalRepeats,
   updateGoal,
 } from "../../api/client";
 import { useConfirm } from "../../components/confirmContext";
@@ -55,6 +65,8 @@ export function GoalSheet({
   today,
   onSaved,
   actions,
+  onEditRepeat,
+  covered,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -68,6 +80,9 @@ export function GoalSheet({
   today: string;
   onSaved: () => void;
   actions: GoalActions;
+  onEditRepeat: (goal: GoalLine, repeat: GoalRepeat) => void;
+  /** The money sheet is open over this one. */
+  covered: boolean;
 }) {
   const { t } = useTranslation();
   const cellDate = useDateFormat();
@@ -106,6 +121,48 @@ export function GoalSheet({
     queryFn: () => listGoalContributions(walletId, goal!.id),
     enabled: opened && goal != null,
   });
+
+  // A closed goal's repeats wait for it to be reopened.
+  const repeats = useQuery({
+    queryKey: ["goalRepeats", walletId, goal?.id],
+    queryFn: () => listGoalRepeats(walletId, goal!.id),
+    enabled: opened && goal != null && !goal.closed,
+  });
+  const removeRepeat = useMutation({
+    mutationFn: (id: number) => deleteGoalRepeat(walletId, goal!.id, id),
+    onSuccess: onSaved,
+    onError: showError,
+  });
+  const repeatTitle = (r: GoalRepeat) =>
+    t(r.amount > 0 ? "goals.repeat.titleIn" : "goals.repeat.titleOut", {
+      amount: money(Math.abs(r.amount)),
+      cadence: t(`goals.repeat.cadence.${r.unit}`, { count: r.everyN }),
+    });
+  const repeatSub = (r: GoalRepeat) =>
+    r.untilReached
+      ? t("goals.repeat.nextReached", { date: day(r.nextDate) })
+      : r.endDate
+        ? t("goals.repeat.nextUntil", { date: day(r.nextDate), end: day(r.endDate) })
+        : t("goals.repeat.nextAlways", { date: day(r.nextDate) });
+
+  const askRemoveRepeat = async (r: GoalRepeat) => {
+    const ok = await confirm({
+      title: t("goals.repeat.confirmDeleteTitle"),
+      body: t(
+        r.amount > 0 ? "goals.repeat.confirmDeleteBodyIn" : "goals.repeat.confirmDeleteBodyOut",
+        { name: [repeatTitle(r), r.note].filter(Boolean).join(" · ") },
+      ),
+      confirmLabel: t("goals.confirmDeleteMove"),
+      danger: true,
+    });
+    if (ok) removeRepeat.mutate(r.id);
+  };
+
+  // Tells one repeat's Edit and Delete from another's, two alike included.
+  const repeatName = (r: GoalRepeat, i: number) =>
+    [(repeats.data?.length ?? 0) > 1 ? `${i + 1}` : "", repeatTitle(r), repeatSub(r), r.note]
+      .filter(Boolean)
+      .join(", ");
 
   const save = useMutation({
     mutationFn: () => {
@@ -162,6 +219,7 @@ export function GoalSheet({
       opened={opened}
       onClose={onClose}
       testId="goal-sheet"
+      covered={covered}
       title={goal ? goal.name : t("goals.sheet.addTitle")}
       subtitle={subtitle}
       subtitleSensitive={!!goal}
@@ -264,6 +322,41 @@ export function GoalSheet({
               {pace}
             </Text>
           )}
+          {!closed && (repeats.data?.length ?? 0) > 0 && (
+            <>
+              <div className={classes.movesHead}>{t("goals.repeat.heading")}</div>
+              {repeats.data!.map((r, i) => (
+                <div key={r.id} className={classes.scheduled} data-testid="goal-repeat">
+                  <IconRepeat size={18} aria-hidden />
+                  <div>
+                    <Text size="sm" fw={600} data-cb-sensitive>
+                      {repeatTitle(r)}
+                    </Text>
+                    <span className={classes.note} data-cb-sensitive={r.note ? true : undefined}>
+                      {[repeatSub(r), r.note].filter(Boolean).join(" · ")}
+                    </span>
+                  </div>
+                  <ActionIcon
+                    variant="default"
+                    size={ENTRY_SHEET.headerButton}
+                    aria-label={t("goals.repeat.edit", { name: repeatName(r, i) })}
+                    onClick={() => onEditRepeat(goal, r)}
+                  >
+                    <IconPencil size={17} />
+                  </ActionIcon>
+                  <ActionIcon
+                    variant="default"
+                    size={ENTRY_SHEET.headerButton}
+                    aria-label={t("goals.repeat.delete", { name: repeatName(r, i) })}
+                    onClick={() => void askRemoveRepeat(r)}
+                  >
+                    <IconTrash size={17} />
+                  </ActionIcon>
+                </div>
+              ))}
+            </>
+          )}
+
           <div className={classes.movesHead}>
             {t("goals.sheet.moves")}
             {!closed && (
@@ -304,7 +397,13 @@ export function GoalSheet({
               (moves.data ?? []).map((c) => (
                 <div key={c.id} className={classes.move}>
                   <span className={classes.dim}>{cellDate(c.date)}</span>
-                  <span className={classes.dim}>{c.note}</span>
+                  <span className={classes.dim} data-scheduled={c.scheduled || undefined}>
+                    {!c.scheduled
+                      ? c.note
+                      : c.note
+                        ? t("goals.repeat.mark", { note: c.note })
+                        : t("goals.repeat.markOnly")}
+                  </span>
                   <span
                     className={classes.mono}
                     style={{ color: c.amount > 0 ? "var(--cb-positive)" : "var(--cb-negative)" }}

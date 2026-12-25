@@ -4342,6 +4342,49 @@ paths:
         "204": { description: Deleted. }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: The goal is closed; reopen it first., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/wallets/{walletId}/goals/{goalId}/repeats:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: goalId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: listGoalRepeats
+      summary: List a goal's scheduled put-ins and take-outs
+      responses:
+        "200": { description: Repeats., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/GoalRepeat" } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      operationId: createGoalRepeat
+      summary: Schedule a put-in or take-out; what is already due is added at once
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/GoalRepeatInput" } } }
+      responses:
+        "201": { description: Created., content: { application/json: { schema: { $ref: "#/components/schemas/GoalRepeat" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The goal is closed; reopen it first., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/wallets/{walletId}/goals/{goalId}/repeats/{repeatId}:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: goalId, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: repeatId, in: path, required: true, schema: { type: integer, format: int64 } }
+    patch:
+      operationId: updateGoalRepeat
+      summary: Change a scheduled put-in or take-out
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/GoalRepeatInput" } } }
+      responses:
+        "200": { description: Updated., content: { application/json: { schema: { $ref: "#/components/schemas/GoalRepeat" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The goal is closed; reopen it first., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      operationId: deleteGoalRepeat
+      summary: Stop a repeat; what it added stays
+      responses:
+        "204": { description: Deleted. }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/dashboard:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -6045,7 +6088,34 @@ components:
         date: { type: string, description: "YYYY-MM-DD" }
         amount: { type: integer, format: int64, description: "signed minor units (+ add / − withdraw)" }
         note: { type: string }
-      required: [id, goalId, date, amount, note]
+        scheduled: { type: boolean, description: "added by a repeat" }
+      required: [id, goalId, date, amount, note, scheduled]
+    GoalRepeat:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        goalId: { type: integer, format: int64 }
+        amount: { type: integer, format: int64, description: "signed minor units (+ add / − withdraw)" }
+        note: { type: string }
+        unit: { type: string, enum: [day, week, month, year] }
+        everyN: { type: integer }
+        startDate: { type: string, description: "YYYY-MM-DD, the first occurrence; later ones are counted from it" }
+        done: { type: integer, format: int64, description: "occurrences behind" }
+        nextDate: { type: string, description: "YYYY-MM-DD" }
+        untilReached: { type: boolean }
+        endDate: { type: string, nullable: true, description: "YYYY-MM-DD" }
+      required: [id, goalId, amount, note, unit, everyN, startDate, done, nextDate, untilReached, endDate]
+    GoalRepeatInput:
+      type: object
+      properties:
+        date: { type: string, description: "YYYY-MM-DD, the next occurrence" }
+        amount: { type: integer, format: int64 }
+        note: { type: string }
+        unit: { type: string, enum: [day, week, month, year] }
+        everyN: { type: integer, minimum: 1, maximum: 1000 }
+        untilReached: { type: boolean }
+        endDate: { type: string, nullable: true, description: "YYYY-MM-DD" }
+      required: [date, amount, unit, everyN]
     GoalContributionInput:
       type: object
       properties:

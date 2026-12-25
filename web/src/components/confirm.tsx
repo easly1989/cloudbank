@@ -1,7 +1,7 @@
 import { Button, Group, Modal, Stack, Text, getDefaultZIndex } from "@mantine/core";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 
-import { ConfirmContext, type Ask, type ConfirmOptions } from "./confirmContext";
+import { type Ask, ConfirmContext, ConfirmingContext, type ConfirmOptions } from "./confirmContext";
 import { useTranslation } from "react-i18next";
 
 // A confirmation is, by definition, asked on top of something: the drawer whose
@@ -66,10 +66,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   return (
     <ConfirmContext.Provider value={value}>
-      {children}
+      <ConfirmingContext.Provider value={pending !== null}>{children}</ConfirmingContext.Provider>
       <Modal
         opened={pending !== null}
-        onClose={() => settle(false)}
+        // A tick later: settling at once would tell the sheet underneath that
+        // nothing is asked while it is still handling the same Escape.
+        onClose={() => setTimeout(() => settle(false))}
         title={pending?.title}
         centered
         size="sm"

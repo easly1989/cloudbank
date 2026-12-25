@@ -395,7 +395,7 @@ func run() error {
 
 	// Post any schedules due now (startup catch-up after downtime), then keep
 	// auto-posting on a ticker until shutdown.
-	go runScheduler(ctx, scheduleSvc, logger)
+	go runScheduler(ctx, scheduleSvc, goalSvc, logger)
 
 	// Refresh online exchange rates at startup, then once a day.
 	go runRateRefresh(ctx, currencySvc, rateProvider, logger)
@@ -464,12 +464,15 @@ func run() error {
 	}
 }
 
-// runScheduler does a startup catch-up and then auto-posts due schedules every
-// hour until the context is cancelled.
-func runScheduler(ctx context.Context, svc *schedule.Service, logger *slog.Logger) {
+// runScheduler does a startup catch-up and then, every hour until the context is
+// cancelled, auto-posts due schedules and adds due goal repeats.
+func runScheduler(ctx context.Context, svc *schedule.Service, goals *goal.Service, logger *slog.Logger) {
 	post := func() {
 		if _, err := svc.RunDue(ctx, time.Now().UTC()); err != nil {
 			logger.Error("scheduler run failed", "error", err)
+		}
+		if _, err := goals.RunDue(ctx, time.Now().UTC()); err != nil {
+			logger.Error("goal repeats failed", "error", err)
 		}
 	}
 	post()
