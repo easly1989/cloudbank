@@ -187,17 +187,19 @@ test("a phone links through the sign-in, and is unlinked in Settings", async ({
   await dialog.getByRole("button", { name: `Rename ${name}` }).click();
   await page.keyboard.press("Escape");
   await expect(dialog.getByRole("textbox")).toBeHidden();
-  await dialog.getByRole("button", { name: `Unlink ${name}` }).click();
-  const ask = page.getByRole("dialog", { name: `Unlink “${name}”?` });
+  await dialog.getByRole("button", { name: `Rename ${name}` }).click();
+  const renamed = `Renamed ${name}`;
+  await dialog.getByRole("textbox", { name: "Phone name" }).fill(renamed);
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText(renamed)).toBeVisible();
+  await dialog.getByRole("button", { name: `Unlink ${renamed}` }).click();
+  const ask = page.getByRole("dialog", { name: `Unlink “${renamed}”?` });
   await expect(ask).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(ask).toBeHidden();
-  await dialog.getByRole("button", { name: `Unlink ${name}` }).click();
-  await page
-    .getByRole("dialog", { name: `Unlink “${name}”?` })
-    .getByRole("button", { name: "Unlink" })
-    .click();
-  await expect(dialog.getByText(name)).toBeHidden();
+  await dialog.getByRole("button", { name: `Unlink ${renamed}` }).click();
+  await ask.getByRole("button", { name: "Unlink" }).click();
+  await expect(dialog.getByText(renamed)).toBeHidden();
   const gone = await app.get("/api/v1/app-sync/status", { headers });
   expect(gone.status()).toBe(410);
   await app.dispose();

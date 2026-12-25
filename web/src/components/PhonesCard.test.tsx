@@ -1,16 +1,19 @@
 import { MantineProvider } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, expect, it, vi } from "vitest";
 
-import { listPhones, renamePhone, unlinkPhone, type Phone } from "../api/client";
+import { changePassword, listPhones, renamePhone, unlinkPhone, type Phone } from "../api/client";
 import i18n from "../i18n";
 import { ConfirmProvider } from "./confirm";
+import { PasswordCard } from "./PasswordCard";
 import { PhonesCard } from "./PhonesCard";
 
 vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
+  changePassword: vi.fn(),
   listPhones: vi.fn(),
   renamePhone: vi.fn(),
   unlinkPhone: vi.fn(),
@@ -19,16 +22,14 @@ vi.mock("../auth/AuthProvider", () => ({ useAuth: () => ({ user: null }) }));
 
 beforeAll(() => i18n.changeLanguage("en"));
 
-function renderCard() {
+function renderCard(card = <PhonesCard />) {
   render(
     <MantineProvider env="test">
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <ConfirmProvider>
-          <MemoryRouter>
-            <PhonesCard />
-          </MemoryRouter>
+          <MemoryRouter>{card}</MemoryRouter>
         </ConfirmProvider>
       </QueryClientProvider>
     </MantineProvider>,
@@ -115,4 +116,29 @@ it("says so when the list does not load", async () => {
   renderCard();
   expect(await screen.findByRole("alert")).toHaveTextContent("no list today");
   expect(screen.getByText("Linked phones")).toBeInTheDocument();
+});
+
+it("says that a password change leaves the phones linked, to those who have one", async () => {
+  const at = new Date().toISOString();
+  vi.mocked(listPhones).mockResolvedValue([
+    { id: 1, name: "Pixel 8", createdAt: at, lastSeenAt: at },
+  ]);
+  vi.mocked(changePassword).mockResolvedValue(undefined);
+  const show = vi.spyOn(notifications, "show");
+  renderCard(<PasswordCard />);
+
+  expect(await screen.findByText(/Phones stay linked until you unlink them\.$/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+  for (const [label, value] of [
+    ["Current password", "old-secret"],
+    ["New password", "new-secret"],
+    ["Repeat the new password", "new-secret"],
+  ])
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+  await waitFor(() =>
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringMatching(/Phones stay linked/) }),
+    ),
+  );
 });

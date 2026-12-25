@@ -103,7 +103,7 @@ function PhonesModal({
 
   // An empty or unchanged name just closes the field.
   const saveName = (p: Phone) => {
-    if (!editing || rename.isPending) return;
+    if (!editing || (rename.isPending && rename.variables.id === p.id)) return;
     const name = editing.name.trim();
     if (!name || name === p.name) setEditing(null);
     else rename.mutate({ id: p.id, name });
