@@ -61,6 +61,8 @@ import (
 
 const (
 	replayPath = appSyncPath + "/replay"
+	// maxJSONBody is what decodeJSON reads at most.
+	maxJSONBody = 1 << 20
 	// maxReplayBody lets in the largest attachment, in base64.
 	maxReplayBody     = 16 << 20
 	maxReplayRequests = 500

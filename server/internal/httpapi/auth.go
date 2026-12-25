@@ -543,11 +543,8 @@ func validateCredentials(username, password string) string {
 	return ""
 }
 
-// maxJSONBody is the most a handler reads of a JSON body.
-const maxJSONBody = 1 << 20
-
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBody))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", "request body is not valid JSON")
