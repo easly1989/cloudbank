@@ -364,6 +364,15 @@ Added since:
   (fingerprint icon, since the password card has the key), and *Manage* opens
   the list in a modal (Mantine `md`). The Users page gains a Passkeys column
   and a *Remove passkeys* action.
+- **Linked phones** (#980), to an approved mockup. `/link-phone`, which the
+  Android app opens in the phone's browser, is the sign-in screen's frame
+  (`AuthCard`) without its footer: the account, the phone's name, what a linked
+  phone can do, then *Link* and *Cancel* at the end of the screen, 48px each. In
+  Settings › Account a row between the passkeys and the API tokens opens the list
+  in a modal, 60px a phone with 44px buttons to rename and unlink; until the app
+  is published, only someone with a linked phone has the row. The mockup
+  draws no list without phones and no answer after *Link*: a line says how to
+  link one, and a button opens the app when the browser did not.
 - **Settings after Windows 11** (#800), to an approved mockup (settings-fluent,
   direction A); it replaces the settings board's rail and long sections. The
   whole screen sits on a grey canvas (`--cb-shell-bg`) and a card is the

@@ -6,7 +6,6 @@ import {
   Title,
   UnstyledButton,
   VisuallyHidden,
-  useMantineColorScheme,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowLeft, IconChevronDown, IconSearch, IconX } from "@tabler/icons-react";
@@ -15,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../auth/AuthProvider";
+import { useStoredLook } from "../../auth/useStoredLook";
 import { NotificationBell } from "../../components/NotificationBell";
 import { PageErrorBoundary } from "../../components/PageErrorBoundary";
 import { SettingsPhoneBar } from "../../components/PhoneBar";
@@ -61,11 +61,10 @@ const FIND_ID = "settings-find";
  * someone, and `#row` scrolls to a row and marks it.
  */
 export function SettingsLayout() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { currentWallet } = useWallet();
   const { pathname, hash, key } = useLocation();
-  const { setColorScheme } = useMantineColorScheme();
 
   // The frame is drawn: English, the fallback, can download now, as in the
   // app's layout (#835).
@@ -73,15 +72,7 @@ export function SettingsLayout() {
     void loadFallbackLanguage();
   }, []);
 
-  // Settings is outside the app's layout, which applies the stored language
-  // and theme; opened straight from a link it has to apply them itself.
-  useEffect(() => {
-    if (user?.locale && user.locale !== i18n.resolvedLanguage) {
-      void i18n.changeLanguage(user.locale);
-    }
-    if (user?.theme) setColorScheme(user.theme as "auto" | "light" | "dark");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.locale, user?.theme]);
+  useStoredLook();
   const ctx = useRowContext();
   const sections = visibleSections(ctx);
   const [query, setQuery] = useState("");

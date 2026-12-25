@@ -277,8 +277,8 @@ func TestCleanPasskeyName(t *testing.T) {
 		long += "è"
 	}
 	for in, want := range map[string]string{"": "Passkey", "  ": "Passkey", " Pixel 9 ": "Pixel 9", long: long[:120]} {
-		if got := cleanPasskeyName(in); got != want {
-			t.Errorf("cleanPasskeyName(%q) = %q, want %q", in, got, want)
+		if got := cleanName(in, "Passkey"); got != want {
+			t.Errorf("cleanName(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

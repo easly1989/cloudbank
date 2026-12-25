@@ -402,6 +402,16 @@ type KnownDevice struct {
 	FirstSeen string
 }
 
+type LinkedPhone struct {
+	ID             int64
+	UserID         int64
+	Name           string
+	CredentialHash string
+	CreatedAt      string
+	LastSeenAt     string
+	UnlinkedAt     sql.NullString
+}
+
 type MailMessage struct {
 	ID            int64
 	MailboxID     int64

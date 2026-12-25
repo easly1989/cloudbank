@@ -60,6 +60,7 @@ var uncaptured = map[string]string{
 	"known_devices":             "sign-in",
 	"api_tokens":                "sign-in",
 	"passkeys":                  "sign-in",
+	"linked_phones":             "sign-in",
 	"access_recovery_codes":     "sign-in",
 	"mfa_recovery_codes":        "sign-in",
 	"user_oidc_identities":      "sign-in",
@@ -503,4 +504,51 @@ func TestRecordedRowsBringAnOldCopyUpToDate(t *testing.T) {
 	if bad := texts(t, old.Read(), `SELECT "table" || ' ' || COALESCE(rowid, '') FROM pragma_foreign_key_check`); len(bad) > 0 {
 		t.Errorf("dangling references: %v", bad)
 	}
+}
+
+// Recording runs from the first linked phone to the last, whichever way it goes.
+func TestRecordingFollowsTheLinkedPhones(t *testing.T) {
+	s := newSeededStore(t)
+	link := func(id, user int64) {
+		t.Helper()
+		mustExec(t, s, `INSERT INTO linked_phones (id, user_id, name, credential_hash, created_at, last_seen_at) VALUES (?1, ?2, 'x', ?1, '', '')`, id, user)
+	}
+	// check writes a row and says whether it was recorded; with no phone left,
+	// nothing recorded before is either.
+	check := func(when string, linked int64) {
+		t.Helper()
+		mustExec(t, s, `UPDATE payees SET name = name WHERE id = 101`)
+		if got := number(t, s, `SELECT linked FROM sync_state`); got != linked {
+			t.Errorf("%s: linked = %d, want %d", when, got, linked)
+		}
+		if got := number(t, s, `SELECT COUNT(*) FROM sync_changes`); (got > 0) != (linked == 1) {
+			t.Errorf("%s: %d lines recorded", when, got)
+		}
+	}
+	check("before any phone", 0)
+	link(1, 1)
+	link(2, 2)
+	check("two phones", 1)
+	seq := number(t, s, `SELECT seq FROM sync_state`)
+	lines := number(t, s, `SELECT COUNT(*) FROM sync_changes`)
+	mustExec(t, s, `UPDATE linked_phones SET unlinked_at = 'now' WHERE id = 1`)
+	if got := number(t, s, `SELECT COUNT(*) FROM sync_changes`); got != lines {
+		t.Errorf("one of two unlinked: %d of %d lines left", got, lines)
+	}
+	check("one unlinked", 1)
+	mustExec(t, s, `DELETE FROM users WHERE id = 2`)
+	check("the other one's user deleted", 0)
+	link(3, 1)
+	check("linked again", 1)
+	if got := number(t, s, `SELECT seq FROM sync_state`); got <= seq {
+		t.Errorf("the counter went back from %d to %d", seq, got)
+	}
+	link(4, 1)
+	mustExec(t, s, `UPDATE linked_phones SET unlinked_at = 'now' WHERE id = 4`)
+	check("one of two unlinked again", 1)
+	mustExec(t, s, `UPDATE linked_phones SET unlinked_at = 'now' WHERE id = 3`)
+	if got := number(t, s, `SELECT COUNT(*) FROM sync_changes`); got != 0 {
+		t.Errorf("the last one unlinked: %d lines left", got)
+	}
+	check("the last one unlinked", 0)
 }

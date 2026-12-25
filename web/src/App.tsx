@@ -8,6 +8,7 @@ import { useAuth } from "./auth/AuthProvider";
 import { setupStatusQuery } from "./bootQueries";
 import { AppLayout } from "./components/AppLayout";
 import { DemoLoginPage } from "./demo/DemoLoginPage";
+import { keepLink, LINK_PATH } from "./linkPhone";
 import { OnboardingTourProvider } from "./onboarding/TourProvider";
 // Setup and login are the entry screens (critical first paint), so they stay
 // eager; every other page is code-split into its own chunk (loaded on demand)
@@ -100,6 +101,10 @@ const CreateWalletPage = lazy(() =>
   import("./pages/CreateWalletPage").then((m) => ({ default: m.CreateWalletPage })),
 );
 
+const LinkPhonePage = lazy(() =>
+  import("./pages/LinkPhonePage").then((m) => ({ default: m.LinkPhonePage })),
+);
+
 function FullScreenLoader() {
   return (
     <Center mih="100vh">
@@ -115,6 +120,15 @@ function ToSetup() {
   return <Navigate to={{ pathname: "/setup", search }} replace />;
 }
 
+// ToLogin sends every path to sign-in. Linking a phone comes back from it (#980).
+function ToLogin() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    if (!__DEMO__) keepLink(pathname, search);
+  }, [pathname, search]);
+  return <Navigate to="/login" replace />;
+}
+
 export function App() {
   const setupStatus = useQuery({
     ...setupStatusQuery,
@@ -122,6 +136,7 @@ export function App() {
     throwOnError: false,
   });
   const { user, isLoading } = useAuth();
+  const { pathname } = useLocation();
 
   if (setupStatus.isLoading || isLoading) return <FullScreenLoader />;
 
@@ -141,8 +156,17 @@ export function App() {
     return (
       <Routes>
         <Route path="/login" element={__DEMO__ ? <DemoLoginPage /> : <LoginPage />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<ToLogin />} />
       </Routes>
+    );
+  }
+
+  // Not about a wallet, so it comes before them: someone with none can link too.
+  if (!__DEMO__ && pathname === LINK_PATH) {
+    return (
+      <Suspense fallback={<FullScreenLoader />}>
+        <LinkPhonePage />
+      </Suspense>
     );
   }
 

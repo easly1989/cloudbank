@@ -8,6 +8,7 @@ const user: RowContext = {
   demo: false,
   ssoOnly: false,
   passkeys: true,
+  phones: false,
   isOwner: true,
   phone: false,
 };
@@ -36,6 +37,12 @@ describe("settings map", () => {
       "sso",
     ]);
     expect(searchRows("  ", user, words)).toEqual([]);
+  });
+
+  it("has the linked phones only for who linked one", () => {
+    const words = (r: { id: string }) => (r.id === "phones" ? "Linked phones" : "");
+    expect(searchRows("phones", user, words)).toEqual([]);
+    expect(searchRows("phones", { ...user, phones: true }, words)).toHaveLength(1);
   });
 
   it("lands old addresses where their content went, query and row kept", () => {

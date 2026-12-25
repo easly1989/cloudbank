@@ -317,6 +317,23 @@ export const deletePasskey = (id: number) => api.del<void>(`/api/v1/auth/me/pass
 export const deleteUserPasskeys = (id: number) =>
   api.del<void>(`/api/v1/admin/users/${id}/passkeys`);
 
+// --- Linked phones (#980): the Android app's own access ---
+
+export interface Phone {
+  id: number;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+export const listPhones = () => api.get<Phone[]>("/api/v1/auth/phones");
+/** The one-time code the link page hands to the app. */
+export const createPhoneCode = (name: string, challenge: string) =>
+  api.post<{ code: string }>("/api/v1/auth/phones/link", { name, challenge });
+export const renamePhone = (id: number, name: string) =>
+  api.patch<void>(`/api/v1/auth/phones/${id}`, { name });
+export const unlinkPhone = (id: number) => api.del<void>(`/api/v1/auth/phones/${id}`);
+
 /** Change your own password (#530). Every other session is signed out. */
 export const changePassword = (currentPassword: string, newPassword: string) =>
   api.post<void>("/api/v1/auth/me/password", { currentPassword, newPassword });

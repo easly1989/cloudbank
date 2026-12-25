@@ -29,6 +29,9 @@ export function formatDate(iso: string, fmt?: string, lang?: string): string {
   }
 }
 
+/** The day an RFC3339 instant falls on here, as YYYY-MM-DD. */
+export const localDay = (iso: string) => new Date(iso).toLocaleDateString("sv");
+
 /**
  * A month name as a title: its first letter upper case, the rest as the
  * language writes it. CSS `capitalize` would turn "octubre de 2026" into

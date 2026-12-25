@@ -38,10 +38,11 @@ func (h *authHandlers) tokenRoutes(r chi.Router) {
 	r.Delete("/auth/tokens/{id}", h.revokeToken)
 }
 
-// requireSession blocks token-authenticated callers from managing tokens.
+// requireSession blocks token-authenticated callers from what only a person in a
+// browser may do: managing tokens and phones, changing the password.
 func (h *authHandlers) requireSession(w http.ResponseWriter, r *http.Request) bool {
 	if authViaToken(r.Context()) {
-		writeError(w, http.StatusForbidden, "forbidden", "manage API tokens from a browser session, not an API token")
+		writeError(w, http.StatusForbidden, "forbidden", "this needs a browser session, not an API token")
 		return false
 	}
 	return true

@@ -218,7 +218,7 @@ func (s *Service) FinishPasskeyAdd(ctx context.Context, userID int64, token, nam
 	}
 	row, err := s.q.CreatePasskey(ctx, db.CreatePasskeyParams{
 		UserID: userID, CredentialID: cred.ID, UserHandle: c.data.UserID, RpID: c.rp.ID,
-		Name: cleanPasskeyName(name), Credential: string(raw), CreatedAt: s.now().UTC().Format(time.RFC3339),
+		Name: cleanName(name, "Passkey"), Credential: string(raw), CreatedAt: s.now().UTC().Format(time.RFC3339),
 	})
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
@@ -337,7 +337,7 @@ func (s *Service) ListPasskeys(ctx context.Context, userID int64) ([]Passkey, er
 
 // RenamePasskey renames one of the user's passkeys.
 func (s *Service) RenamePasskey(ctx context.Context, userID, id int64, name string) error {
-	n, err := s.q.RenamePasskey(ctx, db.RenamePasskeyParams{Name: cleanPasskeyName(name), ID: id, UserID: userID})
+	n, err := s.q.RenamePasskey(ctx, db.RenamePasskeyParams{Name: cleanName(name, "Passkey"), ID: id, UserID: userID})
 	if err != nil {
 		return err
 	}
@@ -388,27 +388,31 @@ func toPasskey(r db.Passkey) Passkey {
 	return Passkey{ID: r.ID, Name: r.Name, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt}
 }
 
-// cleanPasskeyName trims the name and cuts it to passkeyNameMax characters;
-// an empty one becomes "Passkey".
-func cleanPasskeyName(name string) string {
+// cleanName trims the name of a passkey or a phone and cuts it to
+// passkeyNameMax characters; without one it is fallback.
+func cleanName(name, fallback string) string {
 	name = strings.TrimSpace(name)
 	if utf8.RuneCountInString(name) > passkeyNameMax {
 		name = strings.TrimSpace(string([]rune(name)[:passkeyNameMax]))
 	}
 	if name == "" {
-		return "Passkey"
+		return fallback
 	}
-	return name
+	// A copy: a slice would keep the whole of what was sent in memory.
+	return strings.Clone(name)
 }
 
 func addKey(userID int64) string { return "add:" + strconv.FormatInt(userID, 10) }
 
-// ceremony is one challenge waiting for the browser's answer.
+// ceremony is one challenge waiting for the browser's answer, or one phone
+// whose app has yet to exchange its code (phone.go).
 type ceremony struct {
 	data    webauthn.SessionData
 	rp      RelyingParty
 	userID  int64
 	expires time.Time
+	// The phone's name and its app's PKCE challenge.
+	phone, challenge string
 }
 
 // ceremonyStore keeps the challenges in memory: one container, and a restart

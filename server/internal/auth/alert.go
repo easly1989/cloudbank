@@ -37,6 +37,8 @@ type alertText struct {
 	read, write  string // the token's scope
 	passkeyTitle string
 	passkey      string // %s: the passkey's name
+	phoneTitle   string
+	phone        string // %s: the phone's name
 }
 
 var alertTexts = map[string]alertText{
@@ -53,6 +55,8 @@ var alertTexts = map[string]alertText{
 		write:        "read and write",
 		passkeyTitle: "New passkey",
 		passkey:      "The passkey “%s” was added to your account. If it wasn't you, remove it and change your password.",
+		phoneTitle:   "New linked phone",
+		phone:        "The phone “%s” was linked to your account. If it wasn't you, unlink it and change your password.",
 	},
 	"it": {
 		deviceTitle:  "Nuovo accesso",
@@ -67,6 +71,8 @@ var alertTexts = map[string]alertText{
 		write:        "lettura e scrittura",
 		passkeyTitle: "Nuova passkey",
 		passkey:      "Sul tuo account è stata aggiunta la passkey «%s». Se non sei stato tu, rimuovila e cambia la password.",
+		phoneTitle:   "Nuovo telefono collegato",
+		phone:        "Al tuo account è stato collegato il telefono «%s». Se non sei stato tu, scollegalo e cambia la password.",
 	},
 	"es": {
 		deviceTitle:  "Nuevo inicio de sesión",
@@ -81,6 +87,8 @@ var alertTexts = map[string]alertText{
 		write:        "lectura y escritura",
 		passkeyTitle: "Nueva llave de acceso",
 		passkey:      "Se ha añadido la llave de acceso «%s» a tu cuenta. Si no has sido tú, quítala y cambia la contraseña.",
+		phoneTitle:   "Nuevo teléfono vinculado",
+		phone:        "Se ha vinculado el teléfono «%s» a tu cuenta. Si no has sido tú, desvincúlalo y cambia la contraseña.",
 	},
 	"fr": {
 		deviceTitle:  "Nouvelle connexion",
@@ -95,6 +103,8 @@ var alertTexts = map[string]alertText{
 		write:        "lecture et écriture",
 		passkeyTitle: "Nouvelle clé d’accès",
 		passkey:      "La clé d’accès « %s » a été ajoutée à votre compte. Si ce n’était pas vous, retirez-la et changez votre mot de passe.",
+		phoneTitle:   "Nouveau téléphone associé",
+		phone:        "Le téléphone « %s » a été associé à votre compte. Si ce n’était pas vous, dissociez-le et changez votre mot de passe.",
 	},
 	"de": {
 		deviceTitle:  "Neue Anmeldung",
@@ -109,6 +119,8 @@ var alertTexts = map[string]alertText{
 		write:        "lesen und schreiben",
 		passkeyTitle: "Neuer Passkey",
 		passkey:      "Deinem Konto wurde der Passkey „%s“ hinzugefügt. Warst du es nicht, entferne ihn und ändere dein Passwort.",
+		phoneTitle:   "Neues verknüpftes Telefon",
+		phone:        "Mit deinem Konto wurde das Telefon „%s“ verknüpft. Warst du es nicht, hebe die Verknüpfung auf und ändere dein Passwort.",
 	},
 	"pt-BR": {
 		deviceTitle:  "Novo acesso",
@@ -123,11 +135,15 @@ var alertTexts = map[string]alertText{
 		write:        "leitura e escrita",
 		passkeyTitle: "Nova chave de acesso",
 		passkey:      "A chave de acesso “%s” foi adicionada à sua conta. Se não foi você, remova-a e troque a senha.",
+		phoneTitle:   "Novo celular vinculado",
+		phone:        "O celular “%s” foi vinculado à sua conta. Se não foi você, desvincule-o e troque a senha.",
 	},
 }
 
 // tell sends one security notification to the user, in their language.
 func (s *Service) tell(ctx context.Context, userID int64, kind notify.Kind, words func(alertText) (title, body string)) {
+	// It has happened: a client that hangs up does not keep it from the user.
+	ctx = context.WithoutCancel(ctx)
 	if s.notify == nil {
 		return
 	}
@@ -143,6 +159,8 @@ func (s *Service) tell(ctx context.Context, userID int64, kind notify.Kind, word
 // one the account has not used before. The first device an account ever
 // uses is its own, so it is not announced.
 func (s *Service) rememberDevice(ctx context.Context, userID int64, userAgent string) {
+	// A client that hangs up cannot leave a device known and unannounced.
+	ctx = context.WithoutCancel(ctx)
 	browser, system := deviceOf(userAgent)
 	n, err := s.q.RememberDevice(ctx, db.RememberDeviceParams{UserID: userID, Device: browser + "|" + system})
 	if err != nil || n == 0 {

@@ -74,7 +74,11 @@ test("what the demo switched off is not offered", async ({ page }) => {
     page.getByRole("button", { name: "Restore", exact: true }),
   ).toHaveCount(0);
 
-  for (const path of ["/api/v1/auth/tokens", "/api/v1/admin/users"]) {
+  for (const path of [
+    "/api/v1/auth/tokens",
+    "/api/v1/auth/phones",
+    "/api/v1/admin/users",
+  ]) {
     expect((await page.request.get(path)).status()).toBe(404);
   }
 });

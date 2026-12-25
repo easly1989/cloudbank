@@ -3965,6 +3965,7 @@
   "password": {
     "title": "Contraseña",
     "hint": "Cámbiala cuando quieras. Los demás dispositivos tendrán que volver a iniciar sesión; este sigue conectado.",
+    "phones": "Los teléfonos siguen vinculados hasta que los desvincules.",
     "sso": "Inicias sesión con inicio de sesión único. Si nunca has puesto una contraseña de CloudBank, pide a un administrador que te ponga una.",
     "current": "Contraseña actual",
     "new": "Nueva contraseña",
@@ -4029,7 +4030,8 @@
     "hourly_limit": "Demasiados mensajes en esta hora. Inténtalo más tarde.",
     "no_data": "Ese mes no tiene movimientos sobre los que escribir.",
     "ai_no_vision": "El proveedor rechazó la foto: puede que el modelo elegido no lea imágenes. Elige uno que sí en Ajustes › IA.",
-    "ai_temperature": "El proveedor rechazó la solicitud. Si el modelo no acepta la temperatura (los modelos Claude recientes), vacíala en Ajustes › IA."
+    "ai_temperature": "El proveedor rechazó la solicitud. Si el modelo no acepta la temperatura (los modelos Claude recientes), vacíala en Ajustes › IA.",
+    "phone_limit": "Ya tienes 20 teléfonos vinculados: desvincula antes uno en Ajustes › Cuenta."
   },
   "insights": {
     "title": "Análisis con IA",
@@ -4286,6 +4288,46 @@
     "full": "{{max}} de {{max}}: quita una para añadir otra",
     "addOne": "Añadir llave de acceso",
     "already": "Este dispositivo ya tiene una llave de acceso para esta cuenta."
+  },
+  "phones": {
+    "title": "Teléfonos vinculados",
+    "hint": "La app para Android lee y modifica tus datos, también sin conexión.",
+    "count_one": "{{count}} vinculado",
+    "count_other": "{{count}} vinculados",
+    "manage": "Gestionar",
+    "metaToday": "Vinculado el {{linked}}, actualizado hoy a las {{time}}",
+    "metaDays_one": "Vinculado el {{linked}}, actualizado hace {{count}} día",
+    "metaDays_other": "Vinculado el {{linked}}, actualizado hace {{count}} días",
+    "name": "Nombre del teléfono",
+    "renameOne": "Cambiar el nombre de {{name}}",
+    "unlinkOne": "Desvincular {{name}}",
+    "how": "Para vincular otro, abre la app en el teléfono y escribe la dirección de este servidor.",
+    "howFirst": "Para vincular un teléfono, abre en él la app y escribe la dirección de este servidor.",
+    "unlinkTitle": "¿Desvincular «{{name}}»?",
+    "unlinkBody": "Desde ahora no recibe ni envía nada. Cuando vuelva a tener conexión borrará su copia, incluidos los cambios aún no enviados.",
+    "unlinkOffline": "Mientras siga sin conexión, la copia está protegida con huella o PIN.",
+    "unlink": "Desvincular",
+    "link": {
+      "title": "¿Vincular este teléfono?",
+      "account": "Tu cuenta en {{host}}",
+      "notYou": "¿No eres tú? Cerrar sesión",
+      "nameHint": "Para reconocerlo en la lista de teléfonos vinculados.",
+      "nameMissing": "Escribe un nombre",
+      "copy": "Guarda una copia de tus carteras",
+      "copyHint": "Así la app funciona también sin conexión.",
+      "change": "Ve y modifica tus datos",
+      "changeHint": "Con los mismos permisos que tienes tú.",
+      "undo": "Lo desvinculas cuando quieras",
+      "undoHint": "Desde Ajustes › Cuenta.",
+      "submit": "Vincular",
+      "doneTitle": "Vuelve a la app",
+      "doneBody": "El teléfono se vincula en cuanto se abre la app. Si no se abre sola, toca el botón antes de 2 minutos; si no, vuelve a empezar desde la app.",
+      "cancelledTitle": "Teléfono no vinculado",
+      "cancelledBody": "No ha cambiado nada. Puedes volver a la app.",
+      "openApp": "Abrir la app",
+      "badTitle": "Este enlace no funciona",
+      "badBody": "La dirección de esta página está incompleta o es incorrecta. Abre la app en el teléfono y empieza de nuevo desde allí."
+    }
   },
   "topbar": {
     "more": "Más"

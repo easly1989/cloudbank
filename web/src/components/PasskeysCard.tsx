@@ -33,7 +33,7 @@ import {
 } from "../api/client";
 import { AFTER_LOGIN } from "../afterLogin";
 import { useLogout } from "../auth/AuthProvider";
-import { useDateFormat } from "../dates";
+import { localDay, useDateFormat } from "../dates";
 import { notifyError } from "../notifyError";
 import { addPasskey, deviceParts, passkeyCancelled, passkeysSupported } from "../passkey";
 import { useConfirm } from "./confirmContext";
@@ -90,9 +90,6 @@ export function PasskeysCard() {
     </>
   );
 }
-
-// localDay is the day an RFC3339 instant falls on here, as YYYY-MM-DD.
-const localDay = (iso: string) => new Date(iso).toLocaleDateString("sv");
 
 function PasskeysModal({
   opened,

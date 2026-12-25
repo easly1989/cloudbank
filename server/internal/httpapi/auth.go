@@ -127,6 +127,7 @@ func (h *authHandlers) protectedRoutes(r chi.Router) {
 		return
 	}
 	h.tokenRoutes(r)
+	h.phoneRoutes(r)
 	if h.ssoOnly {
 		h.accessCodeRoutes(r)
 		r.Post("/auth/2fa/setup", passwordLoginOff)

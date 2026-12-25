@@ -207,4 +207,9 @@ var offlineRoutes = map[string]offlineMode{
 	"PUT /wallets/{walletId}/notifications/thresholds/{accountId}":                                      offlineRefuse,
 	"DELETE /wallets/{walletId}/schedules/calendar-feed":                                                offlineRefuse,
 	"POST /wallets/{walletId}/schedules/calendar-feed":                                                  offlineRefuse,
+
+	"POST /app-sync/link":           offlineRefuse,
+	"POST /auth/phones/link":        offlineRefuse,
+	"DELETE /auth/phones/{phoneId}": offlineRefuse,
+	"PATCH /auth/phones/{phoneId}":  offlineRefuse,
 }

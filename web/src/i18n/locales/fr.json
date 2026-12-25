@@ -3965,6 +3965,7 @@
   "password": {
     "title": "Mot de passe",
     "hint": "Changez-le quand vous voulez. Les autres appareils devront se reconnecter ; celui-ci reste connecté.",
+    "phones": "Les téléphones restent associés jusqu’à ce que vous les dissociiez.",
     "sso": "Vous vous connectez par authentification unique. Si vous n’avez jamais défini de mot de passe CloudBank, demandez à un administrateur d’en définir un pour vous.",
     "current": "Mot de passe actuel",
     "new": "Nouveau mot de passe",
@@ -4029,7 +4030,8 @@
     "hourly_limit": "Trop de messages cette heure-ci. Réessayez plus tard.",
     "no_data": "Ce mois n’a aucune opération sur laquelle écrire.",
     "ai_no_vision": "Le fournisseur a refusé la photo : le modèle choisi ne lit peut-être pas les images. Choisissez-en un qui les lit dans Paramètres › IA.",
-    "ai_temperature": "Le fournisseur a refusé la requête. Si le modèle n’accepte pas de température (les modèles Claude récents), videz-la dans Paramètres › IA."
+    "ai_temperature": "Le fournisseur a refusé la requête. Si le modèle n’accepte pas de température (les modèles Claude récents), videz-la dans Paramètres › IA.",
+    "phone_limit": "Vous avez déjà 20 téléphones associés : dissociez-en d’abord un dans Paramètres › Compte."
   },
   "insights": {
     "title": "Analyses IA",
@@ -4286,6 +4288,46 @@
     "full": "{{max}} sur {{max}} : retirez-en une pour en ajouter une autre",
     "addOne": "Ajouter une clé d’accès",
     "already": "Cet appareil a déjà une clé d’accès pour ce compte."
+  },
+  "phones": {
+    "title": "Téléphones associés",
+    "hint": "L’application Android lit et modifie vos données, même hors ligne.",
+    "count_one": "{{count}} associé",
+    "count_other": "{{count}} associés",
+    "manage": "Gérer",
+    "metaToday": "Associé le {{linked}}, mis à jour aujourd’hui à {{time}}",
+    "metaDays_one": "Associé le {{linked}}, mis à jour il y a {{count}} jour",
+    "metaDays_other": "Associé le {{linked}}, mis à jour il y a {{count}} jours",
+    "name": "Nom du téléphone",
+    "renameOne": "Renommer {{name}}",
+    "unlinkOne": "Dissocier {{name}}",
+    "how": "Pour en associer un autre, ouvrez l’application sur le téléphone et saisissez l’adresse de ce serveur.",
+    "howFirst": "Pour associer un téléphone, ouvrez-y l’application et saisissez l’adresse de ce serveur.",
+    "unlinkTitle": "Dissocier « {{name}} » ?",
+    "unlinkBody": "Dès maintenant, il ne reçoit et n’envoie plus rien. Une fois de nouveau en ligne, il efface sa copie, y compris les modifications pas encore envoyées.",
+    "unlinkOffline": "Tant qu’il reste hors ligne, la copie est protégée par empreinte ou code PIN.",
+    "unlink": "Dissocier",
+    "link": {
+      "title": "Associer ce téléphone ?",
+      "account": "Votre compte sur {{host}}",
+      "notYou": "Ce n’est pas vous ? Se déconnecter",
+      "nameHint": "Pour le reconnaître dans la liste des téléphones associés.",
+      "nameMissing": "Saisissez un nom",
+      "copy": "Garde une copie de vos classeurs",
+      "copyHint": "L’application fonctionne ainsi même hors ligne.",
+      "change": "Voit et modifie vos données",
+      "changeHint": "Avec les mêmes droits que vous.",
+      "undo": "Vous le dissociez quand vous voulez",
+      "undoHint": "Depuis Paramètres › Compte.",
+      "submit": "Associer",
+      "doneTitle": "Retournez dans l’application",
+      "doneBody": "Le téléphone est associé dès que l’application s’ouvre. Si elle ne s’ouvre pas toute seule, touchez le bouton dans les 2 minutes, sinon recommencez depuis l’application.",
+      "cancelledTitle": "Téléphone non associé",
+      "cancelledBody": "Rien n’a changé. Vous pouvez retourner dans l’application.",
+      "openApp": "Ouvrir l’application",
+      "badTitle": "Ce lien ne fonctionne pas",
+      "badBody": "L’adresse de cette page est incomplète ou incorrecte. Ouvrez l’application sur le téléphone et recommencez à partir de là."
+    }
   },
   "topbar": {
     "more": "Plus"

@@ -15,6 +15,7 @@ var unrevisioned = map[string]string{
 	"known_devices":             "sign-in devices",
 	"api_tokens":                "tokens, their last use written on every call",
 	"passkeys":                  "sign-in keys, their counter written on every use",
+	"linked_phones":             "sign-in, their last contact written every minute",
 	"access_recovery_codes":     "sign-in recovery",
 	"mfa_recovery_codes":        "sign-in recovery",
 	"user_oidc_identities":      "sign-in links",

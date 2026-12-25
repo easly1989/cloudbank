@@ -3965,6 +3965,7 @@
   "password": {
     "title": "Senha",
     "hint": "Altere quando quiser. Os outros dispositivos terão de entrar de novo; este continua conectado.",
+    "phones": "Os celulares continuam vinculados até você desvinculá-los.",
     "sso": "Você entra com login único. Se nunca definiu uma senha do CloudBank, peça a um administrador que defina uma para você.",
     "current": "Senha atual",
     "new": "Nova senha",
@@ -4029,7 +4030,8 @@
     "hourly_limit": "Mensagens demais nesta hora. Tente mais tarde.",
     "no_data": "Esse mês não tem lançamentos sobre os quais escrever.",
     "ai_no_vision": "O provedor recusou a foto: o modelo escolhido pode não ler imagens. Escolha um que leia em Configurações › IA.",
-    "ai_temperature": "O provedor recusou a solicitação. Se o modelo não aceita temperatura (os modelos Claude recentes), esvazie-a em Configurações › IA."
+    "ai_temperature": "O provedor recusou a solicitação. Se o modelo não aceita temperatura (os modelos Claude recentes), esvazie-a em Configurações › IA.",
+    "phone_limit": "Você já tem 20 celulares vinculados: desvincule um antes em Configurações › Conta."
   },
   "insights": {
     "title": "Análises com IA",
@@ -4286,6 +4288,46 @@
     "full": "{{max}} de {{max}}: remova uma para adicionar outra",
     "addOne": "Adicionar chave de acesso",
     "already": "Este dispositivo já tem uma chave de acesso para esta conta."
+  },
+  "phones": {
+    "title": "Celulares vinculados",
+    "hint": "O app para Android lê e altera seus dados, mesmo sem internet.",
+    "count_one": "{{count}} vinculado",
+    "count_other": "{{count}} vinculados",
+    "manage": "Gerenciar",
+    "metaToday": "Vinculado em {{linked}}, atualizado hoje às {{time}}",
+    "metaDays_one": "Vinculado em {{linked}}, atualizado há {{count}} dia",
+    "metaDays_other": "Vinculado em {{linked}}, atualizado há {{count}} dias",
+    "name": "Nome do celular",
+    "renameOne": "Renomear {{name}}",
+    "unlinkOne": "Desvincular {{name}}",
+    "how": "Para vincular outro, abra o app no celular e digite o endereço deste servidor.",
+    "howFirst": "Para vincular um celular, abra nele o app e digite o endereço deste servidor.",
+    "unlinkTitle": "Desvincular “{{name}}”?",
+    "unlinkBody": "A partir de agora ele não recebe nem envia mais nada. Quando voltar a ter internet, apaga a cópia dele, inclusive as alterações ainda não enviadas.",
+    "unlinkOffline": "Enquanto ficar sem internet, a cópia está protegida por digital ou PIN.",
+    "unlink": "Desvincular",
+    "link": {
+      "title": "Vincular este celular?",
+      "account": "Sua conta em {{host}}",
+      "notYou": "Não é você? Sair",
+      "nameHint": "Para reconhecê-lo na lista de celulares vinculados.",
+      "nameMissing": "Digite um nome",
+      "copy": "Guarda uma cópia das suas carteiras",
+      "copyHint": "Assim o app funciona mesmo sem internet.",
+      "change": "Vê e altera seus dados",
+      "changeHint": "Com as mesmas permissões que você tem.",
+      "undo": "Desvincule quando quiser",
+      "undoHint": "Em Configurações › Conta.",
+      "submit": "Vincular",
+      "doneTitle": "Volte para o app",
+      "doneBody": "O celular é vinculado assim que o app abre. Se ele não abrir sozinho, toque no botão em até 2 minutos; senão, comece de novo pelo app.",
+      "cancelledTitle": "Celular não vinculado",
+      "cancelledBody": "Nada mudou. Você pode voltar para o app.",
+      "openApp": "Abrir o app",
+      "badTitle": "Este link não funciona",
+      "badBody": "O endereço desta página está incompleto ou errado. Abra o app no celular e comece de novo por lá."
+    }
   },
   "topbar": {
     "more": "Mais"

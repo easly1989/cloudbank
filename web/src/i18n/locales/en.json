@@ -3965,6 +3965,7 @@
   "password": {
     "title": "Password",
     "hint": "Change it whenever you like. Other devices will have to sign in again; this one stays signed in.",
+    "phones": "Phones stay linked until you unlink them.",
     "sso": "You sign in with single sign-on. If you have never set a CloudBank password, ask an administrator to set one for you.",
     "current": "Current password",
     "new": "New password",
@@ -4029,7 +4030,8 @@
     "hourly_limit": "Too many messages this hour. Try again later.",
     "no_data": "That month has no transactions to write about.",
     "ai_no_vision": "The provider refused the photo: the model chosen may not read images. Pick one that does in Settings › AI.",
-    "ai_temperature": "The provider refused the request. If the model does not take a temperature (recent Claude models), clear it in Settings › AI."
+    "ai_temperature": "The provider refused the request. If the model does not take a temperature (recent Claude models), clear it in Settings › AI.",
+    "phone_limit": "You already have 20 linked phones: unlink one in Settings › Account first."
   },
   "insights": {
     "title": "AI insights",
@@ -4286,6 +4288,46 @@
     "full": "{{max}} of {{max}}: remove one to add another",
     "addOne": "Add passkey",
     "already": "This device already has a passkey for this account."
+  },
+  "phones": {
+    "title": "Linked phones",
+    "hint": "The Android app reads and changes your data, even offline.",
+    "count_one": "{{count}} linked",
+    "count_other": "{{count}} linked",
+    "manage": "Manage",
+    "metaToday": "Linked {{linked}}, updated today at {{time}}",
+    "metaDays_one": "Linked {{linked}}, updated {{count}} day ago",
+    "metaDays_other": "Linked {{linked}}, updated {{count}} days ago",
+    "name": "Phone name",
+    "renameOne": "Rename {{name}}",
+    "unlinkOne": "Unlink {{name}}",
+    "how": "To link another one, open the app on the phone and type this server's address.",
+    "howFirst": "To link a phone, open the app on it and type this server's address.",
+    "unlinkTitle": "Unlink “{{name}}”?",
+    "unlinkBody": "From now on it neither receives nor sends anything. When it is back online it deletes its copy, changes not sent yet included.",
+    "unlinkOffline": "While it stays offline, the copy is protected by fingerprint or PIN.",
+    "unlink": "Unlink",
+    "link": {
+      "title": "Link this phone?",
+      "account": "Your account on {{host}}",
+      "notYou": "Not you? Sign out",
+      "nameHint": "To recognize it in the list of linked phones.",
+      "nameMissing": "Type a name",
+      "copy": "Keeps a copy of your wallets",
+      "copyHint": "So the app works offline too.",
+      "change": "Sees and changes your data",
+      "changeHint": "With the same permissions you have.",
+      "undo": "Unlink it whenever you want",
+      "undoHint": "From Settings › Account.",
+      "submit": "Link",
+      "doneTitle": "Back to the app",
+      "doneBody": "The phone is linked as soon as the app opens. If it does not open by itself, tap the button within 2 minutes, otherwise start again from the app.",
+      "cancelledTitle": "Phone not linked",
+      "cancelledBody": "Nothing has changed. You can go back to the app.",
+      "openApp": "Open the app",
+      "badTitle": "This link does not work",
+      "badBody": "The address of this page is incomplete or wrong. Open the app on the phone and start linking again."
+    }
   },
   "topbar": {
     "more": "More"

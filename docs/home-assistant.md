@@ -32,7 +32,8 @@ cloudbank_token: "Bearer cbp_paste-your-token-here"
 ```
 
 Revoking the token in CloudBank stops the sensors at once; they show as
-unavailable.
+unavailable. The Android app needs no token: a linked phone has a credential of
+its own, which works for its sync only.
 
 The sensors need the wallet's number. Every wallet you belong to is listed, with
 its `id`, at `/api/v1/wallets`:

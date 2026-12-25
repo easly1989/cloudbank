@@ -12,6 +12,7 @@ import { NavLayoutEditor } from "../../components/NavLayoutEditor";
 import { OidcSettingsGroup } from "../../components/OidcSettingsGroup";
 import { PasskeysCard } from "../../components/PasskeysCard";
 import { PasswordCard } from "../../components/PasswordCard";
+import { PhonesCard } from "../../components/PhonesCard";
 import { usePhoneBar } from "../../components/phoneBarSpec";
 import { TwoFactorCard } from "../../components/TwoFactorCard";
 import { UpdateStatusCard } from "../../components/updates/UpdateStatusCard";
@@ -69,6 +70,7 @@ export function AccountSection() {
               {config?.passkeys && <PasskeysCard />}
             </>
           )}
+          <PhonesCard />
           <SettingRow
             id="api-tokens"
             control={

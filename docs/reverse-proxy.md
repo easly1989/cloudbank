@@ -63,6 +63,40 @@ volumes:
   cloudbank-data:
 ```
 
+## A sign-in proxy and the Android app
+
+With a sign-in proxy in front (Authelia, Authentik and similar), let
+`/api/v1/app-sync/` through without its sign-in. A linked phone syncs there on
+its own for months and cannot answer a login page. In Authelia:
+
+```yaml
+access_control:
+  rules:
+    - domain: finance.example.com
+      resources: ['^/api/v1/app-sync/']
+      policy: bypass
+```
+
+This is safe because CloudBank checks every request there itself. It takes only
+the credential of a phone you linked, which opens nothing else and stops working
+as soon as you unlink the phone in Settings › Account. The one call without a
+credential exchanges the one-time code of a phone you have just confirmed: the
+code lasts two minutes, works once and only for the app that asked. Wrong codes
+are limited to 30 a minute per address, which behind a proxy is 30 a minute for
+everyone together; they never stop a right one.
+
+Let nothing else through for the app. The page where you confirm a phone,
+`/link-phone`, stays behind the proxy: you sign in to it in the phone's browser.
+
+Two things do not stop a linked phone:
+
+- **Disabling the person in the sign-in proxy.** The phone no longer passes
+  through it, so disable them in CloudBank too, under Settings › Administration.
+  That is also how an administrator stops someone else's phones: only their
+  owner can unlink them. A stopped phone keeps its copy.
+- **Changing the password.** It signs out the browsers, not the phones. Unlink a
+  lost phone under Settings › Account.
+
 ## Health checks
 
 The proxy (or your orchestrator) can probe `GET /healthz`, which returns
