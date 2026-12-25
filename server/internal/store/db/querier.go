@@ -122,6 +122,7 @@ type Querier interface {
 	DeleteEBankingConfig(ctx context.Context, walletID int64) (int64, error)
 	DeleteExpiredSessions(ctx context.Context, expiresAt string) error
 	DeleteGoal(ctx context.Context, id int64) error
+	DeleteGoalRepeat(ctx context.Context, id int64) error
 	DeleteHeldNotification(ctx context.Context, id int64) error
 	DeleteMailPattern(ctx context.Context, arg DeleteMailPatternParams) (int64, error)
 	DeleteMailSource(ctx context.Context, arg DeleteMailSourceParams) (int64, error)
@@ -203,6 +204,7 @@ type Querier interface {
 	GetEBankingAuth(ctx context.Context, state string) (BankEbankingAuth, error)
 	GetEBankingConfig(ctx context.Context, walletID int64) (BankEbankingConfig, error)
 	GetGoal(ctx context.Context, id int64) (Goal, error)
+	GetGoalRepeat(ctx context.Context, id int64) (GoalRepeat, error)
 	GetInstanceSetting(ctx context.Context, key string) (string, error)
 	GetLinkedPhoneByHash(ctx context.Context, credentialHash string) (LinkedPhone, error)
 	GetMailMessage(ctx context.Context, arg GetMailMessageParams) (MailMessage, error)
@@ -270,6 +272,7 @@ type Querier interface {
 	InsertEBankingAuth(ctx context.Context, arg InsertEBankingAuthParams) error
 	InsertEBankingConnection(ctx context.Context, arg InsertEBankingConnectionParams) (BankConnection, error)
 	InsertGoal(ctx context.Context, arg InsertGoalParams) (Goal, error)
+	InsertGoalRepeat(ctx context.Context, arg InsertGoalRepeatParams) (GoalRepeat, error)
 	InsertHeldNotification(ctx context.Context, arg InsertHeldNotificationParams) error
 	InsertIMAPMailbox(ctx context.Context, arg InsertIMAPMailboxParams) (Mailbox, error)
 	InsertIntegrityIgnored(ctx context.Context, arg InsertIntegrityIgnoredParams) error
@@ -425,6 +428,7 @@ type Querier interface {
 	// The expenses flagged and not handled, flagged since a moment, newest first.
 	// A double whose pair was merged or marked not a duplicate on Review is gone.
 	ListOpenAIUnusual(ctx context.Context, arg ListOpenAIUnusualParams) ([]ListOpenAIUnusualRow, error)
+	ListOpenGoalRepeatIDs(ctx context.Context) ([]int64, error)
 	// The consent end of every other Enable Banking connection that feeds the
 	// account: their rows share its ref prefix, so a sync cannot tell them from
 	// its own (#916).
@@ -447,6 +451,7 @@ type Querier interface {
 	ListRecurringCandidates(ctx context.Context, arg ListRecurringCandidatesParams) ([]ListRecurringCandidatesRow, error)
 	ListRecurringIgnored(ctx context.Context, walletID int64) ([]ListRecurringIgnoredRow, error)
 	ListRecurringIgnoredForPayee(ctx context.Context, payeeID int64) ([]string, error)
+	ListRepeatsForGoal(ctx context.Context, goalID int64) ([]GoalRepeat, error)
 	// The wallet's review rows put off until a day after the given one (#775).
 	ListReviewSnoozes(ctx context.Context, arg ListReviewSnoozesParams) ([]ListReviewSnoozesRow, error)
 	ListReviewWaiting(ctx context.Context, walletID int64) ([]ListReviewWaitingRow, error)
@@ -624,6 +629,7 @@ type Querier interface {
 	SetDatabaseBackupSchedule(ctx context.Context, arg SetDatabaseBackupScheduleParams) error
 	SetDigestKind(ctx context.Context, arg SetDigestKindParams) error
 	SetGoalClosed(ctx context.Context, arg SetGoalClosedParams) error
+	SetGoalRepeatDone(ctx context.Context, arg SetGoalRepeatDoneParams) error
 	SetInstanceSetting(ctx context.Context, arg SetInstanceSettingParams) error
 	SetLowBelow(ctx context.Context, arg SetLowBelowParams) error
 	SetMailMessageOutcome(ctx context.Context, arg SetMailMessageOutcomeParams) error
@@ -687,6 +693,7 @@ type Querier interface {
 	// does not re-fetch them from the provider on every open).
 	UpdateEBankingAccounts(ctx context.Context, arg UpdateEBankingAccountsParams) error
 	UpdateGoal(ctx context.Context, arg UpdateGoalParams) error
+	UpdateGoalRepeat(ctx context.Context, arg UpdateGoalRepeatParams) error
 	UpdateMailPattern(ctx context.Context, arg UpdateMailPatternParams) (int64, error)
 	UpdatePasskeyUse(ctx context.Context, arg UpdatePasskeyUseParams) error
 	UpdatePayee(ctx context.Context, arg UpdatePayeeParams) error

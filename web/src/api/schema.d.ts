@@ -4341,6 +4341,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/goals/{goalId}/repeats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                goalId: number;
+            };
+            cookie?: never;
+        };
+        /** List a goal's scheduled put-ins and take-outs */
+        get: operations["listGoalRepeats"];
+        put?: never;
+        /** Schedule a put-in or take-out; what is already due is added at once */
+        post: operations["createGoalRepeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wallets/{walletId}/goals/{goalId}/repeats/{repeatId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                goalId: number;
+                repeatId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop a repeat; what it added stays */
+        delete: operations["deleteGoalRepeat"];
+        options?: never;
+        head?: never;
+        /** Change a scheduled put-in or take-out */
+        patch: operations["updateGoalRepeat"];
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/dashboard": {
         parameters: {
             query?: never;
@@ -6498,6 +6541,48 @@ export interface components {
              */
             amount: number;
             note: string;
+            /** @description added by a repeat */
+            scheduled: boolean;
+        };
+        GoalRepeat: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            goalId: number;
+            /**
+             * Format: int64
+             * @description signed minor units (+ add / − withdraw)
+             */
+            amount: number;
+            note: string;
+            /** @enum {string} */
+            unit: "day" | "week" | "month" | "year";
+            everyN: number;
+            /** @description YYYY-MM-DD, the first occurrence; later ones are counted from it */
+            startDate: string;
+            /**
+             * Format: int64
+             * @description occurrences behind
+             */
+            done: number;
+            /** @description YYYY-MM-DD */
+            nextDate: string;
+            untilReached: boolean;
+            /** @description YYYY-MM-DD */
+            endDate: string | null;
+        };
+        GoalRepeatInput: {
+            /** @description YYYY-MM-DD, the next occurrence */
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            note?: string;
+            /** @enum {string} */
+            unit: "day" | "week" | "month" | "year";
+            everyN: number;
+            untilReached?: boolean;
+            /** @description YYYY-MM-DD */
+            endDate?: string | null;
         };
         GoalContributionInput: {
             /** @description YYYY-MM-DD */
@@ -15927,6 +16012,130 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["NotFound"];
+            /** @description The goal is closed; reopen it first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGoalRepeats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                goalId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repeats. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalRepeat"][];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createGoalRepeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                goalId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalRepeatInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalRepeat"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description The goal is closed; reopen it first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteGoalRepeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                goalId: number;
+                repeatId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateGoalRepeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                goalId: number;
+                repeatId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalRepeatInput"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalRepeat"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             /** @description The goal is closed; reopen it first. */
             409: {

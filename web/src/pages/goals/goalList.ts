@@ -1,4 +1,4 @@
-import type { Goal, GoalContribution } from "../../api/client";
+import type { Goal, GoalContribution, ScheduleUnit } from "../../api/client";
 
 /**
  * What the Goals page (#572) says about each goal, worked out apart from the
@@ -162,3 +162,64 @@ export function asideByAccount(
 export const countReachedOpen = (goals: readonly Goal[] | undefined) =>
   (goals ?? []).filter((g) => g.closedOn == null && g.targetAmount > 0 && g.saved >= g.targetAmount)
     .length;
+
+/**
+ * The date n cadences after `first`, as the server counts a repeat: months and
+ * years clamp to the end of a short month. Null past the year 9999, where the
+ * server stops too.
+ */
+export function occurrence(
+  first: string,
+  unit: ScheduleUnit,
+  every: number,
+  n: number,
+): string | null {
+  const [y, m, d] = first.split("-").map(Number) as [number, number, number];
+  const days = unit === "day" ? 1 : unit === "week" ? 7 : 0;
+  const months = unit === "month" ? 1 : unit === "year" ? 12 : 0;
+  const step = every * n;
+  // Day 0 of the month after is the target month's last day.
+  const last = new Date(Date.UTC(y, m + months * step, 0)).getUTCDate();
+  const day = months ? Math.min(d, last) : d + days * step;
+  const date = new Date(Date.UTC(y, m - 1 + months * step, day));
+  // Past what JavaScript holds the year is NaN, which fails the test too.
+  return date.getUTCFullYear() <= 9999 ? date.toISOString().slice(0, 10) : null;
+}
+
+/**
+ * The first dates the server will add for a repeat saved with `date`. Editing
+ * one (`kept`) with its cadence left alone and one of its own dates, past or
+ * next, keeps counting from its first date; anything else starts at `date`.
+ */
+export function repeatDates(
+  date: string,
+  unit: ScheduleUnit,
+  every: number,
+  length: number,
+  kept?: { startDate: string; done: number; unit: ScheduleUnit; everyN: number } | null,
+): string[] {
+  let start = date;
+  let from = 0;
+  if (kept && kept.unit === unit && kept.everyN === every) {
+    // The first of its occurrences not before the date.
+    let lo = 0;
+    let hi = kept.done;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const d = occurrence(kept.startDate, unit, every, mid);
+      if (d !== null && d < date) lo = mid + 1;
+      else hi = mid;
+    }
+    if (occurrence(kept.startDate, unit, every, lo) === date) {
+      start = kept.startDate;
+      from = kept.done;
+    }
+  }
+  const dates: string[] = [];
+  for (let n = from; n < from + length; n++) {
+    const d = occurrence(start, unit, every, n);
+    if (d === null) break;
+    dates.push(d);
+  }
+  return dates;
+}

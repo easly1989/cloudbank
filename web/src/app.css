@@ -975,7 +975,12 @@ body {
 .cb-entry .mantine-Drawer-header {
   padding: 20px 20px 14px;
 }
+/* A tall sheet must not squeeze the header under its own subtitle. */
+.cb-entry .mantine-Drawer-header:has([data-subtitle]) {
+  flex-shrink: 0;
+}
 .cb-entry .mantine-Drawer-title {
+  overflow-wrap: anywhere;
   font-size: 17px;
   font-weight: 700;
   line-height: 20px;

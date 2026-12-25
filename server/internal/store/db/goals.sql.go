@@ -28,8 +28,17 @@ func (q *Queries) DeleteGoal(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteGoalRepeat = `-- name: DeleteGoalRepeat :exec
+DELETE FROM goal_repeats WHERE id = ?
+`
+
+func (q *Queries) DeleteGoalRepeat(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteGoalRepeat, id)
+	return err
+}
+
 const getContribution = `-- name: GetContribution :one
-SELECT id, goal_id, date, amount, note FROM goal_contributions WHERE id = ? LIMIT 1
+SELECT id, goal_id, date, amount, note, scheduled FROM goal_contributions WHERE id = ? LIMIT 1
 `
 
 func (q *Queries) GetContribution(ctx context.Context, id int64) (GoalContribution, error) {
@@ -41,6 +50,7 @@ func (q *Queries) GetContribution(ctx context.Context, id int64) (GoalContributi
 		&i.Date,
 		&i.Amount,
 		&i.Note,
+		&i.Scheduled,
 	)
 	return i, err
 }
@@ -66,6 +76,28 @@ func (q *Queries) GetGoal(ctx context.Context, id int64) (Goal, error) {
 	return i, err
 }
 
+const getGoalRepeat = `-- name: GetGoalRepeat :one
+SELECT id, goal_id, amount, note, unit, every_n, start_date, done, until_reached, end_date FROM goal_repeats WHERE id = ? LIMIT 1
+`
+
+func (q *Queries) GetGoalRepeat(ctx context.Context, id int64) (GoalRepeat, error) {
+	row := q.db.QueryRowContext(ctx, getGoalRepeat, id)
+	var i GoalRepeat
+	err := row.Scan(
+		&i.ID,
+		&i.GoalID,
+		&i.Amount,
+		&i.Note,
+		&i.Unit,
+		&i.EveryN,
+		&i.StartDate,
+		&i.Done,
+		&i.UntilReached,
+		&i.EndDate,
+	)
+	return i, err
+}
+
 const goalSaved = `-- name: GoalSaved :one
 SELECT CAST(COALESCE(SUM(amount), 0) AS INTEGER) FROM goal_contributions WHERE goal_id = ?
 `
@@ -78,16 +110,17 @@ func (q *Queries) GoalSaved(ctx context.Context, goalID int64) (int64, error) {
 }
 
 const insertContribution = `-- name: InsertContribution :one
-INSERT INTO goal_contributions (goal_id, date, amount, note)
-VALUES (?, ?, ?, ?)
-RETURNING id, goal_id, date, amount, note
+INSERT INTO goal_contributions (goal_id, date, amount, note, scheduled)
+VALUES (?, ?, ?, ?, ?)
+RETURNING id, goal_id, date, amount, note, scheduled
 `
 
 type InsertContributionParams struct {
-	GoalID int64
-	Date   string
-	Amount int64
-	Note   string
+	GoalID    int64
+	Date      string
+	Amount    int64
+	Note      string
+	Scheduled int64
 }
 
 func (q *Queries) InsertContribution(ctx context.Context, arg InsertContributionParams) (GoalContribution, error) {
@@ -96,6 +129,7 @@ func (q *Queries) InsertContribution(ctx context.Context, arg InsertContribution
 		arg.Date,
 		arg.Amount,
 		arg.Note,
+		arg.Scheduled,
 	)
 	var i GoalContribution
 	err := row.Scan(
@@ -104,6 +138,7 @@ func (q *Queries) InsertContribution(ctx context.Context, arg InsertContribution
 		&i.Date,
 		&i.Amount,
 		&i.Note,
+		&i.Scheduled,
 	)
 	return i, err
 }
@@ -151,8 +186,54 @@ func (q *Queries) InsertGoal(ctx context.Context, arg InsertGoalParams) (Goal, e
 	return i, err
 }
 
+const insertGoalRepeat = `-- name: InsertGoalRepeat :one
+INSERT INTO goal_repeats (goal_id, amount, note, unit, every_n, start_date, done, until_reached, end_date)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, goal_id, amount, note, unit, every_n, start_date, done, until_reached, end_date
+`
+
+type InsertGoalRepeatParams struct {
+	GoalID       int64
+	Amount       int64
+	Note         string
+	Unit         string
+	EveryN       int64
+	StartDate    string
+	Done         int64
+	UntilReached int64
+	EndDate      sql.NullString
+}
+
+func (q *Queries) InsertGoalRepeat(ctx context.Context, arg InsertGoalRepeatParams) (GoalRepeat, error) {
+	row := q.db.QueryRowContext(ctx, insertGoalRepeat,
+		arg.GoalID,
+		arg.Amount,
+		arg.Note,
+		arg.Unit,
+		arg.EveryN,
+		arg.StartDate,
+		arg.Done,
+		arg.UntilReached,
+		arg.EndDate,
+	)
+	var i GoalRepeat
+	err := row.Scan(
+		&i.ID,
+		&i.GoalID,
+		&i.Amount,
+		&i.Note,
+		&i.Unit,
+		&i.EveryN,
+		&i.StartDate,
+		&i.Done,
+		&i.UntilReached,
+		&i.EndDate,
+	)
+	return i, err
+}
+
 const listContributionsForGoal = `-- name: ListContributionsForGoal :many
-SELECT id, goal_id, date, amount, note FROM goal_contributions WHERE goal_id = ? ORDER BY date DESC, id DESC
+SELECT id, goal_id, date, amount, note, scheduled FROM goal_contributions WHERE goal_id = ? ORDER BY date DESC, id DESC
 `
 
 func (q *Queries) ListContributionsForGoal(ctx context.Context, goalID int64) ([]GoalContribution, error) {
@@ -170,6 +251,7 @@ func (q *Queries) ListContributionsForGoal(ctx context.Context, goalID int64) ([
 			&i.Date,
 			&i.Amount,
 			&i.Note,
+			&i.Scheduled,
 		); err != nil {
 			return nil, err
 		}
@@ -240,6 +322,72 @@ func (q *Queries) ListGoalsForWallet(ctx context.Context, walletID int64) ([]Lis
 	return items, nil
 }
 
+const listOpenGoalRepeatIDs = `-- name: ListOpenGoalRepeatIDs :many
+SELECT r.id FROM goal_repeats r JOIN goals g ON g.id = r.goal_id
+WHERE g.closed_on IS NULL ORDER BY r.id
+`
+
+func (q *Queries) ListOpenGoalRepeatIDs(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenGoalRepeatIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRepeatsForGoal = `-- name: ListRepeatsForGoal :many
+SELECT id, goal_id, amount, note, unit, every_n, start_date, done, until_reached, end_date FROM goal_repeats WHERE goal_id = ? ORDER BY id
+`
+
+func (q *Queries) ListRepeatsForGoal(ctx context.Context, goalID int64) ([]GoalRepeat, error) {
+	rows, err := q.db.QueryContext(ctx, listRepeatsForGoal, goalID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GoalRepeat{}
+	for rows.Next() {
+		var i GoalRepeat
+		if err := rows.Scan(
+			&i.ID,
+			&i.GoalID,
+			&i.Amount,
+			&i.Note,
+			&i.Unit,
+			&i.EveryN,
+			&i.StartDate,
+			&i.Done,
+			&i.UntilReached,
+			&i.EndDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setGoalClosed = `-- name: SetGoalClosed :exec
 UPDATE goals SET closed_on = ? WHERE id = ?
 `
@@ -251,6 +399,20 @@ type SetGoalClosedParams struct {
 
 func (q *Queries) SetGoalClosed(ctx context.Context, arg SetGoalClosedParams) error {
 	_, err := q.db.ExecContext(ctx, setGoalClosed, arg.ClosedOn, arg.ID)
+	return err
+}
+
+const setGoalRepeatDone = `-- name: SetGoalRepeatDone :exec
+UPDATE goal_repeats SET done = ? WHERE id = ?
+`
+
+type SetGoalRepeatDoneParams struct {
+	Done int64
+	ID   int64
+}
+
+func (q *Queries) SetGoalRepeatDone(ctx context.Context, arg SetGoalRepeatDoneParams) error {
+	_, err := q.db.ExecContext(ctx, setGoalRepeatDone, arg.Done, arg.ID)
 	return err
 }
 
@@ -278,6 +440,39 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) error {
 		arg.AccountID,
 		arg.Note,
 		arg.Position,
+		arg.ID,
+	)
+	return err
+}
+
+const updateGoalRepeat = `-- name: UpdateGoalRepeat :exec
+UPDATE goal_repeats
+SET amount = ?, note = ?, unit = ?, every_n = ?, start_date = ?, done = ?, until_reached = ?, end_date = ?
+WHERE id = ?
+`
+
+type UpdateGoalRepeatParams struct {
+	Amount       int64
+	Note         string
+	Unit         string
+	EveryN       int64
+	StartDate    string
+	Done         int64
+	UntilReached int64
+	EndDate      sql.NullString
+	ID           int64
+}
+
+func (q *Queries) UpdateGoalRepeat(ctx context.Context, arg UpdateGoalRepeatParams) error {
+	_, err := q.db.ExecContext(ctx, updateGoalRepeat,
+		arg.Amount,
+		arg.Note,
+		arg.Unit,
+		arg.EveryN,
+		arg.StartDate,
+		arg.Done,
+		arg.UntilReached,
+		arg.EndDate,
 		arg.ID,
 	)
 	return err

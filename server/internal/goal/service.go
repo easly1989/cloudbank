@@ -4,6 +4,8 @@
 // base currency. Split out as a first-class entity, mirroring the vehicle
 // package's shape.
 //
+// Money can also be scheduled: see Repeat.
+//
 // A goal is open until the user closes it (#572): once it is reached and done
 // with, or when they give up on it. A closed goal keeps its contributions as
 // history, takes no new ones, and can be reopened.
@@ -50,6 +52,8 @@ type Contribution struct {
 	Date   string `json:"date"`
 	Amount int64  `json:"amount"`
 	Note   string `json:"note"`
+	// Scheduled marks a movement a repeat added.
+	Scheduled bool `json:"scheduled"`
 }
 
 // Input is the editable part of a goal.
@@ -96,22 +100,25 @@ func toGoal(g db.Goal, saved int64) Goal {
 	}
 }
 func toContribution(c db.GoalContribution) Contribution {
-	return Contribution{ID: c.ID, GoalID: c.GoalID, Date: c.Date, Amount: c.Amount, Note: c.Note}
+	return Contribution{ID: c.ID, GoalID: c.GoalID, Date: c.Date, Amount: c.Amount, Note: c.Note, Scheduled: c.Scheduled != 0}
 }
 
 // Service implements savings-goal CRUD and contribution management.
 type Service struct {
+	db *sql.DB
 	q  *db.Queries // write pool (mutations)
 	rq *db.Queries // read pool (read-only methods)
 }
 
 // NewService builds a Service backed by the write connection pool for both.
-func NewService(write *sql.DB) *Service { return &Service{q: db.New(write), rq: db.New(write)} }
+func NewService(write *sql.DB) *Service {
+	return &Service{db: write, q: db.New(write), rq: db.New(write)}
+}
 
 // NewServiceWithRead runs read-only methods on the read pool and mutations on
 // the write connection.
 func NewServiceWithRead(read, write *sql.DB) *Service {
-	return &Service{q: db.New(write), rq: db.New(read)}
+	return &Service{db: write, q: db.New(write), rq: db.New(read)}
 }
 
 func validate(in Input) error {
@@ -216,12 +223,21 @@ func (s *Service) Close(ctx context.Context, walletID, id int64, date string) (G
 	return s.Get(ctx, walletID, id)
 }
 
-// Reopen brings a closed goal back from the history.
+// Reopen brings a closed goal back from the history. Its repeats go on from
+// their next date after today.
 func (s *Service) Reopen(ctx context.Context, walletID, id int64) (Goal, error) {
-	if _, err := s.inWallet(ctx, walletID, id); err != nil {
+	g, err := s.inWallet(ctx, walletID, id)
+	if err != nil {
 		return Goal{}, err
 	}
-	if err := s.q.SetGoalClosed(ctx, db.SetGoalClosedParams{ClosedOn: sql.NullString{}, ID: id}); err != nil {
+	if err := s.inTx(ctx, func(q *db.Queries) error {
+		if g.ClosedOn.Valid {
+			if err := skipPast(ctx, q, id, today(time.Now().UTC())); err != nil {
+				return err
+			}
+		}
+		return q.SetGoalClosed(ctx, db.SetGoalClosedParams{ClosedOn: sql.NullString{}, ID: id})
+	}); err != nil {
 		return Goal{}, err
 	}
 	return s.Get(ctx, walletID, id)

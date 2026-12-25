@@ -378,11 +378,25 @@ type Goal struct {
 }
 
 type GoalContribution struct {
-	ID     int64
-	GoalID int64
-	Date   string
-	Amount int64
-	Note   string
+	ID        int64
+	GoalID    int64
+	Date      string
+	Amount    int64
+	Note      string
+	Scheduled int64
+}
+
+type GoalRepeat struct {
+	ID           int64
+	GoalID       int64
+	Amount       int64
+	Note         string
+	Unit         string
+	EveryN       int64
+	StartDate    string
+	Done         int64
+	UntilReached int64
+	EndDate      sql.NullString
 }
 
 type InstanceSetting struct {

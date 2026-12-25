@@ -64,4 +64,18 @@ func TestGoalsCloseAndReopen(t *testing.T) {
 		t.Fatalf("reopened goal still closed on %q", *open.ClosedOn)
 	}
 	call(http.MethodPost, one+"/contributions", map[string]any{"date": "2026-10-02", "amount": 100}, http.StatusCreated)
+
+	// A repeat, and another wallet that cannot reach it (#966).
+	in := map[string]any{"date": "2099-01-01", "amount": 100, "unit": "month", "everyN": 1}
+	rep, _ := call(http.MethodPost, one+"/repeats", in, http.StatusCreated)
+	call(http.MethodGet, one+"/repeats", nil, http.StatusOK)
+	other := "/api/v1/wallets/" + strconv.FormatInt(createWalletWithBase(t, c, "EUR"), 10) +
+		"/goals/" + strconv.FormatInt(g.ID, 10) + "/repeats"
+	call(http.MethodGet, other, nil, http.StatusNotFound)
+	call(http.MethodPost, other, in, http.StatusNotFound)
+	mine := "/" + strconv.FormatInt(rep.ID, 10)
+	call(http.MethodPatch, other+mine, in, http.StatusNotFound)
+	call(http.MethodDelete, other+mine, nil, http.StatusNotFound)
+	call(http.MethodPatch, one+"/repeats"+mine, in, http.StatusOK)
+	call(http.MethodDelete, one+"/repeats"+mine, nil, http.StatusNoContent)
 }

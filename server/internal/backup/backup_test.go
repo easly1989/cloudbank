@@ -5,7 +5,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/easly1989/cloudbank/server/internal/attachment"
@@ -323,6 +325,32 @@ func TestBackupRestoreGoals(t *testing.T) {
 	if _, err := gs.AddContribution(ctx, w.ID, g.ID, "2026-03-01", -10000, "oops"); err != nil {
 		t.Fatalf("withdraw contribution: %v", err)
 	}
+	_, err = gs.CreateRepeat(ctx, w.ID, g.ID, goal.RepeatInput{
+		Date: "2099-01-31", Amount: 500, Note: "monthly", Unit: "month", EveryN: 2,
+	})
+	if err != nil {
+		t.Fatalf("create repeat: %v", err)
+	}
+	// One some way along with an end date, and one until reached.
+	end := "2100-12-31"
+	for _, in := range []goal.RepeatInput{
+		{Date: "2099-02-01", Amount: -100, Unit: "week", EveryN: 1, EndDate: &end},
+		{Date: "2099-03-01", Amount: 700, Unit: "day", EveryN: 3, UntilReached: true},
+	} {
+		if _, err := gs.CreateRepeat(ctx, w.ID, g.ID, in); err != nil {
+			t.Fatalf("create repeat: %v", err)
+		}
+	}
+	if _, err := st.Write().ExecContext(ctx, `UPDATE goal_repeats SET done = 4 WHERE amount = -100`); err != nil {
+		t.Fatal(err)
+	}
+	wantRepeats, err := gs.Repeats(ctx, w.ID, g.ID)
+	if err != nil || len(wantRepeats) != 3 {
+		t.Fatalf("repeats = %+v, %v", wantRepeats, err)
+	}
+	if _, err := st.Write().ExecContext(ctx, `UPDATE goal_contributions SET scheduled = 1 WHERE amount = 60000`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := gs.Close(ctx, w.ID, g.ID, "2026-04-01"); err != nil {
 		t.Fatalf("close goal: %v", err)
 	}
@@ -354,6 +382,35 @@ func TestBackupRestoreGoals(t *testing.T) {
 		t.Fatalf("restored goals = %d, want 1", len(goals))
 	}
 	rg := goals[0]
+	repeats, err := gs.Repeats(ctx, newID, rg.ID)
+	if err != nil || len(repeats) != len(wantRepeats) {
+		t.Fatalf("restored repeats = %+v, %v", repeats, err)
+	}
+	for i, want := range wantRepeats {
+		want.ID, want.GoalID = repeats[i].ID, rg.ID
+		if !reflect.DeepEqual(repeats[i], want) {
+			t.Fatalf("restored repeat = %+v, want %+v", repeats[i], want)
+		}
+	}
+	for name, spoil := range map[string]func(*GoalRepeat){
+		"date":  func(r *GoalRepeat) { r.StartDate = "abc" },
+		"done":  func(r *GoalRepeat) { r.Done = 2e14 },
+		"year":  func(r *GoalRepeat) { r.Done = 60_000 },
+		"end":   func(r *GoalRepeat) { r.EndDate = "soon" },
+		"unit":  func(r *GoalRepeat) { r.Unit = "hour" },
+		"every": func(r *GoalRepeat) { r.EveryN = 1001 },
+	} {
+		var bad Document
+		_ = json.Unmarshal(data, &bad)
+		spoil(&bad.Goals[0].Repeats[0])
+		if _, err := svc.Restore(ctx, user.ID, &bad); !errors.Is(err, goal.ErrBadRepeat) {
+			t.Errorf("restore with a bad %s: %v", name, err)
+		}
+	}
+	moved, err := gs.Contributions(ctx, newID, rg.ID)
+	if err != nil || len(moved) != 2 || moved[0].Scheduled || !moved[1].Scheduled {
+		t.Fatalf("restored contributions = %+v, %v", moved, err)
+	}
 	if rg.Name != "New laptop" || rg.TargetAmount != 150000 || rg.Note != "for work" {
 		t.Fatalf("restored goal = %+v", rg)
 	}

@@ -25,6 +25,7 @@ var captured = []struct{ name, as, by string }{
 	{"duplicate_dismissals", "duplicate_dismissals", "id"},
 	{"exchange_rates", "exchange_rates", "id"},
 	{"goal_contributions", "goal_contributions", "id"},
+	{"goal_repeats", "goal_repeats", "id"},
 	{"goals", "goals", "id"},
 	{"payees", "payees", "id"},
 	{"schedules", "schedules", "id"},
@@ -269,6 +270,7 @@ func seedWallet(t *testing.T, s *Store, w int64) {
 		`budgets (id, wallet_id, category_id, month, amount) VALUES (?1*100+1, ?1, ?1*100+1, 0, 100), (?1*100+2, ?1, ?1*100+3, 0, 900)`,
 		`goals (id, wallet_id, name, target_amount, account_id) VALUES (?1*100+1, ?1, 'Trip', 1000, ?1*100+2), (?1*100+2, ?1, 'Boat', 9000, NULL)`,
 		`goal_contributions (id, goal_id, date, amount) VALUES (?1*100+1, ?1*100+1, '2026-12-01', 10), (?1*100+2, ?1*100+2, '2026-12-01', 20)`,
+		`goal_repeats (id, goal_id, amount, unit, every_n, start_date) VALUES (?1*100+1, ?1*100+1, 10, 'month', 1, '2027-01-01')`,
 		`dashboard_pins (id, wallet_id, user_id, kind, account_id, category_id, goal_id, report, created_at) VALUES
 			(?1*100+1, ?1, 1, 'account', ?1*100+2, NULL, NULL, NULL, 'c'), (?1*100+2, ?1, 1, 'budget', NULL, ?1*100+1, NULL, NULL, 'c'),
 			(?1*100+3, ?1, 1, 'goal', NULL, NULL, ?1*100+2, NULL, 'c'), (?1*100+4, ?1, 2, 'report', NULL, NULL, NULL, 'x=1', 'c'),

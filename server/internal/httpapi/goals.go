@@ -26,6 +26,20 @@ func (h *goalHandlers) walletRoutes(r chi.Router) {
 	r.Get("/goals/{goalId}/contributions", h.listContributions)
 	r.Post("/goals/{goalId}/contributions", h.addContribution)
 	r.Delete("/goals/{goalId}/contributions/{contribId}", h.deleteContribution)
+	r.Get("/goals/{goalId}/repeats", h.listRepeats)
+	r.Post("/goals/{goalId}/repeats", h.createRepeat)
+	r.Patch("/goals/{goalId}/repeats/{repeatId}", h.updateRepeat)
+	r.Delete("/goals/{goalId}/repeats/{repeatId}", h.deleteRepeat)
+}
+
+type goalRepeatInput struct {
+	Date         string  `json:"date"`
+	Amount       int64   `json:"amount"`
+	Note         string  `json:"note"`
+	Unit         string  `json:"unit"`
+	EveryN       int     `json:"everyN"`
+	UntilReached bool    `json:"untilReached"`
+	EndDate      *string `json:"endDate"`
 }
 
 type goalInput struct {
@@ -53,6 +67,7 @@ func writeGoalError(w http.ResponseWriter, err error) bool {
 		errCase{goal.ErrInvalid, http.StatusBadRequest, "invalid", "goal name and a positive target are required"},
 		errCase{goal.ErrBadContribution, http.StatusBadRequest, "invalid", "a contribution needs a date and a non-zero amount"},
 		errCase{goal.ErrBadDate, http.StatusBadRequest, "invalid", "closing a goal needs a date (YYYY-MM-DD)"},
+		errCase{goal.ErrBadRepeat, http.StatusBadRequest, "invalid", "a repeat needs an amount, a date, a cadence and an end that fits them"},
 		errCase{goal.ErrClosed, http.StatusConflict, "goal_closed", "the goal is closed; reopen it to change its money"},
 	)
 }
@@ -197,6 +212,73 @@ func (h *goalHandlers) deleteContribution(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if !writeGoalError(w, h.svc.DeleteContribution(r.Context(), wl.ID, id, cid)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *goalHandlers) listRepeats(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
+	id, ok := idParam(w, r, "goalId", "goal not found")
+	if !ok {
+		return
+	}
+	out, err := h.svc.Repeats(r.Context(), wl.ID, id)
+	if !writeGoalError(w, err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *goalHandlers) createRepeat(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
+	id, ok := idParam(w, r, "goalId", "goal not found")
+	if !ok {
+		return
+	}
+	var in goalRepeatInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := h.svc.CreateRepeat(r.Context(), wl.ID, id, goal.RepeatInput(in))
+	if !writeGoalError(w, err) {
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (h *goalHandlers) updateRepeat(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
+	id, ok := idParam(w, r, "goalId", "goal not found")
+	if !ok {
+		return
+	}
+	rid, ok := idParam(w, r, "repeatId", "repeat not found")
+	if !ok {
+		return
+	}
+	var in goalRepeatInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := h.svc.UpdateRepeat(r.Context(), wl.ID, id, rid, goal.RepeatInput(in))
+	if !writeGoalError(w, err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *goalHandlers) deleteRepeat(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
+	id, ok := idParam(w, r, "goalId", "goal not found")
+	if !ok {
+		return
+	}
+	rid, ok := idParam(w, r, "repeatId", "repeat not found")
+	if !ok {
+		return
+	}
+	if !writeGoalError(w, h.svc.DeleteRepeat(r.Context(), wl.ID, id, rid)) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
