@@ -144,6 +144,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Back up everything on the phone in one file (Android app only)
+         * @description Exists only on the server inside the Android app, like /api/v1/app/start (#1013). Writes backup/cloudbank.zip in the data folder, with the database and the attachments as they are at this moment, while the server goes on. The file takes the place of the earlier one only once it is complete and read back; when this fails, the earlier one stays. The app copies it to where the person keeps it. Saved credentials are in it only as they are in the database, encrypted with a key that is not in it. It answers when it is done, which can take minutes with many attachments, and waits for the files that an import is still writing. An attachment whose file the phone has lost is taken from the earlier backup when that has it, so a new backup never has less than the one it replaces.
+         */
+        post: operations["backUpApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the last restore ended (Android app only) */
+        get: operations["getAppRestore"];
+        /**
+         * Check a backup, ready to be restored (Android app only)
+         * @description The body is the file itself. It is unpacked next to the data and checked whole: nothing changes until /api/v1/app/restore/apply. It takes the place of a file checked before. It accepts what /api/v1/app/backup writes, from this version or an earlier one, and the copy that the app saves when the server does not start. The answer comes after the whole body, also when the server knows it earlier. A file of more than 16 GiB is not read to its end, so its answer may be lost.
+         */
+        put: operations["checkAppRestore"];
+        post?: never;
+        /** Forget the checked backup (Android app only) */
+        delete: operations["discardAppRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/restore/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the checked backup in the place of the data (Android app only)
+         * @description After the answer the server stops by itself, with exit code 0. The next start puts the backup in place, and only then answers. If the restored data does not open in three starts, the fourth has the data from before.
+         */
+        post: operations["applyAppRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/config": {
         parameters: {
             query?: never;
@@ -5149,6 +5211,37 @@ export interface components {
             /** @description in January, on the year before */
             yearly: boolean;
         };
+        /** @description What a backup of the phone holds (Android app only). */
+        AppBackup: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description the CloudBank that made it */
+            version: string;
+            /**
+             * Format: int64
+             * @description bytes of the file
+             */
+            size: number;
+            attachments: number;
+            /** @description attachments whose file was lost, or not whole, when the backup was made */
+            missingAttachments: number;
+            wallets: {
+                title: string;
+                /** Format: int64 */
+                transactions: number;
+            }[];
+            /** @description The latest transaction up to the day of the backup; null when there is none. */
+            lastTransaction: {
+                /** Format: date */
+                date: string;
+                /** @description empty for none */
+                payee: string;
+                memo: string;
+            } | null;
+            retype: components["schemas"]["AppRetype"];
+        };
+        /** @description The saved credentials that this phone cannot decrypt, because they were saved under another key: the person types them again. ai: the key of the AI provider. */
+        AppRetype: "ai"[];
         /** @description A user's AI configuration. The API key is never returned; only hasKey. */
         AISettings: {
             /** @description the master switch */
@@ -8054,6 +8147,239 @@ export interface operations {
             };
             /** @description app_only: the request did not come from the app. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    backUpApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The backup is made. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBackup"];
+                };
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description busy: attachments were deleted during each of three tries. The earlier file stays; try again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description damaged: the database itself is; no_accounts: nobody has used the app yet; too_large: a restore would refuse it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description disk_full: the phone has no space for it. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAppRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The last restore, and what to type again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description waiting: the server has yet to start again. done: the data is the restored one. undone: the restored data did not open, and the data from before is back.
+                         * @enum {string}
+                         */
+                        outcome: "none" | "waiting" | "done" | "undone";
+                        retype: components["schemas"]["AppRetype"];
+                    };
+                };
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkAppRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description The file is good. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBackup"];
+                };
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_slow: nothing came for two minutes. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description restarting: a restore waits for the server to start again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file cannot be used, and nothing changed. damaged: incomplete or broken. newer: from a later version of CloudBank. not_backup: not a backup of CloudBank. not_phone: the data of a server, with more people or an administrator. no_accounts: nobody had used it yet. unsafe: it holds something that no backup has. too_large: it unpacks to far more than its size, or has too many files. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description disk_full: the phone has no space to unpack it. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    discardAppRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten; its space is free again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description restarting: it is being restored. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applyAppRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The server is about to stop. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description nothing_checked: no file was checked since the server started. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

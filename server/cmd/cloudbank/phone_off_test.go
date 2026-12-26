@@ -42,6 +42,8 @@ func TestNormalBuildIgnoresTheAppSecret(t *testing.T) {
 			for _, r := range []string{
 				"GET /", "GET /healthz", "GET /sw.js", "GET /api/v1/setup/status", "GET /api/v1/bootstrap",
 				"GET /api/v1/auth/config", "POST /api/v1/app/start", "POST /api/v1/app/catch-up",
+				"POST /api/v1/app/backup", "GET /api/v1/app/restore", "PUT /api/v1/app/restore",
+				"DELETE /api/v1/app/restore", "POST /api/v1/app/restore/apply",
 				"GET /api/v1/auth/me", "GET /api/v1/wallets", "OPTIONS /healthz",
 			} {
 				method, path, _ := strings.Cut(r, " ")
@@ -58,6 +60,7 @@ func TestNormalBuildIgnoresTheAppSecret(t *testing.T) {
 	for _, want := range []string{
 		fmt.Sprintf(`GET /api/v1/setup/status 200 {"needsSetup":%t}`, !demoBuild),
 		"GET /healthz 200", "GET /api/v1/auth/me 401", "POST /api/v1/app/start 404", "POST /api/v1/app/catch-up 404",
+		"POST /api/v1/app/backup 404", "PUT /api/v1/app/restore 404", "DELETE /api/v1/app/restore 404", "POST /api/v1/app/restore/apply 404",
 	} {
 		if strings.Count(with, want) != 2 {
 			t.Errorf("no %q twice in:\n%s", want, with)
