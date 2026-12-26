@@ -199,8 +199,17 @@ func TestReplayLargeBatchesTakeTurns(t *testing.T) {
 	}
 	large := func() io.Reader { return batch(2 << 20) }
 	unsized := func(r io.Reader) io.Reader { return io.MultiReader(r) }
+	var length int64 // of a body that http does not know the length of
 	send := func(credential string, body io.Reader) int {
-		req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, c.base+syncPath("/replay"), body)
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		if c, ok := body.(io.Closer); ok { // Do waits for a body that says nothing
+			defer context.AfterFunc(ctx, func() { _ = c.Close() })()
+		}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, c.base+syncPath("/replay"), body)
+		if length > 0 {
+			req.ContentLength = length
+		}
 		req.Header.Set("Authorization", "Bearer "+credential)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -220,23 +229,44 @@ func TestReplayLargeBatchesTakeTurns(t *testing.T) {
 			t.Errorf("%s = %d, want %d", what, got, want)
 		}
 	}
+	// A user's place is free only some moments after the answer.
+	settled := func() {
+		t.Helper()
+		end := time.Now().Add(time.Minute)
+		for busy := true; busy; time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal("the place is never free")
+			}
+			busy = false
+			c.replay.sending.Range(func(any, any) bool { busy = true; return false })
+		}
+	}
 
 	c.replay.idle = 50 * time.Millisecond
 	c.replay.large <- struct{}{}
 	c.replay.large <- struct{}{}
 	expect("one of no said length, with no place", send(hers, unsized(batch(1))), http.StatusTooManyRequests)
 	expect("a small one, with no place", send(hers, batch(1)), http.StatusOK)
+	settled()
+	silent, w := io.Pipe()
+	expect("a silent one, with no place", send(hers, silent), http.StatusTooManyRequests)
+	_ = w.Close()
 	<-c.replay.large
 	<-c.replay.large
 	c.replay.idle = time.Hour
 	for range 3 { // each gives its place back
+		settled()
 		expect("a large one", send(hers, large()), http.StatusOK)
 	}
 
+	settled()
 	stalled, w := io.Pipe()
 	ended := make(chan int)
 	go func() { ended <- send(hers, stalled) }()
-	for len(c.replay.large) == 0 {
+	for end := time.Now().Add(time.Minute); len(c.replay.large) == 0; {
+		if time.Now().After(end) {
+			t.Fatal("the stalled one never gets a place")
+		}
 		time.Sleep(time.Millisecond)
 	}
 	expect("a second of the same user", send(hers, unsized(batch(1))), http.StatusTooManyRequests)
@@ -253,12 +283,20 @@ func TestReplayLargeBatchesTakeTurns(t *testing.T) {
 	for what, limit := range map[string]*time.Duration{"a silent one": &c.replay.idle, "one that takes for ever": &c.replay.arrive} {
 		was := *limit
 		*limit = 50 * time.Millisecond
+		settled()
 		silent, w := io.Pipe()
 		expect(what, send(hers, silent), http.StatusRequestTimeout)
 		expect("places taken", len(c.replay.large), 0)
 		_ = w.Close()
 		*limit = was
 	}
+
+	settled()
+	c.replay.idle, length = 50*time.Millisecond, 2<<20
+	short, w := io.Pipe()
+	go func() { _, _ = w.Write(bytes.Repeat([]byte(" "), 2<<20-1000)) }()
+	expect("one that stops short of its length", send(hers, short), http.StatusRequestTimeout)
+	_ = w.Close()
 }
 
 // What is not a batch is refused in our own words, not in those of the reader.
