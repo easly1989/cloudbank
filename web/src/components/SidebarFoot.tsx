@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { useAuth, useLogout } from "../auth/AuthProvider";
+import { useInApp } from "../bootQueries";
 import { FOOT } from "./shellTheme";
 
 // The foot of the sidebar: who you are signed in as. Support CloudBank is in the
@@ -44,6 +45,8 @@ export function SidebarFoot({
   const { t } = useTranslation();
   const { user } = useAuth();
   const logout = useLogout();
+  // The app has one person: no name to show, and no way to sign out.
+  const app = useInApp();
 
   const initials = (user?.username ?? "").slice(0, 2).toUpperCase();
   const gearLabel = t("nav.settings");
@@ -87,31 +90,35 @@ export function SidebarFoot({
   return (
     <Stack gap={FOOT.gap} pt={FOOT.padTop}>
       <Group justify="space-between" wrap="nowrap" gap={FOOT.user.gearGap} h={FOOT.user.height}>
-        <Menu position="top-start" withinPortal>
-          <Menu.Target>
-            <UnstyledButton
-              className="cb-user-row"
-              h={FOOT.user.height}
-              fz={FOOT.user.fz}
-              px={FOOT.user.inset}
-              style={{ minWidth: 0, flex: 1, borderRadius: FOOT.user.radius }}
-            >
-              <Group gap={FOOT.user.gap} wrap="nowrap">
-                <Avatar radius="xl" size={24} color="teal.9" variant="filled" aria-hidden>
-                  {initials}
-                </Avatar>
-                <Text fz={FOOT.user.fz} truncate>
-                  {user?.username}
-                </Text>
-              </Group>
-            </UnstyledButton>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item leftSection={<IconLogout size={16} />} onClick={() => logout.mutate()}>
-              {t("actions.signOut")}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+        {app ? (
+          <span />
+        ) : (
+          <Menu position="top-start" withinPortal>
+            <Menu.Target>
+              <UnstyledButton
+                className="cb-user-row"
+                h={FOOT.user.height}
+                fz={FOOT.user.fz}
+                px={FOOT.user.inset}
+                style={{ minWidth: 0, flex: 1, borderRadius: FOOT.user.radius }}
+              >
+                <Group gap={FOOT.user.gap} wrap="nowrap">
+                  <Avatar radius="xl" size={24} color="teal.9" variant="filled" aria-hidden>
+                    {initials}
+                  </Avatar>
+                  <Text fz={FOOT.user.fz} truncate>
+                    {user?.username}
+                  </Text>
+                </Group>
+              </UnstyledButton>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item leftSection={<IconLogout size={16} />} onClick={() => logout.mutate()}>
+                {t("actions.signOut")}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        )}
         <Group gap={2} wrap="nowrap">
           {/* Collapsing the sidebar is chrome, like the gear — it sat in the
               title row and crowded the product name out of its own line. */}

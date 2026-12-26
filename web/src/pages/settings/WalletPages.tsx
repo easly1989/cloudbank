@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { deleteWallet, listCategories, type WalletInput } from "../../api/client";
 import { errorColor } from "../../amountTone";
 import { useAuth } from "../../auth/AuthProvider";
+import { useInApp } from "../../bootQueries";
 import { notifyError } from "../../notifyError";
 import { useWallet } from "../../wallet/WalletProvider";
 import { BackupRows } from "../BackupCard";
@@ -33,6 +34,7 @@ export function WalletSection() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const { currentWallet: w } = useWallet();
+  const app = useInApp();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirm, setConfirm] = useState("");
@@ -198,7 +200,7 @@ export function WalletSection() {
             <Text fz="sm" fw={600} c={errorColor}>
               {t("wallet.deleteConfirmLabel", { title: w.title })}
             </Text>
-            {!__DEMO__ && (
+            {!__DEMO__ && !app && (
               <Text fz="sm" c="dimmed">
                 {t("wallet.deleteKeptBackups")}
               </Text>

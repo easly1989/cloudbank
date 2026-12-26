@@ -87,6 +87,13 @@ const KEEP_DETAIL = new Set([
   "ai_no_vision",
 ]);
 
+let inApp = false;
+
+/** In the Android app the server is the phone itself: errors stop naming one (#1012). */
+export function errorsInApp() {
+  inApp = true;
+}
+
 /** Turns any error into the words the reader sees. */
 export function errorText(err: unknown, t: TFunction = i18n.t): ErrorText {
   if (err instanceof ApiError) {
@@ -105,7 +112,7 @@ export function errorText(err: unknown, t: TFunction = i18n.t): ErrorText {
       err.status === 404
         ? t("errors.fallback.notFound")
         : err.status >= 500
-          ? t("errors.fallback.server")
+          ? t(inApp ? "inApp.serverError" : "errors.fallback.server")
           : t("errors.fallback.other");
     return { message, detail: err.message || undefined };
   }
