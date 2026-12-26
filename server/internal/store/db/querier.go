@@ -471,6 +471,9 @@ type Querier interface {
 	// amount (signed), the target account and its currency (for base conversion),
 	// and the recurrence state used to enumerate occurrences and classify them.
 	ListScheduleBills(ctx context.Context, walletID int64) ([]ListScheduleBillsRow, error)
+	// The wallet's transactions a schedule posted, with the template it posted them
+	// from: the duplicate finder does not pair two of one template (#995).
+	ListScheduledTransactions(ctx context.Context, walletID int64) ([]ListScheduledTransactionsRow, error)
 	// The transactions schedules registered between two dates. A transfer is two
 	// rows with the same template; only the leg on the template's own account
 	// stands for the occurrence.

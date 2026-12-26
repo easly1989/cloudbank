@@ -45,6 +45,12 @@ JOIN transactions n ON n.account_id = a.id
 WHERE a.wallet_id = ?
 ORDER BY n.account_id, n.amount, n.date, n.id;
 
+-- name: ListScheduledTransactions :many
+-- The wallet's transactions a schedule posted, with the template it posted them
+-- from: the duplicate finder does not pair two of one template (#995).
+SELECT id, template_id FROM transactions
+WHERE wallet_id = ? AND template_id IS NOT NULL AND origin = 'schedule';
+
 -- name: ListTransactionsByIDs :many
 SELECT * FROM transactions
 WHERE wallet_id = sqlc.arg(wallet_id) AND id IN (sqlc.slice(ids));
