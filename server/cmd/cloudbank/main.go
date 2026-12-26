@@ -166,12 +166,16 @@ func run() error {
 		} else {
 			logger.Warn("oidc: a CB_OIDC_* variable is set but not all of CB_OIDC_ISSUER, CB_OIDC_CLIENT_ID, CB_OIDC_CLIENT_SECRET and CB_OIDC_REDIRECT_URL; single sign-on stays off and Settings cannot set it until the variables are removed")
 		}
-	} else if saved, ok, err := oidcStore.Load(context.Background()); err != nil {
-		return err
-	} else if ok && saved.ClientSecret == "" {
-		logger.Error("oidc: the provider saved in Settings needs the CB_SECRET_KEY it was saved with; single sign-on stays off", "issuer", saved.Issuer)
-	} else if ok {
-		oidcActive = &saved
+	} else if !phoneBuild { // a phone has no sign-in, and a restored file may name any provider
+		saved, ok, err := oidcStore.Load(context.Background())
+		if err != nil {
+			return err
+		}
+		if ok && saved.ClientSecret == "" {
+			logger.Error("oidc: the provider saved in Settings needs the CB_SECRET_KEY it was saved with; single sign-on stays off", "issuer", saved.Issuer)
+		} else if ok {
+			oidcActive = &saved
+		}
 	}
 	var oidcSvc *oidc.Service
 	var oidcAutoProvision bool

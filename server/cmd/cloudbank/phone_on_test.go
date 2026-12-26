@@ -224,7 +224,7 @@ func phoneRouter(t *testing.T) (chi.Routes, http.Handler) {
 			f.Set(reflect.New(f.Type().Elem()))
 		}
 	}
-	p := &phoneServer{secret: testSecret}
+	p := &phoneServer{secret: testSecret, data: phone.NewData(t.TempDir())}
 	if err := p.apply(context.Background(), st, &opts); err != nil {
 		t.Fatal(err)
 	}
