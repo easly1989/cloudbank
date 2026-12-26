@@ -31,6 +31,23 @@ describe("failsThePage", () => {
   });
 });
 
+describe("occurrence_moved", () => {
+  it("reloads the wallet's data, which was out of date", async () => {
+    const qc = makeQueryClient();
+    qc.setQueryData(["schedules", 7], []);
+    const run = (code: string) =>
+      qc
+        .getMutationCache()
+        .build(qc, { mutationFn: () => Promise.reject(new ApiError(409, "x", code)) })
+        .execute(undefined)
+        .catch(() => {});
+    await run("duplicate");
+    expect(qc.getQueryState(["schedules", 7])!.isInvalidated).toBe(false);
+    await run("occurrence_moved");
+    expect(qc.getQueryState(["schedules", 7])!.isInvalidated).toBe(true);
+  });
+});
+
 describe("sessionLost", () => {
   const signedIn = () => {
     const qc = makeQueryClient();

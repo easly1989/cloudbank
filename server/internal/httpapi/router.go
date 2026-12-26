@@ -178,6 +178,12 @@ type Options struct {
 	// the pretend bank in place of the real providers; and the demo's limits on
 	// every write. Only the demo build sets it.
 	Demo *demo.Service
+	// Phone, if non-nil, makes this the server inside the Android app (#1003):
+	// it mounts /api/v1/app, and leaves out signing in and out, administration,
+	// linked phones, the notification channels, the calendar address and the
+	// service worker. Only the phone build sets it; who may call the server at
+	// all is that build's own code (internal/phone).
+	Phone func(chi.Router)
 	// noTimeout leaves the time limit out: a request answered inside a store op
 	// must not be cancelled.
 	noTimeout bool
@@ -235,7 +241,7 @@ func New(opts Options) http.Handler {
 		})
 		r.Get("/bootstrap", bootstrap(func() http.Handler { return root }))
 		if opts.Auth != nil {
-			ah := &authHandlers{svc: opts.Auth, secure: opts.SecureCookies, demo: dh != nil, ssoOnly: opts.SSOOnly}
+			ah := &authHandlers{svc: opts.Auth, secure: opts.SecureCookies, demo: dh != nil, phone: opts.Phone != nil, ssoOnly: opts.SSOOnly}
 			if dh != nil {
 				dh.routes(r)
 			} else {
@@ -253,7 +259,9 @@ func New(opts Options) http.Handler {
 				FirstAdmin:    opts.SSOOnly,
 				AdminEmail:    opts.OIDCAdminEmail,
 			}})
-			oh.routes(r)
+			if opts.Phone == nil {
+				oh.routes(r)
+			}
 			// Authenticated API: one requireAuth group shared by auth-protected
 			// endpoints and the wallet endpoints.
 			r.Group(func(pr chi.Router) {
@@ -273,7 +281,7 @@ func New(opts Options) http.Handler {
 					(&pushHandlers{svc: opts.Push}).routes(pr)
 				}
 				if opts.Notifications != nil {
-					(&notificationHandlers{svc: opts.Notifications}).routes(pr)
+					(&notificationHandlers{svc: opts.Notifications, phone: opts.Phone != nil}).routes(pr)
 				}
 				if opts.AI != nil {
 					(&aiHandlers{svc: opts.AI, insights: opts.Insights}).routes(pr)
@@ -301,7 +309,7 @@ func New(opts Options) http.Handler {
 						(&keptHandlers{svc: opts.KeptBackups}).adminRoutes(ar)
 					})
 				}
-				if opts.Integrity != nil {
+				if opts.Integrity != nil && opts.Phone == nil {
 					pr.With(ah.requireAdmin).Get("/admin/integrity", checkAll(opts.Integrity))
 				}
 				if opts.Wallets != nil {
@@ -315,7 +323,7 @@ func New(opts Options) http.Handler {
 						schedules: opts.Schedules, assignments: opts.Assignments, budgets: opts.Budgets,
 						reports: opts.Reports, csv: opts.CSV, rateProvider: opts.RateProvider,
 						integrity: opts.Integrity, backup: opts.Backup, kept: opts.KeptBackups, attachments: opts.Attachments,
-						demo: dh,
+						demo: dh, phone: opts.Phone != nil,
 					}).routes(pr)
 					if opts.Currencies != nil {
 						pr.Get("/catalog/currencies", (&currencyHandlers{svc: opts.Currencies}).catalog)
@@ -327,7 +335,7 @@ func New(opts Options) http.Handler {
 
 	// The linked phones' own routes (#980), apart from what a session or an API
 	// token opens.
-	if opts.Auth != nil && opts.Demo == nil {
+	if opts.Auth != nil && opts.Demo == nil && opts.Phone == nil {
 		r.Route(appSyncPath, (&appSyncHandlers{
 			svc: opts.Auth, data: opts.AppSync, version: version,
 			replay: opts.Replay, currencies: opts.Currencies, rates: opts.RateProvider,
@@ -336,8 +344,14 @@ func New(opts Options) http.Handler {
 
 	// The schedules' calendar at its private address (#694): no session, the
 	// token in the path is the credential.
-	if opts.Schedules != nil {
+	if opts.Schedules != nil && opts.Phone == nil {
 		r.Get("/ical/{feedId}/{token}.ics", feedICS(opts.Schedules))
+	}
+
+	if opts.Phone != nil {
+		r.With(noStore).Route("/api/v1/app", opts.Phone)
+		// The app brings its own pages: a service worker would keep old ones.
+		r.Handle("/sw.js", http.NotFoundHandler())
 	}
 
 	// Everything else is the single-page app.

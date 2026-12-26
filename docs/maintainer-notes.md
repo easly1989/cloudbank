@@ -14,6 +14,7 @@ cd web && npm run check:i18n                   # locale parity, plurals, placeho
 cd web && npm run check:glossary               # warns where a translation drifts from docs/i18n/glossary.md
 cd e2e && npm test                             # Playwright; needs the app on E2E_BASE_URL
 cd e2e && npm run test:i18n                    # every page in every language; needs a demo build on E2E_BASE_URL
+cd e2e && npm run test:phone                   # the server inside the Android app; E2E_PHONE_BINARY is one built with -tags phone
 cd e2e && npm run test:mail                    # bank mails end to end against a pretend Microsoft (see docker-compose.ci.yml)
 ```
 
@@ -51,6 +52,14 @@ mode (`tsc -b`) is what actually checks `src/`.
 - To build for Android as the CI job `server-android` does, use its NDK version. On Windows `CC` is the
   `.cmd` in `toolchains/llvm/prebuilt/windows-x86_64/bin`. `.github/scripts/check_16kb.py` checks that
   the result runs on phones with 16 KB memory pages, as Google Play requires.
+- **The phone build** (tag `phone`, or any Android build) is the server inside the Android app, for one
+  person without a password (#1003). `internal/phone` has all of that: how the app starts and stops the
+  server, the gate that asks every request for the app's secret, the only user and the catch-up. Every
+  file in it has the build tag, so importing it elsewhere does not compile, and CI checks that no other
+  build has it. `cmd/cloudbank/phone_on.go` leaves services out as the demo does. A new service or loop
+  is on the phone too unless it is left out there; `go test -tags phone -v -run TestPhoneLeavesOut
+  ./cmd/cloudbank` lists the phone's routes. To run it: `CB_ADDR=127.0.0.1:8080`, a `CB_APP_SECRET` of 43
+  characters or more, a stdin that stays open, and the secret in the cookie `cb_app`.
 - `internal/appsync` — what a linked phone gets: `Tables` lists every table and column, with the
   one condition that keeps wallets apart, and drives the first copy, the changes and the checksums.
   Changing what is sent raises `appsync.Version`, and phones on another version stop syncing until

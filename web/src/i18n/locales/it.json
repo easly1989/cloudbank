@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Ogni transazione importata ha una categoria.",
     "duplicates": "Possibili duplicati ({{count}})",
     "duplicatesEmpty": "Nessun possibile duplicato trovato.",
+    "showMore_one": "Mostra {{count}} altra",
+    "showMore_other": "Mostra altre {{count}}",
     "keepThis": "Tieni questa",
     "notDuplicate": "Non è un duplicato",
     "dismissAll": "Segna tutte come non duplicati",
@@ -4085,7 +4087,8 @@
     "no_data": "Quel mese non ha transazioni di cui scrivere.",
     "ai_no_vision": "Il provider ha rifiutato la foto: il modello scelto potrebbe non leggere le immagini. Scegline uno che le legge in Impostazioni › AI.",
     "ai_temperature": "Il provider ha rifiutato la richiesta. Se il modello non accetta la temperatura (i modelli Claude recenti), svuotala in Impostazioni › AI.",
-    "phone_limit": "Hai già 20 telefoni collegati: prima scollegane uno in Impostazioni › Account."
+    "phone_limit": "Hai già 20 telefoni collegati: prima scollegane uno in Impostazioni › Account.",
+    "occurrence_moved": "Questa programmata è cambiata nel frattempo, quindi non è stato fatto nulla. Ora la pagina la mostra com'è."
   },
   "insights": {
     "title": "Approfondimenti AI",

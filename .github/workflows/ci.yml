@@ -63,9 +63,12 @@ jobs:
           "$bin" run ./...
           "$bin" run --build-tags demo ./cmd/...
       - name: Test
-        # httpapi takes 5-6 minutes under -race on a usual runner; a slow one
-        # took it past Go's default 10 (#889).
-        run: go test ./... -race -count=1 -timeout 20m
+        # httpapi takes the longest by far: server-api runs it.
+        run: |
+          packages=$(go list ./...)
+          go test $(echo "$packages" | grep -v '/internal/httpapi$') -race -count=1 -timeout 20m
+      - name: Test the demo build's server
+        run: go test -tags demo ./cmd/cloudbank -count=1
       - name: Test the API inside ops
         # Each request in one transaction, as a phone's queued requests run (#976).
         env:
@@ -84,6 +87,35 @@ jobs:
           test "$(sqlite phone)" = github.com/mattn/go-sqlite3
           export GOOS=android CGO_ENABLED=1
           test "$(sqlite '')" = github.com/mattn/go-sqlite3
+      - name: Only the phone's server lets a person in without a password
+        # That code is one package (#1003), which no other build may contain.
+        run: |
+          # Each list on a line of its own: a go list that fails stops the step.
+          normal=$(go list -deps ./cmd/cloudbank)
+          demo=$(go list -deps -tags demo ./cmd/cloudbank)
+          phone=$(go list -deps -tags phone ./cmd/cloudbank)
+          android=$(GOOS=android CGO_ENABLED=1 go list -deps ./cmd/cloudbank)
+          has() { grep -qx github.com/easly1989/cloudbank/server/internal/phone <<< "$1"; }
+          if has "$normal" || has "$demo"; then exit 1; fi
+          has "$phone"
+          has "$android"
+
+  # The package that the server job leaves out. Next to all the others it went
+  # past the 20 minutes that one package may take.
+  server-api:
+    name: Server (API)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test
+        run: go test ./internal/httpapi -race -count=1 -timeout 20m
 
   # The server as the Android app contains it, on the C version of SQLite (#990).
   # The phone tag gives that build on Linux too.
@@ -102,6 +134,8 @@ jobs:
           cache-dependency-path: server/go.sum
       - name: Test
         run: go test -tags phone ./... -count=1
+      - name: Test the phone's own code for races
+        run: go test -tags phone ./internal/phone ./cmd/cloudbank -race -count=1
       - name: Test the API inside ops
         env:
           CB_TEST_OP: "1"
@@ -400,6 +434,58 @@ jobs:
             e2e/test-results-mail/
             e2e/playwright-report/
           retention-days: 7
+
+  e2e-phone:
+    name: E2E (phone build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The server inside the Android app (#1003), in a browser instead of the app.
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Build the web app into the server
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Build the phone's server
+        working-directory: server
+        run: go build -tags phone -o "$RUNNER_TEMP/cloudbank-phone" ./cmd/cloudbank
+      - name: Install e2e dependencies
+        working-directory: e2e
+        run: npm ci
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
+      - name: Install Playwright browser
+        working-directory: e2e
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Run the phone suite
+        working-directory: e2e
+        run: E2E_PHONE_BINARY="$RUNNER_TEMP/cloudbank-phone" npm run test:phone
+      - name: Upload Playwright screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-phone-artifacts
+          path: e2e/test-results/
+          retention-days: 1
 
   e2e-demo:
     name: E2E (demo build)

@@ -74,7 +74,7 @@ func main() {
 	}
 	if err := run(); err != nil {
 		slog.Error("fatal", "error", err)
-		os.Exit(1)
+		os.Exit(exitCode(err))
 	}
 }
 
@@ -104,7 +104,7 @@ func healthcheck() int {
 func run() error {
 	cfg := config.Load()
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+	logger := slog.New(slog.NewJSONHandler(logOutput, &slog.HandlerOptions{
 		Level: parseLevel(cfg.LogLevel),
 	}))
 	slog.SetDefault(logger)
@@ -114,6 +114,14 @@ func run() error {
 	} else {
 		logger.Info("no container memory limit read; Go uses its defaults or GOMEMLIMIT")
 	}
+
+	// Inside the Android app: refuse a bad start, and keep a second server off
+	// the data. In any other build this does nothing.
+	app, err := startPhone(&cfg)
+	if err != nil {
+		return err
+	}
+	defer app.close()
 
 	// Configure at-rest encryption for reversible secrets. Empty CB_SECRET_KEY
 	// keeps secrets in plaintext (the default, backward compatible).
@@ -344,6 +352,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if err := app.apply(context.Background(), st, &opts); err != nil {
+		return err
+	}
 	// After the demo had its say: the demo build has no push, and no channel
 	// that sends to an address a visitor types in.
 	if opts.Push != nil {
@@ -352,7 +363,7 @@ func run() error {
 			return ps.SendToUser(ctx, to.UserID, push.Payload{Title: e.Title, Body: e.Body, URL: e.URL, Tag: string(e.Kind)})
 		}))
 	}
-	if opts.Demo == nil {
+	if opts.Demo == nil && opts.Phone == nil {
 		// Email only where the administrator configured a server (#686).
 		smtp := notify.SMTPConfig{
 			Host: cfg.SMTP.Host, Port: cfg.SMTP.Port, Username: cfg.SMTP.Username,
@@ -376,19 +387,24 @@ func run() error {
 	}
 	handler := httpapi.New(opts)
 
+	ln, err := app.listen(cfg.Addr)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           handler,
+		Handler:           app.gate(handler),
 		ReadHeaderTimeout: 10 * time.Second,
 		// A keep-alive connection left idle is closed after two minutes instead
 		// of holding a socket forever (#543).
 		IdleTimeout: 2 * time.Minute,
+		// The phone's gate answers "OPTIONS *" too, which net/http would do alone.
+		DisableGeneralOptionsHandler: phoneBuild,
 	}
 
 	// Run the server until a termination signal arrives.
 	errCh := make(chan error, 1)
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
 	}()
@@ -396,6 +412,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	go returnMemory(ctx)
 	defer stop()
+	app.ready(ln, stop)
 
 	// Post any schedules due now (startup catch-up after downtime), then keep
 	// auto-posting on a ticker until shutdown.
@@ -436,8 +453,8 @@ func run() error {
 	}
 
 	// Background bank sync: keep auto-sync connections up to date on a schedule.
-	if cfg.BankSyncInterval > 0 {
-		go runBankSync(ctx, bankSyncSvc, cfg.BankSyncInterval, logger)
+	if opts.BankSync != nil && cfg.BankSyncInterval > 0 {
+		go runBankSync(ctx, opts.BankSync, cfg.BankSyncInterval, logger)
 	}
 
 	// Listen to the connected bank mailboxes (#656). Shutting down waits for
@@ -457,9 +474,14 @@ func run() error {
 		return err
 	case <-ctx.Done():
 		logger.Info("shutdown signal received, draining connections")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), drainTime)
 		defer cancel()
 		err := srv.Shutdown(shutdownCtx)
+		if phoneBuild && err != nil {
+			// The app's next server is waiting for the data folder.
+			_ = srv.Close()
+			err = nil
+		}
 		select {
 		case <-mailDone:
 		case <-shutdownCtx.Done():
