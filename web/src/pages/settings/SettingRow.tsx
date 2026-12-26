@@ -9,8 +9,9 @@ import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 
+import { useInApp } from "../../bootQueries";
 import { HINT_VALUES, useRowContext } from "./rowContext";
-import { panelId, ROW_BY_ID, rowHref, rowVisible, SETTINGS_SECTIONS } from "./sections";
+import { panelId, hintKey, ROW_BY_ID, rowHref, rowVisible, SETTINGS_SECTIONS } from "./sections";
 import classes from "./Settings.module.css";
 
 /**
@@ -62,12 +63,13 @@ export function SettingRow({
   const { t } = useTranslation();
   const { hash } = useLocation();
   const autoId = useId();
+  const app = useInApp();
   // A row's panel has a known id, so a control outside it can name it.
   const subId = id ? panelId(id) : autoId;
   const def = id ? ROW_BY_ID.get(id) : undefined;
   const RowIcon = icon ?? def?.icon;
   const name = title ?? (def ? t(def.titleKey) : undefined);
-  const hint = description !== undefined ? description : def && t(def.hintKey, HINT_VALUES);
+  const hint = description !== undefined ? description : def && t(hintKey(def, app), HINT_VALUES);
   const link = to ?? (def?.to ? `/settings/${def.to}` : undefined);
   const expander = children != null && children !== false;
 
@@ -214,7 +216,7 @@ export function RelatedSettings({ ids }: { ids: string[] }) {
             icon={r.icon}
             // Where it is, so a name met twice on a page still says which.
             title={`${t(SETTINGS_SECTIONS.find((s) => s.id === r.section)!.labelKey)} › ${t(r.titleKey)}`}
-            description={t(r.hintKey, HINT_VALUES)}
+            description={t(hintKey(r, ctx.app), HINT_VALUES)}
             to={rowHref(r)}
           />
         ))}

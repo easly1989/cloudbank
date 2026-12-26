@@ -215,6 +215,8 @@ func (h *appSyncHandlers) runReplay(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if busy {
+			// The answer may go out only after what is left of the body.
+			_ = line.SetReadDeadline(time.Now().Add(h.replay.idle))
 			writeError(w, http.StatusTooManyRequests, "replay_busy", "another large batch is being read; send this one again shortly")
 			return
 		}
@@ -223,7 +225,9 @@ func (h *appSyncHandlers) runReplay(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, io.NopCloser(body), limit))
 	dec.DisallowUnknownFields()
 	err := dec.Decode(&in)
-	_ = line.SetReadDeadline(time.Time{}) // it would end the batch as a hang-up does
+	if err == nil { // else the answer may wait for what is left of the body
+		_ = line.SetReadDeadline(time.Time{}) // it would end the batch as a hang-up does
+	}
 	if errors.Is(err, os.ErrDeadlineExceeded) {
 		writeError(w, http.StatusRequestTimeout, "too_slow", "the batch did not arrive in time; send fewer requests at once, or later")
 		return
