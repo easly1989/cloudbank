@@ -4085,7 +4085,8 @@
     "no_data": "Esse mês não tem lançamentos sobre os quais escrever.",
     "ai_no_vision": "O provedor recusou a foto: o modelo escolhido pode não ler imagens. Escolha um que leia em Configurações › IA.",
     "ai_temperature": "O provedor recusou a solicitação. Se o modelo não aceita temperatura (os modelos Claude recentes), esvazie-a em Configurações › IA.",
-    "phone_limit": "Você já tem 20 celulares vinculados: desvincule um antes em Configurações › Conta."
+    "phone_limit": "Você já tem 20 celulares vinculados: desvincule um antes em Configurações › Conta.",
+    "occurrence_moved": "Este agendamento mudou nesse meio-tempo, por isso nada foi feito. A página agora o mostra como está."
   },
   "insights": {
     "title": "Análises com IA",

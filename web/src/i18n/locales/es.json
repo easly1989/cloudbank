@@ -4085,7 +4085,8 @@
     "no_data": "Ese mes no tiene movimientos sobre los que escribir.",
     "ai_no_vision": "El proveedor rechazó la foto: puede que el modelo elegido no lea imágenes. Elige uno que sí en Ajustes › IA.",
     "ai_temperature": "El proveedor rechazó la solicitud. Si el modelo no acepta la temperatura (los modelos Claude recientes), vacíala en Ajustes › IA.",
-    "phone_limit": "Ya tienes 20 teléfonos vinculados: desvincula antes uno en Ajustes › Cuenta."
+    "phone_limit": "Ya tienes 20 teléfonos vinculados: desvincula antes uno en Ajustes › Cuenta.",
+    "occurrence_moved": "Este movimiento programado cambió mientras tanto, así que no se hizo nada. La página ya lo muestra como está."
   },
   "insights": {
     "title": "Análisis con IA",

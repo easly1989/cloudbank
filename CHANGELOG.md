@@ -6,6 +6,14 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- A schedule that is due can no longer be posted twice when two checks for due
+  schedules run at the same moment (#1003).
+- "Post now", "Register" and "Skip" act only on the occurrence you see. When it was
+  already posted or skipped, on another device or by a second tap, nothing
+  is done, and CloudBank says so and shows the schedule as it is (#1003).
+
 ## [3.22.0] — 2026-12-25
 
 Goals can repeat a put-in or a take-out, and the server is ready for the coming

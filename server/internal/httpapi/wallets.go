@@ -79,6 +79,8 @@ type walletHandlers struct {
 	// demo, when set, applies the demo's limits and swaps the real bank
 	// providers for the pretend bank.
 	demo *demoHandlers
+	// phone: no private calendar address (#1003).
+	phone bool
 }
 
 type walletResponse struct {
@@ -173,7 +175,7 @@ func (h *walletHandlers) routes(r chi.Router) {
 			(&templateHandlers{svc: h.templates}).walletRoutes(r)
 		}
 		if h.schedules != nil {
-			(&scheduleHandlers{svc: h.schedules}).walletRoutes(r)
+			(&scheduleHandlers{svc: h.schedules, noFeed: h.phone}).walletRoutes(r)
 		}
 		if h.assignments != nil {
 			(&assignmentHandlers{svc: h.assignments}).walletRoutes(r)

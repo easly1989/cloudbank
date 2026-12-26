@@ -55,6 +55,15 @@ func TestLocalProvidersAreForAdministrators(t *testing.T) {
 	if _, err := svc.SuggestCategory(ctx, uid, wid, false, SuggestInput{Payee: "Market"}); !errors.Is(err, ErrLocalURL) {
 		t.Errorf("non-admin call to a local URL: err = %v, want ErrLocalURL", err)
 	}
+	// Inside the Android app the only person is no administrator (#1003).
+	phone := *svc
+	phone.AllowLocal()
+	if _, err := phone.UpdateSettings(ctx, uid, false, SettingsInput{Enabled: true, BaseURL: srv.URL, Model: "m"}); err != nil {
+		t.Errorf("save of a local URL on a phone: %v", err)
+	}
+	if got, err := phone.SuggestCategory(ctx, uid, wid, false, SuggestInput{Payee: "Market"}); err != nil || got == nil {
+		t.Errorf("call to a local URL on a phone = %+v, %v; want a suggestion", got, err)
+	}
 	if _, err := svc.db.ExecContext(ctx, "UPDATE users SET is_admin = 1 WHERE id = ?", uid); err != nil {
 		t.Fatal(err)
 	}

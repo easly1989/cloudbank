@@ -84,6 +84,8 @@ func TestCalendarWeekendAndLimit(t *testing.T) {
 	}
 	if len(cal.Occurrences) != 2 || cal.Occurrences[0].Date != "2026-09-07" || cal.Occurrences[1].Date != "2026-10-05" {
 		t.Errorf("occurrences = %+v, want 09-07 and 10-05 only", cal.Occurrences)
+	} else if cal.Occurrences[0].NextDue != "2026-09-05" || cal.Occurrences[1].NextDue != "" {
+		t.Errorf("next due = %q and %q, want the first one's date before the weekend rule only", cal.Occurrences[0].NextDue, cal.Occurrences[1].NextDue)
 	}
 }
 
@@ -103,7 +105,7 @@ func TestPostNowWithOverride(t *testing.T) {
 	ctx := context.Background()
 	sc, _ := f.s.Create(ctx, f.wid, Input{TemplateID: f.expenseTemplate(t, -7800), Unit: UnitMonth, EveryN: 1, NextDue: "2026-09-26"})
 	amount, date, status := int64(-8340), "2026-09-28", transaction.StatusReconciled
-	if err := f.s.PostNowWith(ctx, sc.ID, &Override{Amount: &amount, Date: &date, Status: &status}); err != nil {
+	if err := f.s.PostNowWith(ctx, sc.ID, "2026-09-26", &Override{Amount: &amount, Date: &date, Status: &status}); err != nil {
 		t.Fatal(err)
 	}
 	cal, _ := f.s.Calendar(ctx, f.wid, "2026-09-01", "2026-09-30", at(t, "2026-09-29"))
@@ -121,11 +123,11 @@ func TestPostNowWithOverride(t *testing.T) {
 		Splits: []template.Split{{Amount: -600}, {Amount: -400}}})
 	ssc, _ := f.s.Create(ctx, f.wid, Input{TemplateID: split.ID, Unit: UnitMonth, EveryN: 1, NextDue: "2026-09-01"})
 	other := int64(-1200)
-	if err := f.s.PostNowWith(ctx, ssc.ID, &Override{Amount: &other}); !errors.Is(err, ErrSplitAmount) {
+	if err := f.s.PostNowWith(ctx, ssc.ID, "2026-09-01", &Override{Amount: &other}); !errors.Is(err, ErrSplitAmount) {
 		t.Errorf("split with a new amount: err = %v, want ErrSplitAmount", err)
 	}
 	bad := "26/09"
-	if err := f.s.PostNowWith(ctx, sc.ID, &Override{Date: &bad}); !errors.Is(err, ErrInvalidDate) {
+	if err := f.s.PostNowWith(ctx, sc.ID, "2026-10-26", &Override{Date: &bad}); !errors.Is(err, ErrInvalidDate) {
 		t.Errorf("bad date: err = %v, want ErrInvalidDate", err)
 	}
 }

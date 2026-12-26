@@ -85,10 +85,21 @@ export function failsThePage(err: unknown, query: Query): boolean {
   return !(err instanceof ApiError) || (err.status >= 500 && err.status !== 502);
 }
 
+/** Refused: that occurrence of the schedule was posted or skipped already. */
+export const isOccurrenceMoved = (err: unknown) =>
+  err instanceof ApiError && err.code === "occurrence_moved";
+
 export const makeQueryClient = () => {
+  const walletChanged = () =>
+    void qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[1] === "number" });
   const qc: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: (err) => sessionLost(qc, err) }),
-    mutationCache: new MutationCache({ onError: (err) => sessionLost(qc, err) }),
+    mutationCache: new MutationCache({
+      onError: (err) => {
+        sessionLost(qc, err);
+        if (isOccurrenceMoved(err)) walletChanged();
+      },
+    }),
     defaultOptions: {
       queries: {
         // No session is not a hiccup: asking again only delays the sign-in.
@@ -120,8 +131,6 @@ export const makeQueryClient = () => {
   // every wallet query ([root, walletId, ...]) stale. Those on screen ask again,
   // and an unchanged one answers 304 (#830); the rest wait until they are
   // shown. A user's own settings (saved at every load) are not a wallet write.
-  onWalletWrite(
-    () => void qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[1] === "number" }),
-  );
+  onWalletWrite(walletChanged);
   return qc;
 };
