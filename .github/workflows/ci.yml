@@ -63,9 +63,10 @@ jobs:
           "$bin" run ./...
           "$bin" run --build-tags demo ./cmd/...
       - name: Test
-        # httpapi takes 5-6 minutes under -race on a usual runner; a slow one
-        # took it past Go's default 10 (#889).
-        run: go test ./... -race -count=1 -timeout 20m
+        # httpapi takes the longest by far: server-api runs it.
+        run: |
+          packages=$(go list ./...)
+          go test $(echo "$packages" | grep -v '/internal/httpapi$') -race -count=1 -timeout 20m
       - name: Test the API inside ops
         # Each request in one transaction, as a phone's queued requests run (#976).
         env:
@@ -84,6 +85,23 @@ jobs:
           test "$(sqlite phone)" = github.com/mattn/go-sqlite3
           export GOOS=android CGO_ENABLED=1
           test "$(sqlite '')" = github.com/mattn/go-sqlite3
+
+  # The package that the server job leaves out. Next to all the others it went
+  # past the 20 minutes that one package may take.
+  server-api:
+    name: Server (API)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test
+        run: go test ./internal/httpapi -race -count=1 -timeout 20m
 
   # The server as the Android app contains it, on the C version of SQLite (#990).
   # The phone tag gives that build on Linux too.
