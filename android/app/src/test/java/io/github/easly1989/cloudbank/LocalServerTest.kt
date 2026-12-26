@@ -8,6 +8,9 @@ import java.net.ServerSocket
 import java.net.URL
 import java.util.TimeZone
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,15 +27,15 @@ class LocalServerTest {
     private val starts by lazy { File(folder.root, "starts") }
     private lateinit var server: LocalServer
 
-    private fun server(how: String): LocalServer {
+    private fun server(how: String, log: (String) -> Unit = {}): LocalServer {
         val java = File(System.getProperty("java.home"), "bin/java").path
         return LocalServer(
             command = listOf(java, "-cp", System.getProperty("java.class.path"), "io.github.easly1989.cloudbank.StandInKt"),
             portFile = File(folder.root, "port"),
             settings = { mapOf("STAND_IN" to how, "STARTS" to starts.path) },
-            log = {},
+            log = log,
             retryMillis = 1,
-            stopSeconds = 2,
+            stopSeconds = 1,
         ).also { server = it }
     }
 
@@ -109,6 +112,56 @@ class LocalServerTest {
         assertEquals(403, get(second, "/", first.secret))
     }
 
+    @Test fun `a crash with the code of bad start values starts again`() {
+        val first = server("works").start("test")
+        get(first, "/panic")
+        assertEquals(200, get(next(first), "/"))
+    }
+
+    @Test fun `another program on the port of a dead server is not taken for it`() {
+        // While the log waits, the watcher has not seen the death, as after a freeze.
+        val seen = CountDownLatch(1)
+        val first = server("works") { if (it.startsWith("The server stopped")) seen.await() }.start("test")
+        get(first, "/die")
+        val asked = AtomicInteger()
+        ServerSocket(URL(first.url).port, 50, InetAddress.getByName("127.0.0.1")).use { other ->
+            thread {
+                try {
+                    while (true) other.accept().use {
+                        asked.incrementAndGet()
+                        it.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                    }
+                } catch (_: IOException) {
+                }
+            }
+            assertThrows(StillStarting::class.java) { server.start("test", 500) }
+            seen.countDown()
+            val second = server.start("test")
+            assertNotEquals(first.url, second.url)
+            assertEquals(200, get(second, "/"))
+        }
+        assertEquals(0, asked.get())
+    }
+
+    @Test fun `a slow start goes on when the caller stops waiting`() {
+        server("slow")
+        assertThrows(StillStarting::class.java) { server.start("test", 500) }
+        assertEquals(200, get(server.start("test"), "/"))
+        assertEquals(1, starts().size)
+    }
+
+    @Test fun `a slow start that nobody waits for ends by itself`() {
+        server("slow")
+        assertThrows(StillStarting::class.java) { server.start("test", 500) }
+        server.stop("test")
+        // The first one still starts, only to stop: this has to be another.
+        val second = server.start("test")
+        Thread.sleep(500)
+        assertEquals(200, get(second, "/"))
+        assertEquals(2, starts().size)
+        assertTrue(server.lastLines().toString(), "The server stopped (0)" in server.lastLines())
+    }
+
     @Test fun `a server that lives but fails its check is replaced`() {
         val first = server("works").start("test")
         get(first, "/hang")
@@ -154,17 +207,10 @@ class LocalServerTest {
         assertTrue(server.lastLines().toString(), server.lastLines().any { it == "The server stopped (0)" })
     }
 
-    @Test fun `stops a server that is not ready yet or does not listen`() {
-        for (how in listOf("never ready", "deaf")) {
-            server(how)
-            starts.delete()
-            val start = CompletableFuture.supplyAsync { runCatching { server.start("test") } }
-            while (!starts.exists()) Thread.sleep(20)
-            val began = System.nanoTime()
-            server.stop("test")
-            assertTrue(start.get().isFailure)
-            assertTrue(System.nanoTime() - began < 10_000_000_000)
-        }
+    @Test fun `stops a server that does not listen`() {
+        val running = server("deaf").start("test")
+        server.stop("test")
+        assertEquals(null, get(running, "/"))
     }
 
     @Test fun `says when the program is missing`() {

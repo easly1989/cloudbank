@@ -35,5 +35,5 @@ adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   adb logcat -d -v raw -s cloudbank-answers:I | sed -n 's/^Android/- &/p' >> "$GITHUB_STEP_SUMMARY"
 fi
-# am instrument succeeds even when tests fail.
-grep -q '^OK (' out/tests.txt
+# am instrument succeeds even when tests fail, or when there are none.
+grep -q '^OK ([1-9]' out/tests.txt

@@ -1,9 +1,11 @@
 package io.github.easly1989.cloudbank.devicetest
 
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import android.view.Display
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -51,15 +53,15 @@ class ServerOnPhoneTest {
     @Test fun afterAMinuteInTheBackgroundAChangeIsSavedOnce() {
         open()
         val before = running()
+        val account = Account(before).apply { save(before, "before leaving") }
         leaveUntilFrozen()
         answer("The server answers while the app is frozen: ${answers(before, 3_000)}")
         SystemClock.sleep(60_000)
         open()
         val after = running()
         answer("The same server goes on after a minute in the background: ${before.pid == after.pid}")
-        val account = Account(after)
         account.save(after, "after a minute")
-        assertEquals(listOf("after a minute"), account.saved(after))
+        assertEquals(listOf("after a minute", "before leaving"), account.saved(after).sorted())
     }
 
     @Test fun aServerKilledInTheBackgroundStartsAgain() {
@@ -114,6 +116,27 @@ class ServerOnPhoneTest {
         assertTrue("no key", server.key.isNotEmpty())
         assertEquals("the key after $end", server.key, next.key)
         return next
+    }
+
+    @Test fun turningThePhoneKeepsTheServerAndClosingTheScreenStopsIt() {
+        open()
+        val before = running()
+        sh("settings put system accelerometer_rotation 0")
+        sh("settings put system user_rotation 1")
+        try {
+            untilTrue("the phone is turned") { rotation() == 1 }
+            SystemClock.sleep(3_000)
+            assertEquals(before.pid, running().pid)
+        } finally {
+            sh("settings put system user_rotation 0")
+        }
+        untilTrue("the phone is turned back") { rotation() == 0 }
+        // Later versions only put the app behind the home screen.
+        if (Build.VERSION.SDK_INT > 30) return
+        SystemClock.sleep(1_000)
+        sh("input keyevent KEYCODE_BACK")
+        untilTrue("no server") { servers().isEmpty() }
+        assertTrue("the app itself goes on", sh("pidof $APP").isNotEmpty())
     }
 
     @Test fun aPortTakenByAnotherAppIsNotUsed() {
@@ -203,6 +226,9 @@ class ServerOnPhoneTest {
     private fun started() = Regex("Start proc (\\d+):$APP/")
         .findAll(sh("logcat -d -s ActivityManager:I")).map { it.groupValues[1] }.toSet()
 
+    private fun rotation() = InstrumentationRegistry.getInstrumentation().targetContext
+        .getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).rotation
+
     private fun goHome() {
         sh("input keyevent KEYCODE_HOME")
     }
@@ -214,9 +240,12 @@ class ServerOnPhoneTest {
         goHome()
         if (Build.VERSION.SDK_INT < 34) return
         // Says whether this image can freeze apps at all, if the wait below fails.
-        answer(sh("dumpsys activity settings").lines().firstOrNull { "use_freezer" in it }?.trim() ?: "use_freezer not shown")
+        answer(sh("dumpsys activity cao").lines().firstOrNull { "use_freezer" in it }?.trim() ?: "use_freezer not shown")
         val began = SystemClock.elapsedRealtime()
-        untilTrue("the app is frozen", 180_000) { "isFrozen=true" in sh("dumpsys activity processes $APP") }
+        untilTrue("the app is frozen", 180_000) {
+            assertTrue("Android closed the app before it froze it", sh("pidof $APP").isNotEmpty())
+            "isFrozen=true" in sh("dumpsys activity processes $APP")
+        }
         answer("The app was frozen ${(SystemClock.elapsedRealtime() - began) / 1000} s after leaving it")
     }
 

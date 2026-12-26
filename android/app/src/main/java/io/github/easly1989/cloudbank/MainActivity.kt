@@ -5,14 +5,21 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.TextView
 import java.io.IOException
+import java.util.UUID
 import kotlin.concurrent.thread
 
 /** A placeholder: it only says whether the server runs. */
 class MainActivity : Activity() {
     private lateinit var status: TextView
 
+    /** One name for this screen, kept when the phone turns. */
+    private lateinit var user: String
+
+    @Volatile private var finished = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        user = savedInstanceState?.getString("user") ?: "screen ${UUID.randomUUID()}"
         status = TextView(this).apply { gravity = Gravity.CENTER }
         setContentView(status)
     }
@@ -21,14 +28,33 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         status.setText(R.string.starting)
+        val server = (application as App).server
         thread {
-            val text = try {
-                (application as App).server.start("screen")
-                R.string.running
-            } catch (_: IOException) {
-                R.string.failed
+            var text: Int? = null
+            while (text == null && !finished) {
+                text = try {
+                    server.start(user)
+                    R.string.running
+                } catch (_: StillStarting) {
+                    null
+                } catch (_: IOException) {
+                    R.string.failed
+                }
             }
-            runOnUiThread { status.setText(text) }
+            if (finished) server.stop(user) else runOnUiThread { text?.let(status::setText) }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("user", user)
+    }
+
+    /** Behind another app the server goes on. A closed screen lets it go. */
+    override fun onDestroy() {
+        super.onDestroy()
+        if (!isFinishing) return
+        finished = true
+        thread { (application as App).server.stop(user) }
     }
 }

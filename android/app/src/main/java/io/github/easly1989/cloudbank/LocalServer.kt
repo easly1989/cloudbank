@@ -11,13 +11,15 @@ import java.util.Base64
 import java.util.TimeZone
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 
 /** A server that answers. Both change when it starts again. Never log the secret. */
 class Running(val url: String, val secret: String)
+
+/** The server is not ready yet, but goes on: ask again to get it. */
+class StillStarting : IOException("The server is still starting")
 
 /**
  * The CloudBank server that the app contains, as a child process: the only code
@@ -39,6 +41,7 @@ class LocalServer(
     private val users = mutableSetOf<String>()
     private var watcher: Thread? = null
     private var child: Process? = null
+    private var stopped: Process? = null // was told to stop, but may still be at it
     private var running: Running? = null
     private var failure = ""
 
@@ -47,42 +50,55 @@ class LocalServer(
     /**
      * Returns the server, started if needed, after checking that it answers.
      * It then runs until each [user] has called [stop], or the app dies.
+     * Throws [StillStarting] after [patienceMillis]: the first start after an
+     * update may have a large database to change, and must not begin again.
      */
     @Throws(IOException::class)
-    fun start(user: String): Running {
+    fun start(user: String, patienceMillis: Long = 60_000): Running {
+        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(patienceMillis)
         lock.withLock {
             users += user
             if (watcher == null) watcher = thread(name = "server") { watch() }
         }
-        val server = await(null)
-        if (answers(server)) return server
-        lock.withLock { if (running === server) child?.destroyForcibly() }
-        return await(server)
+        val server = await(null, end)
+        val good = answers(server)
+        lock.withLock {
+            // Another app may have answered, on the port of a server that has died.
+            if (good && running === server && child?.isAlive == true) return server
+            if (running === server) child?.destroyForcibly()
+        }
+        return await(server, end)
     }
 
-    /** Lets the server go. The last user to do so waits until it has stopped. */
+    /**
+     * Lets the server go. The last user to do so waits until it has stopped. One
+     * that is not ready may be changing its database: it stops after that.
+     */
     fun stop(user: String) {
+        val wasReady: Boolean
         val stopping = lock.withLock {
             users -= user
             if (users.isNotEmpty()) return
+            wasReady = running != null
             running = null
+            stopped = child
             changed.signalAll()
             child
         } ?: return
         endInput(stopping)
-        if (!stopping.waitFor(stopSeconds, TimeUnit.SECONDS)) stopping.destroyForcibly().waitFor()
+        if (!stopping.waitFor(stopSeconds, TimeUnit.SECONDS) && wasReady) stopping.destroyForcibly().waitFor()
     }
 
     /** The end of the server's log, for the person to send when it does not start. */
     fun lastLines(): List<String> = synchronized(lines) { lines.toList() }
 
-    /** Waits for a server other than [old]. */
-    private fun await(old: Running?): Running {
+    /** Waits until [end] for a server other than [old]. One that has died gets no request. */
+    private fun await(old: Running?, end: Long): Running {
         lock.withLock {
             while (true) {
-                running?.let { if (it !== old) return it }
+                running?.let { if (it !== old && child?.isAlive == true) return it }
                 if (watcher == null) throw IOException(failure)
-                changed.await()
+                if (changed.awaitNanos(end - System.nanoTime()) <= 0) throw StillStarting()
             }
         }
     }
@@ -98,13 +114,13 @@ class LocalServer(
             val began = System.nanoTime()
             val code = try {
                 live()
-            } catch (e: Exception) { // no program, no key, or it never got ready
+            } catch (e: Exception) { // no program, no key, or bad start values
                 keep("$e")
                 return lock.withLock { end("$e") }
             }
             if (System.nanoTime() - began > STEADY_NANOS) deaths = 0
             deaths++
-            if (code == BAD_START_VALUES || deaths == MAX_DEATHS) {
+            if (deaths == MAX_DEATHS) {
                 return lock.withLock { end("The server stopped ($code)") }
             }
         }
@@ -139,18 +155,21 @@ class LocalServer(
             ready.complete(null)
         }
         try {
-            ready.get(READY_MINUTES, TimeUnit.MINUTES)?.let { port ->
+            val port = ready.get()
+            if (port != null) {
                 val server = Running("http://127.0.0.1:$port", secret)
                 portFile.writeText(port)
                 if (!answers(server)) process.destroyForcibly()
                 else lock.withLock {
-                    if (users.isNotEmpty()) running = server
+                    if (process !== stopped && process.isAlive) running = server
                     changed.signalAll()
                 }
             }
-            return process.waitFor().also { keep("The server stopped ($it)") }
-        } catch (e: TimeoutException) {
-            throw IOException("The server did not get ready", e)
+            val code = process.waitFor()
+            keep("The server stopped ($code)")
+            // A crash of a Go program gives the same code, but later.
+            if (code == BAD_START_VALUES && port == null) throw IOException("The server refused to start")
+            return code
         } finally {
             process.destroyForcibly()
             lock.withLock {
@@ -203,9 +222,6 @@ class LocalServer(
         const val MAX_DEATHS = 5
         const val MAX_LINES = 200
         const val HEALTH_MILLIS = 5_000
-
-        // Long: the first start after an update may have a large database to change.
-        const val READY_MINUTES = 3L
         val STEADY_NANOS = TimeUnit.MINUTES.toNanos(1)
     }
 }
