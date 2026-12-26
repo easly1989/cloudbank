@@ -3525,6 +3525,9 @@ paths:
           description: "`different_accounts`, `not_mergeable` (a transfer leg or a split), `invalid_field`, or invalid ids."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "Without `take`: `reconciled_transaction`, the dropped row, or its other side when it is a transfer, is reconciled (#999)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     delete:
       operationId: undoTransactionMerge
       summary: Undo the wallet's last register merge
@@ -6826,6 +6829,9 @@ components:
           format: int64
           nullable: true
           description: "the other leg's account, when this is one leg of a transfer; duplicate pairs only"
+        transferReconciled:
+          type: boolean
+          description: "the other leg is reconciled, when this is one leg of a transfer; duplicate pairs only"
       required: [id, accountId, date, amount, memo, info, paymentMode, isSplit, status]
     DuplicatePair:
       type: object

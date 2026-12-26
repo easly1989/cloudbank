@@ -390,6 +390,8 @@ export interface ReviewTxn {
   tags?: string[];
   /** Duplicate pairs only: the other leg's account, for a transfer. */
   transferAccountId?: number | null;
+  /** Duplicate pairs only: the other leg is reconciled, for a transfer. */
+  transferReconciled?: boolean;
 }
 export interface DuplicatePair {
   a: ReviewTxn;

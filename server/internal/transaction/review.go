@@ -23,22 +23,25 @@ const duplicateIDChunk = 500
 // duplicate or complete a category, including the import ref so the
 // bank-sourced row is distinguishable. A duplicate pair also carries the tags
 // and the transfer's other account, so the two can be compared field by field
-// (#484); the uncategorised list, which can be long, does without.
+// (#484), and whether the transfer's other side is reconciled, as deleting one
+// side deletes both (#999); the uncategorised list, which can be long, does
+// without.
 type ReviewTxn struct {
-	ID                int64    `json:"id"`
-	AccountID         int64    `json:"accountId"`
-	Date              string   `json:"date"`
-	Amount            int64    `json:"amount"`
-	Memo              string   `json:"memo"`
-	Info              string   `json:"info"`
-	PaymentMode       int      `json:"paymentMode"`
-	PayeeID           *int64   `json:"payeeId,omitempty"`
-	CategoryID        *int64   `json:"categoryId,omitempty"`
-	IsSplit           bool     `json:"isSplit"`
-	Status            int      `json:"status"`
-	ImportRef         string   `json:"importRef,omitempty"`
-	Tags              []string `json:"tags,omitempty"`
-	TransferAccountID *int64   `json:"transferAccountId,omitempty"`
+	ID                 int64    `json:"id"`
+	AccountID          int64    `json:"accountId"`
+	Date               string   `json:"date"`
+	Amount             int64    `json:"amount"`
+	Memo               string   `json:"memo"`
+	Info               string   `json:"info"`
+	PaymentMode        int      `json:"paymentMode"`
+	PayeeID            *int64   `json:"payeeId,omitempty"`
+	CategoryID         *int64   `json:"categoryId,omitempty"`
+	IsSplit            bool     `json:"isSplit"`
+	Status             int      `json:"status"`
+	ImportRef          string   `json:"importRef,omitempty"`
+	Tags               []string `json:"tags,omitempty"`
+	TransferAccountID  *int64   `json:"transferAccountId,omitempty"`
+	TransferReconciled bool     `json:"transferReconciled,omitempty"`
 }
 
 // DuplicatePair is two transactions that look like the same movement.
@@ -69,7 +72,7 @@ func reviewTxn(r db.Transaction) ReviewTxn {
 }
 
 // pairTxn is reviewTxn plus what a side-by-side comparison needs: the tags and,
-// for a transfer leg, the other leg's account. seen caches rows that appear in
+// for a transfer leg, the other leg's account and whether it is reconciled. seen caches rows that appear in
 // several pairs.
 func (s *Service) pairTxn(ctx context.Context, r db.Transaction, seen map[int64]ReviewTxn) (ReviewTxn, error) {
 	if t, ok := seen[r.ID]; ok {
@@ -81,11 +84,34 @@ func (s *Service) pairTxn(ctx context.Context, r db.Transaction, seen map[int64]
 		return ReviewTxn{}, err
 	}
 	t.Tags = tags
-	if _, t.TransferAccountID, err = s.transferInfo(ctx, r.ID); err != nil {
+	leg, ok, err := s.otherLeg(ctx, r.ID)
+	if err != nil {
 		return ReviewTxn{}, err
+	}
+	if ok {
+		t.TransferAccountID = &leg.AccountID
+		t.TransferReconciled = leg.Status == StatusReconciled
 	}
 	seen[r.ID] = t
 	return t, nil
+}
+
+// otherLeg returns the other side of the transfer id is one side of, and false
+// when it is no transfer.
+func (s *Service) otherLeg(ctx context.Context, id int64) (db.Transaction, bool, error) {
+	tr, err := s.rq.GetTransferByTransaction(ctx, db.GetTransferByTransactionParams{TxnFromID: id, TxnToID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		return db.Transaction{}, false, nil
+	}
+	if err != nil {
+		return db.Transaction{}, false, err
+	}
+	other := tr.TxnToID
+	if other == id {
+		other = tr.TxnFromID
+	}
+	leg, err := s.rq.GetTransaction(ctx, other)
+	return leg, err == nil, err
 }
 
 func pairKey(a, b int64) (int64, int64) {
@@ -329,7 +355,8 @@ func (s *Service) DismissDuplicate(ctx context.Context, walletID, aID, bID int64
 // Merge folds one transaction of a duplicate pair into the other: the kept row
 // inherits the dropped row's import ref when it has none (so a future sync
 // recognises it and does not re-create the duplicate), then the dropped row is
-// deleted. Both must belong to the wallet.
+// deleted, with its other side when it is a transfer. Neither may be reconciled
+// (#999): ErrMergeReconciled. Both must belong to the wallet.
 func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) error {
 	if keepID == dropID {
 		return ErrNotFound
@@ -347,6 +374,13 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 	}
 	if err != nil {
 		return err
+	}
+	leg, isTransfer, err := s.otherLeg(ctx, dropID)
+	if err != nil {
+		return err
+	}
+	if drop.Status == StatusReconciled || (isTransfer && leg.Status == StatusReconciled) {
+		return ErrMergeReconciled
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

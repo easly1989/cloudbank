@@ -37,6 +37,7 @@ const TRANSLATED = new Set([
   "goal_closed",
   "same_account",
   "split_mismatch",
+  "reconciled_transaction",
   "invalid_regex",
   "consent_expired",
   "credentials_rejected",

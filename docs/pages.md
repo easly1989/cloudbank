@@ -714,6 +714,10 @@ you:
   one from the bank and one by hand.
   - **Keep this** merges the pair into the side you chose.
   - **Not a duplicate** keeps both and stops asking.
+  - A reconciled transaction can be kept, but not edited or deleted here, and a
+    notice says so: **Keep this** is off on the other side, because it would
+    delete the reconciled one. The same goes for a transfer whose other side is
+    reconciled. To change one anyway, open it in the register.
 - **Not confirmed by the bank.** Transactions read from a
   [bank mail](bank-mails.md) that the bank has not booked five days on. Often
   the real charge differs: a petrol station that holds 100 and takes 40, a

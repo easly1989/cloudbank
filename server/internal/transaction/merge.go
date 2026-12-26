@@ -22,10 +22,12 @@ import (
 var (
 	ErrMergeAccounts = errors.New("transaction: the rows are on different accounts")
 	// ErrMergeKind means one of the rows is a transfer leg or a split.
-	ErrMergeKind   = errors.New("transaction: a transfer or a split cannot be merged")
-	ErrMergeField  = errors.New("transaction: unknown merge field")
-	ErrNoMerge     = errors.New("transaction: no merge to undo")
-	ErrUndoChanged = errors.New("transaction: the merged rows changed since")
+	ErrMergeKind  = errors.New("transaction: a transfer or a split cannot be merged")
+	ErrMergeField = errors.New("transaction: unknown merge field")
+	// ErrMergeReconciled means the Review's merge would delete a reconciled row.
+	ErrMergeReconciled = errors.New("transaction: a reconciled transaction cannot be merged away")
+	ErrNoMerge         = errors.New("transaction: no merge to undo")
+	ErrUndoChanged     = errors.New("transaction: the merged rows changed since")
 	// ErrUndoStale means the merge asked about is no longer the wallet's last.
 	ErrUndoStale = errors.New("transaction: a later merge replaced this one")
 )
