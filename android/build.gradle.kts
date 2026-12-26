@@ -1,1 +1,1 @@
-plugins { id("com.android.application") version "9.3.3" apply false }
+plugins { id("com.android.application") version "9.5.3" apply false }
