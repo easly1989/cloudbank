@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Every imported transaction has a category.",
     "duplicates": "Possible duplicates ({{count}})",
     "duplicatesEmpty": "No possible duplicates found.",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
     "keepThis": "Keep this",
     "notDuplicate": "Not a duplicate",
     "dismissAll": "Mark all as not duplicates",
