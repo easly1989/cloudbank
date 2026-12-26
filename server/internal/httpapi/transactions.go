@@ -188,17 +188,18 @@ func registerQuery(q url.Values) (transaction.RegisterQuery, string) {
 		return false
 	}
 	rq := transaction.RegisterQuery{
-		Sort:          q.Get("sort"),
-		Desc:          flag("desc"),
-		Today:         q.Get("today"),
-		From:          q.Get("from"),
-		To:            q.Get("to"),
-		Tags:          slices.DeleteFunc(slices.Clone(q["tag"]), func(t string) bool { return t == "" }),
-		Text:          q.Get("q"),
-		HideFuture:    flag("hideFuture"),
-		Transfers:     q.Get("transfers"),
-		NoFlags:       flag("noFlags"),
-		Uncategorised: flag("uncategorised"),
+		Sort:           q.Get("sort"),
+		Desc:           flag("desc"),
+		Today:          q.Get("today"),
+		From:           q.Get("from"),
+		To:             q.Get("to"),
+		Tags:           slices.DeleteFunc(slices.Clone(q["tag"]), func(t string) bool { return t == "" }),
+		Text:           q.Get("q"),
+		HideFuture:     flag("hideFuture"),
+		Transfers:      q.Get("transfers"),
+		NoFlags:        flag("noFlags"),
+		Uncategorised:  flag("uncategorised"),
+		HideReconciled: flag("hideReconciled"),
 	}
 	if badFlag != "" {
 		return rq, badFlag + " must be true or false"

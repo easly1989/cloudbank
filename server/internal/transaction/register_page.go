@@ -48,6 +48,9 @@ type RegisterQuery struct {
 	Transfers     string // "", TransfersOnly or TransfersNone
 	NoFlags       bool
 	Uncategorised bool
+	// HideReconciled keeps every status but reconciled, as a reconcile shows
+	// the register (#1001).
+	HideReconciled bool
 }
 
 // Values of RegisterQuery.Transfers.
@@ -199,9 +202,8 @@ func (s *Service) RegisterPage(ctx context.Context, accountID int64, q RegisterQ
 
 // reconciledMarks is the lines of a window (rows, at q.Offset of total kept
 // rows) standing for the reconciled rows the status filter hides (#480), as
-// the browser draws them: only when the status filter hides reconciled rows
-// ("not reconciled", "cleared", "no status") and the register runs newest
-// first. Hidden reconciled rows that pass every other filter and sit between
+// the browser draws them: only when a status filter or a reconcile hides
+// reconciled rows and the register runs newest first. Hidden reconciled rows that pass every other filter and sit between
 // the same two kept rows make one line, above the older of the two; those
 // older than the last kept row make one line after it, which closes the
 // ledger when every older row of the account is reconciled.
@@ -214,7 +216,7 @@ func (s *Service) RegisterPage(ctx context.Context, accountID int64, q RegisterQ
 func reconciledMarks(ctx context.Context, rd reader, accountID int64, q RegisterQuery, today, src string, args []any, rows []RegisterRow, total int64) ([]ReconciledMark, error) {
 	out := []ReconciledMark{}
 	newestFirst := q.Sort == "" || (q.Sort == "date" && q.Desc)
-	hides := (q.Status != nil && *q.Status != StatusReconciled) || q.NoFlags
+	hides := (q.Status != nil && *q.Status != StatusReconciled) || q.NoFlags || q.HideReconciled
 	if !newestFirst || !hides || len(rows) == 0 {
 		return out, nil
 	}
@@ -240,7 +242,7 @@ func reconciledMarks(ctx context.Context, rd reader, accountID int64, q Register
 	}
 	// The hidden reconciled rows: every filter but the status ones, reconciled.
 	hq := q
-	hq.Status, hq.NoFlags = nil, false
+	hq.Status, hq.NoFlags, hq.HideReconciled = nil, false, false
 	hsrc, hargs := registerSource(accountID, hq, today)
 	// Kept and hidden rows together, newest first; each hidden row's gap is
 	// how many kept rows of the window are newer, so its line sits above the
@@ -666,6 +668,10 @@ func registerFilter(q RegisterQuery, today, tx string) (where []string, joins st
 	}
 	if q.NoFlags {
 		where = append(where, "b.status = 0")
+	}
+	if q.HideReconciled {
+		where = append(where, "b.status <> ?")
+		args = append(args, StatusReconciled)
 	}
 	if q.Uncategorised {
 		where = append(where, "b.category_id IS NULL")

@@ -3598,6 +3598,7 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
       responses:
         "200":
           description: The register.
@@ -3651,6 +3652,7 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
       responses:
         "200":
           description: The rows, in the register's order; the arrays are parallel.
@@ -3697,6 +3699,7 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
       responses:
         "200":
           description: The row's place.

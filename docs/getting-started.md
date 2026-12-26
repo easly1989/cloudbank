@@ -139,10 +139,11 @@ An account shows up to three balances:
 | **Today** | Everything up to today, reconciled or not |
 | **Future** | Everything, including scheduled transactions still to come |
 
-When a statement arrives, open the register, then **⋯ → Reconcile**. Tick each
-transaction that appears on the statement until the difference is zero, then
-finish. Those transactions become reconciled, and the **Reconciled** balance
-matches the statement.
+When a statement arrives, open the register, then **⋯ → Reconcile**. The
+register shows only what is not reconciled yet. Tick each transaction that
+appears on the statement until the difference is zero, then finish. Those
+transactions become reconciled, and the **Reconciled** balance matches the
+statement.
 
 ## What next
 

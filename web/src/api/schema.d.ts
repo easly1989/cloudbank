@@ -14264,6 +14264,8 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
             };
             header?: never;
             path: {
@@ -14326,6 +14328,8 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
             };
             header?: never;
             path: {
@@ -14383,6 +14387,8 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
             };
             header?: never;
             path: {

@@ -51,6 +51,7 @@ import {
   createTemplateFromTransaction,
   deleteTransaction,
   deleteTransfer,
+  getRegisterSelection,
   getTransaction,
   listCategories,
   listPayees,
@@ -86,7 +87,9 @@ import { RegisterToolbar } from "./RegisterToolbar";
 import {
   accountsQuery,
   arrivesToAdd,
+  arrivesToReconcile,
   currenciesQuery,
+  filterParams,
   goalsQuery,
   pagedCleared,
   reviewQuery,
@@ -236,10 +239,18 @@ export function TransactionsPage() {
       setRange((r) => (r.start === start && r.end === end ? r : { start, end })),
     [],
   );
+  // Reconcile mode. ?reconcile=1 opens the register in it: the accounts page's
+  // ⋯ → Reconcile (#564). Once, when the account has loaded, below.
+  const [reconcile, setReconcile] = useState(false);
+  const reconcileLink = arrivesToReconcile(searchParams);
+  const [reconcileLinked, setReconcileLinked] = useState(false);
   const pages = useRegisterPages({
     walletId,
     accountId,
     filters,
+    // Only what is left to reconcile (#1001), from the first request on when
+    // the link asks for it.
+    reconciling: reconcile || (reconcileLink && !reconcileLinked),
     sort: user?.preferences?.registerSort ?? null,
     range,
     enabled: walletId > 0 && !!accountId,
@@ -250,6 +261,8 @@ export function TransactionsPage() {
   // What the selection knows of the rows it holds that are not loaded (#846):
   // read when they were picked, or from the server's list of every row.
   const [picks, setPicks] = useState<Map<number, Picked>>(() => new Map());
+  // The selection itself, for multi-edit and reconcile.
+  const [selected, setSelected] = useState<Set<number>>(new Set());
   const { everyRow: askEveryRow } = pages;
   const everyRow = useCallback(async () => {
     try {
@@ -297,10 +310,28 @@ export function TransactionsPage() {
   const landOn = Number(searchParams.get("txn")) || null;
   const arrived = useArrival(savedMark);
 
+  // While reconciling, a ticked row that is changed may leave the ledger (#1001):
+  // marked reconciled, it is in the server's reconciled total already, and its
+  // tick would count it twice. The ticks are read again from everything still
+  // open, whatever the filters show of it.
+  const recheckTicks = async () => {
+    try {
+      const query = filterParams(emptyFilters, new Date(), true).toString();
+      const open = selectionRows(
+        await getRegisterSelection(walletId, Number(accountId), query),
+        Number(accountId),
+      );
+      setSelected((s) => new Set([...s].filter((id) => open.has(id))));
+      setPicks((p) => new Map([...open].filter(([id]) => p.has(id))));
+    } catch (err) {
+      notifyError(err);
+    }
+  };
   const invalidate = (id?: number) => {
     void qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
     void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
     if (id != null) setSavedMark(arrival(id));
+    if (reconcile && selected.size > 0) void recheckTicks();
   };
   const onError = (err: unknown) => notifyError(err);
 
@@ -330,6 +361,9 @@ export function TransactionsPage() {
   // The filters hide every row: the server says so, and only once it has
   // answered these filters.
   const filteredOut = pages.answered && pages.total === 0 && isActive(filters);
+  // Nothing left to tick off, and no filter of the reader's in the way (#1001).
+  const allReconciled = reconcile && pages.answered && pages.total === 0 && !isActive(filters);
+  const nothingLeft = <EmptyState message={t("reconcile.nothingLeft")} />;
   const noMatch = (
     <EmptyState
       message={t("filters.noMatch")}
@@ -378,12 +412,7 @@ export function TransactionsPage() {
   const [editingTransferId, setEditingTransferId] = useState<number | null>(null);
   const [duplicatingTransferId, setDuplicatingTransferId] = useState<number | null>(null);
 
-  // Selection (for multi-edit and reconcile) + reconcile mode.
-  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  // Deliberately not a saved preference: hiding figures is something you turn on
-  // for a moment to take a screenshot, not a mode to wake up in.
-  const [reconcile, setReconcile] = useState(false);
   // The phone's Select rows (#921): a tap picks a row rather than opening it.
   const [selectMode, setSelectMode] = useState(false);
   // Picking rows on a phone: Select rows, the reconcile, or rows already picked.
@@ -404,10 +433,7 @@ export function TransactionsPage() {
     setReconcile(false);
     setSelectMode(false);
   }
-  // ?reconcile=1 opens the register reconciling: the accounts page's ⋯ →
-  // Reconcile (#564). Once, when the account has loaded, after the reset above.
-  const reconcileLink = searchParams.get("reconcile") === "1";
-  const [reconcileLinked, setReconcileLinked] = useState(false);
+  // After the reset above, which would end it.
   if (reconcileLink && !reconcileLinked && account) {
     setReconcileLinked(true);
     setReconcile(true);
@@ -452,7 +478,9 @@ export function TransactionsPage() {
   // What the current filter is keeping off the top of the ledger, counted by
   // the server over the whole account: a filtered register whose newest line
   // is weeks old looks like the balance has drifted, and it hasn't.
-  const hiddenNewer = pages.hiddenNewer;
+  // Reconciling hides rows of its own, which the ledger's lines already stand
+  // for: the notice is about the reader's filters, and clearing them.
+  const hiddenNewer = reconcile && !isActive(filters) ? 0 : pages.hiddenNewer;
 
   // The selected rows, as much as the selection needs of each (#846). A
   // selected row may not be loaded: what was read of it stands in, and a
@@ -1104,16 +1132,22 @@ export function TransactionsPage() {
         {account && phone && filteredOut && noMatch}
         {/* An account with nothing in it yet: on a desktop its first ledger
             row is how a transaction gets in, a phone has no such row. */}
-        {account && phone && pages.answered && pages.total === 0 && !isActive(filters) && (
-          <EmptyState
-            message={t("transactions.empty")}
-            action={
-              <Button leftSection={<IconPlus size={16} />} h={44} onClick={addTransaction}>
-                {t("transactions.add")}
-              </Button>
-            }
-          />
-        )}
+        {account && phone && allReconciled && nothingLeft}
+        {account &&
+          phone &&
+          !reconcile &&
+          pages.answered &&
+          pages.total === 0 &&
+          !isActive(filters) && (
+            <EmptyState
+              message={t("transactions.empty")}
+              action={
+                <Button leftSection={<IconPlus size={16} />} h={44} onClick={addTransaction}>
+                  {t("transactions.add")}
+                </Button>
+              }
+            />
+          )}
       </Stack>
 
       {/* Rendered even when the account is empty: the first row of the ledger
@@ -1137,7 +1171,7 @@ export function TransactionsPage() {
           onBulkDelete={deleteSelected}
           panels={panels}
           onTogglePanel={togglePanel}
-          empty={filteredOut ? noMatch : undefined}
+          empty={filteredOut ? noMatch : allReconciled ? nothingLeft : undefined}
           notice={
             hiddenNewer > 0 ? (
               <HiddenNotice count={hiddenNewer} onShow={() => setFilters(emptyFilters)} />

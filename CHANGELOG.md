@@ -6,6 +6,11 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Reconcile** shows only the transactions that are not reconciled yet. The full
+  register is back when you finish or cancel (#1001).
+
 ## [3.22.0] — 2026-12-25
 
 Goals can repeat a put-in or a take-out, and the server is ready for the coming
