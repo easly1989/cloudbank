@@ -32,7 +32,14 @@ adb install -r devicetest/build/outputs/apk/debug/devicetest-debug.apk
 
 id=io.github.easly1989.cloudbank.devicetest
 adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt
+# "OK" counts skipped tests too: say how many of the pages' tests did not run.
+adb logcat -d -v raw -s TestRunner | awk '
+  /^run started: /{ all = skipped = 0 }
+  /^started: .*PagesOnPhoneTest/{ all++ }
+  /^assumption failed: .*PagesOnPhoneTest/{ skipped++ }
+  END { print "Tests of the pages: " skipped + 0 " of " all + 0 " skipped" }' | tee out/skipped.txt
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  sed 's/^/- /' out/skipped.txt >> "$GITHUB_STEP_SUMMARY"
   adb logcat -d -v raw -s cloudbank-answers:I | sed -n 's/^Android/- &/p' >> "$GITHUB_STEP_SUMMARY"
 fi
 # am instrument succeeds even when tests fail, or when there are none.

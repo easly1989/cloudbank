@@ -2,9 +2,6 @@ package io.github.easly1989.cloudbank.devicetest
 
 import android.os.Build
 import android.os.SystemClock
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.URL
 import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -99,9 +96,7 @@ class ServerOnPhoneTest : PhoneTest() {
         open()
         val before = running()
         sh("am force-stop $APP")
-        untilTrue("no server") { servers().isEmpty() }
-        val port = URL(before.url).port
-        ServerSocket(port, 50, InetAddress.getByName("127.0.0.1")).use {
+        takePort(before).use {
             open()
             assertNotEquals(before.url, running().url)
         }

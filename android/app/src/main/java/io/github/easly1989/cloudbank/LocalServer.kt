@@ -63,8 +63,11 @@ class LocalServer(
 
     private val lines = ArrayDeque<String>()
 
-    /** Called on another thread when a server has taken the place of one that died. */
-    @Volatile var onRestart: (() -> Unit)? = null
+    /**
+     * Called on another thread with the server that has taken the place of one
+     * that died, or with null when no other will. Must not wait for anything.
+     */
+    @Volatile var onChange: ((Running?) -> Unit)? = null
 
     /**
      * Returns the server, started if needed, after checking that it answers.
@@ -135,14 +138,19 @@ class LocalServer(
                 live(again = deaths > 0)
             } catch (e: Exception) { // no program, no key, or bad start values
                 keep("$e")
-                return lock.withLock { end("$e") }
+                return giveUp("$e")
             }
             if (System.nanoTime() - began > STEADY_NANOS) deaths = 0
             deaths++
-            if (deaths == MAX_DEATHS) {
-                return lock.withLock { end("The server stopped ($code)") }
-            }
+            if (deaths == MAX_DEATHS) return giveUp("The server stopped ($code)")
         }
+    }
+
+    /** Tells it under the lock, or the next [start] could have its server told of first. */
+    private fun giveUp(why: String) = lock.withLock {
+        end(why)
+        onChange?.invoke(null)
+        Unit
     }
 
     private fun end(why: String) {
@@ -184,7 +192,7 @@ class LocalServer(
                         if (process !== stopped && process.isAlive) running = server
                         changed.signalAll()
                     }
-                    if (again) onRestart?.invoke()
+                    if (again) onChange?.invoke(server)
                 }
             }
             val code = process.waitFor()

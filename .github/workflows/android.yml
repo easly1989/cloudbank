@@ -40,13 +40,15 @@ jobs:
       fail-fast: false
       matrix:
         # Pull requests get the APK on one Android. The rest is the bundle that
-        # Google Play installs from, on the oldest Android and on 16 KB pages.
+        # Google Play installs from, on 16 KB pages, on the oldest Android, and on
+        # the oldest whose image has a WebView (120) that can show the pages.
         # In the usual 2.5 GB the 16 KB image closes apps all the time.
         include: >-
           ${{ fromJSON(github.event_name == 'pull_request'
           && '[{"name":"Android 16","api":36,"target":"google_apis","install":"apk","page":4096}]'
           || '[{"name":"Android 16","api":36,"target":"google_apis","install":"apk","page":4096},
           {"name":"Android 16, bundle, 16 KB pages","api":36,"target":"google_apis_ps16k","install":"bundle","page":16384,"ram":"6144M"},
+          {"name":"Android 12L, bundle","api":32,"target":"google_apis","install":"bundle","page":4096},
           {"name":"Android 10, bundle","api":29,"target":"google_apis","install":"bundle","page":4096}]') }}
     env:
       BUNDLETOOL_VERSION: 1.18.3

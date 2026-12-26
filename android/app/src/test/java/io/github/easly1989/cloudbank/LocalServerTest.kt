@@ -6,9 +6,11 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URL
+import java.util.Optional
 import java.util.TimeZone
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -28,13 +30,15 @@ class LocalServerTest {
     @get:Rule val folder = TemporaryFolder()
     private val starts by lazy { File(folder.root, "starts") }
     private lateinit var server: LocalServer
+    private lateinit var how: String
 
     private fun server(how: String, log: (String) -> Unit = {}): LocalServer {
+        this.how = how
         val java = File(System.getProperty("java.home"), "bin/java").path
         return LocalServer(
             command = listOf(java, "-cp", System.getProperty("java.class.path"), "io.github.easly1989.cloudbank.StandInKt"),
             portFile = File(folder.root, "port"),
-            settings = { mapOf("STAND_IN" to how, "STARTS" to starts.path) },
+            settings = { mapOf("STAND_IN" to this.how, "STARTS" to starts.path) },
             log = log,
             retryMillis = 1,
             stopSeconds = 1,
@@ -115,12 +119,22 @@ class LocalServerTest {
     }
 
     @Test fun `says when another server has taken the place of a dead one`() {
-        val told = CountDownLatch(1)
-        val first = server("works").apply { onRestart = { told.countDown() } }.start("test")
-        assertEquals("not at the first start", 1, told.count)
+        val told = LinkedBlockingQueue<Optional<Running>>()
+        val first = server("works").apply { onChange = { told += Optional.ofNullable(it) } }.start("test")
+        assertTrue("not at the first start", told.isEmpty())
         get(first, "/die")
-        assertTrue(told.await(20, TimeUnit.SECONDS))
-        assertNotSame(first, server.start("test"))
+        val second = told.poll(20, TimeUnit.SECONDS)?.get()
+        assertNotSame(first, second)
+        assertSame(second, server.start("test"))
+    }
+
+    @Test fun `says when no other server will take the place of a dead one`() {
+        val told = LinkedBlockingQueue<Optional<Running>>()
+        val first = server("works").apply { onChange = { told += Optional.ofNullable(it) } }.start("test")
+        how = "exit 1"
+        get(first, "/die")
+        assertEquals(Optional.empty<Running>(), told.poll(20, TimeUnit.SECONDS))
+        assertEquals("nobody asked for more", 5, starts().size)
     }
 
     @Test fun `asks the server to catch up with its secret`() {

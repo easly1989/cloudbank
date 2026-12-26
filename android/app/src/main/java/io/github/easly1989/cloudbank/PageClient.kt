@@ -22,9 +22,9 @@ private fun scheme(address: String) = address.substringBefore(':').lowercase()
  * Keeps a page on the server at [origin]. The cookie with the app's secret goes
  * to every port of 127.0.0.1, so no request may leave for another one. Android
  * asks [shouldOverrideUrlLoading] only about links and redirects of the whole
- * page, and [shouldInterceptRequest] about every request but not about where it
- * is redirected. What is left, a frame or a file that our own server redirects,
- * is stopped by the server's Content-Security-Policy.
+ * page, and [shouldInterceptRequest] about what a page loads or fetches, but not
+ * about where that is redirected, nor about WebSockets and what a service worker
+ * asks for. All of these only the server's Content-Security-Policy stops.
  */
 internal abstract class PageClient(protected val origin: String) : WebViewClient() {
     abstract fun openOutside(request: WebResourceRequest)

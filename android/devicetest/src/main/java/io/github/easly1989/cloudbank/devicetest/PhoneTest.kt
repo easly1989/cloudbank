@@ -8,7 +8,10 @@ import android.util.Log
 import android.view.Display
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
+import java.net.BindException
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
@@ -129,6 +132,24 @@ abstract class PhoneTest {
     protected fun kill(pid: String) {
         assertFalse("nothing to kill", pid.isEmpty())
         sh("su 0 kill -9 $pid")
+    }
+
+    /** Listens on [port] of this phone, as another app could. 0 is any free one. */
+    protected fun listen(port: Int) = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
+
+    /**
+     * Takes the port of a server that was killed. The system lets go of the name
+     * of a dead process first, and closes its socket some milliseconds later.
+     */
+    protected fun takePort(dead: Server): ServerSocket {
+        untilTrue("no server") { servers().isEmpty() }
+        return until("the port of the dead server", 10_000) {
+            try {
+                listen(URL(dead.url).port)
+            } catch (_: BindException) {
+                null
+            }
+        }
     }
 
     /** Waits for exactly one server, which the app has checked and which answers. */

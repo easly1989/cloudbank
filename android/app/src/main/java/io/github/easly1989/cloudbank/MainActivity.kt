@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Insets
 import android.os.Build
@@ -47,8 +46,8 @@ class MainActivity : Activity() {
     private var page: WebView? = null
     private var pageOrigin = ""
 
-    /** The page, or a file that it cannot do without, did not load. */
-    private var broken = false
+    /** The page, or something that it cannot do without, did not load. */
+    @Volatile private var broken = false
     private var closedAt = 0L
     private var back: OnBackInvokedCallback? = null
     private var onScreen = false
@@ -57,7 +56,15 @@ class MainActivity : Activity() {
 
     /** One at a time, or a late answer could put back the secret of a server that has died. */
     private val checks = Executors.newSingleThreadExecutor()
-    private val onRestart = { runOnUiThread { if (onScreen) check() } }
+
+    /** Without [check], which would start a server that keeps dying again and again. */
+    private val onChange = { now: Running? ->
+        runOnUiThread {
+            if (onScreen) {
+                if (now != null) show(now) else say(R.string.failed)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,14 +88,14 @@ class MainActivity : Activity() {
         super.onStart()
         onScreen = true
         if (page == null) say(R.string.starting)
-        server.onRestart = onRestart
+        server.onChange = onChange
         check()
     }
 
     override fun onStop() {
         super.onStop()
         onScreen = false
-        if (server.onRestart === onRestart) server.onRestart = null
+        if (server.onChange === onChange) server.onChange = null
         // It refreshes itself when it goes on, which has to wait for the next check.
         page?.onPause()
     }
@@ -136,9 +143,11 @@ class MainActivity : Activity() {
         if (tooOld()) return say(R.string.old_webview)
         // Before the cookie: another app may have the old address now, and it goes to every port.
         if (pageOrigin != server.url) dropPage()
+        pageOrigin = server.url
         val cookie = "cb_app=${server.secret}; Path=/; HttpOnly; SameSite=Strict"
         CookieManager.getInstance().setCookie(server.url, cookie) { set ->
             if (!onScreen) return@setCookie // the next onStart does all of this again
+            if (pageOrigin != server.url) return@setCookie // a later server has its own call
             if (!set) return@setCookie say(R.string.failed)
             if (page == null || broken) openPage(server.url)
             status.visibility = View.GONE
@@ -168,7 +177,6 @@ class MainActivity : Activity() {
     private fun openPage(origin: String) {
         dropPage()
         broken = false
-        pageOrigin = origin
         page = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -204,8 +212,10 @@ class MainActivity : Activity() {
             offerBack()
         }
 
-        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-            broken = false
+        /** A new page starts with its request. onPageStarted can come after the error that it got. */
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (request.isForMainFrame) broken = false
+            return super.shouldInterceptRequest(view, request)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) =
@@ -214,8 +224,10 @@ class MainActivity : Activity() {
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) =
             missed(request)
 
+        /** The page asks for bootstrap only when it loads. Without it a sign-in form can stay. */
         private fun missed(request: WebResourceRequest) {
-            if (request.isForMainFrame || request.url.path.orEmpty().startsWith("/assets/")) broken = true
+            val path = request.url.path.orEmpty()
+            if (request.isForMainFrame || path.startsWith("/assets/") || path == "/api/v1/bootstrap") broken = true
         }
 
         /** Android closes what draws the page to free memory, usually behind another app. */

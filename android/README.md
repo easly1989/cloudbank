@@ -38,8 +38,9 @@ Vite's default changes, change the number in `MainActivity.kt` and `PagesOnPhone
 
 ## Tests on an emulator
 
-The tests need an image with `su`: a `google_apis` one, not `google_play`. The Android 10 one has a WebView
-that is too old for the pages, so most of `PagesOnPhoneTest.kt` is skipped there. With one emulator running:
+The tests need an image with `su`: a `google_apis` one, not `google_play`. The images of Android 10 to 12
+and 13 have a WebView that is too old for the pages, so most of `PagesOnPhoneTest.kt` is skipped there; the
+one of Android 12L has WebView 120. The end of the run says how many were skipped. With one emulator running:
 
 ```bash
 ./gradlew :app:assembleDevDebug :devicetest:assembleDebug
@@ -47,6 +48,6 @@ bash emulator-tests.sh apk
 ```
 
 `emulator-tests.sh bundle` installs from the app bundle instead, as Google Play does. The workflow
-`android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10 and on a
-phone with 16 KB memory pages. To run all of them for a pull request, start
-it by hand with `gh workflow run android.yml --ref BRANCH`. A manual run also keeps a test APK for seven days.
+`android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10, on Android 12L
+and on a phone with 16 KB memory pages. To run all of them for a pull request, start it by hand with
+`gh workflow run android.yml --ref BRANCH`. A manual run also keeps a test APK for seven days.

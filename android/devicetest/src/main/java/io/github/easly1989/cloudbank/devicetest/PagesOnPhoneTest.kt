@@ -10,7 +10,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URL
 import java.time.LocalDate
@@ -34,6 +33,9 @@ private const val OLDEST_CHROME = 111
  * tests touch the screen.
  */
 class PagesOnPhoneTest : PhoneTest() {
+    /** In seconds, as logcat takes it. JUnit makes a new object for each test. */
+    private val began = System.currentTimeMillis().toString().run { dropLast(3) + "." + takeLast(3) }
+
     @Test fun afterAMinuteInTheBackgroundThePageSavesOnceWhatWasTyped() {
         val account = openPages()
         startEntry(account, "after a minute")
@@ -73,6 +75,47 @@ class PagesOnPhoneTest : PhoneTest() {
         assertEquals(listOf("typed before"), account.saved(after))
     }
 
+    @Test fun aServerThatKeepsDyingIsSaidAndTheNextReturnTriesAgain() {
+        val account = openPages()
+        startEntry(account, "typed before")
+        val dead = mutableSetOf<String>()
+        repeat(5) {
+            dead += until("server ${it + 1}") { running().pid.takeIf { it !in dead } }
+            kill(dead.last())
+        }
+        untilTrue("the reason") { says("does not start") }
+        SystemClock.sleep(3_000)
+        assertEquals("nobody asked for another one", emptyList<String>(), servers())
+        goHome()
+        openAgain()
+        assertStillTyped("typed before")
+        js(SAVE)
+        page("the form closes", "!document.querySelector('[role=dialog]')")
+        assertEquals(listOf("typed before"), account.saved(running()))
+    }
+
+    @Test fun aPageThatTheServerRefusedIsLoadedAgainOnReturn() {
+        openPages()
+        js("location.href='/api/v1/wallets/999'")
+        // First after a link, then after the app's own loading: Android may tell of the two in another order.
+        repeat(2) {
+            page("the refusal", "document.body.innerText.includes('wallet not found')")
+            js("window.mark='old'")
+            goHome()
+            SystemClock.sleep(2_000)
+            open()
+            page("the page is loaded again", "window.mark!='old'")
+        }
+    }
+
+    @Test fun aPageThatDidNotGetItsFirstAnswerIsLoadedAgain() {
+        openPages()
+        js("window.mark='old';var f=()=>fetch('/api/v1/bootstrap').then(()=>setTimeout(f,20),()=>{});f()")
+        kill(running().pid)
+        page("the page is loaded again", "window.mark!='old'")
+        waitForPage()
+    }
+
     @Test fun afterTheAppWasKilledTheNextStartShowsAllTheData() {
         val account = openPages()
         val server = running()
@@ -90,17 +133,20 @@ class PagesOnPhoneTest : PhoneTest() {
         val before = running()
         goTo("/transactions?account=${account.id}")
         page("the register", "document.body.innerText.includes('Bank')")
+        // The page asks its old address without a pause from when another app has it until the page is gone.
+        js("var f=()=>fetch('/healthz?old').then(r=>{r.status==200?setTimeout(f,1000):f()},f);for(var i=0;i<4;i++)f()")
         leaveUntilFrozen()
         kill(before.pid)
-        untilTrue("no server") { servers().isEmpty() }
-        OtherServer(URL(before.url).port).use { other ->
+        OtherServer(takePort(before)).use { other ->
             openAgain()
             val after = running()
             assertNotEquals(before.url, after.url)
             page("the same page from the new address", "location.href=='${after.url}/transactions?account=${account.id}'")
             page("the register", "document.body.innerText.includes('Bank')")
             assertNoError()
-            assertFalse("the new secret went to the other app", other.heard.any { after.secret in it })
+            val heard = other.heard.toList()
+            assertTrue("the old page asked the other app", heard.any { "/healthz?old" in it })
+            assertFalse("the new secret went to the other app", heard.any { after.secret in it })
         }
     }
 
@@ -117,11 +163,12 @@ class PagesOnPhoneTest : PhoneTest() {
         page("the page itself gets in", "fetch('/healthz').then(r=>window.health=r.status);window.health==200")
         assertEquals("", js("document.cookie"))
 
-        OtherServer(0).use { other ->
+        OtherServer(listen(0)).use { other ->
             (URL("${other.url}/control").openConnection() as HttpURLConnection).responseCode
             assertEquals("the other server hears what is sent to it", 1, other.heard.size)
             other.heard.clear()
-            // The server's own pages have a policy that forbids all of this: the app must not rely on it.
+            // The server's own pages have a policy that forbids all of this, but the app stops it without that
+            // too. Not so WebSockets and what a service worker asks for: there is only the policy.
             val html = """
                 <script>window.tried=0</script>
                 <img src="${other.url}/image" onerror="tried++">
@@ -272,7 +319,7 @@ class PagesOnPhoneTest : PhoneTest() {
     @Test fun aWebViewTooOldForThePagesIsSaid() {
         assumeTrue("this phone's WebView is new enough", chrome() < OLDEST_CHROME)
         open()
-        untilTrue("the reason") { find { it.text?.contains("Android System WebView") == true } != null }
+        untilTrue("the reason") { says("Android System WebView") }
     }
 
     /** Opens the app on a wallet with one account. Skips the test where the WebView is too old. */
@@ -325,7 +372,7 @@ class PagesOnPhoneTest : PhoneTest() {
     }
 
     private fun saveEntry(memo: String) {
-        js("document.querySelector('[role=dialog] button[aria-keyshortcuts=Enter]').click()")
+        js(SAVE)
         page("the form closes", "!document.querySelector('[role=dialog]')")
         page("the entry is in the list", "document.body.innerText.includes('$memo')")
         assertNoError()
@@ -382,20 +429,22 @@ class PagesOnPhoneTest : PhoneTest() {
         if (node == null || good(node)) node
         else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, good) } }
 
-    /** Whether Android was asked to open an address that begins so, by its own log. */
-    private fun asked(address: String) = sh("logcat -d -s ActivityTaskManager:I").lines()
+    private fun says(text: String) = find { it.text?.contains(text) == true } != null
+
+    /** Whether Android was asked during this test to open an address that begins so, by its own log. */
+    private fun asked(address: String) = sh("logcat -d -T $began -s ActivityTaskManager:I").lines()
         .any { "android.intent.action.VIEW" in it && "dat=$address" in it }
 
-    private fun renderer() = sh("su 0 ps -A -o PID,NAME").lines()
-        .firstOrNull { ":sandboxed_process" in it }?.trim()?.substringBefore(' ')
+    /** What draws our page, by Android's own log: other apps have such processes too. */
+    private fun renderer() = Regex("Start proc (\\d+):\\S*:sandboxed_process\\S* for .*\\{$APP/")
+        .findAll(sh("logcat -d -s ActivityManager:I")).lastOrNull()?.groupValues?.get(1)
 
     private fun chrome() = Regex("Current WebView package[^(]*\\(name, version\\): \\([^,]+, (\\d+)")
         .find(sh("dumpsys webviewupdate"))?.groupValues?.get(1)?.toInt()
         ?: throw AssertionError("no WebView in: ${sh("dumpsys webviewupdate")}")
 
     /** Another app's server on this phone: it keeps what it hears. */
-    private class OtherServer(port: Int) : AutoCloseable {
-        private val socket = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
+    private class OtherServer(private val socket: ServerSocket) : AutoCloseable {
         val url = "http://127.0.0.1:${socket.localPort}"
         val heard: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
@@ -417,6 +466,7 @@ class PagesOnPhoneTest : PhoneTest() {
     }
 
     private companion object {
+        const val SAVE = "document.querySelector('[role=dialog] button[aria-keyshortcuts=Enter]').click()"
         const val MEMO = "[...document.querySelectorAll('[role=dialog] label')].find(l=>l.textContent=='Memo').control"
     }
 }
