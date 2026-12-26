@@ -28,6 +28,7 @@ import {
 } from "../../api/ai";
 import { AiBox } from "../../components/AiBox";
 import { notifyError } from "../../notifyError";
+import { useInApp } from "../../bootQueries";
 import { useWallet } from "../../wallet/WalletProvider";
 import { AutoField } from "./AutoField";
 import { AI_FEATURES } from "./sections";
@@ -58,6 +59,8 @@ const sentAt = (iso: string, lang: string) =>
 export function AiSettings() {
   const { t, i18n } = useTranslation();
   const { wallets } = useWallet();
+  // The app reads no bank mails and has no administrator.
+  const app = useInApp();
   const query = useQuery({ queryKey: AI_SETTINGS_KEY, queryFn: getAISettings });
   const sends = useQuery({ queryKey: AI_SENDS_KEY, queryFn: () => listAISends(8) });
   const [shown, setShown] = useState<number | null>(null);
@@ -76,7 +79,7 @@ export function AiSettings() {
 
   return (
     <>
-      <SettingsGroup title={t("ai.provider")} hint={t("ai.hint")}>
+      <SettingsGroup title={t("ai.provider")} hint={t(app ? "inApp.aiHint" : "ai.hint")}>
         <SettingRow
           id="ai-enable"
           control={
@@ -145,7 +148,7 @@ export function AiSettings() {
       </SettingsGroup>
 
       <SettingsGroup title={t("ai.features")} hint={t("ai.featuresHint")}>
-        {AI_FEATURES.map((f) => {
+        {AI_FEATURES.filter((f) => !app || f.key !== "mail").map((f) => {
           const toggle = (
             <Switch
               aria-label={featureName(f.key)}

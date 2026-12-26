@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -244,6 +245,19 @@ func registerQuery(q url.Values) (transaction.RegisterQuery, string) {
 			return rq, key + " must be a whole number"
 		}
 		*dst = &n
+	}
+	if v := q.Get("keep"); v != "" {
+		ids := strings.Split(v, ",")
+		if len(ids) > transaction.MaxRegisterKeep {
+			return rq, "keep must be at most 500 ids"
+		}
+		for _, s := range ids {
+			id, err := strconv.ParseInt(s, 10, 64)
+			if err != nil {
+				return rq, "keep must be ids separated by commas"
+			}
+			rq.Keep = append(rq.Keep, id)
+		}
 	}
 	return rq, ""
 }

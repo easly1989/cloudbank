@@ -52,7 +52,7 @@ export function BillsList({
     void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
   };
   const post = useMutation({
-    mutationFn: (scheduleId: number) => postScheduleNow(walletId, scheduleId),
+    mutationFn: (b: Bill) => postScheduleNow(walletId, b.scheduleId, { nextDue: b.dueDate }),
     onSuccess: () => {
       refresh();
       notifications.show({ color: "green", message: t("bills.marked"), autoClose: 1600 });
@@ -98,8 +98,8 @@ export function BillsList({
                 size="sm"
                 color="teal"
                 aria-label={t("bills.markPaid")}
-                loading={post.isPending && post.variables === b.scheduleId}
-                onClick={() => post.mutate(b.scheduleId)}
+                loading={post.isPending && post.variables?.scheduleId === b.scheduleId}
+                onClick={() => post.mutate(b)}
               >
                 <IconCheck size={16} />
               </ActionIcon>

@@ -207,3 +207,50 @@ test("the last line only says 'everything' when it is true", async ({
     })
     .toBe("below");
 });
+
+test("reconciling keeps its rows until Finish, then shows them all", async ({
+  page,
+}) => {
+  const { wid, acc } = await ready(page, "Reconcile rows");
+  await post(page, wid, acc, [
+    ["2026-02-01", 2],
+    ["2026-02-10", 0],
+    ["2026-02-20", 1],
+    ["2026-03-01", 0],
+  ]);
+  const row = (date: string) => page.getByText(date, { exact: true }).first();
+  const cleared = page
+    .getByText("Cleared balance", { exact: true })
+    .locator("..");
+
+  await page.goto(`/transactions?account=${acc}&reconcile=1`);
+  await expect(row("2026-03-01")).toBeVisible();
+  await expect(page.getByRole("switch")).not.toBeChecked();
+  await expect(page.getByText("everything reconciled up to here")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select all" }).click();
+  await expect(cleared).toContainText(/40[.,]00/);
+
+  // Marked reconciled on the way: it stays, and counts once.
+  await row("2026-02-20").click({ button: "right" });
+  const reread = page.waitForResponse((r) => r.url().includes("keep="));
+  await page.getByRole("menuitem", { name: "Mark reconciled" }).click();
+  await reread;
+  await expect(page.getByRole("button", { name: "Finish (2)" })).toBeVisible();
+  await expect(row("2026-02-20")).toBeVisible();
+  await expect(cleared).toContainText(/40[.,]00/);
+
+  // The switch keeps the ticks. Its own box sits over its label.
+  const both = page.getByRole("switch", { name: "Show reconciled too" });
+  await both.evaluate((el: HTMLElement) => el.click());
+  await expect(page.getByText("everything reconciled up to here")).toBeHidden();
+  await expect(row("2026-02-01")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Finish (2)" })).toBeVisible();
+  await both.evaluate((el: HTMLElement) => el.click());
+  await expect(page.getByText("everything reconciled up to here")).toBeVisible();
+
+  await page.getByRole("button", { name: "Finish (2)" }).click();
+  await expect(cleared).toBeHidden();
+  for (const date of ["2026-02-01", "2026-02-10", "2026-02-20", "2026-03-01"])
+    await expect(row(date)).toBeVisible();
+  await expect(page.getByText(anyLine)).toHaveCount(0);
+});

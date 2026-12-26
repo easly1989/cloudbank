@@ -51,7 +51,14 @@ type RegisterQuery struct {
 	// HideReconciled keeps every status but reconciled, as a reconcile shows
 	// the register (#1001).
 	HideReconciled bool
+	// Keep is rows the status filters (Status, NoFlags, HideReconciled) do not
+	// hide, whatever their status is now: those that were on screen when a
+	// reconcile started and have been marked since. Every other filter applies.
+	Keep []int64
 }
+
+// MaxRegisterKeep caps Keep.
+const MaxRegisterKeep = 500
 
 // Values of RegisterQuery.Transfers.
 const (
@@ -164,9 +171,11 @@ func (s *Service) RegisterPage(ctx context.Context, accountID int64, q RegisterQ
 		return RegisterPage{}, err
 	}
 	if out.Total > 0 {
-		// Every row after the newest kept one is one the filters hide.
+		// Every row after the newest kept one is one the filters hide. Those the
+		// reconcile hides are not counted: clearing the filters would not show them.
+		newer, nargs := registerSource(accountID, RegisterQuery{HideReconciled: q.HideReconciled, Keep: q.Keep}, today)
 		if err := tx.QueryRowContext(ctx,
-			"SELECT COUNT(*) FROM transactions WHERE account_id = ? AND date > ?", accountID, newest,
+			"SELECT COUNT(*) "+newer+" AND b.date > ?", append(nargs, newest)...,
 		).Scan(&out.HiddenNewer); err != nil {
 			return RegisterPage{}, err
 		}
@@ -242,8 +251,15 @@ func reconciledMarks(ctx context.Context, rd reader, accountID int64, q Register
 	}
 	// The hidden reconciled rows: every filter but the status ones, reconciled.
 	hq := q
-	hq.Status, hq.NoFlags, hq.HideReconciled = nil, false, false
+	hq.Status, hq.NoFlags, hq.HideReconciled, hq.Keep = nil, false, false, nil
 	hsrc, hargs := registerSource(accountID, hq, today)
+	if len(q.Keep) > 0 {
+		// Kept whatever their status, so not hidden.
+		hsrc += " AND b.id NOT IN (" + marks(len(q.Keep)) + ")"
+		for _, id := range q.Keep {
+			hargs = append(hargs, id)
+		}
+	}
 	// Kept and hidden rows together, newest first; each hidden row's gap is
 	// how many kept rows of the window are newer, so its line sits above the
 	// kept row at Offset + gap.
@@ -666,12 +682,28 @@ func registerFilter(q RegisterQuery, today, tx string) (where []string, joins st
 	case TransfersNone:
 		where = append(where, "NOT ("+isTransfer+")")
 	}
+	// The status filters, which the rows of Keep pass whatever their status.
+	var status []string
 	if q.NoFlags {
-		where = append(where, "b.status = 0")
+		status = append(status, "b.status = 0")
 	}
 	if q.HideReconciled {
-		where = append(where, "b.status <> ?")
+		status = append(status, "b.status <> ?")
 		args = append(args, StatusReconciled)
+	}
+	if q.Status != nil {
+		status = append(status, "b.status = ?")
+		args = append(args, *q.Status)
+	}
+	if len(status) > 0 {
+		cond := strings.Join(status, " AND ")
+		if len(q.Keep) > 0 {
+			cond = "(" + cond + " OR b.id IN (" + marks(len(q.Keep)) + "))"
+			for _, id := range q.Keep {
+				args = append(args, id)
+			}
+		}
+		where = append(where, cond)
 	}
 	if q.Uncategorised {
 		where = append(where, "b.category_id IS NULL")
@@ -683,10 +715,6 @@ func registerFilter(q RegisterQuery, today, tx string) (where []string, joins st
 	if q.To != "" {
 		where = append(where, "b.date <= ?")
 		args = append(args, q.To)
-	}
-	if q.Status != nil {
-		where = append(where, "b.status = ?")
-		args = append(args, *q.Status)
 	}
 	if q.PayeeID != nil {
 		where = append(where, "b.payee_id = ?")

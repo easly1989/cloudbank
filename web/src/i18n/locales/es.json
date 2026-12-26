@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Todos los movimientos importados tienen categoría.",
     "duplicates": "Posibles duplicados ({{count}})",
     "duplicatesEmpty": "No se encontraron posibles duplicados.",
+    "showMore_one": "Mostrar {{count}} más",
+    "showMore_other": "Mostrar {{count}} más",
     "keepThis": "Conservar este",
     "notDuplicate": "No es duplicado",
     "dismissAll": "Marcar todos como no duplicados",
@@ -1848,14 +1850,21 @@
     "difference": "Diferencia",
     "finish": "Terminar ({{count}})",
     "cancel": "Cancelar",
-    "help": "Marca cada movimiento de tu extracto hasta que la diferencia sea cero, y termina para marcarlos como conciliados. Solo se muestran los movimientos sin conciliar.",
-    "nothingLeft": "Aquí está todo conciliado.",
+    "help": "Marca cada movimiento de tu extracto hasta que la diferencia sea cero, y termina para marcarlos como conciliados.",
+    "showReconciled": "Mostrar también los conciliados",
+    "nothingLeft": "No queda nada por conciliar.",
     "lockedEdit": "Este movimiento está conciliado. ¿Editarlo de todos modos (dejará de estar conciliado)?",
     "lockedDelete": "Este movimiento está conciliado. ¿Eliminarlo de todos modos?",
     "lockedEditTitle": "¿Editar un movimiento conciliado?",
     "lockedEditAction": "Editar de todos modos",
     "lockedDeleteTitle": "¿Eliminar un movimiento conciliado?",
-    "lockedDeleteAction": "Eliminar de todos modos"
+    "lockedDeleteAction": "Eliminar de todos modos",
+    "askTitle": "¿Terminar con una diferencia de <amt>{{amount}}</amt>?",
+    "askBody": "Tu extracto dice <amt>{{statement}}</amt>, el saldo verificado es <amt>{{cleared}}</amt>.",
+    "askTicked_one": "El movimiento que has marcado se marcará como conciliado de todos modos.",
+    "askTicked_other": "Los {{count}} movimientos que has marcado se marcarán como conciliados de todos modos.",
+    "goBack": "Volver",
+    "finishAnyway": "Terminar de todos modos"
   },
   "paymentModes": {
     "0": "Ninguno",
@@ -4086,7 +4095,8 @@
     "no_data": "Ese mes no tiene movimientos sobre los que escribir.",
     "ai_no_vision": "El proveedor rechazó la foto: puede que el modelo elegido no lea imágenes. Elige uno que sí en Ajustes › IA.",
     "ai_temperature": "El proveedor rechazó la solicitud. Si el modelo no acepta la temperatura (los modelos Claude recientes), vacíala en Ajustes › IA.",
-    "phone_limit": "Ya tienes 20 teléfonos vinculados: desvincula antes uno en Ajustes › Cuenta."
+    "phone_limit": "Ya tienes 20 teléfonos vinculados: desvincula antes uno en Ajustes › Cuenta.",
+    "occurrence_moved": "Este movimiento programado cambió mientras tanto, así que no se hizo nada. La página ya lo muestra como está."
   },
   "insights": {
     "title": "Análisis con IA",
@@ -4409,5 +4419,34 @@
     },
     "asc": "ascendente",
     "desc": "descendente"
+  },
+  "inApp": {
+    "title": "¿Dónde quieres guardar tus cuentas?",
+    "phone": "Teléfono",
+    "server": "Servidor",
+    "offline": "Sin red",
+    "bothDevices": "Teléfono y ordenador",
+    "banks": "Bancos conectados",
+    "backup": "Copia de seguridad",
+    "yes": "Sí",
+    "no": "No",
+    "onFile": "En un archivo",
+    "onServer": "En el servidor",
+    "choice": "Elección",
+    "serverLater": "Por ahora solo puedes elegir el teléfono. El servidor llegará en una próxima versión.",
+    "continue": "Continuar",
+    "changeLater": "Podrás cambiar más adelante en Ajustes › App.",
+    "banksTitle": "Para conectar bancos hace falta un servidor",
+    "banksBody": "Los bancos solo responden a una dirección pública, y un teléfono no tiene ninguna. Un servidor que la tenga puede conectarlos: la app podrá usar uno en una próxima versión.",
+    "importTitle": "Importar un extracto bancario",
+    "importBody": "CSV, OFX, QIF y CAMT también funcionan en este teléfono.",
+    "import": "Importar",
+    "bankSyncHint": "Por qué un teléfono solo no conecta bancos, y cómo importar un extracto.",
+    "startHint": "La página que se abre al abrir la app.",
+    "aiHint": "Un servicio compatible con OpenAI. Tu clave se queda en este teléfono.",
+    "apiKeyHint": "Se queda en este teléfono; no se vuelve a mostrar.",
+    "aiLimitNote": "Al llegar al límite, lo que pides tú pide confirmación antes.",
+    "largeHint": "Un gasto por encima del umbral de la cuenta que no has introducido tú.",
+    "serverError": "Algo ha fallado."
   }
 }

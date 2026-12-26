@@ -67,9 +67,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   // A question asked on answering another keeps the same open dialog, and so
   // the focus on the button just pressed.
   const cancel = useRef<HTMLButtonElement>(null);
+  const careful = pending?.danger || pending?.careful;
   useEffect(() => {
-    if (pending?.danger) cancel.current?.focus();
-  }, [pending]);
+    if (careful) cancel.current?.focus();
+  }, [pending, careful]);
 
   return (
     <ConfirmContext.Provider value={value}>
@@ -94,19 +95,19 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           {/* The board sets a confirmation's buttons level with each other:
               40px, 13px, the filled one no louder than the outlined (#465). */}
           <Group className="cb-quiet-primary" justify="flex-end">
-            {/* On something irreversible, one Enter too many must not do it. */}
+            {/* On something irreversible or suspect, one Enter too many must not do it. */}
             <Button
               ref={cancel}
               variant="default"
               onClick={() => settle(false)}
-              data-autofocus={pending?.danger || undefined}
+              data-autofocus={careful || undefined}
             >
               {pending?.cancelLabel ?? t("common.cancel")}
             </Button>
             <Button
               color={pending?.danger ? "red" : undefined}
               onClick={() => settle(true)}
-              data-autofocus={!pending?.danger || undefined}
+              data-autofocus={!careful || undefined}
             >
               {pending?.confirmLabel ?? t("common.confirm")}
             </Button>

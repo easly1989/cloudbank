@@ -176,7 +176,8 @@ switches between them.
     the last columns. Moved into the middle, they scroll with the others.
 - **⋯ (More actions).**
   - **Reconcile.** Tick off a statement against the register, which shows only
-    what is not reconciled yet until you finish or cancel. See
+    what is not reconciled yet until you finish or cancel. **Show reconciled
+    too** shows the rest as well. See
     [Getting started](getting-started.md#7-keep-it-matching-the-bank).
 - **Import** brings in a bank file. See [Importing transactions](import.md).
 - **Linked accounts.** When the account is linked to a bank, the header shows
@@ -715,6 +716,7 @@ you:
   one from the bank and one by hand.
   - **Keep this** merges the pair into the side you chose.
   - **Not a duplicate** keeps both and stops asking.
+  - A long list shows 50 pairs at a time; the button under them adds more.
 - **Not confirmed by the bank.** Transactions read from a
   [bank mail](bank-mails.md) that the bank has not booked five days on. Often
   the real charge differs: a petrol station that holds 100 and takes 40, a

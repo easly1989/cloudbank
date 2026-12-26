@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Jede importierte Buchung hat eine Kategorie.",
     "duplicates": "Mögliche Duplikate ({{count}})",
     "duplicatesEmpty": "Keine möglichen Duplikate gefunden.",
+    "showMore_one": "{{count}} weiteres anzeigen",
+    "showMore_other": "{{count}} weitere anzeigen",
     "keepThis": "Diese behalten",
     "notDuplicate": "Kein Duplikat",
     "dismissAll": "Alle als kein Duplikat markieren",
@@ -1848,14 +1850,21 @@
     "difference": "Differenz",
     "finish": "Abschließen ({{count}})",
     "cancel": "Abbrechen",
-    "help": "Hake jede Buchung auf deinem Kontoauszug ab, bis die Differenz null ist, und schließ dann ab, um sie als abgeglichen zu markieren. Es werden nur nicht abgeglichene Buchungen angezeigt.",
-    "nothingLeft": "Hier ist alles abgeglichen.",
+    "help": "Hake jede Buchung auf deinem Kontoauszug ab, bis die Differenz null ist, und schließ dann ab, um sie als abgeglichen zu markieren.",
+    "showReconciled": "Auch abgeglichene anzeigen",
+    "nothingLeft": "Nichts mehr abzugleichen.",
     "lockedEdit": "Diese Buchung ist abgeglichen. Trotzdem bearbeiten (der Abgleich wird aufgehoben)?",
     "lockedDelete": "Diese Buchung ist abgeglichen. Trotzdem löschen?",
     "lockedEditTitle": "Abgeglichene Buchung bearbeiten?",
     "lockedEditAction": "Trotzdem bearbeiten",
     "lockedDeleteTitle": "Abgeglichene Buchung löschen?",
-    "lockedDeleteAction": "Trotzdem löschen"
+    "lockedDeleteAction": "Trotzdem löschen",
+    "askTitle": "Mit einer Differenz von <amt>{{amount}}</amt> abschließen?",
+    "askBody": "Laut Kontoauszug sind es <amt>{{statement}}</amt>, der bestätigte Saldo ist <amt>{{cleared}}</amt>.",
+    "askTicked_one": "Die abgehakte Buchung wird trotzdem als abgeglichen markiert.",
+    "askTicked_other": "Die {{count}} abgehakten Buchungen werden trotzdem als abgeglichen markiert.",
+    "goBack": "Zurück",
+    "finishAnyway": "Trotzdem abschließen"
   },
   "paymentModes": {
     "0": "Keine",
@@ -4086,7 +4095,8 @@
     "no_data": "Dieser Monat hat keine Buchungen, über die sich schreiben ließe.",
     "ai_no_vision": "Der Anbieter hat das Foto abgelehnt: Das gewählte Modell liest vielleicht keine Bilder. Wähle unter Einstellungen › KI eines, das es kann.",
     "ai_temperature": "Der Anbieter hat die Anfrage abgelehnt. Wenn das Modell keine Temperatur annimmt (neuere Claude-Modelle), leere sie unter Einstellungen › KI.",
-    "phone_limit": "Du hast schon 20 verknüpfte Telefone: Hebe zuerst eine Verknüpfung unter Einstellungen › Konto auf."
+    "phone_limit": "Du hast schon 20 verknüpfte Telefone: Hebe zuerst eine Verknüpfung unter Einstellungen › Konto auf.",
+    "occurrence_moved": "Diese wiederkehrende Buchung hat sich inzwischen geändert, deshalb wurde nichts getan. Die Seite zeigt sie jetzt, wie sie ist."
   },
   "insights": {
     "title": "KI-Auswertungen",
@@ -4409,5 +4419,34 @@
     },
     "asc": "aufsteigend",
     "desc": "absteigend"
+  },
+  "inApp": {
+    "title": "Wo möchtest du deine Konten aufbewahren?",
+    "phone": "Telefon",
+    "server": "Server",
+    "offline": "Ohne Netz",
+    "bothDevices": "Telefon und Computer",
+    "banks": "Verbundene Banken",
+    "backup": "Sicherung",
+    "yes": "Ja",
+    "no": "Nein",
+    "onFile": "Als Datei",
+    "onServer": "Auf dem Server",
+    "choice": "Auswahl",
+    "serverLater": "Vorerst kannst du nur das Telefon wählen. Der Server kommt in einer späteren Version.",
+    "continue": "Weiter",
+    "changeLater": "Du kannst später unter Einstellungen › App wechseln.",
+    "banksTitle": "Zum Verbinden von Banken ist ein Server nötig",
+    "banksBody": "Banken antworten nur an eine öffentliche Adresse, und ein Telefon hat keine. Ein Server, der eine hat, kann sie verbinden: Die App kann in einer späteren Version einen nutzen.",
+    "importTitle": "Kontoauszug importieren",
+    "importBody": "CSV, OFX, QIF und CAMT funktionieren auch auf diesem Telefon.",
+    "import": "Importieren",
+    "bankSyncHint": "Warum ein Telefon allein keine Banken verbindet, und wie du einen Kontoauszug importierst.",
+    "startHint": "Die Seite, die sich beim Öffnen der App zeigt.",
+    "aiHint": "Ein OpenAI-kompatibler Dienst. Dein Schlüssel bleibt auf diesem Telefon.",
+    "apiKeyHint": "Bleibt auf diesem Telefon und wird nie wieder angezeigt.",
+    "aiLimitNote": "Am Limit fragt das, was du selbst anforderst, vorher nach.",
+    "largeHint": "Eine Ausgabe über der Schwelle des Kontos, die du nicht selbst eingetragen hast.",
+    "serverError": "Etwas ist schiefgegangen."
   }
 }

@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Every imported transaction has a category.",
     "duplicates": "Possible duplicates ({{count}})",
     "duplicatesEmpty": "No possible duplicates found.",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
     "keepThis": "Keep this",
     "notDuplicate": "Not a duplicate",
     "dismissAll": "Mark all as not duplicates",
@@ -1848,14 +1850,21 @@
     "difference": "Difference",
     "finish": "Finish ({{count}})",
     "cancel": "Cancel",
-    "help": "Tick each transaction on your statement until the difference is zero, then finish to mark them reconciled. Only transactions that are not reconciled are shown.",
-    "nothingLeft": "Everything here is reconciled.",
+    "help": "Tick each transaction on your statement until the difference is zero, then finish to mark them reconciled.",
+    "showReconciled": "Show reconciled too",
+    "nothingLeft": "Nothing left to reconcile.",
     "lockedEdit": "This transaction is reconciled. Edit it anyway (it will be unreconciled)?",
     "lockedDelete": "This transaction is reconciled. Delete it anyway?",
     "lockedEditTitle": "Edit a reconciled transaction?",
     "lockedEditAction": "Edit anyway",
     "lockedDeleteTitle": "Delete a reconciled transaction?",
-    "lockedDeleteAction": "Delete anyway"
+    "lockedDeleteAction": "Delete anyway",
+    "askTitle": "Finish with a difference of <amt>{{amount}}</amt>?",
+    "askBody": "Your statement says <amt>{{statement}}</amt>, the cleared balance is <amt>{{cleared}}</amt>.",
+    "askTicked_one": "The transaction you ticked will be marked reconciled anyway.",
+    "askTicked_other": "The {{count}} transactions you ticked will be marked reconciled anyway.",
+    "goBack": "Go back",
+    "finishAnyway": "Finish anyway"
   },
   "paymentModes": {
     "0": "None",
@@ -4086,7 +4095,8 @@
     "no_data": "That month has no transactions to write about.",
     "ai_no_vision": "The provider refused the photo: the model chosen may not read images. Pick one that does in Settings › AI.",
     "ai_temperature": "The provider refused the request. If the model does not take a temperature (recent Claude models), clear it in Settings › AI.",
-    "phone_limit": "You already have 20 linked phones: unlink one in Settings › Account first."
+    "phone_limit": "You already have 20 linked phones: unlink one in Settings › Account first.",
+    "occurrence_moved": "This schedule changed in the meantime, so nothing was done. The page now shows it as it is."
   },
   "insights": {
     "title": "AI insights",
@@ -4409,5 +4419,34 @@
     },
     "asc": "ascending",
     "desc": "descending"
+  },
+  "inApp": {
+    "title": "Where do you want to keep your accounts?",
+    "phone": "Phone",
+    "server": "Server",
+    "offline": "Without network",
+    "bothDevices": "Phone and computer",
+    "banks": "Connected banks",
+    "backup": "Backup",
+    "yes": "Yes",
+    "no": "No",
+    "onFile": "To a file",
+    "onServer": "On the server",
+    "choice": "Choice",
+    "serverLater": "For now you can only choose the phone. The server comes in a later version.",
+    "continue": "Continue",
+    "changeLater": "You can change later in Settings › App.",
+    "banksTitle": "Connecting banks needs a server",
+    "banksBody": "Banks only answer to a public address, and a phone has none. A server that has one can connect them: the app will be able to use one in a later version.",
+    "importTitle": "Import a bank statement",
+    "importBody": "CSV, OFX, QIF and CAMT work on this phone too.",
+    "import": "Import",
+    "bankSyncHint": "Why a phone alone cannot connect banks, and how to import a statement.",
+    "startHint": "The page that opens when you open the app.",
+    "aiHint": "An OpenAI-compatible service. Your key stays on this phone.",
+    "apiKeyHint": "Stays on this phone; it is never shown again.",
+    "aiLimitNote": "At the limit, what you ask for yourself asks first.",
+    "largeHint": "An expense over the account's threshold that you did not enter yourself.",
+    "serverError": "Something went wrong."
   }
 }

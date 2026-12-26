@@ -625,7 +625,8 @@ func TestRegisterPageEndpoint(t *testing.T) {
 
 	for _, q := range []string{"&limit=0", "&limit=501", "&limit=x", "&limit=5&offset=-1", "&limit=5&sort=memo",
 		"&limit=5&transfers=some", "&limit=5&from=2026-13-01", "&limit=5&status=x", "&limit=5&payeeId=x",
-		"&limit=5&hideFuture=yes", "&limit=5&hideReconciled=yes", "&limit=5&q=" + strings.Repeat("%C3%A8", 201)} {
+		"&limit=5&hideFuture=yes", "&limit=5&hideReconciled=yes", "&limit=5&keep=1,x",
+		"&limit=5&keep=1" + strings.Repeat(",1", 500), "&limit=5&q=" + strings.Repeat("%C3%A8", 201)} {
 		if r := admin.do(http.MethodGet, reg+q, nil, false); r.StatusCode != http.StatusBadRequest {
 			t.Errorf("%s = %d, want 400", q, r.StatusCode)
 		} else {

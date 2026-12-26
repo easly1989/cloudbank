@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Chaque opération importée a une catégorie.",
     "duplicates": "Doublons possibles ({{count}})",
     "duplicatesEmpty": "Aucun doublon possible trouvé.",
+    "showMore_one": "Afficher {{count}} de plus",
+    "showMore_other": "Afficher {{count}} de plus",
     "keepThis": "Garder celle-ci",
     "notDuplicate": "Pas un doublon",
     "dismissAll": "Tout marquer comme non-doublons",
@@ -1848,14 +1850,21 @@
     "difference": "Écart",
     "finish": "Terminer ({{count}})",
     "cancel": "Annuler",
-    "help": "Cochez chaque opération de votre relevé jusqu’à ce que l’écart soit nul, puis terminez pour les marquer rapprochées. Seules les opérations non rapprochées sont affichées.",
-    "nothingLeft": "Tout est rapproché ici.",
+    "help": "Cochez chaque opération de votre relevé jusqu’à ce que l’écart soit nul, puis terminez pour les marquer rapprochées.",
+    "showReconciled": "Afficher aussi les rapprochées",
+    "nothingLeft": "Plus rien à rapprocher.",
     "lockedEdit": "Cette opération est rapprochée. La modifier quand même (elle ne sera plus rapprochée) ?",
     "lockedDelete": "Cette opération est rapprochée. La supprimer quand même ?",
     "lockedEditTitle": "Modifier une opération rapprochée ?",
     "lockedEditAction": "Modifier quand même",
     "lockedDeleteTitle": "Supprimer une opération rapprochée ?",
-    "lockedDeleteAction": "Supprimer quand même"
+    "lockedDeleteAction": "Supprimer quand même",
+    "askTitle": "Terminer avec un écart de <amt>{{amount}}</amt> ?",
+    "askBody": "Votre relevé indique <amt>{{statement}}</amt>, le solde pointé est de <amt>{{cleared}}</amt>.",
+    "askTicked_one": "L’opération cochée sera quand même marquée comme rapprochée.",
+    "askTicked_other": "Les {{count}} opérations cochées seront quand même marquées comme rapprochées.",
+    "goBack": "Revenir",
+    "finishAnyway": "Terminer quand même"
   },
   "paymentModes": {
     "0": "Aucun",
@@ -4086,7 +4095,8 @@
     "no_data": "Ce mois n’a aucune opération sur laquelle écrire.",
     "ai_no_vision": "Le fournisseur a refusé la photo : le modèle choisi ne lit peut-être pas les images. Choisissez-en un qui les lit dans Paramètres › IA.",
     "ai_temperature": "Le fournisseur a refusé la requête. Si le modèle n’accepte pas de température (les modèles Claude récents), videz-la dans Paramètres › IA.",
-    "phone_limit": "Vous avez déjà 20 téléphones associés : dissociez-en d’abord un dans Paramètres › Compte."
+    "phone_limit": "Vous avez déjà 20 téléphones associés : dissociez-en d’abord un dans Paramètres › Compte.",
+    "occurrence_moved": "Cette opération récurrente a changé entre-temps, rien n’a donc été fait. La page l’affiche maintenant telle qu’elle est."
   },
   "insights": {
     "title": "Analyses IA",
@@ -4409,5 +4419,34 @@
     },
     "asc": "croissant",
     "desc": "décroissant"
+  },
+  "inApp": {
+    "title": "Où voulez-vous garder vos comptes ?",
+    "phone": "Téléphone",
+    "server": "Serveur",
+    "offline": "Sans réseau",
+    "bothDevices": "Téléphone et ordinateur",
+    "banks": "Banques connectées",
+    "backup": "Sauvegarde",
+    "yes": "Oui",
+    "no": "Non",
+    "onFile": "Dans un fichier",
+    "onServer": "Sur le serveur",
+    "choice": "Choix",
+    "serverLater": "Pour l'instant, vous ne pouvez choisir que le téléphone. Le serveur arrivera dans une prochaine version.",
+    "continue": "Continuer",
+    "changeLater": "Vous pourrez changer plus tard dans Paramètres › App.",
+    "banksTitle": "La connexion aux banques nécessite un serveur",
+    "banksBody": "Les banques ne répondent qu'à une adresse publique, et un téléphone n'en a pas. Un serveur qui en a une peut les connecter : l’application pourra en utiliser un dans une prochaine version.",
+    "importTitle": "Importer un relevé bancaire",
+    "importBody": "CSV, OFX, QIF et CAMT fonctionnent aussi sur ce téléphone.",
+    "import": "Importer",
+    "bankSyncHint": "Pourquoi un téléphone seul ne connecte pas les banques, et comment importer un relevé.",
+    "startHint": "La page qui s’ouvre à l’ouverture de l’application.",
+    "aiHint": "Un service compatible OpenAI. Votre clé reste sur ce téléphone.",
+    "apiKeyHint": "Reste sur ce téléphone ; elle n’est plus jamais affichée.",
+    "aiLimitNote": "À la limite, ce que vous demandez vous-même demande d’abord confirmation.",
+    "largeHint": "Une dépense au-dessus du seuil du compte que vous n’avez pas saisie vous-même.",
+    "serverError": "Une erreur s’est produite."
   }
 }

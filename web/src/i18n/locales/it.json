@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Ogni transazione importata ha una categoria.",
     "duplicates": "Possibili duplicati ({{count}})",
     "duplicatesEmpty": "Nessun possibile duplicato trovato.",
+    "showMore_one": "Mostra {{count}} altra",
+    "showMore_other": "Mostra altre {{count}}",
     "keepThis": "Tieni questa",
     "notDuplicate": "Non è un duplicato",
     "dismissAll": "Segna tutte come non duplicati",
@@ -1848,14 +1850,21 @@
     "difference": "Differenza",
     "finish": "Termina ({{count}})",
     "cancel": "Annulla",
-    "help": "Spunta ogni transazione presente sull'estratto conto finché la differenza è zero, poi termina per contrassegnarle come riconciliate. Sono mostrate solo le transazioni non riconciliate.",
-    "nothingLeft": "Qui è tutto riconciliato.",
+    "help": "Spunta ogni transazione presente sull'estratto conto finché la differenza è zero, poi termina per contrassegnarle come riconciliate.",
+    "showReconciled": "Mostra anche le riconciliate",
+    "nothingLeft": "Niente più da riconciliare.",
     "lockedEdit": "Questa transazione è riconciliata. Modificarla comunque (verrà annullata la riconciliazione)?",
     "lockedDelete": "Questa transazione è riconciliata. Eliminarla comunque?",
     "lockedEditTitle": "Modificare una transazione riconciliata?",
     "lockedEditAction": "Modifica comunque",
     "lockedDeleteTitle": "Eliminare una transazione riconciliata?",
-    "lockedDeleteAction": "Elimina comunque"
+    "lockedDeleteAction": "Elimina comunque",
+    "askTitle": "Terminare con una differenza di <amt>{{amount}}</amt>?",
+    "askBody": "L'estratto conto dice <amt>{{statement}}</amt>, il saldo verificato è <amt>{{cleared}}</amt>.",
+    "askTicked_one": "La transazione spuntata sarà segnata comunque come riconciliata.",
+    "askTicked_other": "Le {{count}} transazioni spuntate saranno segnate comunque come riconciliate.",
+    "goBack": "Torna indietro",
+    "finishAnyway": "Termina comunque"
   },
   "paymentModes": {
     "0": "Nessuna",
@@ -4086,7 +4095,8 @@
     "no_data": "Quel mese non ha transazioni di cui scrivere.",
     "ai_no_vision": "Il provider ha rifiutato la foto: il modello scelto potrebbe non leggere le immagini. Scegline uno che le legge in Impostazioni › AI.",
     "ai_temperature": "Il provider ha rifiutato la richiesta. Se il modello non accetta la temperatura (i modelli Claude recenti), svuotala in Impostazioni › AI.",
-    "phone_limit": "Hai già 20 telefoni collegati: prima scollegane uno in Impostazioni › Account."
+    "phone_limit": "Hai già 20 telefoni collegati: prima scollegane uno in Impostazioni › Account.",
+    "occurrence_moved": "Questa programmata è cambiata nel frattempo, quindi non è stato fatto nulla. Ora la pagina la mostra com'è."
   },
   "insights": {
     "title": "Approfondimenti AI",
@@ -4409,5 +4419,34 @@
     },
     "asc": "crescente",
     "desc": "decrescente"
+  },
+  "inApp": {
+    "title": "Dove vuoi tenere i tuoi conti?",
+    "phone": "Telefono",
+    "server": "Server",
+    "offline": "Senza rete",
+    "bothDevices": "Telefono e computer",
+    "banks": "Banche collegate",
+    "backup": "Backup",
+    "yes": "Sì",
+    "no": "No",
+    "onFile": "Su file",
+    "onServer": "Sul server",
+    "choice": "Scelta",
+    "serverLater": "Per ora puoi scegliere solo il telefono. Il server arriva con una prossima versione.",
+    "continue": "Continua",
+    "changeLater": "Potrai cambiare più avanti da Impostazioni › App.",
+    "banksTitle": "Per collegare le banche serve un server",
+    "banksBody": "Le banche rispondono solo a un indirizzo pubblico, e un telefono non ne ha uno. Un server che ce l’ha può collegarle: l’app ne potrà usare uno con una prossima versione.",
+    "importTitle": "Importa un estratto conto",
+    "importBody": "CSV, OFX, QIF e CAMT funzionano anche su questo telefono.",
+    "import": "Importa",
+    "bankSyncHint": "Perché un telefono da solo non collega le banche, e come importare un estratto conto.",
+    "startHint": "La pagina che si apre quando apri l’app.",
+    "aiHint": "Un servizio compatibile OpenAI. La chiave resta su questo telefono.",
+    "apiKeyHint": "Resta su questo telefono; non viene più mostrata.",
+    "aiLimitNote": "Al limite, quello che chiedi tu chiede prima conferma.",
+    "largeHint": "Un’uscita oltre la soglia del conto che non hai inserito tu.",
+    "serverError": "Qualcosa è andato storto."
   }
 }

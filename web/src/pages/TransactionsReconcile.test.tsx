@@ -5,7 +5,12 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { getRegisterWindow, setTransactionStatus, type RegisterRow } from "../api/client";
+import {
+  bulkEditTransactions,
+  getRegisterWindow,
+  setTransactionStatus,
+  type RegisterRow,
+} from "../api/client";
 import { ConfirmContext } from "../components/confirmContext";
 import { i18nReady } from "../i18n";
 import { TransactionsPage } from "./TransactionsPage";
@@ -14,10 +19,12 @@ import { TransactionsPage } from "./TransactionsPage";
 let ledger: { id: number; amount: number; status: number }[] = [];
 const kept = (query: string) => {
   const p = new URLSearchParams(query);
+  const keep = (p.get("keep") ?? "").split(",").map(Number);
   return ledger.filter(
     (r) =>
-      (p.get("hideReconciled") !== "true" || r.status !== 2) &&
-      (!p.has("status") || r.status === Number(p.get("status"))),
+      keep.includes(r.id) ||
+      ((p.get("hideReconciled") !== "true" || r.status !== 2) &&
+        (!p.has("status") || r.status === Number(p.get("status")))),
   );
 };
 
@@ -45,7 +52,7 @@ vi.mock(import("../api/client"), async (original) => ({
       rows: rows.slice(offset, offset + limit).map((r) => ({ ...r, accountId: 1, tags: [] })),
       total: rows.length,
       offset,
-      hiddenNewer: ledger.length - rows.length,
+      hiddenNewer: 0,
       reconciledMarks: [],
       summary: { bank: 0, today: 0, future: 0, reconciled },
     } as never);
@@ -64,6 +71,7 @@ vi.mock(import("../api/client"), async (original) => ({
     ledger = ledger.map((r) => (r.id === id ? { ...r, status } : r));
     return Promise.resolve({} as never);
   }),
+  bulkEditTransactions: vi.fn(),
   getTransactionReview: vi.fn(() => Promise.resolve({} as never)),
   listGoals: vi.fn(() => Promise.resolve([])),
   listCurrencies: vi.fn(() => Promise.resolve([])),
@@ -134,12 +142,12 @@ beforeEach(() => {
   ];
 });
 
+let client: QueryClient;
 async function open(address = "/transactions") {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <MantineProvider>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <ConfirmContext.Provider value={() => Promise.resolve(false)}>
           <MemoryRouter initialEntries={[address]}>
             <TransactionsPage />
@@ -168,14 +176,6 @@ it("shows only what is not reconciled, and everything again after Cancel", async
   await waitFor(() => expect(shown()).toEqual(labels(1, 2, 3, 4)));
 });
 
-it("does not blame the filters for the reconciled rows it hides", async () => {
-  await open();
-  await waitFor(() => expect(shown()).toHaveLength(4));
-  start();
-  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
-  expect(screen.queryByText(/newer/i)).toBeNull();
-});
-
 it("keeps the reader's own filters, and adds to them", async () => {
   await open("/transactions?st=1");
   await waitFor(() => expect(shown()).toEqual(labels(2)));
@@ -195,17 +195,130 @@ it("asks for nothing else first when opened from the accounts page", async () =>
     expect(call[4]).toContain("hideReconciled=true");
 });
 
-it("counts a ticked row once when it is marked reconciled and leaves the list", async () => {
+const tick = (id: number) => fireEvent.click(screen.getByRole("checkbox", { name: `tick ${id}` }));
+const ticked = () =>
+  screen.queryAllByRole("checkbox", { name: /^tick/, checked: true }).map((c) => c.ariaLabel);
+const mark = (id: number) =>
+  act(async () => fireEvent.click(screen.getByRole("button", { name: `R ${id}` })));
+const press = (name: string) =>
+  act(async () => fireEvent.click(screen.getByRole("button", { name })));
+
+it("keeps a row marked reconciled on screen until the end, and counts it once", async () => {
   await open();
   start();
   await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
-  fireEvent.click(screen.getByRole("checkbox", { name: "tick 2" }));
+  tick(2);
   expect(cleared()).toContain("70.00");
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "R 2" })));
+  await mark(2);
   expect(setTransactionStatus).toHaveBeenCalledWith(1, 2, 2);
+  // Read again with the row kept, though its status is hidden now.
+  await waitFor(() =>
+    expect(vi.mocked(getRegisterWindow).mock.lastCall?.[4]).toMatch(/hideReconciled=true.*keep=2/),
+  );
+  await act(async () => {});
+  expect(shown()).toEqual(labels(2, 3));
+  expect(cleared()).toContain("70.00");
+  // Nothing left to mark: it is reconciled already.
+  expect(screen.getByRole("button", { name: "Finish (0)" })).toBeDisabled();
+  await press("Cancel");
+  await waitFor(() => expect(shown()).toEqual(labels(1, 2, 3, 4)));
+  // The next reconcile starts from what is open then.
+  start();
   await waitFor(() => expect(shown()).toEqual(labels(3)));
+});
+
+it("keeps a row the reader's own status filter would hide once marked", async () => {
+  await open("/transactions?st=1");
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2)));
+  await mark(2);
+  await waitFor(() => expect(vi.mocked(getRegisterWindow).mock.lastCall?.[4]).toContain("keep=2"));
+  await act(async () => {});
+  expect(shown()).toEqual(labels(2));
+});
+
+it("keeps and counts once a ticked row marked somewhere else, as by the bank sync", async () => {
+  await open();
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  tick(2);
+  ledger = ledger.map((r) => (r.id === 2 ? { ...r, status: 2 } : r));
+  await act(() => client.invalidateQueries({ queryKey: ["register"] }));
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
   await waitFor(() => expect(cleared()).toContain("70.00"));
-  expect(screen.getByRole("button", { name: "Finish (0)" })).toBeTruthy();
+});
+
+it("drops the tick of a row deleted somewhere else", async () => {
+  await open();
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  tick(2);
+  tick(3);
+  ledger = ledger.filter((r) => r.id !== 2);
+  await act(() => client.invalidateQueries({ queryKey: ["register"] }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Finish (1)" })).toBeTruthy());
+  expect(shown()).toEqual(labels(3));
+});
+
+it("shows everything again only once Finish has marked the rows", async () => {
+  let done = () => {};
+  vi.mocked(bulkEditTransactions).mockImplementationOnce(
+    (_w, ids) =>
+      new Promise((resolve) => {
+        done = () => {
+          ledger = ledger.map((r) => (ids.includes(r.id) ? { ...r, status: 2 } : r));
+          resolve({ updated: ids.length });
+        };
+      }),
+  );
+  await open();
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  tick(2);
+  await press("Finish (1)");
+  expect(bulkEditTransactions).toHaveBeenLastCalledWith(1, [2], "status", 2);
+  expect(shown()).toEqual(labels(2, 3));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled());
+  expect(shown()).toEqual(labels(2, 3));
+  await act(async () => done());
+  await waitFor(() => expect(shown()).toEqual(labels(1, 2, 3, 4)));
+  expect(screen.queryByText("Cleared balance")).toBeNull();
+  expect(ticked()).toEqual([]);
+});
+
+it("goes on with the same rows and ticks when Finish fails", async () => {
+  vi.mocked(bulkEditTransactions).mockRejectedValueOnce(new Error("no"));
+  await open();
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  tick(2);
+  await press("Finish (1)");
+  expect(shown()).toEqual(labels(2, 3));
+  expect(ticked()).toEqual(labels(2));
+  expect(screen.getByRole("button", { name: "Finish (1)" })).toBeEnabled();
+});
+
+it("shows the reconciled rows too on request, with the same ticks, and not at the next start", async () => {
+  await open();
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  tick(2);
+  const both = () => screen.getByRole("switch", { name: "Show reconciled too" });
+  fireEvent.click(both());
+  await waitFor(() => expect(shown()).toEqual(labels(1, 2, 3, 4)));
+  expect(ticked()).toEqual(labels(2));
+  // One reconciled before counts already, and is not marked again.
+  tick(1);
+  expect(cleared()).toContain("70.00");
+  expect(screen.getByRole("button", { name: "Finish (1)" })).toBeTruthy();
+  fireEvent.click(both());
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  expect(ticked()).toEqual(labels(2));
+  fireEvent.click(both());
+  await press("Cancel");
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  expect(both()).not.toBeChecked();
 });
 
 it("says so when nothing is left to reconcile", async () => {
@@ -213,5 +326,5 @@ it("says so when nothing is left to reconcile", async () => {
   await open();
   await waitFor(() => expect(shown()).toHaveLength(4));
   start();
-  expect(await screen.findByText("Everything here is reconciled.")).toBeTruthy();
+  expect(await screen.findByText("Nothing left to reconcile.")).toBeTruthy();
 });

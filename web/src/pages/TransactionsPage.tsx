@@ -5,6 +5,7 @@ import {
   Group,
   Menu,
   Stack,
+  Switch,
   Text,
   TextInput,
   Tooltip,
@@ -31,7 +32,7 @@ import {
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { EmptyState } from "../components/EmptyState";
 import { FigureStrip } from "../components/FigureStrip";
 import { ShortLabel } from "../components/ShortLabel";
@@ -90,6 +91,7 @@ import {
   arrivesToReconcile,
   currenciesQuery,
   filterParams,
+  keepParam,
   goalsQuery,
   pagedCleared,
   reviewQuery,
@@ -129,6 +131,10 @@ const BALANCE_HELP: Record<BalanceKey, string> = {
   today: "register.todayHelp",
   future: "register.futureHelp",
 };
+
+const noneChanged: Map<number, number> = new Map();
+const sameIds = (a: Map<number, number>, b: Map<number, number>) =>
+  a.size === b.size && [...a.keys()].every((id) => b.has(id));
 
 export function TransactionsPage() {
   const { t, i18n } = useTranslation();
@@ -244,13 +250,25 @@ export function TransactionsPage() {
   const [reconcile, setReconcile] = useState(false);
   const reconcileLink = arrivesToReconcile(searchParams);
   const [reconcileLinked, setReconcileLinked] = useState(false);
+  const reconciling = reconcile || (reconcileLink && !reconcileLinked);
+  // "Show reconciled too": off at every start.
+  const [showReconciled, setShowReconciled] = useState(false);
+  // The rows open since the reconcile started whose status has changed, with the
+  // status they had: they stay on screen until it ends.
+  const [changed, setChanged] = useState<Map<number, number>>(noneChanged);
+  const keep = [...changed].flatMap(([id, was]) =>
+    (filters.status === null || was === filters.status) && (!filters.noFlags || was === 0)
+      ? [id]
+      : [],
+  );
   const pages = useRegisterPages({
     walletId,
     accountId,
     filters,
     // Only what is left to reconcile (#1001), from the first request on when
     // the link asks for it.
-    reconciling: reconcile || (reconcileLink && !reconcileLinked),
+    reconciling: reconciling && !showReconciled,
+    keep,
     sort: user?.preferences?.registerSort ?? null,
     range,
     enabled: walletId > 0 && !!accountId,
@@ -310,28 +328,69 @@ export function TransactionsPage() {
   const landOn = Number(searchParams.get("txn")) || null;
   const arrived = useArrival(savedMark);
 
-  // While reconciling, a ticked row that is changed may leave the ledger (#1001):
-  // marked reconciled, it is in the server's reconciled total already, and its
-  // tick would count it twice. The ticks are read again from everything still
-  // open, whatever the filters show of it.
-  const recheckTicks = async () => {
-    try {
-      const query = filterParams(emptyFilters, new Date(), true).toString();
-      const open = selectionRows(
-        await getRegisterSelection(walletId, Number(accountId), query),
+  // While reconciling, what is still open is read again whenever the rows are: a
+  // row may be marked reconciled here, by the bank sync or on another device. It
+  // stays on screen (`changed`), and what is known of the ticked rows follows, so
+  // the cleared balance never counts one as both reconciled and ticked. All of it
+  // is read without the reader's filters, which may hide a ticked row.
+  const opened = useRef(new Map<number, number>());
+  const recheckRun = useRef(0);
+  const recheckTicks = useCallback(async () => {
+    const run = ++recheckRun.current;
+    const read = async (kept: number[]) =>
+      selectionRows(
+        await getRegisterSelection(
+          walletId,
+          Number(accountId),
+          filterParams(emptyFilters, new Date(), true).toString() + keepParam(kept),
+        ),
         Number(accountId),
       );
-      setSelected((s) => new Set([...s].filter((id) => open.has(id))));
-      setPicks((p) => new Map([...open].filter(([id]) => p.has(id))));
+    try {
+      let now = await read([]);
+      const gone = [...opened.current.keys()].filter((id) => !now.has(id));
+      // Marked reconciled, or deleted: only the first are still there to read.
+      if (gone.length > 0) now = await read(gone);
+      if (run !== recheckRun.current) return;
+      for (const [id, r] of now) if (!opened.current.has(id)) opened.current.set(id, r.status);
+      const next = new Map(
+        [...opened.current].filter(([id, was]) => now.has(id) && now.get(id)!.status !== was),
+      );
+      setChanged((c) => (sameIds(c, next) ? c : next));
+      // A ticked row that was reconciled from the start is not among them.
+      setPicks((p) => new Map([...p].map(([id, r]) => [id, now.get(id) ?? r])));
+      setSelected((sel) => {
+        const left = [...sel].filter((id) => now.has(id) || !opened.current.has(id));
+        return left.length === sel.size ? sel : new Set(left);
+      });
     } catch (err) {
-      notifyError(err);
+      if (run === recheckRun.current) notifyError(err);
     }
-  };
+  }, [walletId, accountId]);
+  // Each reconcile starts from what is open then.
+  useEffect(() => {
+    recheckRun.current++;
+    opened.current = new Map();
+  }, [reconcile, accountId]);
+  // Each answer that differs from the last one is a new `head`.
+  const { head } = pages;
+  useEffect(() => {
+    if (reconcile && head) void recheckTicks();
+  }, [reconcile, head, recheckTicks]);
+
+  // The rows are read again once the page knows which to keep, in an effect so
+  // that the requests carry them.
+  const [refresh, setRefresh] = useState(0);
+  const keepKey = keep.join();
+  useEffect(() => {
+    if (refresh > 0 || keepKey)
+      void qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
+  }, [qc, walletId, accountId, refresh, keepKey]);
   const invalidate = (id?: number) => {
-    void qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
+    if (reconcile) void recheckTicks().then(() => setRefresh((n) => n + 1));
+    else void qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
     void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
     if (id != null) setSavedMark(arrival(id));
-    if (reconcile && selected.size > 0) void recheckTicks();
   };
   const onError = (err: unknown) => notifyError(err);
 
@@ -362,7 +421,8 @@ export function TransactionsPage() {
   // answered these filters.
   const filteredOut = pages.answered && pages.total === 0 && isActive(filters);
   // Nothing left to tick off, and no filter of the reader's in the way (#1001).
-  const allReconciled = reconcile && pages.answered && pages.total === 0 && !isActive(filters);
+  const allReconciled =
+    reconcile && !showReconciled && pages.answered && pages.total === 0 && !isActive(filters);
   const nothingLeft = <EmptyState message={t("reconcile.nothingLeft")} />;
   const noMatch = (
     <EmptyState
@@ -431,6 +491,8 @@ export function TransactionsPage() {
     setSelected(new Set());
     setPicks(new Map());
     setReconcile(false);
+    setShowReconciled(false);
+    setChanged(noneChanged);
     setSelectMode(false);
   }
   // After the reset above, which would end it.
@@ -478,9 +540,8 @@ export function TransactionsPage() {
   // What the current filter is keeping off the top of the ledger, counted by
   // the server over the whole account: a filtered register whose newest line
   // is weeks old looks like the balance has drifted, and it hasn't.
-  // Reconciling hides rows of its own, which the ledger's lines already stand
-  // for: the notice is about the reader's filters, and clearing them.
-  const hiddenNewer = reconcile && !isActive(filters) ? 0 : pages.hiddenNewer;
+  // Rows only the reconcile hides are not in it.
+  const hiddenNewer = pages.hiddenNewer;
 
   // The selected rows, as much as the selection needs of each (#846). A
   // selected row may not be loaded: what was read of it stands in, and a
@@ -792,13 +853,21 @@ export function TransactionsPage() {
     setDuplicatingTransferId(null);
     form.open();
   };
+  const endReconcile = () => {
+    setReconcile(false);
+    setShowReconciled(false);
+    setChanged(noneChanged);
+  };
   const startReconcile = () => {
+    // Finishing: it ends by itself once the rows are marked.
+    if (reconcile && bulk.isPending) return;
     clearSelection();
     // Reconciling picks its own rows: Select rows ends with it.
     setSelectMode(false);
     // On a phone no sheet stays open over the reconcile bar.
     if (phone) setPanels(noPanels);
-    setReconcile((v) => !v);
+    if (reconcile) endReconcile();
+    else setReconcile(true);
   };
 
   // The register's own order, by date: the phone groups its rows by day.
@@ -836,22 +905,39 @@ export function TransactionsPage() {
       }
     />
   );
+  // The ticked rows still to mark: with the reconciled ones on screen, one of
+  // them can be ticked too.
+  const toFinish = [...selected].filter(
+    (id) => (loadedById.get(id) ?? picks.get(id))?.status !== 2,
+  );
   const reconcilePanel = account && (
     <ReconcilePanel
       account={account}
-      selected={selected}
+      count={toFinish.length}
+      showReconciled={showReconciled}
+      onShowReconciled={setShowReconciled}
+      busy={bulk.isPending}
       // The rows are a few pages (#846): the server's reconciled total
       // plus the ticked rows not reconciled yet.
       cleared={pagedCleared(picked, summary?.reconciled ?? account.initialBalance)}
       fmt={fmt}
       onFinish={() => {
-        const ids = [...selected];
-        if (ids.length > 0) bulk.mutate({ ids, field: "status", value: 2 });
-        setReconcile(false);
+        // Nothing on screen changes until the rows are marked: if that fails,
+        // the reconcile goes on with its ticks.
+        bulk.mutate(
+          { ids: toFinish, field: "status", value: 2 },
+          {
+            onSuccess: () => {
+              endReconcile();
+              void qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
+            },
+            onError: () => void recheckTicks(),
+          },
+        );
       }}
       onCancel={() => {
         clearSelection();
-        setReconcile(false);
+        endReconcile();
       }}
     />
   );
@@ -1534,19 +1620,28 @@ function BulkBar({
 // ReconcilePanel drives the reconcile workflow: enter the statement balance,
 // tick rows (checkboxes in the register) until the difference is zero, then
 // finish to mark them reconciled.
-function ReconcilePanel({
+export function ReconcilePanel({
   account,
-  selected,
+  count,
   cleared,
   fmt,
+  showReconciled,
+  onShowReconciled,
+  busy,
   onFinish,
   onCancel,
 }: {
   account: Account;
-  selected: Set<number>;
+  /** How many ticked rows there are to mark. */
+  count: number;
   /** Initial + every amount reconciled or ticked this session (#846). */
   cleared: number;
   fmt: MoneyFormat;
+  /** Whether the rows reconciled before are on screen too. */
+  showReconciled: boolean;
+  onShowReconciled: (on: boolean) => void;
+  /** The ticked rows are being marked. */
+  busy: boolean;
   onFinish: () => void;
   onCancel: () => void;
 }) {
@@ -1559,6 +1654,41 @@ function ReconcilePanel({
     account.currencyDecimalChar,
   );
   const diff = statementMinor === null ? null : statementMinor - cleared;
+  const confirm = useConfirm();
+  // A difference that is not zero is asked about first (#1007).
+  const finish = async () => {
+    if (statementMinor !== null && statementMinor !== cleared) {
+      const amt = <span data-cb-sensitive style={{ whiteSpace: "nowrap" }} />;
+      const ok = await confirm({
+        title: (
+          <Trans
+            i18nKey="reconcile.askTitle"
+            values={{ amount: formatMinor(statementMinor - cleared, fmt) }}
+            components={{ amt }}
+          />
+        ),
+        body: (
+          <>
+            <Trans
+              i18nKey="reconcile.askBody"
+              values={{
+                statement: formatMinor(statementMinor, fmt),
+                cleared: formatMinor(cleared, fmt),
+              }}
+              components={{ amt }}
+            />
+            {"\n\n"}
+            {t("reconcile.askTicked", { count })}
+          </>
+        ),
+        cancelLabel: t("reconcile.goBack"),
+        confirmLabel: t("reconcile.finishAnyway"),
+        careful: true,
+      });
+      if (!ok) return;
+    }
+    onFinish();
+  };
 
   return (
     <Card withBorder padding="sm">
@@ -1593,17 +1723,24 @@ function ReconcilePanel({
           </div>
         </Group>
         <Group>
-          <Button variant="default" onClick={onCancel}>
+          <Button variant="default" disabled={busy} onClick={onCancel}>
             {t("reconcile.cancel")}
           </Button>
-          <Button color="teal" disabled={selected.size === 0} onClick={onFinish}>
-            {t("reconcile.finish", { count: selected.size })}
+          <Button color="teal" disabled={count === 0} loading={busy} onClick={() => void finish()}>
+            {t("reconcile.finish", { count })}
           </Button>
         </Group>
       </Group>
-      <Text size="xs" c="dimmed" mt="xs">
-        {t("reconcile.help")}
-      </Text>
+      <Group justify="space-between" mt="xs">
+        <Text size="xs" c="dimmed">
+          {t("reconcile.help")}
+        </Text>
+        <Switch
+          label={t("reconcile.showReconciled")}
+          checked={showReconciled}
+          onChange={(e) => onShowReconciled(e.currentTarget.checked)}
+        />
+      </Group>
     </Card>
   );
 }

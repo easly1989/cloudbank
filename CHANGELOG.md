@@ -8,8 +8,25 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Changed
 
-- **Reconcile** shows only the transactions that are not reconciled yet. The full
-  register is back when you finish or cancel (#1001).
+- **Reconcile** shows only the transactions that are not reconciled yet. They stay
+  on screen until you finish or cancel, and then the full register is back.
+  **Show reconciled too** in the panel shows the others without losing your ticks
+  (#1001).
+- If **Finish** in the reconcile panel fails, the reconcile stays open with your
+  ticks (#1001).
+
+### Fixed
+
+- Review opens on a wallet with thousands of possible duplicates: it shows 50
+  pairs at a time, with a button for more. It used to draw them all, and the
+  browser froze (#993).
+- **Finish** in the reconcile panel asks first when the difference from the typed
+  statement balance is not zero (#1007).
+- A schedule that is due can no longer be posted twice when two checks for due
+  schedules run at the same moment (#1003).
+- "Post now", "Register" and "Skip" act only on the occurrence you see. When it was
+  already posted or skipped, on another device or by a second tap, nothing
+  is done, and CloudBank says so and shows the schedule as it is (#1003).
 
 ## [3.22.0] — 2026-12-25
 

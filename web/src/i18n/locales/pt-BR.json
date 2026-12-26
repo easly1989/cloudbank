@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Todo lançamento importado tem categoria.",
     "duplicates": "Possíveis duplicatas ({{count}})",
     "duplicatesEmpty": "Nenhuma possível duplicata encontrada.",
+    "showMore_one": "Mostrar mais {{count}}",
+    "showMore_other": "Mostrar mais {{count}}",
     "keepThis": "Manter este",
     "notDuplicate": "Não é duplicata",
     "dismissAll": "Marcar todos como não duplicatas",
@@ -1848,14 +1850,21 @@
     "difference": "Diferença",
     "finish": "Concluir ({{count}})",
     "cancel": "Cancelar",
-    "help": "Marque cada lançamento do seu extrato até a diferença chegar a zero e depois conclua para marcá-los como conciliados. Só aparecem os lançamentos não conciliados.",
-    "nothingLeft": "Aqui está tudo conciliado.",
+    "help": "Marque cada lançamento do seu extrato até a diferença chegar a zero e depois conclua para marcá-los como conciliados.",
+    "showReconciled": "Mostrar também os conciliados",
+    "nothingLeft": "Nada mais para conciliar.",
     "lockedEdit": "Este lançamento está conciliado. Editar mesmo assim (ele deixará de estar conciliado)?",
     "lockedDelete": "Este lançamento está conciliado. Excluir mesmo assim?",
     "lockedEditTitle": "Editar um lançamento conciliado?",
     "lockedEditAction": "Editar mesmo assim",
     "lockedDeleteTitle": "Excluir um lançamento conciliado?",
-    "lockedDeleteAction": "Excluir mesmo assim"
+    "lockedDeleteAction": "Excluir mesmo assim",
+    "askTitle": "Concluir com uma diferença de <amt>{{amount}}</amt>?",
+    "askBody": "Seu extrato diz <amt>{{statement}}</amt>, o saldo conferido é <amt>{{cleared}}</amt>.",
+    "askTicked_one": "O lançamento que você marcou será marcado como conciliado mesmo assim.",
+    "askTicked_other": "Os {{count}} lançamentos que você marcou serão marcados como conciliados mesmo assim.",
+    "goBack": "Voltar",
+    "finishAnyway": "Concluir mesmo assim"
   },
   "paymentModes": {
     "0": "Nenhuma",
@@ -4086,7 +4095,8 @@
     "no_data": "Esse mês não tem lançamentos sobre os quais escrever.",
     "ai_no_vision": "O provedor recusou a foto: o modelo escolhido pode não ler imagens. Escolha um que leia em Configurações › IA.",
     "ai_temperature": "O provedor recusou a solicitação. Se o modelo não aceita temperatura (os modelos Claude recentes), esvazie-a em Configurações › IA.",
-    "phone_limit": "Você já tem 20 celulares vinculados: desvincule um antes em Configurações › Conta."
+    "phone_limit": "Você já tem 20 celulares vinculados: desvincule um antes em Configurações › Conta.",
+    "occurrence_moved": "Este agendamento mudou nesse meio-tempo, por isso nada foi feito. A página agora o mostra como está."
   },
   "insights": {
     "title": "Análises com IA",
@@ -4409,5 +4419,34 @@
     },
     "asc": "crescente",
     "desc": "decrescente"
+  },
+  "inApp": {
+    "title": "Onde você quer guardar suas contas?",
+    "phone": "Celular",
+    "server": "Servidor",
+    "offline": "Sem rede",
+    "bothDevices": "Celular e computador",
+    "banks": "Bancos conectados",
+    "backup": "Backup",
+    "yes": "Sim",
+    "no": "Não",
+    "onFile": "Em arquivo",
+    "onServer": "No servidor",
+    "choice": "Escolha",
+    "serverLater": "Por enquanto você só pode escolher o celular. O servidor chega em uma próxima versão.",
+    "continue": "Continuar",
+    "changeLater": "Você poderá mudar depois em Configurações › App.",
+    "banksTitle": "Para conectar bancos é preciso um servidor",
+    "banksBody": "Os bancos só respondem a um endereço público, e um celular não tem nenhum. Um servidor que tenha um pode conectá-los: o app poderá usar um em uma próxima versão.",
+    "importTitle": "Importar um extrato bancário",
+    "importBody": "CSV, OFX, QIF e CAMT funcionam também neste celular.",
+    "import": "Importar",
+    "bankSyncHint": "Por que um celular sozinho não conecta bancos, e como importar um extrato.",
+    "startHint": "A página que abre quando você abre o app.",
+    "aiHint": "Um serviço compatível com OpenAI. A sua chave fica neste celular.",
+    "apiKeyHint": "Fica neste celular; nunca mais é mostrada.",
+    "aiLimitNote": "No limite, o que você mesmo pede pede confirmação antes.",
+    "largeHint": "Um gasto acima do limite da conta que não foi você que lançou.",
+    "serverError": "Algo deu errado."
   }
 }

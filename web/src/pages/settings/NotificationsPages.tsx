@@ -23,6 +23,7 @@ import {
   type NotificationChannel,
   type NotificationPreference,
 } from "../../api/client";
+import { useInApp } from "../../bootQueries";
 import { ChannelSetup, failureText, useChannel } from "../../components/NotificationChannelCards";
 import { NotificationsCard } from "../../components/NotificationsCard";
 import { notifyError } from "../../notifyError";
@@ -34,9 +35,7 @@ import { RelatedSettings, SettingRow, SettingsGroup, SettingState } from "./Sett
 
 // Settings › Notifications (#688): an overview of every channel, and a page
 // per channel with how it is connected and which events it gets. The demo
-// build has only the bell.
-
-const shown = (id: NotificationChannel) => !__DEMO__ || id === "inapp";
+// build and the Android app have only the bell.
 const addressed = (id: NotificationChannel): id is AddressedChannel =>
   id !== "inapp" && id !== "push";
 
@@ -109,9 +108,23 @@ function useStatus(id: NotificationChannel): Status {
 
 const PREFS_KEY = NOTIFICATION_PREFERENCES_KEY;
 
+// What cannot happen in the Android app (#1012): it has no sign-in, no tokens,
+// no banks and no mailbox.
+const NOT_IN_APP = new Set<NotificationPreference["kind"]>([
+  "new_device",
+  "two_factor_off",
+  "new_api_token",
+  "bank_sync_failed",
+  "consent_expiring",
+  "mail_stopped",
+  "mail_unrecognized",
+]);
+
 function usePreferences() {
+  const app = useInApp();
   const { data } = useQuery({ queryKey: PREFS_KEY, queryFn: getNotificationPreferences });
-  return data?.events ?? [];
+  const events = data?.events ?? [];
+  return app ? events.filter((e) => !NOT_IN_APP.has(e.kind)) : events;
 }
 
 function ChannelRow({ id, events }: { id: NotificationChannel; events: NotificationPreference[] }) {
@@ -138,7 +151,8 @@ function ChannelRow({ id, events }: { id: NotificationChannel; events: Notificat
 export function NotificationsSection() {
   const { t } = useTranslation();
   const events = usePreferences();
-  const channels = CHANNELS.filter((c) => shown(c.id));
+  const bellOnly = useInApp() || __DEMO__;
+  const channels = CHANNELS.filter((c) => !bellOnly || c.id === "inapp");
   return (
     <>
       <SettingsGroup title={t("notif.channels")}>
@@ -148,8 +162,8 @@ export function NotificationsSection() {
       </SettingsGroup>
       <SettingsGroup title={t("settings.notifRules")}>
         <MoneyRow />
-        {/* Timing is about the channels outside the app, which the demo has none of. */}
-        {!__DEMO__ && <TimingRow />}
+        {/* Timing is about the channels other than the bell. */}
+        {!bellOnly && <TimingRow />}
       </SettingsGroup>
     </>
   );
@@ -160,6 +174,7 @@ function ChannelEvents({ id, active }: { id: NotificationChannel; active: boolea
   const { t } = useTranslation();
   const qc = useQueryClient();
   const events = usePreferences();
+  const app = useInApp();
   const save = useMutation({
     mutationFn: (v: { kind: NotificationPreference["kind"]; on: boolean }) =>
       setNotificationPreference(v.kind, id, v.on),
@@ -216,7 +231,11 @@ function ChannelEvents({ id, active }: { id: NotificationChannel; active: boolea
                 checked={e.channels[id]}
                 onChange={(ev) => save.mutate({ kind: e.kind, on: ev.currentTarget.checked })}
                 label={t(`notif.kind.${e.kind}`)}
-                description={t(`notif.kindHint.${e.kind}`)}
+                description={t(
+                  app && e.kind === "large_transaction"
+                    ? "inApp.largeHint"
+                    : `notif.kindHint.${e.kind}`,
+                )}
               />
             ))}
           </SettingRow>
@@ -231,7 +250,8 @@ export function NotificationChannelSection() {
   const { t } = useTranslation();
   // The demo has only the bell, on a route of its own.
   const { channel = "inapp" } = useParams();
-  const meta = CHANNELS.find((c) => c.id === channel && shown(c.id));
+  // In the app, SettingsLayout has already turned the other channels away.
+  const meta = CHANNELS.find((c) => c.id === channel && (!__DEMO__ || c.id === "inapp"));
   // Hooks run before the redirect, so give them a channel either way.
   const id = meta?.id ?? "inapp";
   const status = useStatus(id);

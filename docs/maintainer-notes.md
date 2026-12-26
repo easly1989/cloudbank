@@ -7,12 +7,14 @@ Moved from CLAUDE.md. Read the section that matches the task.
 ```bash
 cd server && go test ./internal/httpapi -run TestAccountsCreate -race -count=1
 cd server && CB_TEST_OP=1 go test ./internal/httpapi   # each request as one transaction (Ops)
+cd server && go test -tags phone ./...         # on the Android app's SQLite; needs a C compiler
 cd web && npx vitest run src/money.test.ts     # single file
 cd web && npm run typecheck                    # tsc -b --noEmit (plain --noEmit checks nothing: see below)
 cd web && npm run check:i18n                   # locale parity, plurals, placeholders (CI gate)
 cd web && npm run check:glossary               # warns where a translation drifts from docs/i18n/glossary.md
 cd e2e && npm test                             # Playwright; needs the app on E2E_BASE_URL
 cd e2e && npm run test:i18n                    # every page in every language; needs a demo build on E2E_BASE_URL
+cd e2e && npm run test:phone                   # the server inside the Android app; E2E_PHONE_BINARY is one built with -tags phone
 cd e2e && npm run test:mail                    # bank mails end to end against a pretend Microsoft (see docker-compose.ci.yml)
 ```
 
@@ -38,6 +40,26 @@ mode (`tsc -b`) is what actually checks `src/`.
   `Ops` runs a request and its bookkeeping as one transaction, for the Android app's sync:
   services built on `ops.DB()` have their own transactions nested in it. File changes go through
   `OnCommit` and `OnRollback`.
+- There are **two SQLite drivers**, chosen when building (`driver_go.go`, `driver_c.go`). Android stops
+  the pure-Go one, so Android builds, and any build with the tag `phone`, use the C one
+  (`mattn/go-sqlite3`, needs cgo). Servers, the image and the demo stay on `modernc.org/sqlite`, and CI
+  checks it. SQL has to work on both: the C one is built without the math functions and FTS5, and turns
+  columns declared `BOOLEAN`, `DATE`, `DATETIME` or `TIMESTAMP` into Go values, so declare `INTEGER` or
+  `TEXT`. Recognise a database error by its text, never by a driver's type. A new pragma goes in both
+  files: each ignores what it does not know. `driver_both_test.go` moves a database between the two.
+  The C one writes large sorts to a temporary file, and Android has no `/tmp`: whoever starts the
+  server there sets `TMPDIR` to a folder that it can write.
+- To build for Android as the CI job `server-android` does, use its NDK version. On Windows `CC` is the
+  `.cmd` in `toolchains/llvm/prebuilt/windows-x86_64/bin`. `.github/scripts/check_16kb.py` checks that
+  the result runs on phones with 16 KB memory pages, as Google Play requires.
+- **The phone build** (tag `phone`, or any Android build) is the server inside the Android app, for one
+  person without a password (#1003). `internal/phone` has all of that: how the app starts and stops the
+  server, the gate that asks every request for the app's secret, the only user and the catch-up. Every
+  file in it has the build tag, so importing it elsewhere does not compile, and CI checks that no other
+  build has it. `cmd/cloudbank/phone_on.go` leaves services out as the demo does. A new service or loop
+  is on the phone too unless it is left out there; `go test -tags phone -v -run TestPhoneLeavesOut
+  ./cmd/cloudbank` lists the phone's routes. To run it: `CB_ADDR=127.0.0.1:8080`, a `CB_APP_SECRET` of 43
+  characters or more, a stdin that stays open, and the secret in the cookie `cb_app`.
 - `internal/appsync` — what a linked phone gets: `Tables` lists every table and column, with the
   one condition that keeps wallets apart, and drives the first copy, the changes and the checksums.
   Changing what is sent raises `appsync.Version`, and phones on another version stop syncing until
@@ -69,6 +91,9 @@ domain modules (`ledger.ts`, `structure.ts`, `finance.ts`, …) built on `core.t
 requests are same-origin with cookies and `X-Requested-With` (the server's CSRF check).
 Vite builds **into `server/internal/webui/dist`** so `//go:embed` picks it up — a bare `go run`
 without a frontend build serves a placeholder page, which is expected.
+
+**Android (`android/`)** — a Gradle project whose app runs the server as a child process.
+`android/README.md` says how to build and test it.
 
 **Other top-level dirs**: `e2e/` is Playwright against the real container, plus the audits and
 `screenshots.mjs`; `docs/` holds user-facing guides, except `docs/research/`: maintainers' notes
