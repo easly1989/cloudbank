@@ -112,7 +112,7 @@ func daysApart(d1, d2 string) int {
 
 // Review builds the bank-sync review: imported-but-uncategorised transactions and
 // suspected duplicate pairs (same account + amount within the finder window, minus
-// any pair the user has marked "not a duplicate").
+// two reconciled ones and any pair the user has marked "not a duplicate").
 func (s *Service) Review(ctx context.Context, walletID int64) (ReviewResult, error) {
 	out := ReviewResult{NeedsCategory: []ReviewTxn{}, Duplicates: []DuplicatePair{}}
 
@@ -235,8 +235,15 @@ func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]Duplica
 	return pairs, nil
 }
 
+// bothReconciled says that a and b were each checked against a statement: the
+// bank had both, so neither is the other entered twice. With one of them not
+// reconciled it may still be a late copy of the other.
+func bothReconciled(a, b db.ListDuplicateCandidatesRow) bool {
+	return a.Status == StatusReconciled && b.Status == StatusReconciled
+}
+
 // duplicateIDs returns the ids of the current suspected-duplicate pairs, the
-// dismissed ones left out.
+// dismissed and the reconciled ones left out.
 func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64, error) {
 	rows, err := s.rq.ListDuplicateCandidates(ctx, walletID)
 	if err != nil {
@@ -254,8 +261,8 @@ func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64,
 
 	// rows are ordered by (account, amount, date). Each row pairs with the rows
 	// after it in its account+amount group that fall inside the date window,
-	// unless the pair was dismissed. Dates only grow along a group, so the first
-	// row past the window ends the search.
+	// unless the pair was dismissed or is reconciled. Dates only grow along a
+	// group, so the first row past the window ends the search.
 	var found [][2]int64
 	for i := 0; i < len(rows); i++ {
 		for j := i + 1; j < len(rows); j++ {
@@ -267,7 +274,7 @@ func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64,
 				break
 			}
 			ka, kb := pairKey(a.ID, b.ID)
-			if skip[[2]int64{ka, kb}] {
+			if skip[[2]int64{ka, kb}] || bothReconciled(a, b) {
 				continue
 			}
 			found = append(found, [2]int64{a.ID, b.ID})

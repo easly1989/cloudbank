@@ -38,8 +38,8 @@ UPDATE transactions SET import_ref = ? WHERE id = ? AND wallet_id = ?;
 -- name: ListDuplicateCandidates :many
 -- Every transaction of the wallet, reduced to what the duplicate finder compares
 -- and ordered for it: by account, amount, then date. The account/date index
--- holds all four columns, so this reads no table rows (#541).
-SELECT n.id, n.account_id, n.amount, n.date
+-- holds all five columns, so this reads no table rows (#541).
+SELECT n.id, n.account_id, n.amount, n.date, n.status
 FROM accounts a
 JOIN transactions n ON n.account_id = a.id
 WHERE a.wallet_id = ?

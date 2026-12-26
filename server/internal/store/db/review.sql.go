@@ -191,7 +191,7 @@ func (q *Queries) ListBankRowsNear(ctx context.Context, arg ListBankRowsNearPara
 }
 
 const listDuplicateCandidates = `-- name: ListDuplicateCandidates :many
-SELECT n.id, n.account_id, n.amount, n.date
+SELECT n.id, n.account_id, n.amount, n.date, n.status
 FROM accounts a
 JOIN transactions n ON n.account_id = a.id
 WHERE a.wallet_id = ?
@@ -203,11 +203,12 @@ type ListDuplicateCandidatesRow struct {
 	AccountID int64
 	Amount    int64
 	Date      string
+	Status    int64
 }
 
 // Every transaction of the wallet, reduced to what the duplicate finder compares
 // and ordered for it: by account, amount, then date. The account/date index
-// holds all four columns, so this reads no table rows (#541).
+// holds all five columns, so this reads no table rows (#541).
 func (q *Queries) ListDuplicateCandidates(ctx context.Context, walletID int64) ([]ListDuplicateCandidatesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listDuplicateCandidates, walletID)
 	if err != nil {
@@ -222,6 +223,7 @@ func (q *Queries) ListDuplicateCandidates(ctx context.Context, walletID int64) (
 			&i.AccountID,
 			&i.Amount,
 			&i.Date,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}
