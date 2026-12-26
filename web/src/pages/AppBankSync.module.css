@@ -1,0 +1,47 @@
+/* The "Banche" drawing (#1012); sizes in rem, so they follow a larger text. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.card {
+  background: var(--cb-ledger-surface);
+  border: 1px solid var(--cb-ledger-border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.icon {
+  flex-shrink: 0;
+}
+.title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: normal;
+}
+.body {
+  margin: 2px 0 0;
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  color: var(--mantine-color-dimmed);
+}
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 1px solid var(--cb-support-border);
+  border-radius: 8px;
+  color: var(--cb-support-fg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}

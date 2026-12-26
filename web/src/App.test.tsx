@@ -95,6 +95,40 @@ describe("App routing", () => {
     expect(await screen.findByText("Create admin account")).toBeInTheDocument();
   });
 
+  // The Android app's server (#1012): no account to make, only where they are.
+  it("asks the app's person where the accounts are, and starts on the phone", async () => {
+    const routes: Routes = {
+      "/api/v1/setup/status": { body: { needsSetup: true, app: true } },
+      "/api/v1/auth/me": { status: 401, body: { error: { code: "unauthorized", message: "no" } } },
+      "/api/v1/app/start": { body: null },
+    };
+    mockFetch(routes);
+    renderApp("/");
+    expect(await screen.findByRole("radio", { name: "Phone" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Server" })).toBeDisabled();
+    expect(screen.getByRole("columnheader", { name: "Server" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "Connected banks" })).toBeInTheDocument();
+
+    routes["/api/v1/setup/status"] = { body: { needsSetup: false, app: true } };
+    routes["/api/v1/auth/me"] = { body: admin };
+    routes["/api/v1/wallets"] = { body: [] };
+    routes["/api/v1/catalog/currencies"] = { body: [] };
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Create your first wallet")).toBeInTheDocument();
+    const [, start] = vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/v1/app/start")!;
+    expect(start?.method).toBe("POST");
+    expect(new Headers(start?.headers).get("Accept-Language")).toBe("en");
+  });
+
+  it("asks again in the app when a start stopped halfway", async () => {
+    mockFetch({
+      "/api/v1/setup/status": { body: { needsSetup: false, app: true } },
+      "/api/v1/auth/me": { status: 401, body: { error: { code: "unauthorized", message: "no" } } },
+    });
+    renderApp("/transactions");
+    expect(await screen.findByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
   it("shows the login page when not authenticated", async () => {
     mockFetch({
       "/api/v1/setup/status": { body: { needsSetup: false } },

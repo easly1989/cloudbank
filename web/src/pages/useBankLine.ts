@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import { listBankConnections, syncBankConnection } from "../api/client";
 import { bankSyncPath, showSyncResult } from "../bankSyncNotice";
+import { useInApp } from "../bootQueries";
 import { notifyError } from "../notifyError";
 import { reviewQuery } from "./registerPaging";
 
@@ -16,10 +17,11 @@ export function useBankLine(walletId: number, accountId: number) {
   const qc = useQueryClient();
   const navigate = useNavigate();
 
+  const app = useInApp();
   const connections = useQuery({
     queryKey: ["bankConnections", walletId],
     queryFn: () => listBankConnections(walletId),
-    enabled: walletId > 0,
+    enabled: walletId > 0 && !app,
   });
   const review = useQuery({ ...reviewQuery(walletId), enabled: walletId > 0 });
 

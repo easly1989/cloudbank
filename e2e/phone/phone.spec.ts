@@ -66,27 +66,33 @@ test("with it the person is in, and adds a transaction", async ({ page }) => {
       sameSite: "Strict",
     },
   ]);
-  // The page where the person chooses "Phone" comes later (#975).
   await page.goto(url);
-  await expect(page).toHaveURL(/\/setup$/);
+  await expect(page.getByRole("radio", { name: "Phone" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Server" })).toBeDisabled();
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // An empty wallet to make, as on a new server.
+  await page.getByLabel("Wallet name").fill("Mine");
+  await page.getByRole("button", { name: "Create wallet" }).click();
+  await expect(page).toHaveURL(`${url}/`);
+
   const accountId = await page.evaluate(async () => {
-    const send = async (method: string, path: string, body: object) => {
+    const send = async (method: string, path: string, body?: object) => {
       const res = await fetch(`/api/v1${path}`, {
         method,
         headers: {
           "Content-Type": "application/json",
           "X-Requested-With": "XMLHttpRequest",
         },
-        body: JSON.stringify(body),
+        body: body && JSON.stringify(body),
       });
       if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      return res.status === 204 ? null : res.json();
+      return res.json();
     };
-    await send("POST", "/app/start", {});
     await send("PATCH", "/auth/me", {
       preferences: { tutorialSeen: true, tourOffers: false },
     });
-    const wallet = await send("POST", "/wallets", { title: "Mine" });
+    const [wallet] = await send("GET", "/wallets");
     const account = await send("POST", `/wallets/${wallet.id}/accounts`, {
       name: "Cash",
       type: "cash",
@@ -112,4 +118,28 @@ test("with it the person is in, and adds a transaction", async ({ page }) => {
     async () => (await navigator.serviceWorker.getRegistrations()).length,
   );
   expect(workers).toBe(0);
+
+  // What the phone has not is not reached by its address, nor found.
+  for (const path of [
+    "account/tokens",
+    "connections/mail",
+    "notifications/push",
+    "notifications/timing",
+    "admin",
+    "admin/people",
+  ]) {
+    await page.goto(`${url}/settings/${path}`);
+    await expect(page, path).toHaveURL(`${url}/settings/home`);
+  }
+  await page
+    .getByRole("searchbox", { name: "Find a setting" })
+    .fill("password");
+  await expect(page.getByText(/No setting matches/)).toBeVisible();
+
+  await page.goto(`${url}/settings/connections/bank-sync`);
+  await expect(
+    page.getByRole("heading", { name: "Connecting banks needs a server" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page).toHaveURL(`${url}/settings/wallet/import`);
 });
