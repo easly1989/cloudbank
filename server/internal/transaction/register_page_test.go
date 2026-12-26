@@ -30,11 +30,12 @@ func browserRegister(all []RegisterRow, q RegisterQuery, today string, childOf m
 		case q.HideFuture && r.Date > today,
 			q.Transfers == TransfersOnly && r.TransferID == nil,
 			q.Transfers == TransfersNone && r.TransferID != nil,
-			q.NoFlags && r.Status != 0,
+			!slices.Contains(q.Keep, r.ID) && (q.NoFlags && r.Status != 0 ||
+				q.HideReconciled && r.Status == StatusReconciled ||
+				q.Status != nil && r.Status != *q.Status),
 			q.Uncategorised && r.CategoryID != nil,
 			q.From != "" && r.Date < q.From,
 			q.To != "" && r.Date > q.To,
-			q.Status != nil && r.Status != *q.Status,
 			q.PayeeID != nil && (r.PayeeID == nil || *r.PayeeID != *q.PayeeID),
 			q.AmountMin != nil && r.Amount < *q.AmountMin,
 			q.AmountMax != nil && r.Amount > *q.AmountMax:
@@ -95,12 +96,12 @@ func browserRegister(all []RegisterRow, q RegisterQuery, today string, childOf m
 func browserMarks(all []RegisterRow, q RegisterQuery, today string, childOf map[int64]int64, visible []int64) []ReconciledMark {
 	out := []ReconciledMark{}
 	newestFirst := q.Sort == "" || (q.Sort == "date" && q.Desc)
-	hides := (q.Status != nil && *q.Status != StatusReconciled) || q.NoFlags
+	hides := (q.Status != nil && *q.Status != StatusReconciled) || q.NoFlags || q.HideReconciled
 	if !newestFirst || !hides {
 		return out
 	}
 	hq := q
-	hq.Status, hq.NoFlags, hq.Sort, hq.Desc = nil, false, "", false
+	hq.Status, hq.NoFlags, hq.HideReconciled, hq.Keep, hq.Sort, hq.Desc = nil, false, false, nil, "", false
 	status := map[int64]int{}
 	date := map[int64]string{}
 	for _, r := range all {
@@ -221,7 +222,28 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 		{Status: &st0, Uncategorised: true}, {Status: &st1, AmountMin: &minAmt, AmountMax: &maxAmt},
 		{Status: &st0, Sort: "date", Desc: true}, {Status: &st0, Sort: "date"}, {NoFlags: true, Sort: "amount", Desc: true},
 		{Status: &st1, Sort: "payee", Desc: true}, {Status: &st0, Sort: "runningBalance", Desc: true},
+		// What a reconcile shows: every status but reconciled (#1001).
+		{HideReconciled: true}, {HideReconciled: true, Text: "caf"}, {HideReconciled: true, Status: &st1},
+		{HideReconciled: true, Status: &st2}, {HideReconciled: true, From: "2026-01-03", HideFuture: true},
+		{HideReconciled: true, Sort: "date"}, {HideReconciled: true, Sort: "payee"},
+		{HideReconciled: true, Sort: "runningBalance", Desc: true}, {HideReconciled: true, Transfers: TransfersOnly},
 	}
+	// The rows a reconcile started with, marked reconciled since (#1001), and an
+	// id that is not there.
+	var keep []int64
+	for _, r := range all {
+		if r.Status == StatusReconciled && len(keep) < 9 {
+			keep = append(keep, r.ID)
+		}
+	}
+	keep = append(keep, all[len(all)-1].ID, 999999)
+	queries = append(queries,
+		RegisterQuery{Keep: keep}, RegisterQuery{HideReconciled: true, Keep: keep},
+		RegisterQuery{HideReconciled: true, Keep: keep, Text: "caf"}, RegisterQuery{HideReconciled: true, Keep: keep, Status: &st1},
+		RegisterQuery{HideReconciled: true, Keep: keep, NoFlags: true}, RegisterQuery{Keep: keep, Status: &st0},
+		RegisterQuery{HideReconciled: true, Keep: keep, Sort: "payee"}, RegisterQuery{HideReconciled: true, Keep: keep, Sort: "note"},
+		RegisterQuery{HideReconciled: true, Keep: keep, Sort: "runningBalance"},
+	)
 	for _, sortBy := range []string{"date", "payee", "category", "note", "status", "amount", "runningBalance"} {
 		queries = append(queries, RegisterQuery{Sort: sortBy}, RegisterQuery{Sort: sortBy, Desc: true},
 			RegisterQuery{Sort: sortBy, Desc: true, Text: "caf", CategoryID: &food.ID})
@@ -246,7 +268,8 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 			if page.Total != int64(len(want)) {
 				t.Fatalf("query %d %+v: total %d, want %d", i, rq, page.Total, len(want))
 			}
-			// The notice: rows newer than the newest kept one (the former client rule).
+			// The notice: rows newer than the newest kept one (the former client rule),
+			// without those a reconcile hides.
 			var hidden int64
 			if len(want) > 0 {
 				newest := ""
@@ -256,7 +279,7 @@ func TestRegisterPageMatchesTheBrowser(t *testing.T) {
 					}
 				}
 				for _, r := range all {
-					if r.Date > newest {
+					if r.Date > newest && (!rq.HideReconciled || r.Status != StatusReconciled || slices.Contains(rq.Keep, r.ID)) {
 						hidden++
 					}
 				}
@@ -394,6 +417,8 @@ func TestRegisterPageReconciledMarks(t *testing.T) {
 		{other.ID, RegisterQuery{Status: &st0}, []ReconciledMark{
 			m(1, 2, "2026-02-20", "2026-02-25", false), m(2, 1, "2026-02-01", "2026-02-01", true),
 		}},
+		// Every other status kept, the cleared row of 01-15 too: the last run sits above it.
+		{acc, RegisterQuery{HideReconciled: true}, ofOne},
 		// No line when the reconciled rows are on screen, or the order is another.
 		{acc, RegisterQuery{}, nil},
 		{acc, RegisterQuery{Status: &st2}, nil},

@@ -3638,6 +3638,8 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
+        - { name: keep, in: query, required: false, schema: { type: string }, description: "ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001)" }
       responses:
         "200":
           description: The register.
@@ -3650,12 +3652,12 @@ paths:
                   summary: { $ref: "#/components/schemas/RegisterSummary" }
                   total: { type: integer, format: int64, description: "with limit: how many rows the filters keep" }
                   offset: { type: integer, description: "with limit: the offset asked for" }
-                  hiddenNewer: { type: integer, format: int64, description: "with limit: rows newer than the newest one kept that the filters hide" }
+                  hiddenNewer: { type: integer, format: int64, description: "with limit: rows newer than the newest one kept that the filters hide, without those only `hideReconciled` hides" }
                   reconciledMarks:
                     type: array
                     description: >-
-                      With limit: the lines standing for runs of reconciled rows the status filter hides (#480, #848),
-                      only when `status` is not reconciled or `noFlags` is set and the register runs newest first
+                      With limit: the lines standing for runs of reconciled rows the status filter or a reconcile hides (#480, #848, #1001),
+                      only when `status` is not reconciled, or `noFlags` or `hideReconciled` is set, and the register runs newest first
                       (no `sort`, or `sort=date&desc=true`). The window holds the line above each of its rows and,
                       when it holds the last row, the line after it.
                     items: { $ref: "#/components/schemas/ReconciledMark" }
@@ -3691,6 +3693,8 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
+        - { name: keep, in: query, required: false, schema: { type: string }, description: "ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001)" }
       responses:
         "200":
           description: The rows, in the register's order; the arrays are parallel.
@@ -3737,6 +3741,8 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
+        - { name: keep, in: query, required: false, schema: { type: string }, description: "ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001)" }
       responses:
         "200":
           description: The row's place.

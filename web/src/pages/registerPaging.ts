@@ -49,8 +49,11 @@ const MAX_TEXT = 200;
  * The filters as the server reads them. Date presets are resolved here, against
  * the reader's own calendar, and `today` goes with them: "hide future" and the
  * headline balances are about the reader's today, not the server's.
+ *
+ * `reconciling` leaves out the reconciled rows (#1001). It is a state of the
+ * page rather than a filter of the reader's, so it is never saved with them.
  */
-export function filterParams(f: Filters, now = new Date()): URLSearchParams {
+export function filterParams(f: Filters, now = new Date(), reconciling = false): URLSearchParams {
   const p = new URLSearchParams();
   p.set("today", toCivilDate(now));
   const { from, to } = dateBounds(f, now);
@@ -68,8 +71,16 @@ export function filterParams(f: Filters, now = new Date()): URLSearchParams {
   if (f.transfers !== "all") p.set("transfers", f.transfers);
   if (f.noFlags) p.set("noFlags", "true");
   if (f.uncategorised) p.set("uncategorised", "true");
+  if (reconciling) p.set("hideReconciled", "true");
   return p;
 }
+
+// The server refuses a longer list.
+const MAX_KEEP = 500;
+
+/** The rows to keep whatever their status, as the server reads them: "" for none. */
+export const keepParam = (ids: number[]) =>
+  ids.length > 0 ? `&keep=${ids.slice(0, MAX_KEEP).join(",")}` : "";
 
 /** The sort as the server reads it; none is the register's own order, newest first. */
 export function sortParams(sort: RegisterSort | null): URLSearchParams {
@@ -277,8 +288,11 @@ export const registerPageQuery = (
   filtersKey: string,
   sortKey: string,
   n: number,
+  keep = "",
 ) =>
   queryOptions({
+    // `keep` is not in the key: the ledger is the same one, asked for again when
+    // it changes (TransactionsPage), so it neither empties nor scrolls away.
     queryKey: ["register", walletId, accountId, filtersKey, sortKey, "page", n],
     // A minute, not five: scrolling a long ledger or typing a search leaves
     // many pages behind, and each is quick to ask for again.
@@ -289,7 +303,7 @@ export const registerPageQuery = (
         Number(accountId),
         n * PAGE_SIZE,
         PAGE_SIZE,
-        `${filtersKey}&${sortKey}`,
+        `${filtersKey}&${sortKey}${keep}`,
       ),
   });
 
@@ -309,6 +323,9 @@ export const currenciesQuery = (walletId: number) =>
  */
 export const arrivesToAdd = (q: URLSearchParams) =>
   q.get("new") === "1" || ["title", "text", "url"].some((k) => !!q.get(k)?.trim());
+
+/** Whether the register opens reconciling: the accounts page's ⋯ → Reconcile (#564). */
+export const arrivesToReconcile = (q: URLSearchParams) => q.get("reconcile") === "1";
 
 /**
  * The account the register shows: the one asked for (?account=) while it is in
@@ -349,7 +366,7 @@ export async function prefetchRegister(qc: QueryClient): Promise<void> {
   );
   if (!accountId) return;
   const filters = parseFilters(savedFilters(search, wallet.id) ?? search);
-  const filtersKey = filterParams(filters).toString();
+  const filtersKey = filterParams(filters, new Date(), arrivesToReconcile(search)).toString();
   const sortKey = sortParams(user.preferences?.registerSort ?? null).toString();
   for (const n of [0, 1])
     void qc.prefetchQuery(registerPageQuery(wallet.id, accountId, filtersKey, sortKey, n));
@@ -387,6 +404,8 @@ export function useRegisterPages({
   walletId,
   accountId,
   filters,
+  reconciling = false,
+  keep = [],
   sort,
   range,
   enabled,
@@ -394,6 +413,10 @@ export function useRegisterPages({
   walletId: number;
   accountId: string | null;
   filters: Filters;
+  /** Only the rows not reconciled (#1001). */
+  reconciling?: boolean;
+  /** Rows the status does not hide: marked since the reconcile started. */
+  keep?: number[];
   sort: RegisterSort | null;
   range: { start: number; end: number };
   enabled: boolean;
@@ -408,9 +431,10 @@ export function useRegisterPages({
   // two cannot drift and a preset moves on at midnight: useToday renders again
   // when the day turns.
   useToday();
-  const filtersKey = filterParams({ ...filters, text }).toString();
+  const filtersKey = filterParams({ ...filters, text }, new Date(), reconciling).toString();
   const sortKey = sortParams(sort).toString();
-  const query = `${filtersKey}&${sortKey}`;
+  const keepQuery = keepParam(keep);
+  const query = `${filtersKey}&${sortKey}${keepQuery}`;
   const key = `${accountId}|${filtersKey}|${sortKey}`;
   // The range goes with the ledger it was read from: a new one starts at its
   // first page (RegisterTable scrolls it to the top), not at the old rows: the
@@ -439,7 +463,7 @@ export function useRegisterPages({
   const loaded = useQueries({
     queries: enabled
       ? pages.map((n) => ({
-          ...registerPageQuery(walletId, accountId, filtersKey, sortKey, n),
+          ...registerPageQuery(walletId, accountId, filtersKey, sortKey, n, keepQuery),
           // Only the pages on screen poll (queryClient.ts polls every live
           // query with an observer, and the margin has one too).
           // Spread rather than `undefined`, which would also turn the default off.

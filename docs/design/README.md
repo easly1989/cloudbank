@@ -169,11 +169,11 @@ Added since:
   demo" button. Settings loses Security. Integrations becomes Bank sync, with no
   AI. The Data section keeps the downloads but not the restore. The bank sync
   page shows the pretend bank's panel in place of the three providers.
-- **Reconciled lines only under a status filter** (#474, #480). The register
+- **Reconciled lines only under a status filter or a reconcile** (#474, #480, #1001). The register
   board draws one "reconciled up to here" line in the unfiltered ledger, where
   each row's status already says what the line would. The app draws lines only
   while the status filter hides reconciled rows ("Not reconciled", "Cleared",
-  "No status", or "no flags"); a date or text filter leaves the reconciled rows
+  "No status", or "no flags") or a reconcile does; a date or text filter leaves the reconciled rows
   it keeps on screen, so it draws none. Each run of hidden reconciled rows
   between two visible rows becomes one line, where the run sits in the ledger,
   with its date (or date range) and how many rows it stands for. The last line

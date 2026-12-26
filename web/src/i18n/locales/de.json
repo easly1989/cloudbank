@@ -1851,6 +1851,8 @@
     "finish": "Abschließen ({{count}})",
     "cancel": "Abbrechen",
     "help": "Hake jede Buchung auf deinem Kontoauszug ab, bis die Differenz null ist, und schließ dann ab, um sie als abgeglichen zu markieren.",
+    "showReconciled": "Auch abgeglichene anzeigen",
+    "nothingLeft": "Nichts mehr abzugleichen.",
     "lockedEdit": "Diese Buchung ist abgeglichen. Trotzdem bearbeiten (der Abgleich wird aufgehoben)?",
     "lockedDelete": "Diese Buchung ist abgeglichen. Trotzdem löschen?",
     "lockedEditTitle": "Abgeglichene Buchung bearbeiten?",

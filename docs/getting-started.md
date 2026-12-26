@@ -139,11 +139,17 @@ An account shows up to three balances:
 | **Today** | Everything up to today, reconciled or not |
 | **Future** | Everything, including scheduled transactions still to come |
 
-When a statement arrives, open the register, then **⋯ → Reconcile**. Tick each
-transaction that appears on the statement until the difference is zero, then
-finish. Those transactions become reconciled, and the **Reconciled** balance
-matches the statement. If you typed the statement balance and finish while the
-difference is not zero, CloudBank asks you to confirm first.
+When a statement arrives, open the register, then **⋯ → Reconcile**. The
+register shows only what is not reconciled yet, and those rows stay until you
+finish or cancel. Tick each transaction that appears on the statement until the
+difference is zero, then finish. Those transactions become reconciled, the full
+register is back, and the **Reconciled** balance matches the statement. If you
+typed the statement balance and finish while the difference is not zero,
+CloudBank asks you to confirm first.
+
+If the difference will not reach zero, a transaction may have been reconciled by
+mistake earlier. Turn on **Show reconciled too** in the panel to look for it: your
+ticks stay.
 
 ## What next
 

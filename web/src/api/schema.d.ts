@@ -14384,6 +14384,10 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
+                /** @description ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001) */
+                keep?: string;
             };
             header?: never;
             path: {
@@ -14411,10 +14415,10 @@ export interface operations {
                         offset?: number;
                         /**
                          * Format: int64
-                         * @description with limit: rows newer than the newest one kept that the filters hide
+                         * @description with limit: rows newer than the newest one kept that the filters hide, without those only `hideReconciled` hides
                          */
                         hiddenNewer?: number;
-                        /** @description With limit: the lines standing for runs of reconciled rows the status filter hides (#480, #848), only when `status` is not reconciled or `noFlags` is set and the register runs newest first (no `sort`, or `sort=date&desc=true`). The window holds the line above each of its rows and, when it holds the last row, the line after it. */
+                        /** @description With limit: the lines standing for runs of reconciled rows the status filter or a reconcile hides (#480, #848, #1001), only when `status` is not reconciled, or `noFlags` or `hideReconciled` is set, and the register runs newest first (no `sort`, or `sort=date&desc=true`). The window holds the line above each of its rows and, when it holds the last row, the line after it. */
                         reconciledMarks?: components["schemas"]["ReconciledMark"][];
                     };
                 };
@@ -14446,6 +14450,10 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
+                /** @description ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001) */
+                keep?: string;
             };
             header?: never;
             path: {
@@ -14503,6 +14511,10 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
+                /** @description ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001) */
+                keep?: string;
             };
             header?: never;
             path: {

@@ -1851,6 +1851,8 @@
     "finish": "Concluir ({{count}})",
     "cancel": "Cancelar",
     "help": "Marque cada lançamento do seu extrato até a diferença chegar a zero e depois conclua para marcá-los como conciliados.",
+    "showReconciled": "Mostrar também os conciliados",
+    "nothingLeft": "Nada mais para conciliar.",
     "lockedEdit": "Este lançamento está conciliado. Editar mesmo assim (ele deixará de estar conciliado)?",
     "lockedDelete": "Este lançamento está conciliado. Excluir mesmo assim?",
     "lockedEditTitle": "Editar um lançamento conciliado?",
