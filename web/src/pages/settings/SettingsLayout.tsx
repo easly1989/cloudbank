@@ -11,7 +11,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowLeft, IconChevronDown, IconSearch, IconX } from "@tabler/icons-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../auth/AuthProvider";
 import { useStoredLook } from "../../auth/useStoredLook";
@@ -25,12 +25,15 @@ import { loadFallbackLanguage } from "../../i18n";
 import { TourButton } from "../../onboarding/TourButton";
 import type { TourId } from "../../onboarding/tours";
 import { useWallet } from "../../wallet/WalletProvider";
+import { useInApp } from "../../bootQueries";
 import { HINT_VALUES, useRowContext } from "./rowContext";
 import { SettingRow, SettingsGroup } from "./SettingRow";
 import {
   SETTING_ROWS,
   SETTINGS_SECTIONS,
   rowHref,
+  rowVisible,
+  hintKey,
   searchRows,
   visibleSections,
   type SettingRowDef,
@@ -87,7 +90,13 @@ export function SettingsLayout() {
   const path = pathname.replace(/^\/settings\/?/, "").replace(/\/$/, "");
   const current = sections.find((s) => path === s.id || path.startsWith(`${s.id}/`));
   const sub = current && path !== current.id ? SETTING_ROWS.find((r) => r.to === path) : undefined;
-  const tour = PAGE_TOURS[path];
+  // In the app, the address of what is not there leads home. The Bank sync page
+  // is there, with nothing for its tour to point at.
+  const gone =
+    ctx.app &&
+    (SETTINGS_SECTIONS.some((s) => s.id === path.split("/")[0] && !sections.includes(s)) ||
+      SETTING_ROWS.some((r) => r.to === path && !rowVisible(r, ctx)));
+  const tour = ctx.app && path === "connections/bank-sync" ? undefined : PAGE_TOURS[path];
 
   // A new page closes the search.
   const [seenPath, setSeenPath] = useState(pathname);
@@ -128,7 +137,7 @@ export function SettingsLayout() {
         : "";
   const searching = query.trim() !== "";
   const found = searching
-    ? searchRows(query, ctx, (r) => `${t(r.titleKey)} ${t(r.hintKey, HINT_VALUES)}`)
+    ? searchRows(query, ctx, (r) => `${t(r.titleKey)} ${t(hintKey(r, ctx.app), HINT_VALUES)}`)
     : [];
 
   const find = (
@@ -219,22 +228,25 @@ export function SettingsLayout() {
             <IconArrowLeft size={14} />
             {t("settings.back")}
           </Link>
-          <div className={classes.me}>
-            <span className={classes.avatar} aria-hidden>
-              {(user?.username ?? "?").slice(0, 1).toUpperCase()}
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <div className={classes.meName}>{user?.username}</div>
-              <div className={classes.meRole}>
-                {[
-                  user?.isAdmin ? t("settings.roleAdmin") : t("settings.roleUser"),
-                  currentWallet?.title,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+          {/* The app's one person has no name to show. */}
+          {!ctx.app && (
+            <div className={classes.me}>
+              <span className={classes.avatar} aria-hidden>
+                {(user?.username ?? "?").slice(0, 1).toUpperCase()}
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <div className={classes.meName}>{user?.username}</div>
+                <div className={classes.meRole}>
+                  {[
+                    user?.isAdmin ? t("settings.roleAdmin") : t("settings.roleUser"),
+                    currentWallet?.title,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </div>
               </div>
             </div>
-          </div>
+          )}
           {find}
           <div className={classes.sections}>
             {sections.map((s) => (
@@ -292,7 +304,7 @@ export function SettingsLayout() {
             // A page that throws leaves the nav in place (#518).
             <PageErrorBoundary resetKey={key}>
               <Suspense fallback={<Loader />}>
-                <Outlet />
+                {gone ? <Navigate to="/settings/home" replace /> : <Outlet />}
               </Suspense>
             </PageErrorBoundary>
           )}
@@ -344,6 +356,7 @@ function SearchResults({
   onPick: () => void;
 }) {
   const { t } = useTranslation();
+  const app = useInApp();
   if (found.length === 0) {
     return (
       <p role="status" className={classes.groupHint} style={{ fontSize: 14 }}>
@@ -363,7 +376,7 @@ function SearchResults({
                 key={r.id}
                 icon={r.icon}
                 title={t(r.titleKey)}
-                description={t(r.hintKey, HINT_VALUES)}
+                description={t(hintKey(r, app), HINT_VALUES)}
                 to={rowHref(r)}
                 onClick={onPick}
               />
