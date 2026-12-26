@@ -12,8 +12,7 @@ on:
       - ".github/workflows/ci.yml" # has the NDK version
       - ".github/scripts/check_16kb.py"
   push:
-    # To run everything for a pull request too: git push origin HEAD:android-full/NAME
-    branches: [main, "android-full/**"]
+    branches: [main]
     paths:
       - "android/**"
       - "server/**"
@@ -22,6 +21,7 @@ on:
       - ".github/workflows/android.yml"
       - ".github/workflows/ci.yml" # has the NDK version
       - ".github/scripts/check_16kb.py"
+  # Everything, for a pull request too: gh workflow run android.yml --ref BRANCH
   workflow_dispatch:
 
 permissions:

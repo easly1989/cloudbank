@@ -41,5 +41,5 @@ bash emulator-tests.sh apk
 
 `emulator-tests.sh bundle` installs from the app bundle instead, as Google Play does. The workflow
 `android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10 and on a
-phone with 16 KB memory pages. To run all of them for a pull request, push its commit to a branch named
-`android-full/…`, then delete that branch. A manual run also keeps a test APK for seven days.
+phone with 16 KB memory pages. To run all of them for a pull request, start
+it by hand with `gh workflow run android.yml --ref BRANCH`. A manual run also keeps a test APK for seven days.
