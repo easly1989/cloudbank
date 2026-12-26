@@ -164,6 +164,7 @@ export interface RegisterTableProps {
   onToggleAll: (ids: number[], on: boolean) => void;
   onEdit: (row: RegisterRow) => void;
   onDuplicate: (row: RegisterRow) => void;
+  onOtherSide: (row: RegisterRow) => void;
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
   onSaveTemplate: (row: RegisterRow) => void;
@@ -217,6 +218,7 @@ export function RegisterTable({
   onToggleAll,
   onEdit,
   onDuplicate,
+  onOtherSide,
   onDelete,
   onToggleStatus,
   onSaveTemplate,
@@ -992,6 +994,8 @@ export function RegisterTable({
   const landedFor = useRef<number | null>(null);
   const askedFor = useRef("");
   useEffect(() => {
+    // Let go of: the same row can be arrived at again.
+    if (landOnId == null) landedFor.current = null;
     if (landOnId == null || landedFor.current === landOnId) return;
     const land = (at: number) => {
       landedFor.current = landOnId;
@@ -1576,6 +1580,7 @@ export function RegisterTable({
             selected={selected}
             onEdit={onEdit}
             onDuplicate={onDuplicate}
+            onOtherSide={onOtherSide}
             onDelete={onDelete}
             onToggleStatus={onToggleStatus}
             onSaveTemplate={onSaveTemplate}

@@ -137,6 +137,7 @@
     "add": "Giroconto",
     "editTitle": "Modifica giroconto",
     "transfer": "Giroconto",
+    "otherSide": "Vai all'altra transazione",
     "from": "Conto di origine",
     "to": "Conto di destinazione",
     "fromAmount": "Importo inviato",

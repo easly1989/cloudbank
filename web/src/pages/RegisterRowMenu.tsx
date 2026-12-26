@@ -1,6 +1,7 @@
 import { Menu } from "@mantine/core";
 import {
   IconArrowMerge,
+  IconArrowsExchange,
   IconCircleCheck,
   IconCopy,
   IconDeviceFloppy,
@@ -28,6 +29,7 @@ export function RegisterRowMenu({
   selected,
   onEdit,
   onDuplicate,
+  onOtherSide,
   onDelete,
   onToggleStatus,
   onSaveTemplate,
@@ -40,6 +42,8 @@ export function RegisterRowMenu({
   selected: Set<number>;
   onEdit: (row: RegisterRow) => void;
   onDuplicate: (row: RegisterRow) => void;
+  /** From one entry of a transfer to the one in the other account. */
+  onOtherSide: (row: RegisterRow) => void;
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
   onSaveTemplate: (row: RegisterRow) => void;
@@ -116,6 +120,14 @@ export function RegisterRowMenu({
                 <Menu.Item leftSection={<IconCopy size={15} />} onClick={run(() => onDuplicate(r))}>
                   {t("transactions.duplicate")}
                 </Menu.Item>
+                {r.transferId != null && (
+                  <Menu.Item
+                    leftSection={<IconArrowsExchange size={15} />}
+                    onClick={run(() => onOtherSide(r))}
+                  >
+                    {t("transfers.otherSide")}
+                  </Menu.Item>
+                )}
                 <Menu.Item
                   leftSection={<IconCircleCheck size={15} />}
                   onClick={run(() => onToggleStatus(r, r.status === 1 ? 0 : 1))}

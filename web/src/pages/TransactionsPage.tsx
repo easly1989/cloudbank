@@ -38,7 +38,7 @@ import { ShortLabel } from "../components/ShortLabel";
 import { FilterChips } from "../components/FilterChips";
 import { PageHeader } from "../components/PageHeader";
 import { TopBarMenuButton } from "../components/TopBar";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   type Account,
@@ -52,6 +52,7 @@ import {
   deleteTransaction,
   deleteTransfer,
   getTransaction,
+  getTransfer,
   listCategories,
   listPayees,
   listTags,
@@ -189,6 +190,29 @@ export function TransactionsPage() {
   // and are mirrored to localStorage (per wallet) so leaving the page and coming
   // back restores them instead of resetting to empty.
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  // The address can name another account while the register is open: the other
+  // side of a transfer, the browser's Back. During render, before a query asks
+  // for the account it leaves.
+  const linkedAccount = searchParams.get("account");
+  const [followed, setFollowed] = useState(linkedAccount);
+  if (linkedAccount !== followed) {
+    setFollowed(linkedAccount);
+    if (linkedAccount) setAccountId(linkedAccount);
+  }
+  // The address for an account, with its filters kept, on one of its rows or none.
+  const addressOf = (current: URLSearchParams, id: string, row?: number) => {
+    const next = new URLSearchParams(current);
+    next.set("account", id);
+    next.delete("reconcile");
+    if (row == null) next.delete("txn");
+    else next.set("txn", String(row));
+    return next;
+  };
+  const pickAccount = (id: string) => {
+    setAccountId(id);
+    setSearchParams((current) => addressOf(current, id), { replace: true });
+  };
   // On (re)mount, if the URL carries no filters (e.g. arrived via the sidebar,
   // not a deep link like ?unc=1), the last-used filters for this wallet come
   // back. They apply from the first render, before the effect below writes
@@ -688,6 +712,23 @@ export function TransactionsPage() {
     setDuplicating(full);
     form.open();
   };
+  // From one entry of a transfer to the other. No filters there, which could
+  // hide it. The address left behind names this account, row and filters, so
+  // the browser's Back returns to them.
+  const goToOtherSide = async (row: RegisterRow) => {
+    if (row.transferId == null) return;
+    try {
+      const tr = await getTransfer(walletId, row.transferId);
+      const [toAccount, toRow] =
+        tr.txnFromId === row.id ? [tr.toAccountId, tr.txnToId] : [tr.fromAccountId, tr.txnFromId];
+      setSearchParams((current) => addressOf(current, String(row.accountId), row.id), {
+        replace: true,
+      });
+      navigate(`/transactions?account=${toAccount}&txn=${toRow}`);
+    } catch (err) {
+      notifyError(err);
+    }
+  };
   // A register row is not the whole transaction: the list leaves out its
   // splits and tags. The sheet saves everything it holds, so seeded from the row
   // alone it would save a split with no lines and no tags — deleting both. It
@@ -965,7 +1006,7 @@ export function TransactionsPage() {
                 {accounts.map((a) => (
                   <Menu.Item
                     key={a.id}
-                    onClick={() => setAccountId(String(a.id))}
+                    onClick={() => pickAccount(String(a.id))}
                     fw={String(a.id) === accountId ? 700 : 400}
                   >
                     {a.name}
@@ -1129,6 +1170,7 @@ export function TransactionsPage() {
           onToggleAll={toggleAll}
           onEdit={editRow}
           onDuplicate={duplicateRow}
+          onOtherSide={goToOtherSide}
           onDelete={deleteRow}
           onToggleStatus={(row, status) => toggleStatus.mutate({ id: row.id, status })}
           onSaveTemplate={templateFromRow}
@@ -1191,6 +1233,7 @@ export function TransactionsPage() {
           onToggleSelect={toggleSelect}
           onEdit={editRow}
           onDuplicate={duplicateRow}
+          onOtherSide={goToOtherSide}
           onDelete={deleteRow}
           onToggleStatus={(row, status) => toggleStatus.mutate({ id: row.id, status })}
           onSaveTemplate={templateFromRow}

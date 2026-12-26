@@ -137,6 +137,7 @@
     "add": "Umbuchung",
     "editTitle": "Umbuchung bearbeiten",
     "transfer": "Umbuchung",
+    "otherSide": "Zur Gegenbuchung",
     "from": "Von Konto",
     "to": "Auf Konto",
     "fromAmount": "Gesendeter Betrag",
