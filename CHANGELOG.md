@@ -6,6 +6,12 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Review's possible duplicates no longer change or delete a reconciled
+  transaction, nor a transfer whose other side is reconciled: it can only be
+  kept, and a notice says why (#999).
+
 ## [3.22.0] — 2026-12-25
 
 Goals can repeat a put-in or a take-out, and the server is ready for the coming

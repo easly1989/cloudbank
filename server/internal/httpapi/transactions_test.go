@@ -798,3 +798,32 @@ func TestRegisterPositionEndpoint(t *testing.T) {
 		t.Fatalf("bob = %d, want 404", code)
 	}
 }
+
+// Review's merge refuses to delete a reconciled row with a code of its own, so
+// the page can say why (#999); the other way round it goes through.
+func TestReviewMergeRefusesToDeleteAReconciledRow(t *testing.T) {
+	c := newTestAPI(t)
+	wid, acc := makeAccount(t, c)
+	txns := "/api/v1/wallets/" + strconv.FormatInt(wid, 10) + "/transactions"
+	create := func(status int) float64 {
+		return decodeTxn(t, c.do(http.MethodPost, txns, map[string]any{
+			"accountId": acc, "date": "2026-05-01", "amount": -4000, "status": status,
+		}, true))["id"].(float64)
+	}
+	reconciled, typed := create(2), create(0)
+
+	r := c.do(http.MethodPost, txns+"/merge", map[string]any{"keepId": typed, "dropId": reconciled}, true)
+	defer r.Body.Close()
+	var body struct {
+		Error struct{ Code string }
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if r.StatusCode != http.StatusConflict || body.Error.Code != "reconciled_transaction" {
+		t.Fatalf("merge = %d %q, want 409 reconciled_transaction", r.StatusCode, body.Error.Code)
+	}
+	if r := c.do(http.MethodPost, txns+"/merge", map[string]any{"keepId": reconciled, "dropId": typed}, true); r.StatusCode != http.StatusNoContent {
+		t.Fatalf("merge the other way round = %d, want 204", r.StatusCode)
+	}
+}

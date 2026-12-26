@@ -7058,6 +7058,8 @@ export interface components {
              * @description the other leg's account, when this is one leg of a transfer; duplicate pairs only
              */
             transferAccountId?: number | null;
+            /** @description the other leg is reconciled, when this is one leg of a transfer; duplicate pairs only */
+            transferReconciled?: boolean;
         };
         /** @description Two transactions that look like the same movement. */
         DuplicatePair: {
@@ -14160,6 +14162,15 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            /** @description Without `take`: `reconciled_transaction`, the dropped row, or its other side when it is a transfer, is reconciled (#999). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     undoTransactionMerge: {

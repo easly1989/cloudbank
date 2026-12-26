@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Alert,
   Badge,
   Box,
   Button,
@@ -13,6 +14,7 @@ import {
 import { notifications } from "@mantine/notifications";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
+  IconAlertTriangle,
   IconArrowLeft,
   IconArrowsLeftRight,
   IconChecks,
@@ -75,6 +77,17 @@ const FIELD_LABEL: Record<CompareField, string> = {
   status: "transactions.status",
   tags: "transactions.tags",
 };
+
+const RECONCILED = 2;
+
+// Why a side of a pair must not be changed or deleted here (#999): it is
+// reconciled, or it is a transfer whose other side is, which goes with it.
+const protection = (tx: ReviewTxn) =>
+  tx.status === RECONCILED
+    ? "review.reconciled"
+    : tx.transferReconciled
+      ? "review.reconciledTransfer"
+      : null;
 
 // A compared row's rule, between it and the next.
 const ROW_RULE = "1px solid var(--mantine-color-default-border)";
@@ -222,7 +235,11 @@ export function ReviewPage() {
       refresh();
       notifications.show({ color: "green", message: t("review.merged"), autoClose: 1600 });
     },
-    onError,
+    onError: (err) => {
+      // Refused when a side was reconciled since the page loaded: show it as it is now.
+      refresh();
+      onError(err);
+    },
   });
   const dismiss = useMutation({
     mutationFn: (v: { aId: number; bId: number }) => dismissDuplicatePair(walletId, v.aId, v.bId),
@@ -361,7 +378,30 @@ export function ReviewPage() {
     </Group>
   );
 
-  const actions = (tx: ReviewTxn, other: ReviewTxn) => (
+  // The id of the notice on a protected side, for the buttons it explains.
+  const noticeId = (tx: ReviewTxn, other: ReviewTxn) => `reconciled-${tx.id}-${other.id}`;
+
+  const notice = (tx: ReviewTxn, other: ReviewTxn) => {
+    const why = protection(tx);
+    return (
+      why && (
+        <Alert
+          id={noticeId(tx, other)}
+          // A standing note, on many pairs at once: not an announcement.
+          role="note"
+          color="orange"
+          variant="light"
+          p="xs"
+          mb="xs"
+          icon={<IconAlertTriangle size={16} />}
+        >
+          {t(why)}
+        </Alert>
+      )
+    );
+  };
+
+  const buttons = (tx: ReviewTxn, other: ReviewTxn) => (
     <Group gap={4} wrap="nowrap">
       <Button
         size="xs"
@@ -369,6 +409,9 @@ export function ReviewPage() {
         leftSection={<IconGitMerge size={14} />}
         onClick={() => merge.mutate({ keepId: tx.id, dropId: other.id })}
         loading={merge.isPending}
+        // Keeping one side deletes the other.
+        disabled={protection(other) !== null}
+        aria-describedby={protection(other) ? noticeId(other, tx) : undefined}
       >
         {t("review.keepThis")}
       </Button>
@@ -377,6 +420,8 @@ export function ReviewPage() {
           variant="subtle"
           size="sm"
           aria-label={t("review.edit")}
+          disabled={protection(tx) !== null}
+          aria-describedby={protection(tx) ? noticeId(tx, other) : undefined}
           onClick={() => void openEdit(tx.id, tx.accountId)}
         >
           <IconPencil size={15} />
@@ -388,6 +433,8 @@ export function ReviewPage() {
           size="sm"
           color="red"
           aria-label={t("review.delete")}
+          disabled={protection(tx) !== null}
+          aria-describedby={protection(tx) ? noticeId(tx, other) : undefined}
           onClick={async () => {
             const ok = await confirm({
               title: t("transactions.confirmDeleteTitle"),
@@ -402,6 +449,13 @@ export function ReviewPage() {
         </ActionIcon>
       </Tooltip>
     </Group>
+  );
+
+  const actions = (tx: ReviewTxn, other: ReviewTxn) => (
+    <>
+      {notice(tx, other)}
+      {buttons(tx, other)}
+    </>
   );
 
   // A pair, field by field (#484): one row per field with the two side by side,
