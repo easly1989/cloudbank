@@ -1,7 +1,6 @@
 package io.github.easly1989.cloudbank.devicetest
 
 import android.os.Build
-import android.os.SystemClock
 import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -17,7 +16,7 @@ class ServerOnPhoneTest : PhoneTest() {
         val account = Account(before).apply { save(before, "before leaving") }
         leaveUntilFrozen()
         answer("The server answers while the app is frozen: ${answers(before, 3_000)}")
-        SystemClock.sleep(60_000)
+        Thread.sleep(60_000)
         open()
         val after = running()
         answer("The same server goes on after a minute in the background: ${before.pid == after.pid}")
@@ -78,7 +77,7 @@ class ServerOnPhoneTest : PhoneTest() {
         sh("settings put system user_rotation 1")
         try {
             untilTrue("the phone is turned") { rotation() == 1 }
-            SystemClock.sleep(3_000)
+            Thread.sleep(3_000)
             assertEquals(before.pid, running().pid)
         } finally {
             sh("settings put system user_rotation 0")
@@ -86,7 +85,7 @@ class ServerOnPhoneTest : PhoneTest() {
         untilTrue("the phone is turned back") { rotation() == 0 }
         // Later versions only put the app behind the home screen.
         if (Build.VERSION.SDK_INT > 30) return
-        SystemClock.sleep(1_000)
+        Thread.sleep(1_000)
         sh("input keyevent KEYCODE_BACK")
         untilTrue("no server") { servers().isEmpty() }
         assertTrue("the app itself goes on", sh("pidof $APP").isNotEmpty())
@@ -139,7 +138,7 @@ class ServerOnPhoneTest : PhoneTest() {
         // Another service answers this one: give it a second chance.
         val answers = generateSequence {
             post(server, "/api/v1/wallets/${account.wallet}/currencies/refresh", JSONObject())
-        }.onEach { if (it.has("providerError")) SystemClock.sleep(10_000) }.take(3)
+        }.onEach { if (it.has("providerError")) Thread.sleep(10_000) }.take(3)
         val last = answers.firstOrNull { !it.has("providerError") }
         assertEquals("$last", "USD", last?.getJSONArray("updated")?.optString(0))
     }

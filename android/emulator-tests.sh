@@ -13,7 +13,7 @@ adb logcat -G 16M
 # Written as it comes, so that a run that hangs or is cancelled has it too.
 adb logcat > out/logcat.txt 2>&1 &
 log=$!
-trap 'timeout 30 adb exec-out screencap -p > out/screen.png || true; kill $log || true' EXIT
+trap 'timeout --foreground 30 adb exec-out screencap -p > out/screen.png || true; kill $log || true' EXIT
 
 page=$(adb shell getconf PAGE_SIZE | tr -d '\r')
 echo "Memory pages: $page bytes"
@@ -26,7 +26,7 @@ if [ -z "$(adb shell getprop dalvik.vm.heapsize | tr -d '\r')" ]; then
   adb shell su 0 setprop sys.boot_completed 0
   adb shell su 0 stop
   adb shell su 0 start
-  timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+  timeout --foreground 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
   adb shell input keyevent 82 # unlocks it
   echo "Android started again, with more memory for each program"
 fi
@@ -47,7 +47,7 @@ adb install -r devicetest/build/outputs/apk/debug/devicetest-debug.apk
 
 id=io.github.easly1989.cloudbank.devicetest
 # Each test has a limit of its own. This one is for when the phone itself hangs.
-if ! timeout 900 adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt; then
+if ! timeout --foreground 900 adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt; then
   echo "The tests did not end within 15 minutes, or lost the phone. The last one was:"
   grep 'TestRunner: started: ' out/logcat.txt | tail -1
   exit 1

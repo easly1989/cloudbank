@@ -74,7 +74,7 @@ abstract class PhoneTest {
         // gives the start to that one, then removes it, and may start a process
         // without a screen: a person taps again. An app that did start gets no
         // second chance.
-        SystemClock.sleep(1_000)
+        Thread.sleep(1_000)
         if ((started() - processes).isEmpty() || "Second failure launching $APP/" in activityLog(began)) {
             answer("Android dropped the start after: $end")
             open()
@@ -245,7 +245,7 @@ abstract class PhoneTest {
         val end = SystemClock.elapsedRealtime() + millis
         while (SystemClock.elapsedRealtime() < end) {
             find()?.let { return it }
-            SystemClock.sleep(200)
+            Thread.sleep(200)
         }
         val seen = windows().joinToString { window ->
             val texts = window.root?.findAccessibilityNodeInfosByText("CloudBank")?.map { it.text }

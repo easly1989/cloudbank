@@ -2,7 +2,6 @@ package io.github.easly1989.cloudbank.devicetest
 
 import android.graphics.Rect
 import android.os.Build
-import android.os.SystemClock
 import android.util.Base64
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -40,7 +39,7 @@ class PagesOnPhoneTest : PhoneTest() {
         val account = openPages()
         startEntry(account, "after a minute")
         leaveUntilFrozen()
-        SystemClock.sleep(60_000)
+        Thread.sleep(60_000)
         openAgain()
         assertStillTyped("after a minute")
         saveEntry("after a minute")
@@ -84,7 +83,7 @@ class PagesOnPhoneTest : PhoneTest() {
             kill(dead.last())
         }
         untilTrue("the reason") { says("does not start") }
-        SystemClock.sleep(3_000)
+        Thread.sleep(3_000)
         assertEquals("nobody asked for another one", emptyList<String>(), servers())
         goHome()
         openAgain()
@@ -181,12 +180,12 @@ class PagesOnPhoneTest : PhoneTest() {
                 </script>"""
             sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es html ${word(html)}")
             page("the hostile page has tried", "window.tried==2")
-            SystemClock.sleep(2_000)
+            Thread.sleep(2_000)
             assertEquals("asked from inside a page", emptyList<String>(), other.heard)
 
             js("location.href='${other.url}/main'")
             untilTrue("the address goes to the phone's browser") { asked(other.url) }
-            SystemClock.sleep(2_000)
+            Thread.sleep(2_000)
             assertFalse("the browser has the secret", other.heard.any { "cb_app" in it })
         }
     }
@@ -201,7 +200,7 @@ class PagesOnPhoneTest : PhoneTest() {
         untilTrue("the mail address is given to the phone") { asked("mailto:") }
         openAgain()
         touch("a.href='intent://example.com/in#Intent;scheme=cloudbanktest;end'")
-        SystemClock.sleep(3_000)
+        Thread.sleep(3_000)
         assertFalse("other schemes are refused", asked("cloudbanktest:") || asked("intent:"))
         assertEquals("the app stays open", APP, onTop())
         assertEquals("the page was never left", "here", js("window.mark"))
@@ -250,7 +249,7 @@ class PagesOnPhoneTest : PhoneTest() {
             val width = "document.getElementById('sample').getBoundingClientRect().width"
             val usual = js(width)
             sh("settings put system font_scale 1.3")
-            SystemClock.sleep(5_000)
+            Thread.sleep(5_000)
             assertStillTyped("typed before")
             answer("The width of a text in the page: $usual, and ${js(width)} with the phone's text at 130 %")
 
@@ -289,13 +288,13 @@ class PagesOnPhoneTest : PhoneTest() {
             if (hidden) goHome()
             kill(until("what draws the page") { renderer() })
             if (hidden) {
-                SystemClock.sleep(2_000)
+                Thread.sleep(2_000)
                 open()
             }
             page("the page again", "window.mark!='old'&&location.search=='?account=${account.id}'")
             page("the register", "document.body.innerText.includes('Bank')")
             assertEquals("the app itself went on", app, sh("pidof $APP"))
-            SystemClock.sleep(11_000) // twice within ten seconds, the app would take it for the page's fault
+            Thread.sleep(11_000) // twice within ten seconds, the app would take it for the page's fault
         }
     }
 
@@ -304,7 +303,7 @@ class PagesOnPhoneTest : PhoneTest() {
         val server = running()
         val account = Account(server)
         val wallet = "/api/v1/wallets/${account.wallet}"
-        SystemClock.sleep(3_000) // the catch-up of the start is over
+        Thread.sleep(3_000) // the catch-up of the start is over
         goHome()
         val payee = post(server, "$wallet/payees", JSONObject().put("name", "Landlord")).getInt("id")
         val entry = JSONObject().put("name", "Rent").put("amount", -100).put("accountId", account.id).put("payeeId", payee)
@@ -312,7 +311,7 @@ class PagesOnPhoneTest : PhoneTest() {
         val due = LocalDate.now().minusDays(2).toString()
         val monthly = JSONObject().put("templateId", template).put("unit", "month").put("everyN", 1)
         post(server, "$wallet/schedules", monthly.put("nextDue", due).put("autoPost", true))
-        SystemClock.sleep(2_000)
+        Thread.sleep(2_000)
         assertEquals("the server by itself looks only once an hour", 0, account.saved(server).size)
         open()
         untilTrue("the entry that is due") { account.saved(server).size == 1 }
@@ -410,7 +409,7 @@ class PagesOnPhoneTest : PhoneTest() {
         js("var a=document.createElement('a');a.id='way';a.style='position:fixed;inset:0;z-index:99999';$link;document.body.append(a)")
         val page = pageBounds()
         tap(page.width() / 2, page.height() / 2)
-        SystemClock.sleep(1_000)
+        Thread.sleep(1_000)
         js("document.getElementById('way')?.remove()")
     }
 
@@ -429,7 +428,7 @@ class PagesOnPhoneTest : PhoneTest() {
     }
 
     private fun back() {
-        SystemClock.sleep(1_000) // Android has to know who takes it
+        Thread.sleep(1_000) // Android has to know who takes it
         sh("input keyevent KEYCODE_BACK")
     }
 
