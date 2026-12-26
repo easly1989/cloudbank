@@ -65,6 +65,7 @@
     "addTitle": "Nuevo movimiento",
     "editTitle": "Editar movimiento",
     "account": "Cuenta",
+    "showClosed": "Mostrar cuentas cerradas ({{n}})",
     "noAccounts": "Crea primero una cuenta.",
     "empty": "Todavía no hay movimientos en esta cuenta.",
     "date": "Fecha",

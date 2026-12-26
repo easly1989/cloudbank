@@ -18,6 +18,9 @@ All notable changes to CloudBank are documented here. The format is based on
 - "Post now", "Register" and "Skip" act only on the occurrence you see. When it was
   already posted or skipped, on another device or by a second tap, nothing
   is done, and CloudBank says so and shows the schedule as it is (#1003).
+- The account menu at the top of the register is never taller than the window: a
+  long list scrolls, so its last accounts can be reached. Closed accounts are
+  left out of it until you tick **Show closed accounts**.
 
 ## [3.22.0] — 2026-12-25
 

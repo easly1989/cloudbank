@@ -9,21 +9,18 @@ import {
   TextInput,
   Tooltip,
   UnstyledButton,
-  VisuallyHidden,
 } from "@mantine/core";
 import { useDisclosure, useHotkeys, useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import {
   IconArrowUp,
   IconChecklist,
-  IconChevronDown,
   IconColumns3,
   IconFilter,
   IconInfoCircle,
   IconPlus,
   IconRefresh,
   IconSearch,
-  IconSelector,
   IconSquareCheck,
   IconUpload,
   IconWallet,
@@ -71,6 +68,7 @@ import { useHoldUpdateNotice } from "../components/updateNoticeHold";
 import { useWallet } from "../wallet/WalletProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { RegisterGoalsFigure } from "./goals/RegisterGoalsFigure";
+import { RegisterAccountMenu } from "./RegisterAccountMenu";
 import { RegisterBankRow } from "./RegisterBankRow";
 import { RegisterFilters } from "./RegisterFilters";
 import { RegisterPhoneList } from "./RegisterPhoneList";
@@ -938,41 +936,13 @@ export function TransactionsPage() {
             ) : undefined
           }
           title={
-            <Menu position="bottom-start" withinPortal>
-              <Menu.Target>
-                <UnstyledButton
-                  className={phone ? `cb-title-switch ${phoneClasses.picker}` : "cb-title-switch"}
-                  data-tour="register-account"
-                  disabled={accounts.length < 2}
-                >
-                  <Group gap={phone ? 4 : 6} wrap="nowrap">
-                    <Text inherit truncate={phone}>
-                      <VisuallyHidden>{t("transactions.account")}: </VisuallyHidden>
-                      {account?.name ?? t("transactions.title")}
-                    </Text>
-                    {accounts.length > 1 &&
-                      (phone ? (
-                        <IconChevronDown size={18} stroke={2} style={{ flexShrink: 0 }} />
-                      ) : (
-                        <IconSelector size={20} opacity={0.5} />
-                      ))}
-                  </Group>
-                  {/* The account's bank under its name, as the mockup's bar. */}
-                  {bankLine && <span className={phoneClasses.bankLine}>{bankLine}</span>}
-                </UnstyledButton>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {accounts.map((a) => (
-                  <Menu.Item
-                    key={a.id}
-                    onClick={() => setAccountId(String(a.id))}
-                    fw={String(a.id) === accountId ? 700 : 400}
-                  >
-                    {a.name}
-                  </Menu.Item>
-                ))}
-              </Menu.Dropdown>
-            </Menu>
+            <RegisterAccountMenu
+              accounts={accounts}
+              accountId={accountId}
+              onPick={setAccountId}
+              phone={phone}
+              bankLine={bankLine}
+            />
           }
           actions={
             <>

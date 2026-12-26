@@ -65,6 +65,7 @@
     "addTitle": "Neue Buchung",
     "editTitle": "Buchung bearbeiten",
     "account": "Konto",
+    "showClosed": "Geschlossene Konten anzeigen ({{n}})",
     "noAccounts": "Lege zuerst ein Konto an.",
     "empty": "Auf diesem Konto gibt es noch keine Buchungen.",
     "date": "Datum",
