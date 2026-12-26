@@ -6,6 +6,12 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Review opens on a wallet with thousands of possible duplicates: it shows 50
+  pairs at a time, with a button for more. It used to draw them all, and the
+  browser froze (#993).
+
 ## [3.22.0] — 2026-12-25
 
 Goals can repeat a put-in or a take-out, and the server is ready for the coming

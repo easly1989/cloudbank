@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Todos los movimientos importados tienen categoría.",
     "duplicates": "Posibles duplicados ({{count}})",
     "duplicatesEmpty": "No se encontraron posibles duplicados.",
+    "showMore_one": "Mostrar {{count}} más",
+    "showMore_other": "Mostrar {{count}} más",
     "keepThis": "Conservar este",
     "notDuplicate": "No es duplicado",
     "dismissAll": "Marcar todos como no duplicados",
