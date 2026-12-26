@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Ogni transazione importata ha una categoria.",
     "duplicates": "Possibili duplicati ({{count}})",
     "duplicatesEmpty": "Nessun possibile duplicato trovato.",
+    "showMore_one": "Mostra {{count}} altra",
+    "showMore_other": "Mostra altre {{count}}",
     "keepThis": "Tieni questa",
     "notDuplicate": "Non è un duplicato",
     "dismissAll": "Segna tutte come non duplicati",

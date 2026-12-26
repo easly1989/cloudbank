@@ -76,6 +76,10 @@ const FIELD_LABEL: Record<CompareField, string> = {
   tags: "transactions.tags",
 };
 
+// How many possible duplicates are drawn at a time: a long history can hold
+// thousands of pairs, and drawing them all freezes the browser.
+const PAIRS_STEP = 50;
+
 // A compared row's rule, between it and the next.
 const ROW_RULE = "1px solid var(--mantine-color-default-border)";
 
@@ -154,6 +158,17 @@ export function ReviewPage() {
   const unusualRows = (unusual?.rows ?? []).filter(
     (r) => !onlyAccount || r.accountId === onlyAccount,
   );
+  // The first pairs, and "Show more" for the rest. A double charge the AI
+  // flagged is always drawn: "See the pair" scrolls to it.
+  const [pairsShown, setPairsShown] = useState(PAIRS_STEP);
+  const flagged = new Set(
+    unusualRows
+      .filter((r) => r.kind === "double")
+      .map((r) => pairAnchor(r.otherId ?? 0, r.transactionId)),
+  );
+  let room = pairsShown;
+  const drawnDups = dups.filter((p) => flagged.has(pairAnchor(p.a.id, p.b.id)) || room-- > 0);
+  const moreDups = Math.min(PAIRS_STEP, dups.length - drawnDups.length);
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   // Where the page was opened from, and so where its way out goes (#570):
   // ?from=N is the register of account N, ?from=dashboard the overview. Opened
@@ -230,7 +245,8 @@ export function ReviewPage() {
     onError,
   });
   // Every pair in the wallet, or — when the page is narrowed to one account —
-  // only the pairs on screen: "all" means what the reader can see.
+  // only that account's pairs, the ones under "Show more" too: "all" is the
+  // number the title and the question give.
   const dismissAll = useMutation({
     mutationFn: async () => {
       if (!onlyAccount) return dismissAllDuplicatePairs(walletId);
@@ -652,7 +668,7 @@ export function ReviewPage() {
                 {t("review.duplicatesEmpty")}
               </Text>
             ) : (
-              dups.map((p) => (
+              drawnDups.map((p) => (
                 <Card
                   key={`${p.a.id}:${p.b.id}`}
                   id={pairAnchor(p.a.id, p.b.id)}
@@ -675,6 +691,15 @@ export function ReviewPage() {
                   </Group>
                 </Card>
               ))
+            )}
+            {moreDups > 0 && (
+              <Button
+                variant="default"
+                h={phone ? 44 : undefined}
+                onClick={() => setPairsShown((n) => n + PAIRS_STEP)}
+              >
+                {t("review.showMore", { count: moreDups })}
+              </Button>
             )}
           </Stack>
         </Card>

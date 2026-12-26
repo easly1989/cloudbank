@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Jede importierte Buchung hat eine Kategorie.",
     "duplicates": "Mögliche Duplikate ({{count}})",
     "duplicatesEmpty": "Keine möglichen Duplikate gefunden.",
+    "showMore_one": "{{count}} weiteres anzeigen",
+    "showMore_other": "{{count}} weitere anzeigen",
     "keepThis": "Diese behalten",
     "notDuplicate": "Kein Duplikat",
     "dismissAll": "Alle als kein Duplikat markieren",

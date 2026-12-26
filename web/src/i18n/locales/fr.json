@@ -1090,6 +1090,8 @@
     "needsCategoryEmpty": "Chaque opération importée a une catégorie.",
     "duplicates": "Doublons possibles ({{count}})",
     "duplicatesEmpty": "Aucun doublon possible trouvé.",
+    "showMore_one": "Afficher {{count}} de plus",
+    "showMore_other": "Afficher {{count}} de plus",
     "keepThis": "Garder celle-ci",
     "notDuplicate": "Pas un doublon",
     "dismissAll": "Tout marquer comme non-doublons",
