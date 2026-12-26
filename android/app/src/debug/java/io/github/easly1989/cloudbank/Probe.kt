@@ -8,6 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
@@ -37,10 +39,16 @@ class PageProbe : BroadcastReceiver() {
         text(intent, "html")?.let { page.loadDataWithBaseURL(page.url, it, "text/html", null, null) }
         val script = text(intent, "js") ?: return
         val answer = goAsync()
-        page.evaluateJavascript(script) {
-            answer.resultData = it
+        var open = true
+        fun finish(data: String?) {
+            if (!open) return
+            open = false
+            answer.resultData = data
             answer.finish()
         }
+        page.evaluateJavascript(script) { finish(it) }
+        // A page that closes meanwhile never answers. After ten seconds Android would blame the app for it.
+        Handler(Looper.getMainLooper()).postDelayed({ finish(null) }, 5_000)
     }
 
     private fun text(intent: Intent, name: String) =

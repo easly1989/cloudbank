@@ -46,6 +46,9 @@ class MainActivity : Activity() {
     private var page: WebView? = null
     private var pageOrigin = ""
 
+    /** The server that the page is for. Null when it has died and no other will take its place. */
+    private var current: Running? = null
+
     /** The page, or something that it cannot do without, did not load. */
     @Volatile private var broken = false
     private var closedAt = 0L
@@ -61,6 +64,7 @@ class MainActivity : Activity() {
     private val onChange = { now: Running? ->
         runOnUiThread {
             if (onScreen) {
+                current = now // a cookie may still be on its way for the one that died
                 if (now != null) show(now) else say(R.string.failed)
             }
         }
@@ -144,10 +148,11 @@ class MainActivity : Activity() {
         // Before the cookie: another app may have the old address now, and it goes to every port.
         if (pageOrigin != server.url) dropPage()
         pageOrigin = server.url
+        current = server
         val cookie = "cb_app=${server.secret}; Path=/; HttpOnly; SameSite=Strict"
         CookieManager.getInstance().setCookie(server.url, cookie) { set ->
             if (!onScreen) return@setCookie // the next onStart does all of this again
-            if (pageOrigin != server.url) return@setCookie // a later server has its own call
+            if (current !== server) return@setCookie // it has died, and a later one has its own call
             if (!set) return@setCookie say(R.string.failed)
             if (page == null || broken) openPage(server.url)
             status.visibility = View.GONE

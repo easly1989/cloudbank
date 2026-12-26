@@ -151,9 +151,16 @@ class LocalServerTest {
 
     @Test fun `another program on the port of a dead server is not taken for it`() {
         // While the log waits, the watcher has not seen the death, as after a freeze.
+        val died = CountDownLatch(1)
         val seen = CountDownLatch(1)
-        val first = server("works") { if (it.startsWith("The server stopped")) seen.await() }.start("test")
+        val first = server("works") {
+            if (it.startsWith("The server stopped")) {
+                died.countDown()
+                seen.await()
+            }
+        }.start("test")
         get(first, "/die")
+        died.await() // its port is free a moment before the process counts as dead
         val asked = AtomicInteger()
         ServerSocket(URL(first.url).port, 50, InetAddress.getByName("127.0.0.1")).use { other ->
             thread {

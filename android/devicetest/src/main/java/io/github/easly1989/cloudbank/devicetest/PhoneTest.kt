@@ -1,11 +1,13 @@
 package io.github.easly1989.cloudbank.devicetest
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import android.view.Display
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.net.BindException
@@ -41,8 +43,10 @@ abstract class PhoneTest {
             environment.split('\u0000').firstOrNull { it.startsWith("$name=") }?.substringAfter('=').orEmpty()
     }
 
+    /** The test before may have failed anywhere, or have left another app in front. */
     @Before fun freshApp() {
         sh("pm clear $APP")
+        goHome()
     }
 
     @After fun closeApp() {
@@ -107,8 +111,24 @@ abstract class PhoneTest {
     protected fun rotation() = InstrumentationRegistry.getInstrumentation().targetContext
         .getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).rotation
 
+    /** Leaves the app, and waits until it knows: a return before that is none for the app. */
     protected fun goHome() {
         sh("input keyevent KEYCODE_HOME")
+        untilTrue("the app has stopped") { "mStopped=false" !in sh("dumpsys activity $APP/$CODE.MainActivity") }
+    }
+
+    /**
+     * What is on the screen. Asks for all windows: without that, Android 12 can go
+     * on for ever to take a window that is gone for the active one.
+     */
+    protected fun windows(): List<AccessibilityWindowInfo> {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val info = automation.serviceInfo
+        if (info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo = info
+        }
+        return automation.windows
     }
 
     /** From Android 14 on, the system freezes an app that is not in use. */
@@ -200,7 +220,11 @@ abstract class PhoneTest {
             find()?.let { return it }
             SystemClock.sleep(200)
         }
-        throw AssertionError("waited too long for: $what")
+        val seen = windows().joinToString { window ->
+            val texts = window.root?.findAccessibilityNodeInfosByText("CloudBank")?.map { it.text }
+            "${window.title} of ${window.root?.packageName}${if (window.isFocused) " (in use)" else ""} ${texts.orEmpty()}"
+        }
+        throw AssertionError("waited too long for: $what. On the screen: $seen")
     }
 
     /** What the emulator answered to an open question: CI shows these lines. */

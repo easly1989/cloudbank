@@ -102,7 +102,6 @@ class PagesOnPhoneTest : PhoneTest() {
             page("the refusal", "document.body.innerText.includes('wallet not found')")
             js("window.mark='old'")
             goHome()
-            SystemClock.sleep(2_000)
             open()
             page("the page is loaded again", "window.mark!='old'")
         }
@@ -133,8 +132,9 @@ class PagesOnPhoneTest : PhoneTest() {
         val before = running()
         goTo("/transactions?account=${account.id}")
         page("the register", "document.body.innerText.includes('Bank')")
-        // The page asks its old address without a pause from when another app has it until the page is gone.
-        js("var f=()=>fetch('/healthz?old').then(r=>{r.status==200?setTimeout(f,1000):f()},f);for(var i=0;i<4;i++)f()")
+        // The page asks its old address without a pause until it is gone. A timer would be too slow:
+        // it has one step a second in the background, and the page has only about one second.
+        js("var f=()=>{fetch('/healthz?old').then(f,f)};f()")
         leaveUntilFrozen()
         kill(before.pid)
         OtherServer(takePort(before)).use { other ->
@@ -223,7 +223,7 @@ class PagesOnPhoneTest : PhoneTest() {
         }
         waitForPage()
         back()
-        untilTrue("the app is left") { onTop() != APP }
+        untilTrue("the app is left") { onTop().let { it != null && it != APP } }
     }
 
     @Test fun turningDarkModeTextSizeAndKeyboardKeepThePage() {
@@ -238,8 +238,11 @@ class PagesOnPhoneTest : PhoneTest() {
             page("the page is tall again", "innerWidth<innerHeight")
 
             for ((night, scheme) in listOf("yes" to "dark", "no" to "light")) {
-                sh("cmd uimode night $night")
-                page("the page is $scheme", "document.documentElement.dataset.mantineColorScheme=='$scheme'")
+                untilTrue("the page is $scheme") {
+                    // While a phone is still starting, something in it can undo this.
+                    if ("Night mode: $night" !in sh("cmd uimode night")) sh("cmd uimode night $night")
+                    js("document.documentElement.dataset.mantineColorScheme=='$scheme'") == true
+                }
             }
             assertStillTyped("typed before")
 
@@ -341,9 +344,11 @@ class PagesOnPhoneTest : PhoneTest() {
         waitForPage()
     }
 
-    /** While the app checks the server, the page is there but not yet visible. */
-    private fun waitForPage() =
+    /** While the app checks the server, the page is there but not yet visible. It does not know when a text hides it. */
+    private fun waitForPage() {
         page("the page", "document.visibilityState=='visible'&&!!document.querySelector('#root')?.firstElementChild")
+        pageBounds()
+    }
 
     /** Loads another page in place of this one, so that Back does not lead to it. */
     private fun goTo(path: String) {
@@ -384,7 +389,11 @@ class PagesOnPhoneTest : PhoneTest() {
 
     /** Waits until the script gives something other than false and null. */
     private fun page(what: String, script: String) {
-        until("$what (${js("location.href")})") { js(script).takeIf { it != false } }
+        try {
+            until(what) { js(script).takeIf { it != false } }
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}. The page: ${js("location.href")}", e)
+        }
     }
 
     /** What a script gives in the open page. Null while there is no page. */
@@ -420,13 +429,13 @@ class PagesOnPhoneTest : PhoneTest() {
         find { it.packageName == APP && it.className == "android.webkit.WebView" }?.let { Rect().apply(it::getBoundsInScreen) }
     }
 
-    private fun window(): AccessibilityNodeInfo? =
-        InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+    private fun onTop() = windows().firstOrNull { it.isFocused }?.root?.packageName?.toString()
 
-    private fun onTop() = window()?.packageName?.toString()
+    private fun find(good: (AccessibilityNodeInfo) -> Boolean) =
+        windows().firstNotNullOfOrNull { window -> window.root?.let { find(it, good) } }
 
-    private fun find(node: AccessibilityNodeInfo? = window(), good: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
-        if (node == null || good(node)) node
+    private fun find(node: AccessibilityNodeInfo, good: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
+        if (good(node)) node
         else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, good) } }
 
     private fun says(text: String) = find { it.text?.contains(text) == true } != null
