@@ -9,12 +9,14 @@ import java.net.URL
 import java.util.TimeZone
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -110,6 +112,21 @@ class LocalServerTest {
         assertNotEquals(first.secret, second.secret)
         assertEquals(200, get(second, "/"))
         assertEquals(403, get(second, "/", first.secret))
+    }
+
+    @Test fun `says when another server has taken the place of a dead one`() {
+        val told = CountDownLatch(1)
+        val first = server("works").apply { onRestart = { told.countDown() } }.start("test")
+        assertEquals("not at the first start", 1, told.count)
+        get(first, "/die")
+        assertTrue(told.await(20, TimeUnit.SECONDS))
+        assertNotSame(first, server.start("test"))
+    }
+
+    @Test fun `asks the server to catch up with its secret`() {
+        val running = server("works").start("test")
+        running.catchUp()
+        assertThrows(IOException::class.java) { Running(running.url, "wrong").catchUp() }
     }
 
     @Test fun `a crash with the code of bad start values starts again`() {

@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <!-- Only adb has this permission. -->
+        <!-- Only adb has the permission of these two. -->
         <receiver
             android:name=".ProbeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <receiver
+            android:name=".PageProbe"
             android:exported="true"
             android:permission="android.permission.DUMP" />
         <service

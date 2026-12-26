@@ -1,61 +1,277 @@
 package io.github.easly1989.cloudbank
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Insets
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.widget.FrameLayout
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
-/** A placeholder: it only says whether the server runs. */
+/** Shows the pages of the server that the app contains. */
 class MainActivity : Activity() {
+    private val server by lazy { (application as App).server }
+    private lateinit var root: FrameLayout
     private lateinit var status: TextView
 
-    /** One name for this screen, kept when the phone turns. */
+    /** One name for this screen, kept when Android makes it again. */
     private lateinit var user: String
 
+    /** What is open, without the server's address, which can change. */
+    private var place = "/"
+    private var page: WebView? = null
+    private var pageOrigin = ""
+
+    /** The page, or a file that it cannot do without, did not load. */
+    private var broken = false
+    private var closedAt = 0L
+    private var back: OnBackInvokedCallback? = null
+    private var onScreen = false
+
     @Volatile private var gone = false
+
+    /** One at a time, or a late answer could put back the secret of a server that has died. */
+    private val checks = Executors.newSingleThreadExecutor()
+    private val onRestart = { runOnUiThread { if (onScreen) check() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         user = savedInstanceState?.getString("user") ?: "screen ${UUID.randomUUID()}"
+        place = savedInstanceState?.getString("place") ?: place
         status = TextView(this).apply { gravity = Gravity.CENTER }
-        setContentView(status)
+        root = FrameLayout(this).apply { addView(status) }
+        // Up to Android 14 the system itself keeps the bars and the keyboard off the page, and
+        // nothing is left to do here. From 15 on the page would lie under them.
+        if (Build.VERSION.SDK_INT >= 30) root.setOnApplyWindowInsetsListener { _, insets ->
+            val covers = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
+            insets.getInsets(covers).run { root.setPadding(left, top, right, bottom) }
+            WindowInsets.Builder(insets).setInsets(covers, Insets.NONE).build()
+        }
+        setContentView(root)
+        followPhone()
     }
 
     /** Also on every return to the app: the system may have stopped the server. */
     override fun onStart() {
         super.onStart()
-        status.setText(R.string.starting)
-        val server = (application as App).server
-        thread {
-            var text: Int? = null
-            while (text == null && !gone) {
-                text = try {
-                    server.start(user)
-                    R.string.running
-                } catch (_: StillStarting) {
-                    null
-                } catch (_: IOException) {
-                    R.string.failed
-                }
-            }
-            if (gone && isFinishing) server.stop(user)
-            runOnUiThread { text?.let(status::setText) }
-        }
+        onScreen = true
+        if (page == null) say(R.string.starting)
+        server.onRestart = onRestart
+        check()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        onScreen = false
+        if (server.onRestart === onRestart) server.onRestart = null
+        // It refreshes itself when it goes on, which has to wait for the next check.
+        page?.onPause()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("user", user)
+        outState.putString("place", place)
     }
 
     /** Behind another app the server goes on. A closed screen lets it go. */
     override fun onDestroy() {
         gone = true
         super.onDestroy()
-        if (!isFinishing) return
-        thread { (application as App).server.stop(user) }
+        checks.shutdown()
+        dropPage()
+        if (isFinishing) thread { server.stop(user) }
+    }
+
+    /** Gets the server, started if needed, and then the page. */
+    private fun check() = checks.execute {
+        var ready: Running? = null
+        var failed = false
+        while (ready == null && !failed && !gone) {
+            try {
+                ready = server.start(user)
+            } catch (_: StillStarting) {
+            } catch (_: IOException) {
+                failed = true
+            }
+        }
+        if (gone) {
+            if (isFinishing) server.stop(user)
+            return@execute
+        }
+        runOnUiThread { if (ready != null) show(ready) else say(R.string.failed) }
+        try {
+            ready?.catchUp()
+        } catch (_: IOException) { // a server that takes its place does this when it starts
+        }
+    }
+
+    /** With the same address the open page just goes on: each request takes the new cookie. */
+    private fun show(server: Running) {
+        if (tooOld()) return say(R.string.old_webview)
+        // Before the cookie: another app may have the old address now, and it goes to every port.
+        if (pageOrigin != server.url) dropPage()
+        val cookie = "cb_app=${server.secret}; Path=/; HttpOnly; SameSite=Strict"
+        CookieManager.getInstance().setCookie(server.url, cookie) { set ->
+            if (!onScreen) return@setCookie // the next onStart does all of this again
+            if (!set) return@setCookie say(R.string.failed)
+            if (page == null || broken) openPage(server.url)
+            status.visibility = View.GONE
+            page?.visibility = View.VISIBLE
+            page?.onResume()
+            offerBack()
+        }
+    }
+
+    /** Hides the page but keeps it, with what the person typed, for when the server works again. */
+    private fun say(text: Int) {
+        status.setText(text)
+        status.visibility = View.VISIBLE
+        page?.visibility = View.GONE
+        offerBack()
+    }
+
+    /** Vite builds the pages for Chrome 111 and later. Without any WebView the second call would throw. */
+    private fun tooOld(): Boolean {
+        if (WebView.getCurrentWebViewPackage() == null) return true
+        val chrome = Regex("Chrome/(\\d+)").find(WebSettings.getDefaultUserAgent(this))
+        return chrome == null || chrome.groupValues[1].toInt() < 111
+    }
+
+    /** Always a new view: Back in the old one could lead to the old address. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun openPage(origin: String) {
+        dropPage()
+        broken = false
+        pageOrigin = origin
+        page = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            setBackgroundColor(Color.TRANSPARENT) // no white flash in the dark
+            webViewClient = Client(origin)
+            webChromeClient = WebChromeClient() // without one, window.prompt shows nothing
+            root.addView(this)
+            loadUrl(origin + place)
+        }
+    }
+
+    private fun dropPage() {
+        page?.let {
+            root.removeView(it)
+            it.destroy()
+        }
+        page = null
+    }
+
+    private inner class Client(origin: String) : PageClient(origin) {
+        override fun openOutside(request: WebResourceRequest) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, request.url).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (_: ActivityNotFoundException) {
+            }
+        }
+
+        /** Called for every step inside the page too. */
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            if (inside(url, origin)) place = url.removePrefix(origin).ifEmpty { "/" }
+            offerBack()
+        }
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            broken = false
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) =
+            missed(request)
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) =
+            missed(request)
+
+        private fun missed(request: WebResourceRequest) {
+            if (request.isForMainFrame || request.url.path.orEmpty().startsWith("/assets/")) broken = true
+        }
+
+        /** Android closes what draws the page to free memory, usually behind another app. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            dropPage()
+            val now = SystemClock.elapsedRealtime()
+            val again = closedAt != 0L && now - closedAt < 10_000
+            closedAt = now
+            if (again) { // the page itself may be the cause: do not go round for ever
+                place = "/"
+                say(R.string.failed)
+            } else {
+                say(R.string.starting)
+                if (onScreen) check()
+            }
+            return true
+        }
+    }
+
+    private fun canGoBack() = page?.run { visibility == View.VISIBLE && canGoBack() } == true
+
+    /** Android 13 and later want to know beforehand who takes Back, to show where it leads. */
+    private fun offerBack() {
+        if (Build.VERSION.SDK_INT < 33 || canGoBack() == (back != null)) return
+        val old = back
+        if (old == null) {
+            back = OnBackInvokedCallback { page?.goBack() }.also {
+                onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
+            }
+        } else {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(old)
+            back = null
+        }
+    }
+
+    /** Only up to Android 12. */
+    @SuppressLint("GestureBackNavigation")
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (canGoBack()) page?.goBack() else super.onBackPressed()
+    }
+
+    /** The manifest lists what comes here instead of closing the screen, and the page with it. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        followPhone()
+        page?.settings?.textZoom = (newConfig.fontScale * 100).toInt()
+    }
+
+    /** Light or dark around the page. The page follows by itself. */
+    private fun followPhone() {
+        root.setBackgroundColor(getColor(R.color.background))
+        status.setTextColor(getColor(R.color.text))
+        if (Build.VERSION.SDK_INT < 35) return // there the bars have a colour of their own
+        val dark = APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS // dark signs on a light bar
+        window.insetsController?.setSystemBarsAppearance(if (resources.configuration.isNightModeActive) 0 else dark, dark)
     }
 }

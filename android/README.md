@@ -1,9 +1,12 @@
 # CloudBank for Android
 
 The app contains the CloudBank server (`server/`, built for Android) as a program and runs it on the
-phone, on an address that only the phone can reach. So far it has one placeholder screen.
+phone, on an address that only the phone can reach. It shows that server's own pages.
 
 - `app/`: the app. `LocalServer.kt` is the only code that starts, watches and stops the server.
+  `MainActivity.kt` shows the pages and gives them the cookie `cb_app`, with the secret of the server that
+  runs. `PageClient.kt` keeps them on the server's exact address: cookies go to every port of 127.0.0.1, so
+  nothing may load from another one.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 
@@ -30,9 +33,13 @@ a change in `server/` or `web/`, run the steps before it again.
 The real id has no debug variant on purpose. An app signed with another key cannot be updated, only
 uninstalled, and that deletes the accounts in it.
 
+The pages need Chrome 111 or later in Android System WebView, because that is what Vite builds for. When
+Vite's default changes, change the number in `MainActivity.kt` and `PagesOnPhoneTest.kt` too.
+
 ## Tests on an emulator
 
-The tests need an image with `su`: a `google_apis` one, not `google_play`. With one emulator running:
+The tests need an image with `su`: a `google_apis` one, not `google_play`. The Android 10 one has a WebView
+that is too old for the pages, so most of `PagesOnPhoneTest.kt` is skipped there. With one emulator running:
 
 ```bash
 ./gradlew :app:assembleDevDebug :devicetest:assembleDebug

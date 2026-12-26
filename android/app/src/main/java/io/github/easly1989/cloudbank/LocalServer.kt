@@ -16,7 +16,23 @@ import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 
 /** A server that answers. Both change when it starts again. Never log the secret. */
-class Running(val url: String, val secret: String)
+class Running(val url: String, val secret: String) {
+    /** Has it do now what became due while Android held its timers still. Blocks. */
+    @Throws(IOException::class)
+    fun catchUp() {
+        val call = open("/api/v1/app/catch-up", 30_000)
+        call.requestMethod = "POST"
+        val status = call.responseCode.also { call.disconnect() }
+        if (status != 204) throw IOException("The server did not catch up ($status)")
+    }
+
+    internal fun open(path: String, millis: Int) =
+        (URL(url + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            setRequestProperty("Cookie", "cb_app=$secret")
+            connectTimeout = millis
+            readTimeout = millis
+        }
+}
 
 /** The server is not ready yet, but goes on: ask again to get it. */
 class StillStarting : IOException("The server is still starting")
@@ -46,6 +62,9 @@ class LocalServer(
     private var failure = ""
 
     private val lines = ArrayDeque<String>()
+
+    /** Called on another thread when a server has taken the place of one that died. */
+    @Volatile var onRestart: (() -> Unit)? = null
 
     /**
      * Returns the server, started if needed, after checking that it answers.
@@ -113,7 +132,7 @@ class LocalServer(
             }
             val began = System.nanoTime()
             val code = try {
-                live()
+                live(again = deaths > 0)
             } catch (e: Exception) { // no program, no key, or bad start values
                 keep("$e")
                 return lock.withLock { end("$e") }
@@ -133,7 +152,7 @@ class LocalServer(
     }
 
     /** One server from start to death. Returns its exit code. */
-    private fun live(): Int {
+    private fun live(again: Boolean): Int {
         val secret = ByteArray(32).also(SecureRandom()::nextBytes)
             .let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
         val builder = ProcessBuilder(command)
@@ -160,9 +179,12 @@ class LocalServer(
                 val server = Running("http://127.0.0.1:$port", secret)
                 portFile.writeText(port)
                 if (!answers(server)) process.destroyForcibly()
-                else lock.withLock {
-                    if (process !== stopped && process.isAlive) running = server
-                    changed.signalAll()
+                else {
+                    lock.withLock {
+                        if (process !== stopped && process.isAlive) running = server
+                        changed.signalAll()
+                    }
+                    if (again) onRestart?.invoke()
                 }
             }
             val code = process.waitFor()
@@ -188,10 +210,7 @@ class LocalServer(
     }
 
     private fun answers(server: Running) = try {
-        val call = URL("${server.url}/healthz").openConnection(Proxy.NO_PROXY) as HttpURLConnection
-        call.setRequestProperty("Cookie", "cb_app=${server.secret}")
-        call.connectTimeout = HEALTH_MILLIS
-        call.readTimeout = HEALTH_MILLIS
+        val call = server.open("/healthz", HEALTH_MILLIS)
         (call.responseCode == 200).also { call.disconnect() }
     } catch (_: IOException) {
         false

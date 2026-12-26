@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pages' own, for what is around them. -->
+<resources>
+    <color name="background">#ffffff</color>
+    <color name="text">#000000</color>
+</resources>

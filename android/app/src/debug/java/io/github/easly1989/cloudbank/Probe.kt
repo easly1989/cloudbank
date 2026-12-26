@@ -8,6 +8,11 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.util.Base64
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.webkit.WebView
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -18,6 +23,33 @@ class ProbeReceiver : BroadcastReceiver() {
         val job = JobInfo.Builder(1, ComponentName(context, ProbeJob::class.java))
         context.getSystemService(JobScheduler::class.java)
             .schedule(job.setMinimumLatency(TimeUnit.DAYS.toMillis(1)).build())
+    }
+}
+
+/**
+ * Test builds only: runs the script "js" in the open page and answers with what
+ * it gives, as JSON. With "html" it shows that instead, as a page of the server
+ * without the server's Content-Security-Policy. Both are Base64: adb has no quotes.
+ */
+class PageProbe : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val page = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull(::webView) ?: return
+        text(intent, "html")?.let { page.loadDataWithBaseURL(page.url, it, "text/html", null, null) }
+        val script = text(intent, "js") ?: return
+        val answer = goAsync()
+        page.evaluateJavascript(script) {
+            answer.resultData = it
+            answer.finish()
+        }
+    }
+
+    private fun text(intent: Intent, name: String) =
+        intent.getStringExtra(name)?.let { String(Base64.decode(it, Base64.DEFAULT)) }
+
+    private fun webView(view: View): WebView? = when (view) {
+        is WebView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { webView(view.getChildAt(it)) }
+        else -> null
     }
 }
 

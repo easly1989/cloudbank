@@ -34,6 +34,7 @@ fun main() {
         when {
             silent -> answer(call, 500)
             "Cookie: cb_app=$secret" !in head -> answer(call, 403)
+            head[0].startsWith("POST /api/v1/app/catch-up ") -> answer(call, 204)
             head[0].startsWith("GET /die ") -> exitProcess(1)
             head[0].startsWith("GET /panic ") -> exitProcess(2)
             head[0].startsWith("GET /hang ") -> { answer(call, 200); silent = true }
