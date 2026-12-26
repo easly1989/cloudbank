@@ -79,6 +79,13 @@ WHERE f.user_id = sqlc.arg(user_id) AND f.wallet_id = sqlc.arg(wallet_id) AND f.
       AND d.txn_b_id = MAX(f.transaction_id, f.other_id))))
 ORDER BY t.date DESC, f.id DESC;
 
+-- name: ListOpenAIDoubles :many
+-- The double charges flagged in a wallet, for any of its people, and not put
+-- away as fine: Review keeps their pairs in its main list.
+SELECT transaction_id, CAST(other_id AS INTEGER) AS other_id
+FROM ai_unusual
+WHERE wallet_id = ? AND kind = 'double' AND state = 'open' AND other_id IS NOT NULL;
+
 -- name: SetAIUnusualFine :execrows
 UPDATE ai_unusual SET state = 'fine'
 WHERE id = ? AND user_id = ? AND wallet_id = ? AND state = 'open';

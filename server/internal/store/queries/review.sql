@@ -45,6 +45,20 @@ JOIN transactions n ON n.account_id = a.id
 WHERE a.wallet_id = ?
 ORDER BY n.account_id, n.amount, n.date, n.id;
 
+-- name: ListScheduledTransactions :many
+-- The wallet's transactions a schedule posted, with the template it posted them
+-- from: two of one template on different days are probably fine (#995).
+SELECT id, template_id FROM transactions
+WHERE wallet_id = ? AND template_id IS NOT NULL AND origin = 'schedule';
+
+-- name: ListReconciledBankSyncIDs :many
+-- The wallet's reconciled rows the bank sync wrote or matched, by the provider
+-- their ref starts with. It books rows reconciled, so nobody may have looked at
+-- them (#996).
+SELECT id FROM transactions
+WHERE wallet_id = ? AND status = 2
+  AND (import_ref LIKE 'enablebanking:%' OR import_ref LIKE 'simplefin:%' OR import_ref LIKE 'pluggy:%');
+
 -- name: ListTransactionsByIDs :many
 SELECT * FROM transactions
 WHERE wallet_id = sqlc.arg(wallet_id) AND id IN (sqlc.slice(ids));

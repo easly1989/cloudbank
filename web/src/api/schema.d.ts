@@ -3316,7 +3316,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark every currently-surfaced duplicate pair as not a duplicate */
+        /** Mark every pair of the review's duplicates, or of its probablyFine, as not a duplicate */
         post: operations["dismissAllDuplicatePairs"];
         delete?: never;
         options?: never;
@@ -7104,6 +7104,14 @@ export interface components {
             a: components["schemas"]["ReviewTxn"];
             b: components["schemas"]["ReviewTxn"];
         };
+        /** @description Two transactions that look alike for a known reason, so they are probably not the same movement. */
+        FinePair: components["schemas"]["DuplicatePair"] & {
+            /**
+             * @description reconciled: both are, and neither came from the bank sync; schedule: one schedule posted both, on different days.
+             * @enum {string}
+             */
+            reason: "reconciled" | "schedule";
+        };
         /** @description A row read from a bank mail that the bank has not booked 5 days after its date, with up to 3 bank rows of its account within 7 days, nearest amount first, then nearest date. */
         UnconfirmedRow: components["schemas"]["ReviewTxn"] & {
             bankRows: components["schemas"]["ReviewTxn"][];
@@ -7123,6 +7131,8 @@ export interface components {
         ReviewResult: {
             needsCategory: components["schemas"]["ReviewTxn"][];
             duplicates: components["schemas"]["DuplicatePair"][];
+            /** @description Pairs left out of duplicates and of the counts. One the AI flagged as a double charge stays in duplicates. */
+            probablyFine: components["schemas"]["FinePair"][];
             unconfirmed: components["schemas"]["UnconfirmedRow"][];
             reversals: components["schemas"]["ReversalPair"][];
             /** @description The unconfirmed rows and pairs snoozed past today, the soonest back first. */
@@ -14215,7 +14225,17 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description mark the probablyFine pairs instead of the duplicates
+                     * @default false
+                     */
+                    probablyFine?: boolean;
+                };
+            };
+        };
         responses: {
             /** @description Dismissed. */
             200: {

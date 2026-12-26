@@ -395,6 +395,10 @@ export interface DuplicatePair {
   a: ReviewTxn;
   b: ReviewTxn;
 }
+/** Two transactions that look alike for a known reason (#995, #996). */
+export interface FinePair extends DuplicatePair {
+  reason: "reconciled" | "schedule";
+}
 /** A row from a bank mail the bank has not booked after 5 days (#660). */
 export interface UnconfirmedRow extends ReviewTxn {
   /** Up to 3 bank rows of its account within 7 days, nearest amount first, then date. */
@@ -413,6 +417,8 @@ export interface SnoozedRow extends ReviewTxn {
 export interface ReviewResult {
   needsCategory: ReviewTxn[];
   duplicates: DuplicatePair[];
+  /** Kept out of duplicates and of the counts. */
+  probablyFine: FinePair[];
   unconfirmed: UnconfirmedRow[];
   reversals: ReversalPair[];
   snoozed: SnoozedRow[];
@@ -433,10 +439,11 @@ export const getTransactionReviewCounts = (walletId: number) =>
 export const dismissDuplicatePair = (walletId: number, aId: number, bId: number) =>
   api.post<void>(`/api/v1/wallets/${walletId}/transactions/duplicates/dismiss`, { aId, bId });
 
-export const dismissAllDuplicatePairs = (walletId: number) =>
+/** Every possible duplicate, or every probably fine pair. */
+export const dismissAllDuplicatePairs = (walletId: number, probablyFine = false) =>
   api.post<{ dismissed: number }>(
     `/api/v1/wallets/${walletId}/transactions/duplicates/dismiss-all`,
-    {},
+    { probablyFine },
   );
 
 /** The Review's merge: the kept row keeps its fields. */

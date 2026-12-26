@@ -1078,8 +1078,8 @@
   },
   "review": {
     "doneTitle": "Nada mais para revisar",
-    "doneBody": "Todo lançamento importado tem categoria, e não há dois que pareçam o mesmo.",
-    "doneBodyAccount": "Todo lançamento em {{name}} tem categoria, e não há dois que pareçam o mesmo.",
+    "doneBody": "Todo lançamento importado tem categoria, e nenhum par precisa ser revisto.",
+    "doneBodyAccount": "Todo lançamento em {{name}} tem categoria, e nenhum par precisa ser revisto.",
     "backTo": "Voltar para {{name}}",
     "oneAccount": "Uma conta",
     "allAccounts": "Mostrar todas as contas",
@@ -1090,6 +1090,12 @@
     "needsCategoryEmpty": "Todo lançamento importado tem categoria.",
     "duplicates": "Possíveis duplicatas ({{count}})",
     "duplicatesEmpty": "Nenhuma possível duplicata encontrada.",
+    "probablyFine": "Provavelmente certos ({{count}})",
+    "probablyFineHint": "Eles se parecem por um motivo conhecido.",
+    "fineReason": {
+      "reconciled": "Ambos conciliados",
+      "schedule": "Mesmo agendamento"
+    },
     "showMore_one": "Mostrar mais {{count}}",
     "showMore_other": "Mostrar mais {{count}}",
     "keepThis": "Manter este",

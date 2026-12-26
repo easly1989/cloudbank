@@ -714,7 +714,13 @@ you:
   one from the bank and one by hand.
   - **Keep this** merges the pair into the side you chose.
   - **Not a duplicate** keeps both and stops asking.
-  - Two reconciled transactions are left out: the bank had both.
+  - **Probably fine**, closed at the foot, holds the pairs that look alike for a
+    known reason, and each says which. They are not counted as something to
+    review, and have their own **Mark all as not duplicates**.
+    - **Both reconciled**: you checked both against a statement. A pair with a
+      transaction from the bank sync stays in the list above, since the sync
+      reconciles by itself. So does a double charge the AI found.
+    - **Same schedule**: one schedule posted both, on different days.
   - A long list shows 50 pairs at a time; the button under them adds more.
 - **Not confirmed by the bank.** Transactions read from a
   [bank mail](bank-mails.md) that the bank has not booked five days on. Often

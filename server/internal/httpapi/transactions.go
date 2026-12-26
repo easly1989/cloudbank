@@ -432,7 +432,14 @@ func (h *transactionHandlers) dismissDuplicate(w http.ResponseWriter, r *http.Re
 
 func (h *transactionHandlers) dismissAllDuplicates(w http.ResponseWriter, r *http.Request) {
 	wl, _ := walletFromContext(r.Context())
-	n, err := h.svc.DismissAllDuplicates(r.Context(), wl.ID)
+	// Without a body, or without probablyFine, the main list.
+	var body struct {
+		ProbablyFine bool `json:"probablyFine"`
+	}
+	if r.ContentLength != 0 && !decodeJSON(w, r, &body) {
+		return
+	}
+	n, err := h.svc.DismissAllDuplicates(r.Context(), wl.ID, body.ProbablyFine)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not dismiss the pairs")
 		return
