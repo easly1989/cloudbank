@@ -501,6 +501,41 @@ func (q *Queries) ListReviewSnoozes(ctx context.Context, arg ListReviewSnoozesPa
 	return items, nil
 }
 
+const listScheduledTransactions = `-- name: ListScheduledTransactions :many
+SELECT id, template_id FROM transactions
+WHERE wallet_id = ? AND template_id IS NOT NULL AND origin = 'schedule'
+`
+
+type ListScheduledTransactionsRow struct {
+	ID         int64
+	TemplateID sql.NullInt64
+}
+
+// The wallet's transactions a schedule posted, with the template it posted them
+// from: the duplicate finder does not pair two of one template (#995).
+func (q *Queries) ListScheduledTransactions(ctx context.Context, walletID int64) ([]ListScheduledTransactionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listScheduledTransactions, walletID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListScheduledTransactionsRow{}
+	for rows.Next() {
+		var i ListScheduledTransactionsRow
+		if err := rows.Scan(&i.ID, &i.TemplateID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTransactionsByIDs = `-- name: ListTransactionsByIDs :many
 SELECT id, wallet_id, account_id, date, amount, payment_mode, status, info, payee_id, category_id, memo, is_split, created_at, updated_at, template_id, import_ref, vehicle_id, origin, created_by FROM transactions
 WHERE wallet_id = ?1 AND id IN (/*SLICE:ids*/?)

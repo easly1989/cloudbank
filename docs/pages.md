@@ -714,6 +714,9 @@ you:
   one from the bank and one by hand.
   - **Keep this** merges the pair into the side you chose.
   - **Not a duplicate** keeps both and stops asking.
+  - What repeats is left out: two entries a schedule posted by itself on
+    different days, and two transfers on different days, each with the same date
+    in both of its accounts.
 - **Not confirmed by the bank.** Transactions read from a
   [bank mail](bank-mails.md) that the bank has not booked five days on. Often
   the real charge differs: a petrol station that holds 100 and takes 40, a

@@ -112,7 +112,7 @@ func daysApart(d1, d2 string) int {
 
 // Review builds the bank-sync review: imported-but-uncategorised transactions and
 // suspected duplicate pairs (same account + amount within the finder window, minus
-// any pair the user has marked "not a duplicate").
+// what recurs and any pair the user has marked "not a duplicate").
 func (s *Service) Review(ctx context.Context, walletID int64) (ReviewResult, error) {
 	out := ReviewResult{NeedsCategory: []ReviewTxn{}, Duplicates: []DuplicatePair{}}
 
@@ -235,14 +235,69 @@ func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]Duplica
 	return pairs, nil
 }
 
+// recurring tells a repeated entry from one entered twice (#995).
+type recurring struct {
+	// template is the template a schedule posted the transaction from.
+	template map[int64]int64
+	// matched holds both sides of every transfer whose sides have one date.
+	matched map[int64]bool
+}
+
+// recurring reads what the wallet's schedules posted and its transfers, whose
+// dates are taken from rows: every transaction of the wallet.
+func (s *Service) recurring(ctx context.Context, walletID int64, rows []db.ListDuplicateCandidatesRow) (recurring, error) {
+	scheduled, err := s.rq.ListScheduledTransactions(ctx, walletID)
+	if err != nil {
+		return recurring{}, err
+	}
+	transfers, err := s.rq.ListTransfersForWallet(ctx, walletID)
+	if err != nil {
+		return recurring{}, err
+	}
+	r := recurring{
+		template: make(map[int64]int64, len(scheduled)),
+		matched:  make(map[int64]bool, 2*len(transfers)),
+	}
+	for _, t := range scheduled {
+		r.template[t.ID] = t.TemplateID.Int64
+	}
+	dates := make(map[int64]string, len(rows))
+	for _, t := range rows {
+		dates[t.ID] = t.Date
+	}
+	for _, tr := range transfers {
+		if from, ok := dates[tr.TxnFromID]; ok && from == dates[tr.TxnToID] {
+			r.matched[tr.TxnFromID], r.matched[tr.TxnToID] = true, true
+		}
+	}
+	return r, nil
+}
+
+// repeats says that a and b are two occurrences of something that recurs: on
+// different days, both posted by a schedule from one template, or both sides
+// of transfers that match in their two accounts. On one day they may well be
+// the same movement twice.
+func (r recurring) repeats(a, b db.ListDuplicateCandidatesRow) bool {
+	if a.Date == b.Date {
+		return false
+	}
+	ta, oka := r.template[a.ID]
+	tb, okb := r.template[b.ID]
+	return (oka && okb && ta == tb) || (r.matched[a.ID] && r.matched[b.ID])
+}
+
 // duplicateIDs returns the ids of the current suspected-duplicate pairs, the
-// dismissed ones left out.
+// dismissed ones and what recurs left out.
 func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64, error) {
 	rows, err := s.rq.ListDuplicateCandidates(ctx, walletID)
 	if err != nil {
 		return nil, err
 	}
 	dismissed, err := s.rq.ListDuplicateDismissals(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	rec, err := s.recurring(ctx, walletID, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -254,8 +309,8 @@ func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64,
 
 	// rows are ordered by (account, amount, date). Each row pairs with the rows
 	// after it in its account+amount group that fall inside the date window,
-	// unless the pair was dismissed. Dates only grow along a group, so the first
-	// row past the window ends the search.
+	// unless the pair was dismissed or recurs. Dates only grow along a group, so
+	// the first row past the window ends the search.
 	var found [][2]int64
 	for i := 0; i < len(rows); i++ {
 		for j := i + 1; j < len(rows); j++ {
@@ -267,7 +322,7 @@ func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64,
 				break
 			}
 			ka, kb := pairKey(a.ID, b.ID)
-			if skip[[2]int64{ka, kb}] {
+			if skip[[2]int64{ka, kb}] || rec.repeats(a, b) {
 				continue
 			}
 			found = append(found, [2]int64{a.ID, b.ID})

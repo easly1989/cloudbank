@@ -6,6 +6,12 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Review no longer takes what repeats for a possible duplicate: two entries a
+  schedule posted by itself on different days, and two transfers on different
+  days, each with the same date in both of its accounts (#995).
+
 ## [3.22.0] — 2026-12-25
 
 Goals can repeat a put-in or a take-out, and the server is ready for the coming
