@@ -92,6 +92,9 @@ requests are same-origin with cookies and `X-Requested-With` (the server's CSRF 
 Vite builds **into `server/internal/webui/dist`** so `//go:embed` picks it up — a bare `go run`
 without a frontend build serves a placeholder page, which is expected.
 
+**Android (`android/`)** — a Gradle project whose app runs the server as a child process.
+`android/README.md` says how to build and test it.
+
 **Other top-level dirs**: `e2e/` is Playwright against the real container, plus the audits and
 `screenshots.mjs`; `docs/` holds user-facing guides, except `docs/research/`: maintainers' notes
 on what was investigated or measured before a technical decision (start there before re-opening
