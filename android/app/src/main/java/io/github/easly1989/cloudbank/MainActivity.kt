@@ -15,7 +15,7 @@ class MainActivity : Activity() {
     /** One name for this screen, kept when the phone turns. */
     private lateinit var user: String
 
-    @Volatile private var finished = false
+    @Volatile private var gone = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,7 +31,7 @@ class MainActivity : Activity() {
         val server = (application as App).server
         thread {
             var text: Int? = null
-            while (text == null && !finished) {
+            while (text == null && !gone) {
                 text = try {
                     server.start(user)
                     R.string.running
@@ -41,7 +41,8 @@ class MainActivity : Activity() {
                     R.string.failed
                 }
             }
-            if (finished) server.stop(user) else runOnUiThread { text?.let(status::setText) }
+            if (gone && isFinishing) server.stop(user)
+            runOnUiThread { text?.let(status::setText) }
         }
     }
 
@@ -52,9 +53,9 @@ class MainActivity : Activity() {
 
     /** Behind another app the server goes on. A closed screen lets it go. */
     override fun onDestroy() {
+        gone = true
         super.onDestroy()
         if (!isFinishing) return
-        finished = true
         thread { (application as App).server.stop(user) }
     }
 }

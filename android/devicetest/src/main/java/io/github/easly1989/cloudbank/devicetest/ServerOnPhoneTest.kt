@@ -118,6 +118,20 @@ class ServerOnPhoneTest {
         return next
     }
 
+    @Test fun aBrokenKeyFileGivesANewKey() {
+        open()
+        val before = running()
+        goHome()
+        sh("am force-stop $APP")
+        untilTrue("no server") { servers().isEmpty() }
+        sh("su 0 truncate -s 20 $FILES/server-key")
+        open()
+        val after = running()
+        assertNotEquals(before.key, after.key)
+        assertEquals("20", sh("su 0 stat -c %s $FILES/server-key.unreadable"))
+        endApp(after, "force-stop") // checks that the new key stays
+    }
+
     @Test fun turningThePhoneKeepsTheServerAndClosingTheScreenStopsIt() {
         open()
         val before = running()
