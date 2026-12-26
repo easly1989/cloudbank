@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -65,6 +66,24 @@ func TestForeignKeysEnforced(t *testing.T) {
 	)
 	if err == nil {
 		t.Fatal("expected foreign key violation, got nil")
+	}
+}
+
+// Each driver spells the pragmas its own way, and ignores what it does not know.
+func TestStandardPragmas(t *testing.T) {
+	s := newTestStore(t)
+	for pragma, want := range map[string]string{"journal_mode": "wal", "foreign_keys": "1", "busy_timeout": "5000", "synchronous": "1"} {
+		if got := texts(t, s.Read(), `PRAGMA `+pragma); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s = %v, want %s", pragma, got, want)
+		}
+	}
+}
+
+// Each driver hands NULL to a function its own way.
+func TestLowerKeepsNull(t *testing.T) {
+	s := newTestStore(t)
+	if n := number(t, s, `SELECT cb_lower(NULL) IS NULL AND cb_lower(x'') = '' AND cb_lower('È') = 'è'`); n != 1 {
+		t.Error("cb_lower does not keep NULL, an empty value or an accent")
 	}
 }
 
