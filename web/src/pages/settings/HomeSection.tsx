@@ -254,12 +254,15 @@ export function HomeSection() {
           to="/settings/admin#updates"
         />
       ) : (
-        <PhoneTile
-          icon={IconInfoCircle}
-          title={t("settings.about")}
-          parts={[[`${t("app.name")} ${version ?? "…"}`, false]]}
-          to="/settings/home#about"
-        />
+        // In the app it would stand right above the list it leads to, which has the version.
+        !app && (
+          <PhoneTile
+            icon={IconInfoCircle}
+            title={t("settings.about")}
+            parts={[[`${t("app.name")} ${version ?? "…"}`, false]]}
+            to="/settings/home#about"
+          />
+        )
       )}
     </div>
   ) : (
@@ -414,6 +417,9 @@ export function HomeSection() {
 
       <div id="about">
         <SettingsGroup title={t("settings.about")}>
+          {phone && app && (
+            <SettingRow icon={IconInfoCircle} title={t("app.name")} description={version ?? "…"} />
+          )}
           <SettingRow
             icon={IconLicense}
             title={t("settings.home.licence")}

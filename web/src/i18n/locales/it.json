@@ -4435,7 +4435,7 @@
     "continue": "Continua",
     "changeLater": "Potrai cambiare più avanti da Impostazioni › App.",
     "banksTitle": "Per collegare le banche serve un server",
-    "banksBody": "Le banche rispondono solo a un indirizzo pubblico, e un telefono non ne ha uno. Con un server che ha un indirizzo pubblico si possono collegare: l’app ne potrà usare uno con una prossima versione.",
+    "banksBody": "Le banche rispondono solo a un indirizzo pubblico, e un telefono non ne ha uno. Un server che ce l’ha può collegarle: l’app ne potrà usare uno con una prossima versione.",
     "importTitle": "Importa un estratto conto",
     "importBody": "CSV, OFX, QIF e CAMT funzionano anche su questo telefono.",
     "import": "Importa",
