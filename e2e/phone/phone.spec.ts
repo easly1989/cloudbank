@@ -142,4 +142,11 @@ test("with it the person is in, and adds a transaction", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("link", { name: "Import", exact: true }).click();
   await expect(page).toHaveURL(`${url}/settings/wallet/import`);
+
+  // On a phone's screen the version is in the About list, with no tile above it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${url}/settings/home`);
+  const about = page.locator("#about");
+  await expect(about.getByText("CloudBank", { exact: true })).toBeVisible();
+  await expect(page.locator('a[href="/settings/home#about"]')).toHaveCount(0);
 });

@@ -4435,7 +4435,7 @@
     "continue": "Weiter",
     "changeLater": "Du kannst später unter Einstellungen › App wechseln.",
     "banksTitle": "Zum Verbinden von Banken ist ein Server nötig",
-    "banksBody": "Banken antworten nur an eine öffentliche Adresse, und ein Telefon hat keine. Mit einem Server, der eine öffentliche Adresse hat, lassen sie sich verbinden: Die App kann in einer späteren Version einen nutzen.",
+    "banksBody": "Banken antworten nur an eine öffentliche Adresse, und ein Telefon hat keine. Ein Server, der eine hat, kann sie verbinden: Die App kann in einer späteren Version einen nutzen.",
     "importTitle": "Kontoauszug importieren",
     "importBody": "CSV, OFX, QIF und CAMT funktionieren auch auf diesem Telefon.",
     "import": "Importieren",

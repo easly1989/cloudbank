@@ -4435,7 +4435,7 @@
     "continue": "Continue",
     "changeLater": "You can change later in Settings › App.",
     "banksTitle": "Connecting banks needs a server",
-    "banksBody": "Banks only answer to a public address, and a phone has none. With a server that has a public address you can connect them: the app will be able to use one in a later version.",
+    "banksBody": "Banks only answer to a public address, and a phone has none. A server that has one can connect them: the app will be able to use one in a later version.",
     "importTitle": "Import a bank statement",
     "importBody": "CSV, OFX, QIF and CAMT work on this phone too.",
     "import": "Import",
