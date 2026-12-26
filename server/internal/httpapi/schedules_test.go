@@ -116,6 +116,23 @@ func TestScheduleActsOnTheOccurrenceMeant(t *testing.T) {
 			t.Errorf("%s of %s = %d %s, want %d", s.action, s.due, r.StatusCode, body, s.want)
 		}
 	}
+	// A body sent in chunks, without its length, counts too.
+	for _, action := range []string{"post", "skip"} {
+		req, err := http.NewRequest(http.MethodPost, c.base+one+"/"+action, io.MultiReader(strings.NewReader(`{"nextDue":"2026-02-15"}`)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Requested-With", "test")
+		r, err := c.hc.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != http.StatusConflict {
+			t.Errorf("%s in chunks = %d, want 409", action, r.StatusCode)
+		}
+	}
 	if got := decodeTxn(t, c.do(http.MethodGet, one, nil, false)); got["nextDue"] != "2026-03-15" {
 		t.Errorf("nextDue = %v, want 2026-03-15", got["nextDue"])
 	}
