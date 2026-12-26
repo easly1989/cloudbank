@@ -63,10 +63,10 @@ jobs:
           "$bin" run ./...
           "$bin" run --build-tags demo ./cmd/...
       - name: Test
-        # httpapi takes minutes under -race; a slow runner took it past Go's
-        # default 10 (#889). Its replay tests take half of that: they run in the
-        # server-replay job.
-        run: go test ./... -race -count=1 -timeout 20m -skip '^TestReplay'
+        # httpapi takes the longest by far: server-api runs it.
+        run: |
+          packages=$(go list ./...)
+          go test $(echo "$packages" | grep -v '/internal/httpapi$') -race -count=1 -timeout 20m
       - name: Test the API inside ops
         # Each request in one transaction, as a phone's queued requests run (#976).
         env:
@@ -86,9 +86,10 @@ jobs:
           export GOOS=android CGO_ENABLED=1
           test "$(sqlite '')" = github.com/mattn/go-sqlite3
 
-  # The tests that the server job skips.
-  server-replay:
-    name: Server (offline changes)
+  # The package that the server job leaves out. Next to all the others it went
+  # past the 20 minutes that one package may take.
+  server-api:
+    name: Server (API)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -100,7 +101,7 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - name: Test
-        run: go test ./... -race -count=1 -timeout 20m -run '^TestReplay'
+        run: go test ./internal/httpapi -race -count=1 -timeout 20m
 
   # The server as the Android app contains it, on the C version of SQLite (#990).
   # The phone tag gives that build on Linux too.
