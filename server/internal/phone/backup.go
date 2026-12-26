@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/easly1989/cloudbank/server/internal/backup"
@@ -563,7 +564,7 @@ func attachments(ctx context.Context, q *sql.DB) ([]savedFile, error) {
 // sizeOf is the size of a file, or -1 when it is not there.
 func sizeOf(path string) (int64, error) {
 	info, err := os.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) { // the latter: its folder is a file
 		return -1, nil
 	}
 	if err != nil {
