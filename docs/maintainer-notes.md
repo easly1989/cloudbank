@@ -59,7 +59,8 @@ mode (`tsc -b`) is what actually checks `src/`.
   build has it. `cmd/cloudbank/phone_on.go` leaves services out as the demo does. A new service or loop
   is on the phone too unless it is left out there; `go test -tags phone -v -run TestPhoneLeavesOut
   ./cmd/cloudbank` lists the phone's routes. To run it: `CB_ADDR=127.0.0.1:8080`, a `CB_APP_SECRET` of 43
-  characters or more, a stdin that stays open, and the secret in the cookie `cb_app`.
+  characters or more, a stdin that stays open, and the secret in the cookie `cb_app`. The app also sets
+  `CB_APP_SOCKET`: the server then takes the app's own listening socket from there and opens none.
 - `internal/appsync` — what a linked phone gets: `Tables` lists every table and column, with the
   one condition that keeps wallets apart, and drives the first copy, the changes and the checksums.
   Changing what is sent raises `appsync.Version`, and phones on another version stop syncing until

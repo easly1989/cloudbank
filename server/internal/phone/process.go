@@ -18,12 +18,18 @@ import (
 	_ "time/tzdata" // so that UseTimeZone knows every zone on any system
 )
 
-// The app puts the secret that it makes for each start in secretEnv: 32 random
-// bytes, base64url without padding.
+// The app puts the secret that it makes when it starts itself in secretEnv: 32
+// random bytes, base64url without padding.
 const (
 	secretEnv = "CB_APP_SECRET"
 	secretLen = 43
 )
+
+// socketEnv is the path where the app hands out its listening socket.
+const socketEnv = "CB_APP_SOCKET"
+
+// borrowWait limits each step of getting that socket.
+const borrowWait = 5 * time.Second
 
 // lockWait is how long a start waits for the server before it to go.
 const lockWait = 5 * time.Second
@@ -107,8 +113,21 @@ func Lock(dir string) (release func(), err error) {
 	}
 }
 
-// Listen takes any free port when the one in addr is not to be had.
+// Listen borrows the app's socket, which has to be the one in addr. The app keeps
+// it open when a server dies, so no other program can take the port. Without
+// socketEnv it opens one itself, on any free port when addr's is not to be had.
 func Listen(addr string) (net.Listener, error) {
+	if path := os.Getenv(socketEnv); path != "" {
+		ln, err := borrow(path)
+		if err != nil {
+			return nil, fmt.Errorf("borrow the app's socket: %w", err)
+		}
+		if got := ln.Addr().String(); got != addr {
+			_ = ln.Close()
+			return nil, fmt.Errorf("the app's socket is %s, not %s", got, addr)
+		}
+		return ln, nil
+	}
 	if ln, err := net.Listen("tcp", addr); err == nil {
 		return ln, nil
 	}

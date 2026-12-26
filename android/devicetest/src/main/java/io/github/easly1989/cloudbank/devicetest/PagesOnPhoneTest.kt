@@ -11,6 +11,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URL
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.Collections
 import kotlin.concurrent.thread
@@ -52,9 +53,10 @@ class PagesOnPhoneTest : PhoneTest() {
         startEntry(account, "typed before")
         leaveUntilFrozen()
         kill(before.pid)
+        assertEquals("another app gets the port", emptyList<String>(), waysToListen(URL(before.url).port))
         openAgain()
         val after = running()
-        assertNotEquals(before.secret, after.secret)
+        assertNotEquals(before.pid, after.pid)
         assertEquals("the address stays, so the page may stay", before.url, after.url)
         assertStillTyped("typed before")
         saveEntry("typed before")
@@ -68,7 +70,7 @@ class PagesOnPhoneTest : PhoneTest() {
         kill(before.pid)
         val after = until("a new server") { running().takeIf { it.pid != before.pid } }
         assertEquals(before.url, after.url)
-        page("the page has the new secret", "fetch('/healthz').then(r=>window.health=r.status,()=>0);window.health==200")
+        page("the page reaches the new server", "fetch('/healthz').then(r=>window.health=r.status,()=>0);window.health==200")
         assertStillTyped("typed before")
         saveEntry("typed before")
         assertEquals(listOf("typed before"), account.saved(after))
@@ -77,14 +79,8 @@ class PagesOnPhoneTest : PhoneTest() {
     @Test fun aServerThatKeepsDyingIsSaidAndTheNextReturnTriesAgain() {
         val account = openPages()
         startEntry(account, "typed before")
-        val dead = mutableSetOf<String>()
-        repeat(5) {
-            dead += until("server ${it + 1}") { running().pid.takeIf { it !in dead } }
-            kill(dead.last())
-        }
+        killAllServers()
         untilTrue("the reason") { says("does not start") }
-        Thread.sleep(3_000)
-        assertEquals("nobody asked for another one", emptyList<String>(), servers())
         goHome()
         openAgain()
         assertStillTyped("typed before")
@@ -108,7 +104,9 @@ class PagesOnPhoneTest : PhoneTest() {
 
     @Test fun aPageThatDidNotGetItsFirstAnswerIsLoadedAgain() {
         openPages()
-        js("window.mark='old';var f=()=>fetch('/api/v1/bootstrap').then(()=>setTimeout(f,20),()=>{});f()")
+        // A server that dies is not enough: what the page asks then waits for the next one.
+        js("window.mark='old';fetch('/api/v1/bootstrap',{method:'POST'}).then(r=>window.failed=!r.ok);0")
+        page("the failure", "window.failed")
         kill(running().pid)
         page("the page is loaded again", "window.mark!='old'")
         waitForPage()
@@ -123,30 +121,6 @@ class PagesOnPhoneTest : PhoneTest() {
         goTo("/transactions?account=${account.id}")
         page("the entry", "document.body.innerText.includes('still here')")
         assertNoError()
-    }
-
-    @Test fun whenAnotherAppHasThePortThePageLoadsFromTheNewOne() {
-        assumeTrue("only a frozen app leaves the time to take the port", Build.VERSION.SDK_INT >= 34)
-        val account = openPages()
-        val before = running()
-        goTo("/transactions?account=${account.id}")
-        page("the register", "document.body.innerText.includes('Bank')")
-        // The page asks its old address without a pause until it is gone. A timer would be too slow:
-        // it has one step a second in the background, and the page has only about one second.
-        js("var f=()=>{fetch('/healthz?old').then(f,f)};f()")
-        leaveUntilFrozen()
-        kill(before.pid)
-        OtherServer(takePort(before)).use { other ->
-            openAgain()
-            val after = running()
-            assertNotEquals(before.url, after.url)
-            page("the same page from the new address", "location.href=='${after.url}/transactions?account=${account.id}'")
-            page("the register", "document.body.innerText.includes('Bank')")
-            assertNoError()
-            val heard = other.heard.toList()
-            assertTrue("the old page asked the other app", heard.any { "/healthz?old" in it })
-            assertFalse("the new secret went to the other app", heard.any { after.secret in it })
-        }
     }
 
     @Test fun nobodyElseGetsInAndNoPageReachesTheSecret() {
@@ -187,6 +161,13 @@ class PagesOnPhoneTest : PhoneTest() {
             untilTrue("the address goes to the phone's browser") { asked(other.url) }
             Thread.sleep(2_000)
             assertFalse("the browser has the secret", other.heard.any { "cb_app" in it })
+        }
+
+        val digest = MessageDigest.getInstance("SHA-256").digest("cb_app=${server.secret}".toByteArray())
+        val sent = sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es cookies ${word(server.url)}")
+        assertTrue("the WebView has the secret", digest.joinToString("") { "%02x".format(it) } in sent)
+        for (record in listOf("logcat -d -b all -T $began", "dumpsys activity broadcasts")) {
+            assertFalse("the secret is in: $record", server.secret in sh(record))
         }
     }
 
@@ -415,14 +396,22 @@ class PagesOnPhoneTest : PhoneTest() {
 
     /**
      * At a place in the page, in pixels. After a return, Android shows a picture of the
-     * app over it for a moment, and drops what is touched through that. What it says of
-     * its last hang can have such a picture too, an old one.
+     * app over it for a moment, and drops what is touched through that. Such a picture of
+     * an app behind this one can stay, unseen. What Android says of its last hang is old.
      */
     private fun tap(x: Int, y: Int) {
         val page = pageBounds()
-        untilTrue("nothing covers the page") {
-            val input = sh("dumpsys input").substringBefore("at time of last ANR")
-            "SnapshotStartingWindow" !in input && "Splash Screen" !in input
+        var over = emptyList<String>()
+        try {
+            untilTrue("nothing covers the page") {
+                over = sh("dumpsys input").substringBefore("at time of last ANR").lines().filter {
+                    ("SnapshotStartingWindow" in it || "Splash Screen" in it) && "frame=[" in it &&
+                        "NOT_VISIBLE" !in it && "visible=false" !in it
+                }
+                over.isEmpty()
+            }
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}. Over the page: $over", e)
         }
         sh("input tap ${page.left + x} ${page.top + y}")
     }

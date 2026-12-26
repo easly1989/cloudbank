@@ -6,7 +6,8 @@ phone, on an address that only the phone can reach. It shows that server's own p
 - `app/`: the app. `LocalServer.kt` is the only code that starts, watches and stops the server.
   `MainActivity.kt` shows the pages and gives them the cookie `cb_app`, with the secret of the server that
   runs. `PageClient.kt` keeps them on the server's exact address: cookies go to every port of 127.0.0.1, so
-  nothing may load from another one.
+  nothing may load from another one. `AppPort.kt` opens the server's port once and keeps it until the app
+  dies; each server only borrows it. So no other app can get what an open page sends after a server has died.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 

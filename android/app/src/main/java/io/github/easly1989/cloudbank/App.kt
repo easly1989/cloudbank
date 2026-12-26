@@ -8,13 +8,16 @@ import java.io.File
 class App : Application() {
     val server by lazy {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val door = File(filesDir, "port-door")
         LocalServer(
             command = listOf(File(applicationInfo.nativeLibraryDir, "libcloudbank.so").path),
             portFile = File(filesDir, "port"),
+            holdPort = { saved -> holdPort(saved, door) },
             settings = {
                 mapOf(
                     "CB_DATA_DIR" to File(filesDir, "cloudbank").path,
                     "CB_SECRET_KEY" to serverKey(filesDir),
+                    "CB_APP_SOCKET" to door.path,
                     "TMPDIR" to cacheDir.path,
                     "GOMEMLIMIT" to "200MiB",
                 )

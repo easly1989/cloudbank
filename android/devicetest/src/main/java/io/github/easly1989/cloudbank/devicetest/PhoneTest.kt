@@ -5,6 +5,14 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants.AF_INET
+import android.system.OsConstants.AF_INET6
+import android.system.OsConstants.EADDRINUSE
+import android.system.OsConstants.SOCK_STREAM
+import android.system.OsConstants.SOL_SOCKET
+import android.system.OsConstants.SO_REUSEADDR
 import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityWindowInfo
@@ -24,7 +32,6 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -33,6 +40,7 @@ import org.junit.rules.Timeout
 internal const val APP = "io.github.easly1989.cloudbank.dev"
 internal const val CODE = "io.github.easly1989.cloudbank"
 internal const val FILES = "/data/data/$APP/files"
+private const val SO_REUSEPORT = 15 // Android's Java has no name for it
 
 /**
  * Drives the installed app from outside, as the system and other apps do. It
@@ -80,9 +88,11 @@ abstract class PhoneTest {
             open()
         }
         val next = until("a new server after $end") { running().takeIf { it.pid != server.pid } }
-        assertNotEquals(server.secret, next.secret)
+        // Without the values: what fails is written in the log.
+        assertTrue("the same secret after $end", server.secret != next.secret)
         assertTrue("no key", server.key.isNotEmpty())
-        assertEquals("the key after $end", server.key, next.key)
+        assertTrue("another key after $end", server.key == next.key)
+        answer("The address stays after $end: ${server.url == next.url}")
         return next
     }
 
@@ -164,8 +174,6 @@ abstract class PhoneTest {
         untilTrue("the phone's settings") { onTop() == "com.android.settings" }
         goHome()
         if (Build.VERSION.SDK_INT < 34) return
-        // Says whether this image can freeze apps at all, if the wait below fails.
-        answer(sh("dumpsys activity cao").lines().firstOrNull { "use_freezer" in it }?.trim() ?: "use_freezer not shown")
         val began = SystemClock.elapsedRealtime()
         untilTrue("the app is frozen", 180_000) {
             assertTrue("Android closed the app before it froze it", sh("pidof $APP").isNotEmpty())
@@ -176,6 +184,17 @@ abstract class PhoneTest {
 
     protected fun servers() = sh("pidof libcloudbank.so").split(' ').filter { it.isNotEmpty() }
 
+    /** Kills each new server until the app starts no other. */
+    protected fun killAllServers() {
+        val dead = mutableSetOf<String>()
+        repeat(5) {
+            dead += until("server ${it + 1}") { running().pid.takeIf { it !in dead } }
+            kill(dead.last())
+        }
+        Thread.sleep(3_000)
+        assertEquals("nobody asked for another one", emptyList<String>(), servers())
+    }
+
     protected fun kill(pid: String) {
         assertFalse("nothing to kill", pid.isEmpty())
         sh("su 0 kill -9 $pid")
@@ -184,8 +203,29 @@ abstract class PhoneTest {
     /** Listens on [port] of this phone, as another app could. 0 is any free one. */
     protected fun listen(port: Int) = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
 
+    /** Tries to listen on [port] in 16 ways, as another app could. Returns the ones that Android allowed. */
+    protected fun waysToListen(port: Int): List<String> {
+        val places = listOf(AF_INET to "127.0.0.1", AF_INET to "0.0.0.0", AF_INET6 to "127.0.0.1", AF_INET6 to "::")
+        return places.flatMap { (family, address) ->
+            listOf(listOf(), listOf(SO_REUSEADDR), listOf(SO_REUSEPORT), listOf(SO_REUSEADDR, SO_REUSEPORT)).mapNotNull {
+                val socket = Os.socket(family, SOCK_STREAM, 0)
+                try {
+                    for (option in it) Os.setsockoptInt(socket, SOL_SOCKET, option, 1)
+                    Os.bind(socket, InetAddress.getByName(address), port)
+                    Os.listen(socket, 1)
+                    "$address, family $family, options $it"
+                } catch (e: ErrnoException) {
+                    if (e.errno != EADDRINUSE) throw e
+                    null
+                } finally {
+                    Os.close(socket)
+                }
+            }
+        }
+    }
+
     /**
-     * Takes the port of a server that was killed. The system lets go of the name
+     * Takes the port of a server whose app was killed too. The system lets go of the name
      * of a dead process first, and closes its socket some milliseconds later.
      */
     protected fun takePort(dead: Server): ServerSocket {

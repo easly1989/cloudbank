@@ -1,9 +1,12 @@
 package io.github.easly1989.cloudbank.devicetest
 
 import android.os.Build
+import java.net.URL
+import java.util.concurrent.FutureTask
 import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,7 +35,6 @@ class ServerOnPhoneTest : PhoneTest() {
         open()
         val after = running()
         assertNotEquals(before.pid, after.pid)
-        assertNotEquals(before.secret, after.secret)
 
         val account = Account(after).apply { save(after, "before") }
         goHome()
@@ -65,7 +67,7 @@ class ServerOnPhoneTest : PhoneTest() {
         sh("su 0 truncate -s 20 $FILES/server-key")
         open()
         val after = running()
-        assertNotEquals(before.key, after.key)
+        assertTrue("the same key", before.key != after.key) // without the values, for the log
         assertEquals("20", sh("su 0 stat -c %s $FILES/server-key.unreadable"))
         endApp(after, "force-stop") // checks that the new key stays
     }
@@ -89,6 +91,24 @@ class ServerOnPhoneTest : PhoneTest() {
         sh("input keyevent KEYCODE_BACK")
         untilTrue("no server") { servers().isEmpty() }
         assertTrue("the app itself goes on", sh("pidof $APP").isNotEmpty())
+    }
+
+    @Test fun whileNoServerRunsItsPortIsTakenAndWhatIsAskedWaits() {
+        open()
+        val before = running()
+        answer("Linux ${sh("uname -r")}")
+        assertEquals("a free port", 16, waysToListen(listen(0).use { it.localPort }).size)
+        assertEquals("while the server runs", emptyList<String>(), waysToListen(URL(before.url).port))
+        killAllServers()
+        assertEquals("while no server runs", emptyList<String>(), waysToListen(URL(before.url).port))
+        val asked = FutureTask { answers(before, 60_000) }
+        thread { asked.run() }
+        Thread.sleep(3_000)
+        assertFalse("nobody can answer yet", asked.isDone)
+        goHome()
+        open()
+        assertTrue("the next server answers it", asked.get())
+        assertEquals(before.url, running().url)
     }
 
     @Test fun aPortTakenByAnotherAppIsNotUsed() {

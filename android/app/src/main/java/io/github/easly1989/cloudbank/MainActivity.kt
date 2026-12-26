@@ -44,7 +44,6 @@ class MainActivity : Activity() {
     /** What is open, without the server's address, which can change. */
     private var place = "/"
     private var page: WebView? = null
-    private var pageOrigin = ""
 
     /** The server that the page is for. Null when it has died and no other will take its place. */
     private var current: Running? = null
@@ -57,7 +56,7 @@ class MainActivity : Activity() {
 
     @Volatile private var gone = false
 
-    /** One at a time, or a late answer could put back the secret of a server that has died. */
+    /** One at a time: each waits for the server. */
     private val checks = Executors.newSingleThreadExecutor()
 
     /** Without [check], which would start a server that keeps dying again and again. */
@@ -142,12 +141,9 @@ class MainActivity : Activity() {
         }
     }
 
-    /** With the same address the open page just goes on: each request takes the new cookie. */
+    /** An open page just goes on: the next server has the same address and secret. */
     private fun show(server: Running) {
         if (tooOld()) return say(R.string.old_webview)
-        // Before the cookie: another app may have the old address now, and it goes to every port.
-        if (pageOrigin != server.url) dropPage()
-        pageOrigin = server.url
         current = server
         val cookie = "cb_app=${server.secret}; Path=/; HttpOnly; SameSite=Strict"
         CookieManager.getInstance().setCookie(server.url, cookie) { set ->
@@ -177,7 +173,7 @@ class MainActivity : Activity() {
         return chrome == null || chrome.groupValues[1].toInt() < 111
     }
 
-    /** Always a new view: Back in the old one could lead to the old address. */
+    /** Always a new view: Back in the old one could lead to what did not load. */
     @SuppressLint("SetJavaScriptEnabled")
     private fun openPage(origin: String) {
         dropPage()

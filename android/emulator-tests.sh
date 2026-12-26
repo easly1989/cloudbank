@@ -13,7 +13,10 @@ adb logcat -G 16M
 # Written as it comes, so that a run that hangs or is cancelled has it too.
 adb logcat > out/logcat.txt 2>&1 &
 log=$!
-trap 'timeout --foreground 30 adb exec-out screencap -p > out/screen.png || true; kill $log || true' EXIT
+# What Android writes about a program that hangs, itself too, says which one held it up.
+trap 'timeout --foreground 30 adb exec-out screencap -p > out/screen.png || true
+  timeout --foreground 60 adb shell "su 0 sh -c \"cat /data/anr/*\"" > out/hangs.txt || true
+  kill $log || true' EXIT
 
 page=$(adb shell getconf PAGE_SIZE | tr -d '\r')
 echo "Memory pages: $page bytes"

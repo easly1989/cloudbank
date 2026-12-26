@@ -14,8 +14,10 @@ import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
+import android.webkit.CookieManager
 import android.webkit.WebView
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -31,10 +33,18 @@ class ProbeReceiver : BroadcastReceiver() {
 /**
  * Test builds only: runs the script "js" in the open page and answers with what
  * it gives, as JSON. With "html" it shows that instead, as a page of the server
- * without the server's Content-Security-Policy. Both are Base64: adb has no quotes.
+ * without the server's Content-Security-Policy. With "cookies" it answers the
+ * SHA-256 of each cookie that the WebView sends to that address: Android writes answers in
+ * its log. All are Base64: adb has no quotes.
  */
 class PageProbe : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        text(intent, "cookies")?.let {
+            resultData = CookieManager.getInstance().getCookie(it).orEmpty().split("; ").joinToString(" ") { cookie ->
+                MessageDigest.getInstance("SHA-256").digest(cookie.toByteArray()).joinToString("") { "%02x".format(it) }
+            }
+            return
+        }
         val page = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull(::webView) ?: return
         text(intent, "html")?.let { page.loadDataWithBaseURL(page.url, it, "text/html", null, null) }
         val script = text(intent, "js") ?: return
