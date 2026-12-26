@@ -33,8 +33,8 @@ private const val OLDEST_CHROME = 111
  * tests touch the screen.
  */
 class PagesOnPhoneTest : PhoneTest() {
-    /** In seconds, as logcat takes it. JUnit makes a new object for each test. */
-    private val began = System.currentTimeMillis().toString().run { dropLast(3) + "." + takeLast(3) }
+    /** JUnit makes a new object for each test. */
+    private val began = now()
 
     @Test fun afterAMinuteInTheBackgroundThePageSavesOnceWhatWasTyped() {
         val account = openPages()
@@ -414,9 +414,17 @@ class PagesOnPhoneTest : PhoneTest() {
         js("document.getElementById('way')?.remove()")
     }
 
-    /** At a place in the page, in pixels. */
+    /**
+     * At a place in the page, in pixels. After a return, Android shows a picture of the
+     * app over it for a moment, and drops what is touched through that. What it says of
+     * its last hang can have such a picture too, an old one.
+     */
     private fun tap(x: Int, y: Int) {
         val page = pageBounds()
+        untilTrue("nothing covers the page") {
+            val input = sh("dumpsys input").substringBefore("at time of last ANR")
+            "SnapshotStartingWindow" !in input && "Splash Screen" !in input
+        }
         sh("input tap ${page.left + x} ${page.top + y}")
     }
 
@@ -429,8 +437,6 @@ class PagesOnPhoneTest : PhoneTest() {
         find { it.packageName == APP && it.className == "android.webkit.WebView" }?.let { Rect().apply(it::getBoundsInScreen) }
     }
 
-    private fun onTop() = windows().firstOrNull { it.isFocused }?.root?.packageName?.toString()
-
     private fun find(good: (AccessibilityNodeInfo) -> Boolean) =
         windows().firstNotNullOfOrNull { window -> window.root?.let { find(it, good) } }
 
@@ -441,7 +447,7 @@ class PagesOnPhoneTest : PhoneTest() {
     private fun says(text: String) = find { it.text?.contains(text) == true } != null
 
     /** Whether Android was asked during this test to open an address that begins so, by its own log. */
-    private fun asked(address: String) = sh("logcat -d -T $began -s ActivityTaskManager:I").lines()
+    private fun asked(address: String) = activityLog(began).lines()
         .any { "android.intent.action.VIEW" in it && "dat=$address" in it }
 
     /** What draws our page, by Android's own log: other apps have such processes too. */

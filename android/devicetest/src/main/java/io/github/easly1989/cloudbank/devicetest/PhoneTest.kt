@@ -15,6 +15,10 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URL
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -23,6 +27,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.Timeout
 
 internal const val APP = "io.github.easly1989.cloudbank.dev"
 internal const val CODE = "io.github.easly1989.cloudbank"
@@ -43,6 +49,9 @@ abstract class PhoneTest {
             environment.split('\u0000').firstOrNull { it.startsWith("$name=") }?.substringAfter('=').orEmpty()
     }
 
+    /** A test that hangs fails by its name, and the ones after it still run. */
+    @get:Rule val limit: Timeout = Timeout.seconds(240)
+
     /** The test before may have failed anywhere, or have left another app in front. */
     @Before fun freshApp() {
         sh("pm clear $APP")
@@ -56,15 +65,17 @@ abstract class PhoneTest {
     /** Ends the app and opens it again. Returns the new server. */
     protected fun endApp(server: Server, end: String): Server {
         goHome()
+        val began = now()
         val processes = started()
         if (end == "force-stop") sh("am force-stop $APP") else kill(sh("pidof $APP"))
         if (end != "kill and return at once") untilTrue("no server after $end") { servers().isEmpty() }
         open()
         // For some milliseconds Android still has the screen of the dead app. It
-        // gives the start to that one, then removes it: a person taps again. An
-        // app that did start gets no second chance.
+        // gives the start to that one, then removes it, and may start a process
+        // without a screen: a person taps again. An app that did start gets no
+        // second chance.
         SystemClock.sleep(1_000)
-        if ((started() - processes).isEmpty()) {
+        if ((started() - processes).isEmpty() || "Second failure launching $APP/" in activityLog(began)) {
             answer("Android dropped the start after: $end")
             open()
         }
@@ -100,9 +111,16 @@ abstract class PhoneTest {
         }
     }
 
+    /** Does not wait: am start -W has no limit, and each test waits for what it needs. */
     protected fun open() {
-        sh("am start -W -n $APP/$CODE.MainActivity")
+        sh("am start -n $APP/$CODE.MainActivity")
     }
+
+    /** In seconds, as logcat takes it. */
+    protected fun now() = System.currentTimeMillis().toString().run { dropLast(3) + "." + takeLast(3) }
+
+    /** What Android has started since then, and what it failed to start, by its own log. */
+    protected fun activityLog(since: String) = sh("logcat -d -T $since -s ActivityTaskManager:I")
 
     /** The processes that Android has started for the app, by its own log. */
     protected fun started() = Regex("Start proc (\\d+):$APP/")
@@ -111,9 +129,15 @@ abstract class PhoneTest {
     protected fun rotation() = InstrumentationRegistry.getInstrumentation().targetContext
         .getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).rotation
 
-    /** Leaves the app, and waits until it knows: a return before that is none for the app. */
+    /**
+     * Leaves the app, and waits until it knows: a return before that is none for the app.
+     * Android acts on the key only after the command has ended. Without a wait for that,
+     * an app that is opened next goes behind the home screen at once.
+     */
     protected fun goHome() {
+        val pressed = now()
         sh("input keyevent KEYCODE_HOME")
+        untilTrue("Android goes to the home screen") { "cat=[android.intent.category.HOME]" in activityLog(pressed) }
         untilTrue("the app has stopped") { "mStopped=false" !in sh("dumpsys activity $APP/$CODE.MainActivity") }
     }
 
@@ -131,10 +155,13 @@ abstract class PhoneTest {
         return automation.windows
     }
 
+    protected fun onTop() = windows().firstOrNull { it.isFocused }?.root?.packageName?.toString()
+
     /** From Android 14 on, the system freezes an app that is not in use. */
     protected fun leaveUntilFrozen() {
         // The app used just before this one is spared for a while.
-        sh("am start -W -a android.settings.SETTINGS")
+        sh("am start -a android.settings.SETTINGS")
+        untilTrue("the phone's settings") { onTop() == "com.android.settings" }
         goHome()
         if (Build.VERSION.SDK_INT < 34) return
         // Says whether this image can freeze apps at all, if the wait below fails.
@@ -235,6 +262,14 @@ abstract class PhoneTest {
     /** Runs one command as adb does. There is no shell: words only, no quotes. */
     protected fun sh(command: String): String {
         val out = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        return ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes().decodeToString() }.trim()
+        val answer = FutureTask<String> {
+            ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes().decodeToString() }.trim()
+        }
+        thread(isDaemon = true) { answer.run() }
+        try {
+            return answer.get(60, TimeUnit.SECONDS)
+        } catch (_: TimeoutException) {
+            throw AssertionError("no answer within a minute: ${command.take(200)}")
+        }
     }
 }

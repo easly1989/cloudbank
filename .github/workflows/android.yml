@@ -100,6 +100,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test on the emulator
+        timeout-minutes: 23 # less than the job has left, or its logs would not be saved
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           PAGE_SIZE: ${{ matrix.page }}
@@ -110,7 +111,7 @@ jobs:
           ram-size: ${{ matrix.ram }}
           script: bash android/emulator-tests.sh ${{ matrix.install }}
       - name: Upload the logs of a failed run
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: android-${{ matrix.api }}-${{ matrix.install }}
