@@ -1856,7 +1856,13 @@
     "lockedEditTitle": "Modificare una transazione riconciliata?",
     "lockedEditAction": "Modifica comunque",
     "lockedDeleteTitle": "Eliminare una transazione riconciliata?",
-    "lockedDeleteAction": "Elimina comunque"
+    "lockedDeleteAction": "Elimina comunque",
+    "askTitle": "Terminare con una differenza di <amt>{{amount}}</amt>?",
+    "askBody": "L'estratto conto dice <amt>{{statement}}</amt>, il saldo verificato è <amt>{{cleared}}</amt>.",
+    "askTicked_one": "La transazione spuntata sarà segnata comunque come riconciliata.",
+    "askTicked_other": "Le {{count}} transazioni spuntate saranno segnate comunque come riconciliate.",
+    "goBack": "Torna indietro",
+    "finishAnyway": "Termina comunque"
   },
   "paymentModes": {
     "0": "Nessuna",

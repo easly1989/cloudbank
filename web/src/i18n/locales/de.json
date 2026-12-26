@@ -1856,7 +1856,13 @@
     "lockedEditTitle": "Abgeglichene Buchung bearbeiten?",
     "lockedEditAction": "Trotzdem bearbeiten",
     "lockedDeleteTitle": "Abgeglichene Buchung löschen?",
-    "lockedDeleteAction": "Trotzdem löschen"
+    "lockedDeleteAction": "Trotzdem löschen",
+    "askTitle": "Mit einer Differenz von <amt>{{amount}}</amt> abschließen?",
+    "askBody": "Laut Kontoauszug sind es <amt>{{statement}}</amt>, der bestätigte Saldo ist <amt>{{cleared}}</amt>.",
+    "askTicked_one": "Die abgehakte Buchung wird trotzdem als abgeglichen markiert.",
+    "askTicked_other": "Die {{count}} abgehakten Buchungen werden trotzdem als abgeglichen markiert.",
+    "goBack": "Zurück",
+    "finishAnyway": "Trotzdem abschließen"
   },
   "paymentModes": {
     "0": "Keine",

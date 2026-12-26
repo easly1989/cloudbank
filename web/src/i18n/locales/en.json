@@ -1856,7 +1856,13 @@
     "lockedEditTitle": "Edit a reconciled transaction?",
     "lockedEditAction": "Edit anyway",
     "lockedDeleteTitle": "Delete a reconciled transaction?",
-    "lockedDeleteAction": "Delete anyway"
+    "lockedDeleteAction": "Delete anyway",
+    "askTitle": "Finish with a difference of <amt>{{amount}}</amt>?",
+    "askBody": "Your statement says <amt>{{statement}}</amt>, the cleared balance is <amt>{{cleared}}</amt>.",
+    "askTicked_one": "The transaction you ticked will be marked reconciled anyway.",
+    "askTicked_other": "The {{count}} transactions you ticked will be marked reconciled anyway.",
+    "goBack": "Go back",
+    "finishAnyway": "Finish anyway"
   },
   "paymentModes": {
     "0": "None",

@@ -11,6 +11,8 @@ All notable changes to CloudBank are documented here. The format is based on
 - Review opens on a wallet with thousands of possible duplicates: it shows 50
   pairs at a time, with a button for more. It used to draw them all, and the
   browser froze (#993).
+- **Finish** in the reconcile panel asks first when the difference from the typed
+  statement balance is not zero (#1007).
 
 ## [3.22.0] — 2026-12-25
 
