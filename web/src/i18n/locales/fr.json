@@ -1856,7 +1856,13 @@
     "lockedEditTitle": "Modifier une opération rapprochée ?",
     "lockedEditAction": "Modifier quand même",
     "lockedDeleteTitle": "Supprimer une opération rapprochée ?",
-    "lockedDeleteAction": "Supprimer quand même"
+    "lockedDeleteAction": "Supprimer quand même",
+    "askTitle": "Terminer avec un écart de <amt>{{amount}}</amt> ?",
+    "askBody": "Votre relevé indique <amt>{{statement}}</amt>, le solde pointé est de <amt>{{cleared}}</amt>.",
+    "askTicked_one": "L’opération cochée sera quand même marquée comme rapprochée.",
+    "askTicked_other": "Les {{count}} opérations cochées seront quand même marquées comme rapprochées.",
+    "goBack": "Revenir",
+    "finishAnyway": "Terminer quand même"
   },
   "paymentModes": {
     "0": "Aucun",

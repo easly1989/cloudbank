@@ -1856,7 +1856,13 @@
     "lockedEditTitle": "Editar um lançamento conciliado?",
     "lockedEditAction": "Editar mesmo assim",
     "lockedDeleteTitle": "Excluir um lançamento conciliado?",
-    "lockedDeleteAction": "Excluir mesmo assim"
+    "lockedDeleteAction": "Excluir mesmo assim",
+    "askTitle": "Concluir com uma diferença de <amt>{{amount}}</amt>?",
+    "askBody": "Seu extrato diz <amt>{{statement}}</amt>, o saldo conferido é <amt>{{cleared}}</amt>.",
+    "askTicked_one": "O lançamento que você marcou será marcado como conciliado mesmo assim.",
+    "askTicked_other": "Os {{count}} lançamentos que você marcou serão marcados como conciliados mesmo assim.",
+    "goBack": "Voltar",
+    "finishAnyway": "Concluir mesmo assim"
   },
   "paymentModes": {
     "0": "Nenhuma",

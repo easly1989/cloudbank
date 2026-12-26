@@ -1856,7 +1856,13 @@
     "lockedEditTitle": "¿Editar un movimiento conciliado?",
     "lockedEditAction": "Editar de todos modos",
     "lockedDeleteTitle": "¿Eliminar un movimiento conciliado?",
-    "lockedDeleteAction": "Eliminar de todos modos"
+    "lockedDeleteAction": "Eliminar de todos modos",
+    "askTitle": "¿Terminar con una diferencia de <amt>{{amount}}</amt>?",
+    "askBody": "Tu extracto dice <amt>{{statement}}</amt>, el saldo verificado es <amt>{{cleared}}</amt>.",
+    "askTicked_one": "El movimiento que has marcado se marcará como conciliado de todos modos.",
+    "askTicked_other": "Los {{count}} movimientos que has marcado se marcarán como conciliados de todos modos.",
+    "goBack": "Volver",
+    "finishAnyway": "Terminar de todos modos"
   },
   "paymentModes": {
     "0": "Ninguno",

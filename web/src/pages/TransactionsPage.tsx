@@ -31,7 +31,7 @@ import {
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { EmptyState } from "../components/EmptyState";
 import { FigureStrip } from "../components/FigureStrip";
 import { ShortLabel } from "../components/ShortLabel";
@@ -1500,7 +1500,7 @@ function BulkBar({
 // ReconcilePanel drives the reconcile workflow: enter the statement balance,
 // tick rows (checkboxes in the register) until the difference is zero, then
 // finish to mark them reconciled.
-function ReconcilePanel({
+export function ReconcilePanel({
   account,
   selected,
   cleared,
@@ -1525,6 +1525,41 @@ function ReconcilePanel({
     account.currencyDecimalChar,
   );
   const diff = statementMinor === null ? null : statementMinor - cleared;
+  const confirm = useConfirm();
+  // A difference that is not zero is asked about first (#1007).
+  const finish = async () => {
+    if (statementMinor !== null && statementMinor !== cleared) {
+      const amt = <span data-cb-sensitive style={{ whiteSpace: "nowrap" }} />;
+      const ok = await confirm({
+        title: (
+          <Trans
+            i18nKey="reconcile.askTitle"
+            values={{ amount: formatMinor(statementMinor - cleared, fmt) }}
+            components={{ amt }}
+          />
+        ),
+        body: (
+          <>
+            <Trans
+              i18nKey="reconcile.askBody"
+              values={{
+                statement: formatMinor(statementMinor, fmt),
+                cleared: formatMinor(cleared, fmt),
+              }}
+              components={{ amt }}
+            />
+            {"\n\n"}
+            {t("reconcile.askTicked", { count: selected.size })}
+          </>
+        ),
+        cancelLabel: t("reconcile.goBack"),
+        confirmLabel: t("reconcile.finishAnyway"),
+        careful: true,
+      });
+      if (!ok) return;
+    }
+    onFinish();
+  };
 
   return (
     <Card withBorder padding="sm">
@@ -1562,7 +1597,7 @@ function ReconcilePanel({
           <Button variant="default" onClick={onCancel}>
             {t("reconcile.cancel")}
           </Button>
-          <Button color="teal" disabled={selected.size === 0} onClick={onFinish}>
+          <Button color="teal" disabled={selected.size === 0} onClick={() => void finish()}>
             {t("reconcile.finish", { count: selected.size })}
           </Button>
         </Group>

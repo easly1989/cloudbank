@@ -1,20 +1,22 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 // The context and hook live apart from the provider component so that file
 // exports only components — the same reason widgets/shared.ts holds their config
 // types. It keeps React Fast Refresh working during development.
 
 export interface ConfirmOptions {
-  title: string;
+  title: ReactNode;
   /** What will happen. Name the consequence; do not repeat the title. A blank
       line starts a new paragraph. */
-  body?: string;
+  body?: ReactNode;
   /** The verb for the action, e.g. "Delete". Never "OK". */
   confirmLabel?: string;
   /** The way out, e.g. "Keep them". Never a bare "Cancel" when a verb is clearer. */
   cancelLabel?: string;
   /** Destructive actions get the warning colour. */
   danger?: boolean;
+  /** Starts on the way out without the warning colour, as `danger` does. */
+  careful?: boolean;
 }
 
 export type Ask = (options: ConfirmOptions) => Promise<boolean>;
