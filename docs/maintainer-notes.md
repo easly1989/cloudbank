@@ -46,6 +46,8 @@ mode (`tsc -b`) is what actually checks `src/`.
   columns declared `BOOLEAN`, `DATE`, `DATETIME` or `TIMESTAMP` into Go values, so declare `INTEGER` or
   `TEXT`. Recognise a database error by its text, never by a driver's type. A new pragma goes in both
   files: each ignores what it does not know. `driver_both_test.go` moves a database between the two.
+  The C one writes large sorts to a temporary file, and Android has no `/tmp`: whoever starts the
+  server there sets `TMPDIR` to a folder that it can write.
 - To build for Android as the CI job `server-android` does, use its NDK version. On Windows `CC` is the
   `.cmd` in `toolchains/llvm/prebuilt/windows-x86_64/bin`. `.github/scripts/check_16kb.py` checks that
   the result runs on phones with 16 KB memory pages, as Google Play requires.

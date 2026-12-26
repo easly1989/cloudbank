@@ -82,6 +82,8 @@ jobs:
           test "$(sqlite '')" = modernc.org/sqlite
           test "$(sqlite demo)" = modernc.org/sqlite
           test "$(sqlite phone)" = github.com/mattn/go-sqlite3
+          export GOOS=android CGO_ENABLED=1
+          test "$(sqlite '')" = github.com/mattn/go-sqlite3
 
   # The server as the Android app contains it, on the C version of SQLite (#990).
   # The phone tag gives that build on Linux too.
@@ -173,7 +175,10 @@ jobs:
           CC="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.clang }}" \
             go build -ldflags "-s -w" -o "$RUNNER_TEMP/cloudbank" ./cmd/cloudbank
       - name: Suits phones with 16 KB memory pages
-        run: python3 ../.github/scripts/check_16kb.py "$RUNNER_TEMP/cloudbank"
+        # The runner's own programs have 4 KB pages: the check has to refuse them.
+        run: |
+          python3 ../.github/scripts/check_16kb.py "$RUNNER_TEMP/cloudbank"
+          if python3 ../.github/scripts/check_16kb.py /bin/ls; then exit 1; fi
 
   readmes:
     name: READMEs in sync

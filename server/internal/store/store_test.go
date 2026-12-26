@@ -79,6 +79,14 @@ func TestStandardPragmas(t *testing.T) {
 	}
 }
 
+// Each driver hands NULL to a function its own way.
+func TestLowerKeepsNull(t *testing.T) {
+	s := newTestStore(t)
+	if n := number(t, s, `SELECT cb_lower(NULL) IS NULL AND cb_lower(x'') = '' AND cb_lower('È') = 'è'`); n != 1 {
+		t.Error("cb_lower does not keep NULL, an empty value or an accent")
+	}
+}
+
 // A copy of the database does not take the write connection, so requests that
 // write are not held up by it: it is made here while that connection is busy.
 func TestBackupLeavesTheWriteConnectionFree(t *testing.T) {
