@@ -156,7 +156,17 @@ export type LoginResult = User | { totpRequired: true };
 export const isTotpChallenge = (r: LoginResult): r is { totpRequired: true } =>
   (r as { totpRequired?: boolean }).totpRequired === true;
 
-export const getSetupStatus = () => api.get<{ needsSetup: boolean }>("/api/v1/setup/status");
+export interface SetupStatus {
+  needsSetup: boolean;
+  /** The server runs inside the Android app, for one person with no password (#1003). */
+  app?: boolean;
+}
+
+export const getSetupStatus = () => api.get<SetupStatus>("/api/v1/setup/status");
+
+/** Android app only: keep the accounts on this phone. The person speaks `language`. */
+export const startApp = (language: string) =>
+  api.post<void>("/api/v1/app/start", {}, { "Accept-Language": language });
 
 /** Public auth configuration: which login methods the login page should offer. */
 export interface AuthConfig {

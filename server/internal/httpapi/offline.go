@@ -16,7 +16,8 @@ const (
 )
 
 // offlineRoutes has every route under /api/v1 that is not a read, by method and
-// pattern. A test fails for one left out.
+// pattern. A test fails for one left out. The demo's and the phone build's own
+// (/demo, /app) are not here: no linked phone calls them.
 var offlineRoutes = map[string]offlineMode{
 	"PATCH /auth/me":                                                           offlineQueue,
 	"POST /wallets":                                                            offlineQueue,

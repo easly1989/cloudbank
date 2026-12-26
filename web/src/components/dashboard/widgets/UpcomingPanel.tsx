@@ -65,12 +65,12 @@ export function UpcomingPanel({ walletId, base }: { walletId: number; base?: Cur
     void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
   };
   const post = useMutation({
-    mutationFn: (id: number) => postScheduleNow(walletId, id),
+    mutationFn: (s: Schedule) => postScheduleNow(walletId, s.id, { nextDue: s.nextDue }),
     onSuccess: refresh,
     onError,
   });
   const skip = useMutation({
-    mutationFn: (id: number) => skipSchedule(walletId, id),
+    mutationFn: (s: Schedule) => skipSchedule(walletId, s.id, s.nextDue),
     onSuccess: refresh,
     onError,
   });
@@ -103,8 +103,8 @@ export function UpcomingPanel({ walletId, base }: { walletId: number; base?: Cur
           size="sm"
           color="teal"
           aria-label={t("schedules.postNow")}
-          loading={post.isPending && post.variables === s.id}
-          onClick={() => post.mutate(s.id)}
+          loading={post.isPending && post.variables?.id === s.id}
+          onClick={() => post.mutate(s)}
         >
           <IconPlayerPlay size={15} />
         </ActionIcon>
@@ -113,8 +113,8 @@ export function UpcomingPanel({ walletId, base }: { walletId: number; base?: Cur
           size="sm"
           color="gray"
           aria-label={t("schedules.skip")}
-          loading={skip.isPending && skip.variables === s.id}
-          onClick={() => skip.mutate(s.id)}
+          loading={skip.isPending && skip.variables?.id === s.id}
+          onClick={() => skip.mutate(s)}
         >
           <IconPlayerSkipForward size={15} />
         </ActionIcon>

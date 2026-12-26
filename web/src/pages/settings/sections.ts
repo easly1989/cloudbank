@@ -78,6 +78,8 @@ import type { NotificationChannel } from "../../api/client";
 export interface RowContext {
   isAdmin: boolean;
   demo: boolean;
+  /** The server inside the Android app: one person, one phone (#1012). */
+  app: boolean;
   /** The server signs in through SSO only (#620): no password, no 2FA. */
   ssoOnly: boolean;
   /** The server offers passkeys (#798). */
@@ -147,12 +149,16 @@ export interface SettingRowDef {
   icon: Icon;
   titleKey: string;
   hintKey: string;
+  /** The description in the Android app, where the usual one names what it has not. */
+  appHintKey?: string;
   when?: When;
 }
 
 const notDemo: When = (c) => !c.demo;
+// What needs a server of its own: neither the demo nor a phone alone has it.
+const onServer: When = (c) => !c.demo && !c.app;
 const notPhone: When = (c) => !c.phone;
-const signsIn: When = (c) => !c.demo && !c.ssoOnly;
+const signsIn: When = (c) => onServer(c) && !c.ssoOnly;
 
 /** The notification channels (#688), in the order their list shows them. */
 export const CHANNELS: { id: NotificationChannel; icon: Icon }[] = [
@@ -199,7 +205,9 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   // Account: your preferences, then how you get in.
   row("account", "language", IconWorld, "preferences.language", "settings.row.languageHint"),
   row("account", "date-format", IconCalendar, "preferences.dateFormat", "settings.row.dateHint"),
-  row("account", "start-screen", IconHome, "preferences.startScreen", "settings.row.startHint"),
+  row("account", "start-screen", IconHome, "preferences.startScreen", "settings.row.startHint", {
+    appHintKey: "inApp.startHint",
+  }),
   row(
     "account",
     "smart-amount",
@@ -217,11 +225,11 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   }),
   // When the app is on the Play Store, drop this condition and PhonesCard's.
   row("account", "phones", IconDeviceMobile, "phones.title", "phones.hint", {
-    when: (c) => c.phones,
+    when: (c) => c.phones && !c.app,
   }),
   row("account", "api-tokens", IconCode, "settings.apiTokens", "settings.apiTokensHint", {
     to: "account/tokens",
-    when: notDemo,
+    when: onServer,
   }),
 
   // Personalisation: how the app looks.
@@ -318,17 +326,18 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   // The two ways transactions come in by themselves.
   row("connections", "bank-sync", IconBuildingBank, "banksync.title", "settings.bankSyncHint", {
     to: "connections/bank-sync",
+    appHintKey: "inApp.bankSyncHint",
   }),
   row("connections", "mail", IconMail, "mail.title", "mail.hint", {
     to: "connections/mail",
-    when: notDemo,
+    when: onServer,
   }),
 
   // Notifications: a page per channel, then the money and the timing.
   ...CHANNELS.map((c) =>
     row("notifications", `notif-${c.id}`, c.icon, `notif.name.${c.id}`, `notif.about.${c.id}`, {
       to: `notifications/${c.id}`,
-      when: c.id === "inapp" ? undefined : notDemo,
+      when: c.id === "inapp" ? undefined : onServer,
     }),
   ),
   row("notifications", "notif-money", IconCoin, "notif.money.title", "notif.money.subtitle", {
@@ -336,15 +345,15 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   }),
   row("notifications", "notif-timing", IconClock, "notif.timing.title", "notif.timing.subtitle", {
     to: "notifications/timing",
-    when: notDemo,
+    when: onServer,
   }),
   row("notifications", "digest", IconClock, "notif.timing.digest", "settings.row.digestHint", {
     page: "notifications/timing",
-    when: notDemo,
+    when: onServer,
   }),
   row("notifications", "quiet-hours", IconMoon, "notif.timing.quiet", "notif.timing.quietOff", {
     page: "notifications/timing",
-    when: notDemo,
+    when: onServer,
   }),
   row(
     "notifications",
@@ -354,7 +363,7 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
     "settings.row.reviewDaysHint",
     {
       page: "notifications/timing",
-      when: notDemo,
+      when: onServer,
     },
   ),
 
@@ -365,15 +374,21 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   row("ai", "ai-temperature", IconTemperature, "ai.temperature", "settings.row.temperatureHint", {
     when: notDemo,
   }),
-  row("ai", "ai-key", IconKey, "ai.apiKey", "settings.row.apiKeyHint", { when: notDemo }),
+  row("ai", "ai-key", IconKey, "ai.apiKey", "settings.row.apiKeyHint", {
+    when: notDemo,
+    appHintKey: "inApp.apiKeyHint",
+  }),
   ...AI_FEATURES.map((f) =>
     row("ai", `ai-${f.key}`, f.icon, `ai.feature.${f.key}.name`, `ai.feature.${f.key}.sends`, {
-      when: notDemo,
+      when: f.key === "mail" ? onServer : notDemo,
     }),
   ),
   row("ai", "ai-wallets", IconWallet, "ai.wallets", "ai.walletsHint", { when: notDemo }),
   row("ai", "ai-motion", IconPalette, "ai.motion", "ai.motionHint", { when: notDemo }),
-  row("ai", "ai-limit", IconChartDots, "ai.limit.label", "ai.limit.note", { when: notDemo }),
+  row("ai", "ai-limit", IconChartDots, "ai.limit.label", "ai.limit.note", {
+    when: notDemo,
+    appHintKey: "inApp.aiLimitNote",
+  }),
 
   // Backup & maintenance (#959): the whole app's, then the open wallet's.
   row("maintenance", "db-schedule", IconClock, "maintenance.dbSchedule", "maintenance.dbHint", {
@@ -396,7 +411,7 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
     IconClock,
     "maintenance.walletSchedule",
     "maintenance.walletHint",
-    { when: (c) => c.isOwner },
+    { when: (c) => c.isOwner && !c.app },
   ),
   row(
     "maintenance",
@@ -405,7 +420,7 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
     "maintenance.kept",
     "maintenance.keptWalletHint",
     {
-      when: (c) => c.isOwner,
+      when: (c) => c.isOwner && !c.app,
     },
   ),
 
@@ -423,6 +438,9 @@ export const SETTING_ROWS: readonly SettingRowDef[] = [
   row("admin", "database", IconDatabaseExport, "settings.row.database", "backup.hotHint"),
 ];
 
+/** What a row says under its name. */
+export const hintKey = (r: SettingRowDef, app: boolean) => (app && r.appHintKey) || r.hintKey;
+
 export const ROW_BY_ID: ReadonlyMap<string, SettingRowDef> = new Map(
   SETTING_ROWS.map((r) => [r.id, r]),
 );
@@ -432,7 +450,11 @@ export function visibleSections(c: RowContext): SettingsSection[] {
   return SETTINGS_SECTIONS.filter(
     (s) =>
       (!s.when || s.when(c)) &&
-      (s.id === "home" || SETTING_ROWS.some((r) => r.section === s.id && rowVisible(r, c))),
+      (s.id === "home" ||
+        // In the app its own rows are the server's copies, but the page still
+        // has the wallet's check and backup.
+        (c.app && s.id === "maintenance") ||
+        SETTING_ROWS.some((r) => r.section === s.id && rowVisible(r, c))),
   );
 }
 

@@ -29,6 +29,18 @@ updates:
       web:
         update-types: ["minor", "patch"]
 
+  # Android app
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      android:
+        update-types: ["minor", "patch"]
+
   # Container base image
   - package-ecosystem: "docker"
     directory: "/"

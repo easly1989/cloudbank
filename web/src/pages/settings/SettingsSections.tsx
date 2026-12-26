@@ -6,6 +6,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 
 import { listApiTokens } from "../../api/client";
 import { useAuth, useAuthConfig } from "../../auth/AuthProvider";
+import { useInApp } from "../../bootQueries";
 import { AccessCodesCard } from "../../components/AccessCodesCard";
 import { EntryFieldsCard } from "../../components/EntryFieldsCard";
 import { NavLayoutEditor } from "../../components/NavLayoutEditor";
@@ -17,6 +18,7 @@ import { usePhoneBar } from "../../components/phoneBarSpec";
 import { TwoFactorCard } from "../../components/TwoFactorCard";
 import { UpdateStatusCard } from "../../components/updates/UpdateStatusCard";
 import { ApiTokensPage } from "../ApiTokensPage";
+import { AppBankSync } from "../AppBankSync";
 import { HotBackupRow } from "../BackupCard";
 import { BankSyncSettings } from "../BankSyncPage";
 import { MailSettings } from "../MailSettings";
@@ -52,14 +54,19 @@ export function AccountSection() {
   // Signing in through SSO only (#620), there is no password to change and no
   // second step on top of it: the recovery codes take their place.
   const ssoOnly = config?.passwordLogin === false;
-  const tokens = useQuery({ queryKey: ["apiTokens"], queryFn: listApiTokens, enabled: !__DEMO__ });
+  const app = useInApp();
+  const tokens = useQuery({
+    queryKey: ["apiTokens"],
+    queryFn: listApiTokens,
+    enabled: !__DEMO__ && !app,
+  });
   const count = tokens.data?.length ?? 0;
   return (
     <>
       <SettingsGroup title={t("preferences.title")}>
         <AccountPreferenceRows />
       </SettingsGroup>
-      {!__DEMO__ && (
+      {!__DEMO__ && !app && (
         <SettingsGroup title={t("settings.signIn")}>
           {ssoOnly ? (
             <AccessCodesCard />
@@ -130,14 +137,17 @@ export function ConnectionsSection() {
   const navigate = useNavigate();
   const banks = useBankConnections();
   const mail = useMailStatus();
+  const app = useInApp();
   // The phone's middle button (#926): Bank sync, with the bank's dialog open.
   usePhoneBar({
-    main: {
-      label: t("banksync.connect"),
-      short: t("banksync.connectShort"),
-      icon: IconPlus,
-      onClick: () => navigate("/settings/connections/bank-sync", { state: { connect: true } }),
-    },
+    main: app
+      ? undefined
+      : {
+          label: t("banksync.connect"),
+          short: t("banksync.connectShort"),
+          icon: IconPlus,
+          onClick: () => navigate("/settings/connections/bank-sync", { state: { connect: true } }),
+        },
   });
   return (
     <>
@@ -152,7 +162,7 @@ export function ConnectionsSection() {
             )
           }
         />
-        {!__DEMO__ && (
+        {!__DEMO__ && !app && (
           <SettingRow
             id="mail"
             control={
@@ -176,6 +186,7 @@ export function ConnectionsSection() {
 }
 
 export function BankSyncSection() {
+  if (useInApp()) return <AppBankSync />;
   return (
     <>
       <BankSyncSettings />

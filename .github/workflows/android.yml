@@ -1,0 +1,127 @@
+name: Android
+
+# The Android app: built for both ABIs, then tested on an emulator (#1004).
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - "server/**"
+      - "web/**"
+      - "api/**"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/ci.yml" # has the NDK version
+      - ".github/scripts/check_16kb.py"
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "server/**"
+      - "web/**"
+      - "api/**"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/ci.yml" # has the NDK version
+      - ".github/scripts/check_16kb.py"
+  # Everything, for a pull request too: gh workflow run android.yml --ref BRANCH
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pull requests get the APK on one Android. The rest is the bundle that
+        # Google Play installs from, on the oldest Android and on 16 KB pages.
+        # In the usual 2.5 GB the 16 KB image closes apps all the time.
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request'
+          && '[{"name":"Android 16","api":36,"target":"google_apis","install":"apk","page":4096}]'
+          || '[{"name":"Android 16","api":36,"target":"google_apis","install":"apk","page":4096},
+          {"name":"Android 16, bundle, 16 KB pages","api":36,"target":"google_apis_ps16k","install":"bundle","page":16384,"ram":"6144M"},
+          {"name":"Android 10, bundle","api":29,"target":"google_apis","install":"bundle","page":4096}]') }}
+    env:
+      BUNDLETOOL_VERSION: 1.18.3
+      BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # Also checks that the committed Gradle wrapper is an official one.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Build the web app
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Build the server for both ABIs
+        run: |
+          ndk=$(sed -n 's/^ *NDK_VERSION: //p' .github/workflows/ci.yml)
+          if [ ! -d "$ANDROID_HOME/ndk/$ndk" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+          fi
+          bash android/build-server.sh
+          python3 .github/scripts/check_16kb.py android/app/src/main/jniLibs/*/libcloudbank.so
+      - name: Lint, unit tests, APKs and bundle
+        working-directory: android
+        run: >-
+          ./gradlew :app:lintDevDebug :app:lintRealRelease :app:testDevDebugUnitTest
+          :app:assembleDevDebug :app:assembleRealRelease :app:bundleDevDebug :devicetest:assembleDebug
+      - name: Get bundletool
+        if: matrix.install == 'bundle'
+        run: |
+          jar="$RUNNER_TEMP/bundletool.jar"
+          curl -fsSL --retry 3 -o "$jar" \
+            "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          echo "$BUNDLETOOL_SHA256  $jar" | sha256sum -c
+          echo "BUNDLETOOL=$jar" >> "$GITHUB_ENV"
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test on the emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          PAGE_SIZE: ${{ matrix.page }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          ram-size: ${{ matrix.ram }}
+          script: bash android/emulator-tests.sh ${{ matrix.install }}
+      - name: Upload the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ matrix.api }}-${{ matrix.install }}
+          path: |
+            android/out/
+            android/app/build/reports/
+          retention-days: 1
+          if-no-files-found: ignore
+      # To try on a phone: the test id, signed with a key of this run only.
+      - name: Upload the test app
+        if: github.event_name == 'workflow_dispatch' && matrix.install == 'apk'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloudbank-dev-apk
+          path: android/app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          retention-days: 7

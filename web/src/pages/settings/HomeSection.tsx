@@ -33,6 +33,7 @@ import {
 import { checkIntegrity, downloadWalletBackup, listPasskeys } from "../../api/client";
 import { useAuth, useAuthConfig } from "../../auth/AuthProvider";
 import { sinceNow } from "../../bankSyncNotice";
+import { useInApp } from "../../bootQueries";
 import { useUpdateStatus } from "../../components/updates/updateModel";
 import { notifyError } from "../../notifyError";
 import { useWallet } from "../../wallet/WalletProvider";
@@ -124,7 +125,10 @@ export function HomeSection() {
   const version = useVersion();
   const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   const ssoOnly = config?.passwordLogin === false;
-  const showPasskeys = !__DEMO__ && !!config?.passkeys;
+  const app = useInApp();
+  // Nobody signs in to the app, so it has nothing to secure.
+  const signsIn = !app && !ssoOnly;
+  const showPasskeys = !__DEMO__ && !app && !!config?.passkeys;
   const passkeys = useQuery({
     queryKey: ["passkeys"],
     queryFn: listPasskeys,
@@ -153,7 +157,7 @@ export function HomeSection() {
   const st = updates.data;
 
   const security: [string, ReactNode][] = [];
-  if (!ssoOnly) {
+  if (signsIn) {
     security.push([
       t("twofa.title"),
       <SettingState key="2fa" tone={twoFactor ? "ok" : "warn"}>
@@ -177,10 +181,13 @@ export function HomeSection() {
     [t("app.apiDocs"), t("about.apiDocsHint"), IconApi, API_DOCS_URL],
     [t("about.support"), t("about.supportHint"), IconCoffee, DONATE_URL],
     ["HomeBank", t("about.homebankHint"), IconHome, HOMEBANK_URL],
-  ];
+  ].filter(
+    // The Play Store has its own rules on payments, and a phone has no API to read about.
+    ([, , , href]) => !app || (href !== API_DOCS_URL && href !== DONATE_URL),
+  ) as [string, string, Icon, string][];
 
   const stale = backupStale(days);
-  const showTwoFactor = !__DEMO__ && !ssoOnly && !twoFactor;
+  const showTwoFactor = !__DEMO__ && signsIn && !twoFactor;
   const checking = !!st && st.enabled && st.allowed && st.channel !== "";
   const updateTone = !st
     ? "off"
@@ -204,7 +211,7 @@ export function HomeSection() {
   const tiles = phone ? (
     // A phone (#926, the #824 mockup): four tiles two by two, each one line.
     <div className={classes.tiles}>
-      {!__DEMO__ && !ssoOnly && (
+      {!__DEMO__ && signsIn && (
         <PhoneTile
           icon={IconShieldLock}
           title={t("settings.home.security")}
@@ -217,16 +224,18 @@ export function HomeSection() {
           to="/settings/account#two-factor"
         />
       )}
-      <PhoneTile
-        icon={IconBuildingBank}
-        title={t("settings.home.banks")}
-        parts={[
-          [t("settings.home.banksLinked", { count: banks.count }), false],
-          mail.available &&
-            mail.review > 0 && [t("settings.home.toReview", { count: mail.review }), true],
-        ]}
-        to="/settings/connections"
-      />
+      {!app && (
+        <PhoneTile
+          icon={IconBuildingBank}
+          title={t("settings.home.banks")}
+          parts={[
+            [t("settings.home.banksLinked", { count: banks.count }), false],
+            mail.available &&
+              mail.review > 0 && [t("settings.home.toReview", { count: mail.review }), true],
+          ]}
+          to="/settings/connections"
+        />
+      )}
       <PhoneTile
         icon={IconDatabase}
         title={t("settings.home.data")}
@@ -245,12 +254,15 @@ export function HomeSection() {
           to="/settings/admin#updates"
         />
       ) : (
-        <PhoneTile
-          icon={IconInfoCircle}
-          title={t("settings.about")}
-          parts={[[`${t("app.name")} ${version ?? "…"}`, false]]}
-          to="/settings/home#about"
-        />
+        // In the app it would stand right above the list it leads to, which has the version.
+        !app && (
+          <PhoneTile
+            icon={IconInfoCircle}
+            title={t("settings.about")}
+            parts={[[`${t("app.name")} ${version ?? "…"}`, false]]}
+            to="/settings/home#about"
+          />
+        )
       )}
     </div>
   ) : (
@@ -263,32 +275,34 @@ export function HomeSection() {
           action={t("settings.sections.account")}
         />
       )}
-      <Tile
-        title={t("settings.sections.connections")}
-        lines={[
-          [
-            t("settings.home.banks"),
-            <SettingState key="b" tone={banks.count > 0 ? "ok" : "off"}>
-              {t("settings.home.banksLinked", { count: banks.count })}
-            </SettingState>,
-          ],
-          [t("settings.home.lastSync"), banks.last ? sinceNow(banks.last, i18n.language) : "—"],
-          ...(mail.available
-            ? ([
-                [
-                  t("mail.title"),
-                  <SettingState key="m" tone={mail.review > 0 ? "warn" : "ok"}>
-                    {mail.review > 0
-                      ? t("settings.home.toReview", { count: mail.review })
-                      : t("settings.home.mailboxes", { count: mail.mailboxes })}
-                  </SettingState>,
-                ],
-              ] as [string, ReactNode][])
-            : []),
-        ]}
-        to="/settings/connections"
-        action={t("settings.sections.connections")}
-      />
+      {!app && (
+        <Tile
+          title={t("settings.sections.connections")}
+          lines={[
+            [
+              t("settings.home.banks"),
+              <SettingState key="b" tone={banks.count > 0 ? "ok" : "off"}>
+                {t("settings.home.banksLinked", { count: banks.count })}
+              </SettingState>,
+            ],
+            [t("settings.home.lastSync"), banks.last ? sinceNow(banks.last, i18n.language) : "—"],
+            ...(mail.available
+              ? ([
+                  [
+                    t("mail.title"),
+                    <SettingState key="m" tone={mail.review > 0 ? "warn" : "ok"}>
+                      {mail.review > 0
+                        ? t("settings.home.toReview", { count: mail.review })
+                        : t("settings.home.mailboxes", { count: mail.mailboxes })}
+                    </SettingState>,
+                  ],
+                ] as [string, ReactNode][])
+              : []),
+          ]}
+          to="/settings/connections"
+          action={t("settings.sections.connections")}
+        />
+      )}
       <Tile
         title={t("settings.home.data")}
         lines={[
@@ -403,6 +417,9 @@ export function HomeSection() {
 
       <div id="about">
         <SettingsGroup title={t("settings.about")}>
+          {phone && app && (
+            <SettingRow icon={IconInfoCircle} title={t("app.name")} description={version ?? "…"} />
+          )}
           <SettingRow
             icon={IconLicense}
             title={t("settings.home.licence")}

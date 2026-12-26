@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 import { getMailOverview, listBankConnections, listMailboxMessages } from "../../api/client";
+import { useInApp } from "../../bootQueries";
 import { useWallet } from "../../wallet/WalletProvider";
 import { countMails } from "../mail/latestMails";
 
@@ -13,10 +14,11 @@ const MINUTE = 60_000;
 export function useBankConnections() {
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
+  const app = useInApp();
   const q = useQuery({
     queryKey: ["bankConnections", walletId],
     queryFn: () => listBankConnections(walletId),
-    enabled: walletId > 0,
+    enabled: walletId > 0 && !app,
   });
   const list = q.data ?? [];
   const last = list
@@ -31,10 +33,11 @@ export function useBankConnections() {
 export function useMailStatus() {
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
+  const app = useInApp();
   const overview = useQuery({
     queryKey: ["mail", walletId],
     queryFn: () => getMailOverview(walletId),
-    enabled: walletId > 0 && !__DEMO__,
+    enabled: walletId > 0 && !__DEMO__ && !app,
     staleTime: MINUTE,
   });
   const mailboxes = overview.data?.available ? overview.data.mailboxes : [];

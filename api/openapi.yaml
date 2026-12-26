@@ -99,6 +99,7 @@ paths:
                     nullable: true
                     properties:
                       needsSetup: { type: boolean }
+                      app: { type: boolean, description: as in GET /setup/status }
                     required: [needsSetup]
                   version:
                     type: object
@@ -130,7 +131,46 @@ paths:
                 properties:
                   needsSetup:
                     type: boolean
+                  app:
+                    type: boolean
+                    description: >-
+                      True when the server runs inside the Android app, for one
+                      person without a password (#1003). Any other server leaves
+                      it out.
                 required: [needsSetup]
+  /api/v1/app/start:
+    post:
+      operationId: startApp
+      summary: Keep the accounts on this phone (Android app only)
+      description: >-
+        Exists only on the server inside the Android app, where every request
+        needs the app's cookie and any other answers 403 app_only (#1003).
+        Creates the only user, who is not an administrator, in the language of
+        Accept-Language. The app's requests are signed in from then on. Asked
+        again, it changes nothing.
+      security: []
+      requestBody:
+        description: Nothing yet; an empty object or no body.
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "204": { description: The accounts are on this phone. }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/app/catch-up:
+    post:
+      operationId: catchUpApp
+      summary: Do now what is due (Android app only)
+      description: >-
+        Exists only on the server inside the Android app, like
+        /api/v1/app/start. The app calls it when it comes back to the screen,
+        since Android may have held the server's timers still: due schedules,
+        goal repeats and bill reminders. Nothing is done twice, also when
+        several calls and the timers run together.
+      security: []
+      responses:
+        "204": { description: Done. }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/config:
     get:
       operationId: getAuthConfig
@@ -4044,6 +4084,7 @@ paths:
         "204": { description: Posted. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "occurrence_moved: someone, or the schedule's own timer, posted or skipped that occurrence already. Nothing was done; read the schedule again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/wallets/{walletId}/schedules/proposals:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -4117,9 +4158,13 @@ paths:
     post:
       operationId: skipSchedule
       summary: Skip the current occurrence and advance the schedule
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleSkipInput" } } }
       responses:
         "204": { description: Skipped. }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "occurrence_moved: someone, or the schedule's own timer, posted or skipped that occurrence already. Nothing was done; read the schedule again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/wallets/{walletId}/schedules/{scheduleId}/apply-payee:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -7017,6 +7062,7 @@ components:
         transactionId: { type: integer, format: int64 }
         status: { type: integer, description: "The registered transaction's status." }
         next: { type: boolean, description: "The schedule's first unregistered occurrence: the one posting now or skipping acts on." }
+        nextDue: { type: string, format: date, description: "On the next one only: its due date before the weekend rule, to send with a post or a skip." }
       required: [scheduleId, templateId, name, date, amount, accountId, isTransfer, isSplit, autoPost, state, next]
     ScheduleCalendar:
       type: object
@@ -7026,10 +7072,16 @@ components:
         today: { type: string, format: date }
         occurrences: { type: array, items: { $ref: "#/components/schemas/ScheduleOccurrence" } }
       required: [from, to, today, occurrences]
+    ScheduleSkipInput:
+      type: object
+      additionalProperties: false
+      properties:
+        nextDue: { type: string, format: date, description: "The occurrence meant: the schedule's nextDue as the reader saw it. When the schedule is no longer there, nothing is done (409)." }
     SchedulePostInput:
       type: object
       additionalProperties: false
       properties:
+        nextDue: { type: string, format: date, description: "The occurrence meant: the schedule's nextDue as the reader saw it. When the schedule is no longer there, nothing is done (409)." }
         amount: { type: integer, format: int64, description: "Not for a split schedule; negative for a transfer." }
         date: { type: string, format: date }
         status: { type: integer, minimum: 0, maximum: 4 }

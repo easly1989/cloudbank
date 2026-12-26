@@ -104,6 +104,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the accounts on this phone (Android app only)
+         * @description Exists only on the server inside the Android app, where every request needs the app's cookie and any other answers 403 app_only (#1003). Creates the only user, who is not an administrator, in the language of Accept-Language. The app's requests are signed in from then on. Asked again, it changes nothing.
+         */
+        post: operations["startApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Do now what is due (Android app only)
+         * @description Exists only on the server inside the Android app, like /api/v1/app/start. The app calls it when it comes back to the screen, since Android may have held the server's timers still: due schedules, goal repeats and bill reminders. Nothing is done twice, also when several calls and the timers run together.
+         */
+        post: operations["catchUpApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/config": {
         parameters: {
             query?: never;
@@ -7250,6 +7290,11 @@ export interface components {
             status?: number;
             /** @description The schedule's first unregistered occurrence: the one posting now or skipping acts on. */
             next: boolean;
+            /**
+             * Format: date
+             * @description On the next one only: its due date before the weekend rule, to send with a post or a skip.
+             */
+            nextDue?: string;
         };
         ScheduleCalendar: {
             /** Format: date */
@@ -7260,7 +7305,19 @@ export interface components {
             today: string;
             occurrences: components["schemas"]["ScheduleOccurrence"][];
         };
+        ScheduleSkipInput: {
+            /**
+             * Format: date
+             * @description The occurrence meant: the schedule's nextDue as the reader saw it. When the schedule is no longer there, nothing is done (409).
+             */
+            nextDue?: string;
+        };
         SchedulePostInput: {
+            /**
+             * Format: date
+             * @description The occurrence meant: the schedule's nextDue as the reader saw it. When the schedule is no longer there, nothing is done (409).
+             */
+            nextDue?: string;
             /**
              * Format: int64
              * @description Not for a split schedule; negative for a transfer.
@@ -7899,6 +7956,8 @@ export interface operations {
                     "application/json": {
                         setupStatus: {
                             needsSetup: boolean;
+                            /** @description as in GET /setup/status */
+                            app?: boolean;
                         } | null;
                         version: {
                             version: string;
@@ -7938,7 +7997,68 @@ export interface operations {
                 content: {
                     "application/json": {
                         needsSetup: boolean;
+                        /** @description True when the server runs inside the Android app, for one person without a password (#1003). Any other server leaves it out. */
+                        app?: boolean;
                     };
+                };
+            };
+        };
+    };
+    startApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Nothing yet; an empty object or no body. */
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The accounts are on this phone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    catchUpApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -15135,6 +15255,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            /** @description occurrence_moved: someone, or the schedule's own timer, posted or skipped that occurrence already. Nothing was done; read the schedule again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listScheduleProposals: {
@@ -15295,7 +15424,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ScheduleSkipInput"];
+            };
+        };
         responses: {
             /** @description Skipped. */
             204: {
@@ -15305,6 +15438,15 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+            /** @description occurrence_moved: someone, or the schedule's own timer, posted or skipped that occurrence already. Nothing was done; read the schedule again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     applySchedulePayee: {

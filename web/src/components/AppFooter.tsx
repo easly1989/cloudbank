@@ -11,6 +11,7 @@ import {
   SOURCE_URL,
   useVersion,
 } from "../aboutLinks";
+import { useInApp } from "../bootQueries";
 
 /**
  * The footer. As a fixed bar (a mouse, a wide screen) its links fit one line.
@@ -22,6 +23,8 @@ import {
 export function AppFooter({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const version = useVersion();
+  // The Android app links no donations (the Play Store's rules) and no API docs.
+  const app = useInApp();
   const [open, setOpen] = useState(false);
   const label = `${t("app.name")}${version ? ` ${version}` : ""} · AGPL-3.0`;
 
@@ -29,8 +32,12 @@ export function AppFooter({ compact = false }: { compact?: boolean }) {
     const links = [
       { href: GUIDE_URL, label: t("app.guide") },
       { href: SOURCE_URL, label: t("app.sourceCode") },
-      { href: API_DOCS_URL, label: t("app.apiDocs") },
-      { href: DONATE_URL, label: t("app.donate") },
+      ...(app
+        ? []
+        : [
+            { href: API_DOCS_URL, label: t("app.apiDocs") },
+            { href: DONATE_URL, label: t("app.donate") },
+          ]),
       { href: HOMEBANK_URL, label: t("app.basedOn"), dimmed: true },
     ];
     return (
@@ -94,18 +101,22 @@ export function AppFooter({ compact = false }: { compact?: boolean }) {
       <Anchor size="xs" href={SOURCE_URL} target="_blank" rel="noreferrer">
         {t("app.sourceCode")}
       </Anchor>
-      <Text size="xs" c="dimmed">
-        ·
-      </Text>
-      <Anchor size="xs" href={API_DOCS_URL} target="_blank" rel="noreferrer">
-        {t("app.apiDocs")}
-      </Anchor>
-      <Text size="xs" c="dimmed">
-        ·
-      </Text>
-      <Anchor size="xs" href={DONATE_URL} target="_blank" rel="noreferrer">
-        {t("app.donate")}
-      </Anchor>
+      {!app && (
+        <>
+          <Text size="xs" c="dimmed">
+            ·
+          </Text>
+          <Anchor size="xs" href={API_DOCS_URL} target="_blank" rel="noreferrer">
+            {t("app.apiDocs")}
+          </Anchor>
+          <Text size="xs" c="dimmed">
+            ·
+          </Text>
+          <Anchor size="xs" href={DONATE_URL} target="_blank" rel="noreferrer">
+            {t("app.donate")}
+          </Anchor>
+        </>
+      )}
       <Text size="xs" c="dimmed">
         ·
       </Text>

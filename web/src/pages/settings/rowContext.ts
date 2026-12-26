@@ -3,16 +3,18 @@ import { useQuery } from "@tanstack/react-query";
 
 import { listPhones } from "../../api/client";
 import { useAuth, useAuthConfig } from "../../auth/AuthProvider";
+import { useInApp } from "../../bootQueries";
 import { SIDEBAR_ACCOUNTS_MAX } from "../../components/sidebarAccounts";
 import { useWallet } from "../../wallet/WalletProvider";
 import type { RowContext } from "./sections";
 
 /** The reader's linked phones (#980). */
 export function usePhones() {
+  const app = useInApp();
   return useQuery({
     queryKey: ["phones"],
     queryFn: listPhones,
-    enabled: !__DEMO__,
+    enabled: !__DEMO__ && !app,
     // Settings' own frame reads it, outside any page boundary.
     throwOnError: false,
   });
@@ -28,6 +30,7 @@ export function useRowContext(): RowContext {
   return {
     isAdmin: !!user?.isAdmin,
     demo: __DEMO__,
+    app: useInApp(),
     ssoOnly: config?.passwordLogin === false,
     passkeys: !!config?.passkeys,
     phones: phones.data ? phones.data.length > 0 : phones.isError,

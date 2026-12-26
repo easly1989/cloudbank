@@ -142,7 +142,8 @@ An account shows up to three balances:
 When a statement arrives, open the register, then **⋯ → Reconcile**. Tick each
 transaction that appears on the statement until the difference is zero, then
 finish. Those transactions become reconciled, and the **Reconciled** balance
-matches the statement.
+matches the statement. If you typed the statement balance and finish while the
+difference is not zero, CloudBank asks you to confirm first.
 
 ## What next
 

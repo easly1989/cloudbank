@@ -12,7 +12,7 @@ import {
   type User,
 } from "../api/client";
 import { followOtherTabs } from "../api/preferences";
-import { meQuery } from "../bootQueries";
+import { meQuery, useInApp } from "../bootQueries";
 import { signedOut } from "../queryClient";
 
 interface AuthContextValue {
@@ -64,7 +64,10 @@ export function useLogin() {
  *  form at all (#620). Read by the login and setup pages before anyone is in. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAuthConfig() {
+  // Nobody signs in to the Android app, and its server has no such answer.
+  const app = useInApp();
   return useQuery({
+    enabled: !app,
     queryKey: ["authConfig"],
     queryFn: getAuthConfig,
     staleTime: Infinity,
