@@ -6,6 +6,11 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Go to other side** in a transfer's row menu: the register opens the other
+  account on the matching entry, and the browser's Back returns.
+
 ### Fixed
 
 - Review opens on a wallet with thousands of possible duplicates: it shows 50
@@ -18,6 +23,8 @@ All notable changes to CloudBank are documented here. The format is based on
 - "Post now", "Register" and "Skip" act only on the occurrence you see. When it was
   already posted or skipped, on another device or by a second tap, nothing
   is done, and CloudBank says so and shows the schedule as it is (#1003).
+- A link to another account opened while the register is showing now switches to
+  it, and choosing an account from the title keeps it when the page reloads.
 
 ## [3.22.0] — 2026-12-25
 

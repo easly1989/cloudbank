@@ -137,6 +137,7 @@
     "add": "Transfer",
     "editTitle": "Edit transfer",
     "transfer": "Transfer",
+    "otherSide": "Go to other side",
     "from": "From account",
     "to": "To account",
     "fromAmount": "Amount sent",

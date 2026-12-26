@@ -137,6 +137,7 @@
     "add": "Transferencia",
     "editTitle": "Editar transferencia",
     "transfer": "Transferencia",
+    "otherSide": "Ir al otro movimiento",
     "from": "Cuenta de origen",
     "to": "Cuenta de destino",
     "fromAmount": "Importe enviado",

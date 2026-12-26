@@ -137,6 +137,7 @@
     "add": "Virement",
     "editTitle": "Modifier le virement",
     "transfer": "Virement",
+    "otherSide": "Aller à l'autre opération",
     "from": "Compte de départ",
     "to": "Compte d’arrivée",
     "fromAmount": "Montant envoyé",

@@ -59,6 +59,7 @@ export interface RegisterPhoneListProps {
   onToggleSelect: (id: number) => void;
   onEdit: (row: RegisterRow) => void;
   onDuplicate: (row: RegisterRow) => void;
+  onOtherSide: (row: RegisterRow) => void;
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
   onSaveTemplate: (row: RegisterRow) => void;
@@ -86,6 +87,7 @@ export function RegisterPhoneList({
   onToggleSelect,
   onEdit,
   onDuplicate,
+  onOtherSide,
   onDelete,
   onToggleStatus,
   onSaveTemplate,
@@ -153,6 +155,8 @@ export function RegisterPhoneList({
   // A row the reader came here for (?txn=, #546): brought to the middle and
   // marked; one not loaded is found by the server (#847).
   const [landed, setLanded] = useState<number | null>(null);
+  // Let go of: the same row can be arrived at again.
+  if (landOnId == null && landed != null) setLanded(null);
   const askedFor = useRef("");
   useEffect(() => {
     if (landOnId == null || landed === landOnId) return;
@@ -274,6 +278,7 @@ export function RegisterPhoneList({
         selected={selected}
         onEdit={onEdit}
         onDuplicate={onDuplicate}
+        onOtherSide={onOtherSide}
         onDelete={onDelete}
         onToggleStatus={onToggleStatus}
         onSaveTemplate={onSaveTemplate}
