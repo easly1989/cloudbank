@@ -97,9 +97,18 @@ class ServerOnPhoneTest {
     /** Ends the app and opens it again. Returns the new server. */
     private fun endApp(server: Server, end: String): Server {
         goHome()
+        val processes = started()
         if (end == "force-stop") sh("am force-stop $APP") else kill(sh("pidof $APP"))
         if (end != "kill and return at once") untilTrue("no server after $end") { servers().isEmpty() }
         open()
+        // For some milliseconds Android still has the screen of the dead app. It
+        // gives the start to that one, then removes it: a person taps again. An
+        // app that did start gets no second chance.
+        SystemClock.sleep(1_000)
+        if ((started() - processes).isEmpty()) {
+            answer("Android dropped the start after: $end")
+            open()
+        }
         val next = until("a new server after $end") { running().takeIf { it.pid != server.pid } }
         assertNotEquals(server.secret, next.secret)
         assertTrue("no key", server.key.isNotEmpty())
@@ -189,6 +198,10 @@ class ServerOnPhoneTest {
     private fun open() {
         sh("am start -W -n $APP/$CODE.MainActivity")
     }
+
+    /** The processes that Android has started for the app, by its own log. */
+    private fun started() = Regex("Start proc (\\d+):$APP/")
+        .findAll(sh("logcat -d -s ActivityManager:I")).map { it.groupValues[1] }.toSet()
 
     private fun goHome() {
         sh("input keyevent KEYCODE_HOME")

@@ -17,7 +17,11 @@ echo "Memory pages: $page bytes"
 [ "$page" = "${PAGE_SIZE:-$page}" ]
 
 if [ "$1" = bundle ]; then
+  # A key for this run only: where Gradle keeps its debug key differs by machine.
+  key=$(mktemp -d)/key
+  keytool -genkeypair -keystore "$key" -storepass android -alias test -dname CN=test -keyalg RSA -validity 2
   java -jar "$BUNDLETOOL" build-apks --connected-device --overwrite \
+    --ks "$key" --ks-pass pass:android --ks-key-alias test \
     --bundle app/build/outputs/bundle/devDebug/app-dev-debug.aab --output out/app.apks
   java -jar "$BUNDLETOOL" install-apks --apks out/app.apks
   rm out/app.apks
