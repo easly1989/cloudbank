@@ -68,6 +68,7 @@ const TRANSLATED = new Set([
   "ai_no_vision",
   "ai_temperature",
   "phone_limit",
+  "occurrence_moved",
 ]);
 
 /**

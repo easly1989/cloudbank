@@ -22,6 +22,7 @@ import { useShortDate } from "./labels";
 import { OccurrenceIcon } from "./OccurrenceIcon";
 import classes from "./schedules.module.css";
 import { notifyError } from "../../notifyError";
+import { isOccurrenceMoved } from "../../queryClient";
 
 /** A posted scheduled transaction defaults to Cleared: it has happened. */
 const DEFAULT_STATUS = "1";
@@ -75,17 +76,21 @@ export function OccurrenceSheet({
     }
   }
 
-  const onError = (err: unknown) => notifyError(err);
+  const onError = (err: unknown) => {
+    notifyError(err);
+    // What was typed was for an occurrence that is gone.
+    if (isOccurrenceMoved(err)) onClose();
+  };
   const sign = (o?.amount ?? 0) < 0 ? -1 : 1;
   const parsed = parseAmount(amount, fd, dc);
   const register = useMutation({
     mutationFn: () => {
-      const body: SchedulePostInput = {};
+      const body: SchedulePostInput = { nextDue: o!.nextDue };
       const minor = parsed != null ? parsed * sign : null;
       if (o && minor != null && minor !== o.amount) body.amount = minor;
       if (o && date !== o.date) body.date = date;
       if (status !== DEFAULT_STATUS) body.status = Number(status);
-      return postScheduleNow(walletId, o!.scheduleId!, Object.keys(body).length ? body : undefined);
+      return postScheduleNow(walletId, o!.scheduleId!, body);
     },
     onSuccess: () => {
       notifications.show({ message: t("schedules.registered", { name: o?.name }) });
@@ -95,7 +100,7 @@ export function OccurrenceSheet({
     onError,
   });
   const skip = useMutation({
-    mutationFn: () => skipSchedule(walletId, o!.scheduleId!),
+    mutationFn: () => skipSchedule(walletId, o!.scheduleId!, o!.nextDue),
     onSuccess: () => {
       onDone();
       onClose();

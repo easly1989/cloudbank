@@ -4093,7 +4093,8 @@
     "no_data": "Dieser Monat hat keine Buchungen, über die sich schreiben ließe.",
     "ai_no_vision": "Der Anbieter hat das Foto abgelehnt: Das gewählte Modell liest vielleicht keine Bilder. Wähle unter Einstellungen › KI eines, das es kann.",
     "ai_temperature": "Der Anbieter hat die Anfrage abgelehnt. Wenn das Modell keine Temperatur annimmt (neuere Claude-Modelle), leere sie unter Einstellungen › KI.",
-    "phone_limit": "Du hast schon 20 verknüpfte Telefone: Hebe zuerst eine Verknüpfung unter Einstellungen › Konto auf."
+    "phone_limit": "Du hast schon 20 verknüpfte Telefone: Hebe zuerst eine Verknüpfung unter Einstellungen › Konto auf.",
+    "occurrence_moved": "Diese wiederkehrende Buchung hat sich inzwischen geändert, deshalb wurde nichts getan. Die Seite zeigt sie jetzt, wie sie ist."
   },
   "insights": {
     "title": "KI-Auswertungen",

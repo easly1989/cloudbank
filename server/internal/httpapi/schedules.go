@@ -17,6 +17,8 @@ import (
 // walletContext middleware).
 type scheduleHandlers struct {
 	svc *schedule.Service
+	// noFeed leaves the calendar's private address out (#1003).
+	noFeed bool
 }
 
 func (h *scheduleHandlers) walletRoutes(r chi.Router) {
@@ -26,9 +28,11 @@ func (h *scheduleHandlers) walletRoutes(r chi.Router) {
 	r.Get("/schedules/calendar", h.calendar)
 	r.Get("/schedules/proposals", h.proposals)
 	r.Post("/schedules/proposals/ignore", h.ignoreProposal)
-	r.Get("/schedules/calendar-feed", h.getFeed)
-	r.Post("/schedules/calendar-feed", h.newFeed)
-	r.Delete("/schedules/calendar-feed", h.deleteFeed)
+	if !h.noFeed {
+		r.Get("/schedules/calendar-feed", h.getFeed)
+		r.Post("/schedules/calendar-feed", h.newFeed)
+		r.Delete("/schedules/calendar-feed", h.deleteFeed)
+	}
 	r.Get("/schedules/calendar.ics", h.downloadICS)
 	r.Route("/schedules/{scheduleId}", func(r chi.Router) {
 		r.Get("/", h.get)
@@ -281,6 +285,8 @@ func (h *scheduleHandlers) delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+var scheduleMoved = errCase{schedule.ErrMoved, http.StatusConflict, "occurrence_moved", "the schedule is no longer at that occurrence"}
+
 func (h *scheduleHandlers) postNow(w http.ResponseWriter, r *http.Request) {
 	sc, ok := h.scheduleFromPath(w, r)
 	if !ok {
@@ -289,19 +295,24 @@ func (h *scheduleHandlers) postNow(w http.ResponseWriter, r *http.Request) {
 	// The body is optional: without one, the occurrence is posted as the
 	// schedule describes it.
 	var ov *schedule.Override
-	if r.ContentLength > 0 {
+	due := sc.NextDue
+	if r.ContentLength != 0 { // -1: sent in chunks
 		var in struct {
-			Amount *int64  `json:"amount"`
-			Date   *string `json:"date"`
-			Status *int    `json:"status"`
+			NextDue *string `json:"nextDue"`
+			Amount  *int64  `json:"amount"`
+			Date    *string `json:"date"`
+			Status  *int    `json:"status"`
 		}
 		if !decodeJSON(w, r, &in) {
 			return
 		}
+		if in.NextDue != nil {
+			due = *in.NextDue
+		}
 		ov = &schedule.Override{Amount: in.Amount, Date: in.Date, Status: in.Status}
 	}
-	err := h.svc.PostNowWith(r.Context(), sc.ID, ov)
-	if !mapError(w, err, "could not post schedule",
+	err := h.svc.PostNowWith(r.Context(), sc.ID, due, ov)
+	if !mapError(w, err, "could not post schedule", scheduleMoved,
 		errCase{schedule.ErrTemplateNoAcct, http.StatusBadRequest, "template_no_account", "template must target an account"},
 		errCase{schedule.ErrInvalidDate, http.StatusBadRequest, "invalid_date", "invalid date (want YYYY-MM-DD)"},
 		errCase{schedule.ErrSplitAmount, http.StatusBadRequest, "split_amount", "a split schedule's amount is changed in the schedule"},
@@ -318,8 +329,19 @@ func (h *scheduleHandlers) skip(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.svc.Skip(r.Context(), sc.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "could not skip schedule")
+	due := sc.NextDue
+	if r.ContentLength != 0 { // -1: sent in chunks
+		var in struct {
+			NextDue *string `json:"nextDue"`
+		}
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+		if in.NextDue != nil {
+			due = *in.NextDue
+		}
+	}
+	if !mapError(w, h.svc.Skip(r.Context(), sc.ID, due), "could not skip schedule", scheduleMoved) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

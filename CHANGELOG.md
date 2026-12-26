@@ -13,6 +13,11 @@ All notable changes to CloudBank are documented here. The format is based on
   browser froze (#993).
 - **Finish** in the reconcile panel asks first when the difference from the typed
   statement balance is not zero (#1007).
+- A schedule that is due can no longer be posted twice when two checks for due
+  schedules run at the same moment (#1003).
+- "Post now", "Register" and "Skip" act only on the occurrence you see. When it was
+  already posted or skipped, on another device or by a second tap, nothing
+  is done, and CloudBank says so and shows the schedule as it is (#1003).
 
 ## [3.22.0] — 2026-12-25
 

@@ -153,16 +153,17 @@ func (s *Service) Ask(ctx context.Context, c Call) (Answer, error) {
 		return Answer{}, err
 	}
 
-	// Only an administrator's own provider may be on the local network (#543).
-	admin := false
-	if u, err := s.rq.GetUserByID(ctx, c.UserID); err == nil {
-		admin = u.IsAdmin != 0
+	// Only an administrator's own provider may be on the local network (#543),
+	// but for AllowLocal.
+	localOK := s.anyLocal
+	if u, err := s.rq.GetUserByID(ctx, c.UserID); err == nil && u.IsAdmin != 0 {
+		localOK = true
 	}
 	tokens := c.MaxTokens
 	if tokens == 0 {
 		tokens = 300
 	}
-	text, err := newClient(cfg.BaseUrl, cfg.ApiKey, cfg.Model, s.hc, admin).
+	text, err := newClient(cfg.BaseUrl, cfg.ApiKey, cfg.Model, s.hc, localOK).
 		withTemperature(temperature(cfg.Temperature)).chat(ctx, c.System, user, c.Image, tokens)
 	if err != nil {
 		return Answer{}, err
