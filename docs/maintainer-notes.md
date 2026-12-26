@@ -61,6 +61,11 @@ mode (`tsc -b`) is what actually checks `src/`.
   ./cmd/cloudbank` lists the phone's routes. To run it: `CB_ADDR=127.0.0.1:8080`, a `CB_APP_SECRET` of 43
   characters or more, a stdin that stays open, and the secret in the cookie `cb_app`. The app also sets
   `CB_APP_SOCKET`: the server then takes the app's own listening socket from there and opens none.
+  Its backup is one zip of everything (`backup.go`, #1013). A restore is checked and migrated beside the
+  data, and swapped in by the next start (`restore.go`), which can be stopped at any step: a test kills it
+  at each one. Another credential that the phone keeps encrypted needs its line in `retype`, and must not be
+  used when it cannot be decrypted. A new file of the person's outside the database and `attachments/` needs
+  its place in the zip and in `items`.
 - `internal/appsync` — what a linked phone gets: `Tables` lists every table and column, with the
   one condition that keeps wallets apart, and drives the first copy, the changes and the checksums.
   Changing what is sent raises `appsync.Version`, and phones on another version stop syncing until

@@ -171,6 +171,106 @@ paths:
       responses:
         "204": { description: Done. }
         "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/app/backup:
+    post:
+      operationId: backUpApp
+      summary: Back up everything on the phone in one file (Android app only)
+      description: >-
+        Exists only on the server inside the Android app, like
+        /api/v1/app/start (#1013). Writes backup/cloudbank.zip in the data
+        folder, with the database and the attachments as they are at this
+        moment, while the server goes on. The file takes the place of the
+        earlier one only once it is complete and read back; when this fails,
+        the earlier one stays. The app copies it to where the person keeps
+        it. Saved credentials are in it only as they are in the database,
+        encrypted with a key that is not in it. It answers when it is done,
+        which can take minutes with many attachments, and waits for the files
+        that an import is still writing. An attachment whose file the phone
+        has lost is taken from the earlier backup when that has it, so a new
+        backup never has less than the one it replaces.
+      security: []
+      responses:
+        "200": { description: The backup is made., content: { application/json: { schema: { $ref: "#/components/schemas/AppBackup" } } } }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "busy: attachments were deleted during each of three tries. The earlier file stays; try again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "damaged: the database itself is; no_accounts: nobody has used the app yet; too_large: a restore would refuse it.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "507": { description: "disk_full: the phone has no space for it.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/app/restore:
+    get:
+      operationId: getAppRestore
+      summary: How the last restore ended (Android app only)
+      security: []
+      responses:
+        "200":
+          description: The last restore, and what to type again.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  outcome:
+                    type: string
+                    enum: [none, waiting, done, undone]
+                    description: >-
+                      waiting: the server has yet to start again. done: the data
+                      is the restored one. undone: the restored data did not
+                      open, and the data from before is back.
+                  retype: { $ref: "#/components/schemas/AppRetype" }
+                required: [outcome, retype]
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    put:
+      operationId: checkAppRestore
+      summary: Check a backup, ready to be restored (Android app only)
+      description: >-
+        The body is the file itself. It is unpacked next to the data and checked
+        whole: nothing changes until /api/v1/app/restore/apply. It takes the
+        place of a file checked before. It accepts what /api/v1/app/backup
+        writes, from this version or an earlier one, and the copy that the app
+        saves when the server does not start. The answer comes after the
+        whole body, also when the server knows it earlier. A file of more than
+        16 GiB is not read to its end, so its answer may be lost.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema: { type: string, format: binary }
+      responses:
+        "200": { description: The file is good., content: { application/json: { schema: { $ref: "#/components/schemas/AppBackup" } } } }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "408": { description: "too_slow: nothing came for two minutes.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "restarting: a restore waits for the server to start again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422":
+          description: >-
+            The file cannot be used, and nothing changed. damaged: incomplete or
+            broken. newer: from a later version of CloudBank. not_backup: not a
+            backup of CloudBank. not_phone: the data of a server, with more
+            people or an administrator. no_accounts: nobody had used it yet.
+            unsafe: it holds something that no backup has. too_large: it unpacks
+            to far more than its size, or has too many files.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "507": { description: "disk_full: the phone has no space to unpack it.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      operationId: discardAppRestore
+      summary: Forget the checked backup (Android app only)
+      security: []
+      responses:
+        "204": { description: Forgotten; its space is free again. }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "restarting: it is being restored.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/app/restore/apply:
+    post:
+      operationId: applyAppRestore
+      summary: Put the checked backup in the place of the data (Android app only)
+      description: >-
+        After the answer the server stops by itself, with exit code 0. The next
+        start puts the backup in place, and only then answers. If the restored
+        data does not open in three starts, the fourth has the data from before.
+      security: []
+      responses:
+        "204": { description: The server is about to stop. }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "nothing_checked: no file was checked since the server started.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/config:
     get:
       operationId: getAuthConfig
@@ -5352,6 +5452,40 @@ components:
         weekly: { type: boolean, description: "every Monday, on the week before" }
         yearly: { type: boolean, description: "in January, on the year before" }
       required: [weekly, yearly]
+    AppBackup:
+      type: object
+      description: What a backup of the phone holds (Android app only).
+      properties:
+        createdAt: { type: string, format: date-time }
+        version: { type: string, description: the CloudBank that made it }
+        size: { type: integer, format: int64, description: bytes of the file }
+        attachments: { type: integer }
+        missingAttachments: { type: integer, description: "attachments whose file was lost, or not whole, when the backup was made" }
+        wallets:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              transactions: { type: integer, format: int64 }
+            required: [title, transactions]
+        lastTransaction:
+          description: The latest transaction up to the day of the backup; null when there is none.
+          type: [object, "null"]
+          properties:
+            date: { type: string, format: date }
+            payee: { type: string, description: empty for none }
+            memo: { type: string }
+          required: [date, payee, memo]
+        retype: { $ref: "#/components/schemas/AppRetype" }
+      required: [createdAt, version, size, attachments, missingAttachments, wallets, lastTransaction, retype]
+    AppRetype:
+      type: array
+      items: { type: string, enum: [ai] }
+      description: >-
+        The saved credentials that this phone cannot decrypt, because they were
+        saved under another key: the person types them again. ai: the key of the
+        AI provider.
     AISettings:
       type: object
       description: A user's AI configuration. The API key is never returned; only hasKey.

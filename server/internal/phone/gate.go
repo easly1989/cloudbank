@@ -39,6 +39,7 @@ type App struct {
 	Schedules *schedule.Service
 	Goals     *goal.Service
 	Notify    *notify.Service
+	Data      *Data
 
 	making  sync.Mutex             // one Start at a time, so one person
 	session atomic.Pointer[string] // nil until there is a person
@@ -97,6 +98,11 @@ func (a *App) Gate(next http.Handler) http.Handler {
 func (a *App) Routes(r chi.Router) {
 	r.Post("/start", a.start)
 	r.Post("/catch-up", a.catchUp)
+	r.Post("/backup", a.Data.handle(a.Data.postBackup))
+	r.Get("/restore", a.Data.handle(a.Data.getRestore))
+	r.Put("/restore", a.Data.handle(a.Data.putRestore))
+	r.Delete("/restore", a.Data.handle(a.Data.deleteRestore))
+	r.Post("/restore/apply", a.Data.handle(a.Data.applyRestore))
 }
 
 // start makes the person, who is no administrator. Asked again, it does nothing.
