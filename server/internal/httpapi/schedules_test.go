@@ -89,6 +89,58 @@ func TestScheduleCrudAndPost(t *testing.T) {
 	}
 }
 
+// A second tap, or a page that has not reloaded yet, names an occurrence that
+// is done already: the next one must not be touched.
+func TestScheduleActsOnTheOccurrenceMeant(t *testing.T) {
+	c := newTestAPI(t)
+	wid, acc := makeAccount(t, c)
+	sched := "/api/v1/wallets/" + strconv.FormatInt(wid, 10) + "/schedules"
+	sc := decodeTxn(t, c.do(http.MethodPost, sched, map[string]any{
+		"templateId": makeTemplate(t, c, wid, acc), "unit": "month", "everyN": 1, "nextDue": "2026-01-15",
+	}, true))
+	one := sched + "/" + strconv.FormatInt(int64(sc["id"].(float64)), 10)
+	for _, s := range []struct {
+		action, due string
+		want        int
+	}{
+		{"post", "2026-01-15", http.StatusNoContent},
+		{"post", "2026-01-15", http.StatusConflict},
+		{"skip", "2026-01-15", http.StatusConflict},
+		{"skip", "2026-02-15", http.StatusNoContent},
+		{"skip", "2026-02-15", http.StatusConflict},
+	} {
+		r := c.do(http.MethodPost, one+"/"+s.action, map[string]any{"nextDue": s.due}, true)
+		body, _ := io.ReadAll(r.Body)
+		r.Body.Close()
+		if r.StatusCode != s.want || s.want == http.StatusConflict && !strings.Contains(string(body), "occurrence_moved") {
+			t.Errorf("%s of %s = %d %s, want %d", s.action, s.due, r.StatusCode, body, s.want)
+		}
+	}
+	// A body sent in chunks, without its length, counts too.
+	for _, action := range []string{"post", "skip"} {
+		req, err := http.NewRequest(http.MethodPost, c.base+one+"/"+action, io.MultiReader(strings.NewReader(`{"nextDue":"2026-02-15"}`)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Requested-With", "test")
+		r, err := c.hc.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != http.StatusConflict {
+			t.Errorf("%s in chunks = %d, want 409", action, r.StatusCode)
+		}
+	}
+	if got := decodeTxn(t, c.do(http.MethodGet, one, nil, false)); got["nextDue"] != "2026-03-15" {
+		t.Errorf("nextDue = %v, want 2026-03-15", got["nextDue"])
+	}
+	if n := accountTotal(t, c, wid, acc); n != 1 {
+		t.Errorf("%d transactions, want 1", n)
+	}
+}
+
 func TestScheduleCrossUserIsolation(t *testing.T) {
 	admin := newTestAPI(t)
 	wid, acc := makeAccount(t, admin)

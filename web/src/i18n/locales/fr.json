@@ -4087,7 +4087,8 @@
     "no_data": "Ce mois n’a aucune opération sur laquelle écrire.",
     "ai_no_vision": "Le fournisseur a refusé la photo : le modèle choisi ne lit peut-être pas les images. Choisissez-en un qui les lit dans Paramètres › IA.",
     "ai_temperature": "Le fournisseur a refusé la requête. Si le modèle n’accepte pas de température (les modèles Claude récents), videz-la dans Paramètres › IA.",
-    "phone_limit": "Vous avez déjà 20 téléphones associés : dissociez-en d’abord un dans Paramètres › Compte."
+    "phone_limit": "Vous avez déjà 20 téléphones associés : dissociez-en d’abord un dans Paramètres › Compte.",
+    "occurrence_moved": "Cette opération récurrente a changé entre-temps, rien n’a donc été fait. La page l’affiche maintenant telle qu’elle est."
   },
   "insights": {
     "title": "Analyses IA",

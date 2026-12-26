@@ -46,6 +46,9 @@ type Occurrence struct {
 	// Next marks a schedule's first unregistered occurrence: the one that
 	// posting now or skipping acts on.
 	Next bool `json:"next"`
+	// NextDue is on the Next one only: its due date before the weekend rule, by
+	// which posting or skipping names it.
+	NextDue string `json:"nextDue,omitempty"`
 }
 
 // Calendar is every occurrence of a wallet's schedules between two dates.
@@ -143,12 +146,16 @@ func project(sc db.ListSchedulesForCalendarRow, from, to, today time.Time) []Occ
 			if date.Before(today) {
 				state = StateOverdue
 			}
-			out = append(out, Occurrence{
+			o := Occurrence{
 				ScheduleID: &sid, TemplateID: sc.TemplateID, Name: sc.TemplateName,
 				Date: FormatDate(date), Amount: sc.TemplateAmount, AccountID: sc.AccountID.Int64,
 				IsTransfer: sc.TemplateIsTransfer != 0, IsSplit: sc.TemplateIsSplit != 0,
 				AutoPost: sc.AutoPost != 0, State: state, Next: i == 0,
-			})
+			}
+			if o.Next {
+				o.NextDue = sc.NextDue
+			}
+			out = append(out, o)
 		}
 		due = AddInterval(due, sc.Unit, int(sc.EveryN))
 	}

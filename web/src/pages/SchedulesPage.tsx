@@ -221,12 +221,13 @@ export function SchedulesPage() {
   };
   const onError = (err: unknown) => notifyError(err);
   const register = useMutation({
-    mutationFn: (id: number) => postScheduleNow(walletId, id),
+    mutationFn: (v: { id: number; nextDue?: string }) =>
+      postScheduleNow(walletId, v.id, { nextDue: v.nextDue }),
     onSuccess: invalidate,
     onError,
   });
   const skip = useMutation({
-    mutationFn: (id: number) => skipSchedule(walletId, id),
+    mutationFn: (v: { id: number; nextDue?: string }) => skipSchedule(walletId, v.id, v.nextDue),
     onSuccess: invalidate,
     onError,
   });
@@ -457,8 +458,10 @@ export function SchedulesPage() {
       format={money.format}
       accountName={accountName}
       onOpen={openOccurrence}
-      onRegister={(o) => o.scheduleId != null && register.mutate(o.scheduleId)}
-      onSkip={(o) => o.scheduleId != null && skip.mutate(o.scheduleId)}
+      onRegister={(o) =>
+        o.scheduleId != null && register.mutate({ id: o.scheduleId, nextDue: o.nextDue })
+      }
+      onSkip={(o) => o.scheduleId != null && skip.mutate({ id: o.scheduleId, nextDue: o.nextDue })}
       onEditSchedule={(o) => openSchedule(scheduleOf(o))}
       busy={register.isPending || skip.isPending}
       showNextUp={!compact}
@@ -808,8 +811,8 @@ export function SchedulesPage() {
               }}
               actions={{
                 onEdit: openSchedule,
-                onRegister: (s) => register.mutate(s.id),
-                onSkip: (s) => skip.mutate(s.id),
+                onRegister: (s) => register.mutate(s),
+                onSkip: (s) => skip.mutate(s),
                 onDelete: (s) => void askDelete(s),
               }}
             />

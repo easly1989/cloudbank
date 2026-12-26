@@ -60,6 +60,9 @@ type authHandlers struct {
 	// demo leaves out what a throwaway demo account has no use for: API
 	// tokens, two-factor and user administration.
 	demo bool
+	// phone: the server inside the Android app has one person, signed in by the
+	// app, and says so in the setup status (#1003).
+	phone bool
 	// ssoOnly: the password login is off (#620). The password, setup and
 	// two-factor endpoints answer password_login_off, users are created with an
 	// email to match on, and access recovery codes take their place.
@@ -105,6 +108,9 @@ func toUserResponse(u auth.User) userResponse {
 // publicRoutes registers the unauthenticated auth/setup endpoints.
 func (h *authHandlers) publicRoutes(r chi.Router) {
 	r.Get("/setup/status", h.setupStatus)
+	if h.phone {
+		return
+	}
 	if h.ssoOnly {
 		// The first SSO sign-in sets the server up (see oidcHandlers).
 		r.Post("/setup", passwordLoginOff)
@@ -120,9 +126,12 @@ func (h *authHandlers) publicRoutes(r chi.Router) {
 // protectedRoutes registers endpoints that require an authenticated session;
 // it must be mounted inside a group that applies h.requireAuth.
 func (h *authHandlers) protectedRoutes(r chi.Router) {
-	r.Post("/auth/logout", h.logout)
 	r.Get("/auth/me", h.me)
 	r.Patch("/auth/me", h.updateMe)
+	if h.phone {
+		return
+	}
+	r.Post("/auth/logout", h.logout)
 	if h.demo {
 		return
 	}
@@ -160,7 +169,11 @@ func (h *authHandlers) setupStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "could not read setup status")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": need})
+	out := map[string]bool{"needsSetup": need}
+	if h.phone {
+		out["app"] = true
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 type credentials struct {

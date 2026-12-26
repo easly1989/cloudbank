@@ -34,7 +34,9 @@ var (
 	ErrTemplate       = errors.New("schedule: template not found in this wallet")
 	ErrTemplateNoAcct = errors.New("schedule: template must target an account")
 	ErrSplitAmount    = errors.New("schedule: a split schedule's amount is changed in the schedule")
-	ErrPayeeRequired  = errors.New("schedule: an income or expense schedule needs a payee")
+	// ErrMoved means that the schedule is no longer as the caller read it.
+	ErrMoved         = errors.New("schedule: changed meanwhile")
+	ErrPayeeRequired = errors.New("schedule: an income or expense schedule needs a payee")
 	// A transfer posts the same figure on both sides, so it cannot cross currencies.
 	ErrTransferCurrency = errors.New("schedule: a transfer schedule cannot move money between accounts in different currencies")
 	ErrTransferSame     = errors.New("schedule: a transfer schedule needs two different accounts")
@@ -309,11 +311,16 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 // PostNow posts the current occurrence immediately (ignoring the due date and
 // auto-post flag) and advances the schedule.
 func (s *Service) PostNow(ctx context.Context, id int64) error {
-	return s.PostNowWith(ctx, id, nil)
+	sc, err := s.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.PostNowWith(ctx, id, sc.NextDue, nil)
 }
 
-// PostNowWith is PostNow with the posted transaction changed by ov.
-func (s *Service) PostNowWith(ctx context.Context, id int64, ov *Override) error {
+// PostNowWith posts the occurrence due on due, changed by ov. It does nothing
+// and fails with ErrMoved when the schedule is no longer at that one.
+func (s *Service) PostNowWith(ctx context.Context, id int64, due string, ov *Override) error {
 	if ov != nil && ov.Date != nil {
 		if _, err := ParseDate(*ov.Date); err != nil {
 			return ErrInvalidDate
@@ -325,26 +332,30 @@ func (s *Service) PostNowWith(ctx context.Context, id int64, ov *Override) error
 	if ov != nil && ov.Status != nil && (*ov.Status < transaction.StatusNone || *ov.Status > transaction.StatusVoid) {
 		return transaction.ErrInvalidStatus
 	}
-	sc, err := s.q.GetSchedule(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	return s.postOnce(ctx, sc, true, ov)
+	return s.postAt(ctx, id, due, true, ov)
 }
 
-// Skip advances the schedule past the current occurrence without posting.
-func (s *Service) Skip(ctx context.Context, id int64) error {
-	sc, err := s.q.GetSchedule(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotFound
+// Skip advances the schedule past the occurrence due on due without posting it.
+// It fails with ErrMoved as PostNowWith does.
+func (s *Service) Skip(ctx context.Context, id int64, due string) error {
+	return s.postAt(ctx, id, due, false, nil)
+}
+
+// postAt is postOnce for one occurrence. A change to the schedule that leaves
+// it at that occurrence only makes it try again.
+func (s *Service) postAt(ctx context.Context, id int64, due string, post bool, ov *Override) error {
+	for {
+		sc, err := s.q.GetSchedule(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && sc.NextDue != due {
+			return ErrMoved
+		}
+		if err != nil {
+			return err
+		}
+		if err := s.postOnce(ctx, sc, post, ov); !errors.Is(err, ErrMoved) {
+			return err
+		}
 	}
-	if err != nil {
-		return err
-	}
-	return s.postOnce(ctx, sc, false, nil)
 }
 
 // RunDue auto-posts every due occurrence of every auto-post schedule (catching
@@ -365,11 +376,8 @@ func (s *Service) RunDue(ctx context.Context, now time.Time) (int, error) {
 	}
 	posted := 0
 	for _, sc := range schedules {
-		if sc.AutoPost == 0 {
-			continue
-		}
 		months := monthsByWallet[sc.WalletID]
-		for i := 0; i < catchUpCap; i++ {
+		for i := 0; i < catchUpCap && sc.AutoPost != 0; i++ {
 			due, err := isDue(sc, today, months)
 			if err != nil {
 				s.logger.Warn("schedule: bad next_due", "schedule", sc.ID, "error", err)
@@ -378,10 +386,12 @@ func (s *Service) RunDue(ctx context.Context, now time.Time) (int, error) {
 			if !due {
 				break
 			}
-			if err := s.postOnce(ctx, sc, true, nil); err != nil {
+			// Moved on: another run or the reader dealt with it. See what is left.
+			if err := s.postOnce(ctx, sc, true, nil); err == nil {
+				posted++
+			} else if !errors.Is(err, ErrMoved) {
 				return posted, err
 			}
-			posted++
 			// Reload to see the advanced next_due / remaining (or absence).
 			next, err := s.q.GetSchedule(ctx, sc.ID)
 			if errors.Is(err, sql.ErrNoRows) {
@@ -438,7 +448,8 @@ func walletScheduleMonths(settingsJSON string) int {
 // advances next_due — all in one transaction, so it is safe to retry. When the
 // occurrence lands on a weekend with "skip" mode, or post is false, nothing is
 // inserted but the schedule still advances. An exhausted schedule (remaining
-// hits zero) is deleted.
+// hits zero) is deleted. It fails with ErrMoved, and does nothing, when sc was
+// posted, changed or deleted since it was read: two runs at once post once.
 func (s *Service) postOnce(ctx context.Context, sc db.Schedule, post bool, ov *Override) error {
 	due, err := ParseDate(sc.NextDue)
 	if err != nil {
@@ -452,6 +463,11 @@ func (s *Service) postOnce(ctx context.Context, sc db.Schedule, post bool, ov *O
 	}
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
+	if now, err := qtx.GetSchedule(ctx, sc.ID); errors.Is(err, sql.ErrNoRows) || err == nil && now != sc {
+		return ErrMoved
+	} else if err != nil {
+		return err
+	}
 
 	if post && !skip {
 		date := FormatDate(postDate)

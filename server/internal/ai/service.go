@@ -133,7 +133,13 @@ type Service struct {
 	hc httpDoer
 	// now is the clock the monthly limit counts by; tests pin it.
 	now func() time.Time
+	// anyLocal lets everyone use a provider on the local network.
+	anyLocal bool
 }
+
+// AllowLocal lets everyone use a provider on the local network, not only an
+// administrator: inside the Android app the network is the person's own (#1003).
+func (s *Service) AllowLocal() { s.anyLocal = true }
 
 // NewService builds an AI Service. read/write are the store's connection pools.
 func NewService(read, write *sql.DB) *Service {
@@ -214,9 +220,9 @@ func flag(b bool) int64 {
 
 // UpdateSettings persists the user's configuration, preserving the stored key
 // when the input key is nil. A provider on the local network is refused unless
-// admin: the requests are the server's own.
+// admin or AllowLocal: the requests are the server's own.
 func (s *Service) UpdateSettings(ctx context.Context, userID int64, admin bool, in SettingsInput) (Settings, error) {
-	if err := checkBaseURL(ctx, strings.TrimSpace(in.BaseURL), admin); err != nil {
+	if err := checkBaseURL(ctx, strings.TrimSpace(in.BaseURL), admin || s.anyLocal); err != nil {
 		return Settings{}, err
 	}
 	row, err := s.load(ctx, userID)
