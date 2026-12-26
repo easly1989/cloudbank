@@ -714,6 +714,7 @@ you:
   one from the bank and one by hand.
   - **Keep this** merges the pair into the side you chose.
   - **Not a duplicate** keeps both and stops asking.
+  - Two reconciled transactions are left out: the bank had both.
 - **Not confirmed by the bank.** Transactions read from a
   [bank mail](bank-mails.md) that the bank has not booked five days on. Often
   the real charge differs: a petrol station that holds 100 and takes 40, a

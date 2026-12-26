@@ -383,7 +383,7 @@ type Querier interface {
 	ListDueNotificationDeliveries(ctx context.Context, arg ListDueNotificationDeliveriesParams) ([]NotificationDelivery, error)
 	// Every transaction of the wallet, reduced to what the duplicate finder compares
 	// and ordered for it: by account, amount, then date. The account/date index
-	// holds all four columns, so this reads no table rows (#541).
+	// holds all five columns, so this reads no table rows (#541).
 	ListDuplicateCandidates(ctx context.Context, walletID int64) ([]ListDuplicateCandidatesRow, error)
 	ListDuplicateDismissals(ctx context.Context, walletID int64) ([]ListDuplicateDismissalsRow, error)
 	ListDuplicateDismissalsFor(ctx context.Context, id int64) ([]ListDuplicateDismissalsForRow, error)
