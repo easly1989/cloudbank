@@ -296,7 +296,7 @@ func (h *scheduleHandlers) postNow(w http.ResponseWriter, r *http.Request) {
 	// schedule describes it.
 	var ov *schedule.Override
 	due := sc.NextDue
-	if r.ContentLength > 0 {
+	if r.ContentLength != 0 { // -1: sent in chunks
 		var in struct {
 			NextDue *string `json:"nextDue"`
 			Amount  *int64  `json:"amount"`
@@ -330,7 +330,7 @@ func (h *scheduleHandlers) skip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	due := sc.NextDue
-	if r.ContentLength > 0 {
+	if r.ContentLength != 0 { // -1: sent in chunks
 		var in struct {
 			NextDue *string `json:"nextDue"`
 		}
