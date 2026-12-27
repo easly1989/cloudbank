@@ -234,6 +234,9 @@ payee, category and amount; each one opens in the register. Tick some, or
 - **Fix** (reconciled in the future): downgrades them all to cleared, except the
   ones set aside.
 
+**Invert sign**, **Move to category** and **Fix** ask first when they change
+reconciled transactions, and say how many.
+
 The check runs again after each of these. Each list shows the newest 200.
 
 An administrator can check every wallet at once, under **Settings → Backup &

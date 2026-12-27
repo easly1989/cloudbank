@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -122,6 +123,9 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	keep, drop := rows[0], rows[1]
 	if keep.Row.AccountID != drop.Row.AccountID {
 		return ErrMergeAccounts
+	}
+	if err := reconciled.Check(ctx, tx, []int64{keepID, dropID}, false); err != nil {
+		return err
 	}
 	undo := mergeUndo{Token: token, Keep: keep, Drop: drop}
 	if undo.Attachments, undo.Mails, err = moveLinks(ctx, qtx, keepID, dropID); err != nil {
