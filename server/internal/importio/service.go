@@ -355,8 +355,9 @@ func (s *Service) processRows(ctx context.Context, walletID, accountID int64, fr
 		// window. A unique match merges into it — attaching the bank ref, upgrading
 		// its status, fixing its date and taking the bank's description as the memo;
 		// the user's info and payment mode are kept only when the bank supplies none
-		// (category/tags/payee are never touched). Several candidates are left
-		// ambiguous and imported as new for later review.
+		// (category/tags/payee are never touched). One already reconciled is
+		// matched too, but Commit gives it only the bank ref. Several candidates
+		// are left ambiguous and imported as new for later review.
 		if reconcileExisting {
 			cands, err := s.txn.FindReconcileCandidates(ctx, accountID, pr.Date, pr.Amount, bankReconcileWindowDays)
 			if err != nil {
@@ -395,12 +396,19 @@ func (s *Service) processRows(ctx context.Context, walletID, accountID int64, fr
 			continue
 		}
 
-		// Otherwise fall back to the date+amount duplicate heuristic.
+		// Otherwise fall back to the date+amount duplicate heuristic, also on the
+		// bank's day of a reconciled row that keeps its own date.
 		dups, err := s.txn.FindDuplicates(ctx, accountID, pr.Date, pr.Amount, 0)
 		if err != nil {
 			return nil, err
 		}
-		pr.Duplicate = len(dups) > 0
+		onBankDay, err := s.q.CountTransactionsOnBankDay(ctx, db.CountTransactionsOnBankDayParams{
+			AccountID: accountID, Day: pr.Date, Amount: pr.Amount,
+		})
+		if err != nil {
+			return nil, err
+		}
+		pr.Duplicate = len(dups) > 0 || onBankDay > 0
 		pr.Include = !pr.Duplicate
 		out = append(out, pr)
 	}
@@ -429,8 +437,8 @@ type CommitRow struct {
 	Tags        []string `json:"tags"`
 	Status      int      `json:"status"`
 	ImportRef   string   `json:"importRef"`
-	// UpdateID > 0 reconciles: update that existing (pending) transaction to this
-	// settled row instead of inserting a new one.
+	// UpdateID > 0 reconciles: update that existing transaction to this settled
+	// row instead of inserting a new one. A reconciled one takes only ImportRef.
 	UpdateID int64 `json:"updateId,omitempty"`
 }
 
@@ -541,8 +549,8 @@ func (s *Service) Commit(ctx context.Context, walletID, accountID int64, rows []
 		if !isISODate(r.Date) {
 			continue
 		}
-		// Reconcile: update an existing pending transaction to its settled form,
-		// touching only bank-owned fields so user edits (category/tags/payee) stay.
+		// Reconcile: update an existing transaction to its settled form, touching
+		// only bank-owned fields so user edits (category/tags/payee) stay.
 		if r.UpdateID > 0 {
 			mode := r.PaymentMode
 			if mode < 0 {
@@ -565,9 +573,35 @@ func (s *Service) Commit(ctx context.Context, walletID, accountID int64, rows []
 			); err != nil {
 				return CommitResult{}, err
 			}
+			// A reconciled row, as it is now and not at the preview, was checked
+			// against a statement: it takes only the ref. Its date is then not the
+			// bank's, whose day is kept with the ref for ebRekeyChangedRefs. Any
+			// other row takes the bank's date, and a day kept before goes.
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE transactions SET date=?, memo=?, info=?, payment_mode=?, status=?, import_ref=? WHERE id=? AND wallet_id=?`,
-				r.Date, r.Memo, r.Info, mode, status, r.ImportRef, r.UpdateID, walletID,
+				`DELETE FROM import_ref_days
+				 WHERE account_id = (SELECT account_id FROM transactions WHERE id = ?1 AND wallet_id = ?2)
+				   AND import_ref IN (?3, (SELECT import_ref FROM transactions WHERE id = ?1 AND wallet_id = ?2))`,
+				r.UpdateID, walletID, r.ImportRef,
+			); err != nil {
+				return CommitResult{}, err
+			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO import_ref_days (account_id, import_ref, day)
+				 SELECT account_id, ?3, ?4 FROM transactions
+				 WHERE id = ?1 AND wallet_id = ?2 AND status = ?5 AND ?3 <> ''`,
+				r.UpdateID, walletID, r.ImportRef, r.Date, transaction.StatusReconciled,
+			); err != nil {
+				return CommitResult{}, err
+			}
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE transactions SET import_ref = ?1,
+				   date         = CASE status WHEN ?2 THEN date         ELSE ?3 END,
+				   memo         = CASE status WHEN ?2 THEN memo         ELSE ?4 END,
+				   info         = CASE status WHEN ?2 THEN info         ELSE ?5 END,
+				   payment_mode = CASE status WHEN ?2 THEN payment_mode ELSE ?6 END,
+				   status       = CASE status WHEN ?2 THEN status       ELSE ?7 END
+				 WHERE id = ?8 AND wallet_id = ?9`,
+				r.ImportRef, transaction.StatusReconciled, r.Date, r.Memo, r.Info, mode, status, r.UpdateID, walletID,
 			); err != nil {
 				return CommitResult{}, err
 			}
@@ -596,6 +630,12 @@ func (s *Service) Commit(ctx context.Context, walletID, accountID int64, rows []
 			AccountID: accountID, Date: r.Date, Amount: r.Amount, PaymentMode: mode,
 			Status: status, Info: r.Info, PayeeID: pid, CategoryID: cid, Memo: r.Memo, Tags: r.Tags,
 			ImportRef: r.ImportRef,
+		}
+		// A deleted transaction can have left the bank's day behind.
+		if r.ImportRef != "" {
+			if err := qtx.DeleteImportRefDay(ctx, db.DeleteImportRefDayParams{AccountID: accountID, ImportRef: r.ImportRef}); err != nil {
+				return CommitResult{}, err
+			}
 		}
 		if _, err := s.txn.CreateInTx(ctx, qtx, walletID, in); err != nil {
 			return CommitResult{}, err

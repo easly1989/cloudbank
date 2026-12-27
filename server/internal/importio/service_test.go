@@ -337,3 +337,320 @@ func TestABookedRowSettlesTheRowItsPendingFormWasMergedInto(t *testing.T) {
 		t.Fatalf("the kept row's own ref = %+v, want it still imported", pv.Rows[0])
 	}
 }
+
+// syncRows sends rows through the preview and the commit as bank sync does, or
+// as the wizard does for a file when sync is false. between runs after the
+// preview, for what changes before the commit.
+func syncRows(t *testing.T, s *Service, wid, acc int64, sync bool, rows []Row, between func()) CommitResult {
+	t.Helper()
+	ctx := context.Background()
+	pv, err := s.PreviewParsed(ctx, wid, acc, rows, false, sync)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if between != nil {
+		between()
+	}
+	var commit []CommitRow
+	for _, r := range pv.Rows {
+		if r.Duplicate {
+			continue
+		}
+		cr := CommitRow{Date: r.Date, Amount: r.Amount, PaymentMode: r.PaymentMode, Info: r.Info, Memo: r.Memo, Status: r.Status, ImportRef: r.ImportRef}
+		if r.Match == "update" {
+			cr.UpdateID = r.MatchID
+		}
+		commit = append(commit, cr)
+	}
+	res, err := s.Commit(ctx, wid, acc, commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// A bank row is matched to a reconciled transaction, so no double appears, but
+// only its import ref is attached: what the user checked against a statement
+// stays. Any other transaction takes the bank's date, memo and status.
+func TestAReconciledRowKeepsItsFieldsWhenABankRowMatchesIt(t *testing.T) {
+	const reconciled = transaction.StatusReconciled
+	bank := func(date, ref string, status int) Row {
+		return Row{Line: 1, Date: date, Amount: -6430000, Memo: "POS SHOP", Info: "bank info", PaymentMode: 11, FITID: ref, Status: status}
+	}
+	pending, booked := bank("2026-10-16", "eb:1", 1), bank("2026-10-17", "eb:1", reconciled)
+	filePending := bank("2026-10-14", "intesa:pending:1", 1)
+	filePosted := bank("2026-10-17", "intesa:posted:1", 1)
+	filePosted.MatchDate = "2026-10-14"
+
+	for _, tc := range []struct {
+		name    string
+		status  int    // of the row when the bank's arrives
+		ref     string // it already has
+		file    bool   // imported in the wizard, not synced
+		syncs   []Row  // one sync each
+		between int    // status set between preview and commit; -1 for none
+		kept    bool
+	}{
+		{"by hand, booked", reconciled, "", false, []Row{booked}, -1, true},
+		{"by hand, pending", reconciled, "", false, []Row{pending}, -1, true},
+		{"by hand, no status from the bank", reconciled, "", false, []Row{bank("2026-10-16", "simplefin:1", 0)}, -1, true},
+		{"by hand, pending then booked", reconciled, "", false, []Row{pending, booked}, -1, true},
+		{"from a mail, booked", reconciled, MailRefPrefix + "a", false, []Row{booked}, -1, true},
+		{"reconciled after the preview", 0, "", false, []Row{booked}, reconciled, true},
+		{"a file's pending row, posted", reconciled, filePending.FITID, true, []Row{filePosted}, -1, true},
+		{"not reconciled, booked", 1, "", false, []Row{booked}, -1, false},
+		{"not reconciled, pending then booked", 0, "", false, []Row{pending, booked}, -1, false},
+		{"no longer reconciled at the commit", reconciled, "", false, []Row{booked}, 1, false},
+		{"a file's pending row, not reconciled, posted", 1, filePending.FITID, true, []Row{filePosted}, -1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, txn, _, q, wid, acc := newTestService(t)
+			ctx := context.Background()
+			was, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+				WalletID: wid, AccountID: acc, Date: "2026-10-13", Amount: -643,
+				PaymentMode: 3, Status: int64(tc.status), Memo: "Dinner", Info: "with Ann", ImportRef: tc.ref,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var last Row
+			for i, r := range tc.syncs {
+				last = r
+				res := syncRows(t, s, wid, acc, !tc.file, []Row{r}, func() {
+					if tc.between >= 0 {
+						if err := txn.SetStatus(ctx, was.ID, tc.between); err != nil {
+							t.Fatal(err)
+						}
+					}
+				})
+				if res.Created != 0 || (i == 0 && res.Updated != 1) {
+					t.Fatalf("sync %d = %+v, want the row matched and none created", i, res)
+				}
+			}
+
+			want := was
+			want.ImportRef = last.FITID
+			if tc.kept {
+				want.Status = reconciled
+			} else {
+				want.Date, want.Memo, want.Info, want.Status = last.Date, last.Memo, last.Info, int64(last.Status)
+				if tc.file || len(tc.syncs) > 1 { // settling a pending row takes the bank's
+					want.PaymentMode = int64(last.PaymentMode)
+				}
+			}
+			got, err := q.GetTransaction(ctx, was.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want.UpdatedAt = got.UpdatedAt
+			if got != want {
+				t.Fatalf("row  = %+v\nwant = %+v", got, want)
+			}
+			merged, err := q.ListMergedImportRefs(ctx, acc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.ref == "" && len(merged) != 0 || tc.ref != "" && (len(merged) != 1 || merged[0].ImportRef != tc.ref) {
+				t.Fatalf("refs kept as imported = %+v, want %q", merged, tc.ref)
+			}
+			// The same row again brings nothing.
+			if res := syncRows(t, s, wid, acc, !tc.file, []Row{last}, nil); res != (CommitResult{}) {
+				t.Fatalf("again = %+v, want nothing", res)
+			}
+			if _, n, _ := txn.List(ctx, acc, 50, 0); n != 1 {
+				t.Fatalf("the account has %d transactions, want 1", n)
+			}
+		})
+	}
+}
+
+// An update id of another wallet changes nothing there, its ref included.
+func TestCommitLeavesAnotherWalletsRowAlone(t *testing.T) {
+	s, _, _, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	other, err := q.CreateWallet(ctx, db.CreateWalletParams{Title: "Other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur, err := q.InsertCurrency(ctx, db.InsertCurrencyParams{WalletID: other.ID, IsoCode: "EUR", FracDigits: 2, IsBase: 1, Rate: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: other.ID, Name: "Theirs", Type: "bank", CurrencyID: cur.ID, Position: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []int64{0, transaction.StatusReconciled} {
+		was, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+			WalletID: other.ID, AccountID: theirs.ID, Date: "2026-10-13", Amount: -643, Status: status, Memo: "Dinner", ImportRef: "eb:theirs",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Commit(ctx, wid, acc, []CommitRow{{
+			Date: "2026-10-16", Amount: -643, Memo: "POS SHOP", Status: 1, ImportRef: "eb:mine", UpdateID: was.ID,
+		}}); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := q.GetTransaction(ctx, was.ID); got != was {
+			t.Fatalf("status %d: row = %+v, want %+v", status, got, was)
+		}
+	}
+	if merged, _ := q.ListMergedImportRefs(ctx, theirs.ID); len(merged) != 0 {
+		t.Fatalf("refs kept for the other wallet = %+v", merged)
+	}
+	for _, a := range []int64{acc, theirs.ID} {
+		if days, _ := q.ListImportRefDays(ctx, a); len(days) != 0 {
+			t.Fatalf("bank days on account %d = %+v", a, days)
+		}
+	}
+}
+
+// The bank's day kept for a reconciled row's ref goes where the ref goes: to the
+// row it is merged into, back with the undo, and away once a row takes the
+// bank's date.
+func TestTheBankDayFollowsItsRef(t *testing.T) {
+	s, txn, _, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	insert := func(date string) int64 {
+		t.Helper()
+		row, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+			WalletID: wid, AccountID: acc, Date: date, Amount: -643, Status: transaction.StatusReconciled, Memo: "Dinner",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row.ID
+	}
+	// found is the row the sync takes for a booked one of that day.
+	found := func(day string) int64 {
+		t.Helper()
+		rows, err := q.FindEBRekeyCandidates(ctx, db.FindEBRekeyCandidatesParams{
+			WalletID: wid, AccountID: acc, Amount: -643, BookingDate: day, ValueDate: day, Since: "2026-10-01",
+		})
+		if err != nil || len(rows) > 1 {
+			t.Fatalf("on %s: %+v, %v", day, rows, err)
+		}
+		if len(rows) == 0 {
+			return 0
+		}
+		return rows[0].ID
+	}
+	check := func(when string, bankDay, ownDay, want int64) {
+		t.Helper()
+		if bankDay != want || ownDay != 0 {
+			t.Fatalf("%s: row %d on the bank's day and %d on its own, want %d and none", when, bankDay, ownDay, want)
+		}
+	}
+
+	row := insert("2026-10-13")
+	bank := Row{Line: 1, Date: "2026-10-16", Amount: -6430000, Memo: "POS SHOP", FITID: "enablebanking:1", Status: 1}
+	syncRows(t, s, wid, acc, true, []Row{bank}, nil)
+	check("matched", found("2026-10-16"), found("2026-10-13"), row)
+
+	other := insert("2026-10-10")
+	token, err := txn.MergeRows(ctx, wid, other, row, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("merged", found("2026-10-16"), found("2026-10-10"), other)
+	if err := txn.UndoMerge(ctx, wid, token); err != nil {
+		t.Fatal(err)
+	}
+	check("merge undone", found("2026-10-16"), found("2026-10-13"), row)
+
+	// No longer reconciled, the row takes the booked row's date.
+	if err := txn.SetStatus(ctx, row, 1); err != nil {
+		t.Fatal(err)
+	}
+	bank.Date, bank.Status = "2026-10-17", transaction.StatusReconciled
+	syncRows(t, s, wid, acc, true, []Row{bank}, nil)
+	check("settled", found("2026-10-17"), found("2026-10-16"), row)
+	if days, _ := q.ListImportRefDays(ctx, acc); len(days) != 0 {
+		t.Fatalf("bank days = %+v, want none", days)
+	}
+
+	// Another ref takes the first one's place, and its day too. A file's posted
+	// row can have no ref: there is nothing to keep a day for.
+	for _, ref := range []string{"enablebanking:2", "enablebanking:3"} {
+		if _, err := s.Commit(ctx, wid, acc, []CommitRow{{Date: "2026-10-18", Amount: -643, ImportRef: ref, UpdateID: row}}); err != nil {
+			t.Fatal(err)
+		}
+		if days, _ := q.ListImportRefDays(ctx, acc); len(days) != 1 || days[0].ImportRef != ref {
+			t.Fatalf("bank days = %+v, want one, for %s", days, ref)
+		}
+	}
+	if _, err := s.Commit(ctx, wid, acc, []CommitRow{{Date: "2026-10-18", Amount: -643, UpdateID: row}}); err != nil {
+		t.Fatal(err)
+	}
+	if days, _ := q.ListImportRefDays(ctx, acc); len(days) != 0 {
+		t.Fatalf("without a ref: bank days = %+v, want none", days)
+	}
+}
+
+// A file without references, over days the bank sync already brought, marks the
+// row of a reconciled transaction on the bank's day too. It is only a mark: a
+// second payment of that day imports once ticked, and the sync never sees it.
+func TestAFileMarksARowOnTheBankDay(t *testing.T) {
+	s, _, _, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	if _, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+		WalletID: wid, AccountID: acc, Date: "2026-10-13", Amount: -643, Status: transaction.StatusReconciled, Memo: "Dinner",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	count := func(when string, want int) {
+		t.Helper()
+		rows, err := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+		if err != nil || len(rows) != want {
+			t.Fatalf("%s: %d transactions, want %d (%v)", when, len(rows), want, err)
+		}
+	}
+	bank := Row{Line: 1, Date: "2026-10-16", Amount: -6430000, Memo: "POS SHOP", FITID: "enablebanking:1", Status: 1}
+	syncRows(t, s, wid, acc, true, []Row{bank}, nil)
+	count("bank row", 1)
+
+	file := bank
+	file.FITID = ""
+	otherDay, otherAmount := file, file
+	otherDay.Date, otherAmount.Amount = "2026-10-15", -6440000
+	pv, err := s.PreviewParsed(ctx, wid, acc, []Row{file, otherDay, otherAmount}, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := pv.Rows[0]; !r.Duplicate || r.Include || r.Match != "" {
+		t.Fatalf("row on the bank's day = %+v, want marked and not ticked", r)
+	}
+	for _, r := range pv.Rows[1:] {
+		if r.Duplicate || !r.Include {
+			t.Fatalf("another day or amount = %+v, want ticked", r)
+		}
+	}
+	syncRows(t, s, wid, acc, false, []Row{file}, nil)
+	count("file, left as marked", 1)
+
+	// Ticked, it is a second payment.
+	r := pv.Rows[0]
+	if _, err := s.Commit(ctx, wid, acc, []CommitRow{{Date: r.Date, Amount: r.Amount, Memo: r.Memo, Status: r.Status}}); err != nil {
+		t.Fatal(err)
+	}
+	count("file, ticked", 2)
+
+	// The bank's own second and third payments of that day: one goes to the row
+	// just imported, the other is new. None is dropped.
+	second, third := bank, bank
+	second.FITID, third.FITID = "enablebanking:2", "enablebanking:3"
+	if res := syncRows(t, s, wid, acc, true, []Row{second, third}, nil); res.Updated != 1 || res.Created != 1 {
+		t.Fatalf("sync = %+v, want one matched and one new", res)
+	}
+	count("sync", 3)
+
+	// Imported a second time by hand, the bank's row leaves the first one's day.
+	if _, err := s.Commit(ctx, wid, acc, []CommitRow{{Date: bank.Date, Amount: -643, Status: 1, ImportRef: bank.FITID}}); err != nil {
+		t.Fatal(err)
+	}
+	count("imported again", 4)
+	if n, _ := q.CountTransactionsOnBankDay(ctx, db.CountTransactionsOnBankDayParams{AccountID: acc, Day: bank.Date, Amount: -643}); n == 0 {
+		t.Fatal("the bank's day of the first row is gone")
+	}
+}

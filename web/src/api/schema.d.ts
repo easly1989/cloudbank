@@ -7891,7 +7891,7 @@ export interface components {
             importRef?: string;
             /**
              * Format: int64
-             * @description reconcile: update this existing pending transaction instead of inserting
+             * @description reconcile: update this existing transaction instead of inserting; one already reconciled takes only importRef
              */
             updateId?: number;
         };

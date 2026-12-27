@@ -191,10 +191,10 @@ something needs your attention:
 
 | Badge | Meaning | Imported? |
 | --- | --- | --- |
-| **Duplicate** (yellow) | The account already has a transaction with the same date and amount | No: tick it if it is a genuine second transaction, like two identical coffees on one day |
+| **Duplicate** (yellow) | The account already has a transaction with the same date and amount, or a reconciled one that the bank has on that date | No: tick it if it is a genuine second transaction, like two identical coffees on one day |
 | **Already imported** (grey) | An OFX row whose bank id you imported before | No |
 | **Rule** (blue) | An [assignment rule](#assignment-rules) filled in the payee, category, payment mode or info, or added tags | Yes |
-| **Merge** / **Merge into…** | This row settles a pending transaction imported earlier. **Merge into…** lists the candidates when there are several | Yes: it updates that transaction instead of adding a new one |
+| **Merge** / **Merge into…** | This row settles a pending transaction imported earlier. **Merge into…** lists the candidates when there are several | Yes: it updates that transaction instead of adding a new one. One you already reconciled keeps its date, memo, info, payment mode and status |
 | Red text | The row could not be read; the badge says why | No: fix the file, or the settings, and preview again |
 
 The count above the table says how many rows will be imported. The **Import**
