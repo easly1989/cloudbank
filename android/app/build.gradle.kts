@@ -34,4 +34,8 @@ androidComponents.beforeVariants {
     it.enable = (it.buildType == "debug") == (it.productFlavors.single().second == "dev")
 }
 
-dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+    implementation("androidx.core:core:1.18.0")
+    implementation("androidx.webkit:webkit:1.18.0")
+    testImplementation("junit:junit:4.13.2")
+}

@@ -1,0 +1,38 @@
+package io.github.easly1989.cloudbank
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FilesTest {
+    @Test fun `a name from a page leads nowhere else`() {
+        for ((name, clean) in listOf(
+            "wallet-1-backup.json" to "wallet-1-backup.json",
+            "Conto à vista (2026).csv" to "Conto à vista (2026).csv",
+            "../../files/port" to "_.._files_port",
+            "a\\b:c*?.txt" to "a_b_c__.txt",
+            "..." to "cloudbank",
+            "" to "cloudbank",
+            " .hidden " to "hidden",
+            "line\nbreak\u0000.csv" to "line_break_.csv",
+            "gpj.\u202Eexe" to "gpj._exe", // would show as gpj.exe turned round
+        )) assertEquals(clean, cleanName(name))
+    }
+
+    @Test fun `a long name fits and keeps its ending`() {
+        val name = cleanName("界".repeat(500) + ".json")
+        assertTrue(name, name.endsWith("界.json") && name.toByteArray().size < 255)
+        assertTrue(cleanName("a." + "b".repeat(500)).length < 255)
+    }
+
+    @Test fun `only a single known kind narrows what is offered`() {
+        for ((accept, kind) in listOf(
+            arrayOf("image/*") to "image/*",
+            arrayOf("") to "*/*",
+            arrayOf<String>() to "*/*",
+            arrayOf(".ofx") to "*/*",
+            arrayOf(".json", "application/json") to "*/*",
+            arrayOf(".xhb", "application/xml", "text/xml") to "*/*",
+        )) assertEquals(accept.joinToString(), kind, kind(accept))
+    }
+}

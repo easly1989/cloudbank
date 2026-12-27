@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CloudBank</string>
+    <string name="app_name" translatable="false">CloudBank</string>
     <string name="starting">Starting…</string>
     <string name="failed">CloudBank does not start</string>
     <string name="old_webview">Update Android System WebView, then open CloudBank again</string>
+    <string name="not_saved">The file was not saved</string>
+    <string name="no_space">The file was not saved: there is no space left</string>
+    <string name="half_saved">Only a part of the file was saved: delete it</string>
+    <string name="choose_again">CloudBank was closed meanwhile: choose the file again</string>
+    <string name="not_opened">The file could not be opened</string>
+    <string name="no_viewer">No app on this phone opens this file</string>
 </resources>

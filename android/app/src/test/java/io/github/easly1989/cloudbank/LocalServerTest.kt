@@ -1,5 +1,6 @@
 package io.github.easly1989.cloudbank
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -144,6 +145,23 @@ class LocalServerTest {
         val running = server("works").start("test")
         running.catchUp()
         assertThrows(IOException::class.java) { Running(running.url, "wrong").catchUp() }
+    }
+
+    @Test fun `a file is copied whole or not at all`() {
+        val running = server("works").start("test")
+        val out = ByteArrayOutputStream()
+        assertEquals("text/x", running.copy("/file") { out })
+        assertEquals("a file", "$out")
+        for (path in listOf("/half", "/pieces", "/die")) {
+            assertThrows(path, IOException::class.java) { running.copy(path) { ByteArrayOutputStream() } }
+        }
+    }
+
+    @Test fun `what is no file does not touch the place for it`() {
+        val running = server("works").start("test")
+        for ((one, path) in listOf(Running(running.url, "wrong") to "/file", running to "/away")) {
+            assertThrows(IOException::class.java) { one.copy(path) { throw AssertionError("opened for $path") } }
+        }
     }
 
     @Test fun `a crash with the code of bad start values starts again`() {

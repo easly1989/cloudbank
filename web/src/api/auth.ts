@@ -395,8 +395,8 @@ export const resolveIntegrity = (
     ids,
   });
 
-export const restoreBackup = (doc: unknown) =>
-  api.post<{ walletId: number }>("/api/v1/backup/restore", doc);
+export const restoreBackup = (file: File) =>
+  api.postFile<{ walletId: number }>("/api/v1/backup/restore", file);
 
 export const downloadWalletBackup = (walletId: number) =>
   downloadFile(`/api/v1/wallets/${walletId}/backup`, `wallet-${walletId}-backup.json`);
