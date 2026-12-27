@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Insets
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -17,6 +18,7 @@ import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -27,6 +29,9 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -37,6 +42,7 @@ class MainActivity : Activity() {
     private val server by lazy { (application as App).server }
     private lateinit var root: FrameLayout
     private lateinit var status: TextView
+    private lateinit var files: Files
 
     /** One name for this screen, kept when Android makes it again. */
     private lateinit var user: String
@@ -73,6 +79,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         user = savedInstanceState?.getString("user") ?: "screen ${UUID.randomUUID()}"
         place = savedInstanceState?.getString("place") ?: place
+        files = Files(this, server, savedInstanceState)
         status = TextView(this).apply { gravity = Gravity.CENTER }
         root = FrameLayout(this).apply { addView(status) }
         // Up to Android 14 the system itself keeps the bars and the keyboard off the page, and
@@ -107,7 +114,11 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
         outState.putString("user", user)
         outState.putString("place", place)
+        files.keep(outState)
     }
+
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) =
+        files.answered(request, if (result == RESULT_OK) data ?: Intent() else null)
 
     /** Behind another app the server goes on. A closed screen lets it go. */
     override fun onDestroy() {
@@ -185,13 +196,26 @@ class MainActivity : Activity() {
             settings.allowContentAccess = false
             setBackgroundColor(Color.TRANSPARENT) // no white flash in the dark
             webViewClient = Client(origin)
-            webChromeClient = WebChromeClient() // without one, window.prompt shows nothing
+            webChromeClient = object : WebChromeClient() { // without one, window.prompt shows nothing
+                override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, wish: FileChooserParams): Boolean {
+                    files.choose(answer, wish)
+                    return true
+                }
+            }
+            // Only for this address, and there only for the page itself, not for a frame in it.
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                WebViewCompat.addWebMessageListener(this, "cloudbankApp", setOf(origin)) { _, message, _, ofPage, answer ->
+                    val text = if (message.type == WebMessageCompat.TYPE_STRING) message.data else null
+                    if (ofPage && text != null) files.hear(text, answer)
+                }
+            }
             root.addView(this)
             loadUrl(origin + place)
         }
     }
 
     private fun dropPage() {
+        files.forgetPage()
         page?.let {
             root.removeView(it)
             it.destroy()

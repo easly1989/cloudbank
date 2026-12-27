@@ -1,4 +1,4 @@
-import { api, ApiError } from "./core";
+import { api, ApiError, downloadFile } from "./core";
 
 // --- Imports ---
 
@@ -146,29 +146,13 @@ export const commitImport = (walletId: number, accountId: number, rows: CSVCommi
     rows,
   });
 
-// downloadExport fetches an account's export (CSV or QIF) and saves it to a file
-// via a temporary object URL.
-export async function downloadExport(
+// downloadExport saves an account's export (CSV or QIF) to a file.
+export const downloadExport = (
   walletId: number,
   accountId: number,
   format: "csv" | "qif",
   filename: string,
-): Promise<void> {
-  const res = await fetch(`/api/v1/wallets/${walletId}/export/${format}?accountId=${accountId}`, {
-    credentials: "same-origin",
-    headers: { "X-Requested-With": "XMLHttpRequest" },
-  });
-  if (!res.ok) throw new ApiError(res.status, res.statusText);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
+) => downloadFile(`/api/v1/wallets/${walletId}/export/${format}?accountId=${accountId}`, filename);
 
 // importXHB uploads the raw contents of a HomeBank .xhb file. It bypasses the
 // JSON request wrapper because the body is the XML document itself.

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starting">Iniciando…</string>
+    <string name="failed">O CloudBank não inicia</string>
+    <string name="old_webview">Atualize o Android System WebView e abra o CloudBank de novo</string>
+    <string name="not_saved">O arquivo não foi salvo</string>
+    <string name="no_space">O arquivo não foi salvo: não há mais espaço</string>
+    <string name="half_saved">Só uma parte do arquivo foi salva: exclua-o</string>
+    <string name="chosen_lost">O arquivo escolhido foi perdido ou está incompleto: salve-o de novo</string>
+    <string name="choose_again">O CloudBank foi fechado nesse meio-tempo: escolha o arquivo de novo</string>
+    <string name="not_opened">Não foi possível abrir o arquivo</string>
+    <string name="no_viewer">Nenhum app deste celular abre este arquivo</string>
+</resources>

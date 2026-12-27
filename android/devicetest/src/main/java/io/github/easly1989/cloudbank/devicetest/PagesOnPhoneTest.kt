@@ -1,11 +1,8 @@
 package io.github.easly1989.cloudbank.devicetest
 
-import android.graphics.Rect
 import android.os.Build
-import android.util.Base64
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -16,7 +13,6 @@ import java.time.LocalDate
 import java.util.Collections
 import kotlin.concurrent.thread
 import org.json.JSONObject
-import org.json.JSONTokener
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -24,15 +20,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/** The oldest Chrome that the pages are built for; the app has the same number. */
-private const val OLDEST_CHROME = 111
-
 /**
  * The pages, in the app as a person sees them. A script does what is typed and
  * pressed in them. Where Android asks for a person, as for links and Back, the
  * tests touch the screen.
  */
-class PagesOnPhoneTest : PhoneTest() {
+class PagesOnPhoneTest : PageTest() {
     @Test fun afterAMinuteInTheBackgroundThePageSavesOnceWhatWasTyped() {
         val account = openPages()
         startEntry(account, "after a minute")
@@ -328,38 +321,6 @@ class PagesOnPhoneTest : PhoneTest() {
         untilTrue("the reason") { says("Android System WebView") }
     }
 
-    /** Opens the app on a wallet with one account. Skips the test where the WebView is too old. */
-    private fun openPages(): Account {
-        assumeTrue("this phone's WebView is too old for the pages", chrome() >= OLDEST_CHROME)
-        open()
-        waitForPage()
-        val server = running()
-        val account = Account(server)
-        val quiet = JSONObject().put("tutorialSeen", true).put("tourOffers", false)
-        call(server, "PATCH", "/api/v1/auth/me", JSONObject().put("preferences", quiet))
-        goTo("/accounts")
-        page("the account", "document.body.innerText.includes('Bank')")
-        return account
-    }
-
-    private fun openAgain() {
-        open()
-        waitForPage()
-    }
-
-    /** While the app checks the server, the page is there but not yet visible. It does not know when a text hides it. */
-    private fun waitForPage() {
-        page("the page", "document.visibilityState=='visible'&&!!document.querySelector('#root')?.firstElementChild")
-        pageBounds()
-    }
-
-    /** Loads another page in place of this one, so that Back does not lead to it. */
-    private fun goTo(path: String) {
-        js("window.leaving=true;location.replace('$path')")
-        page(path, "!window.leaving&&location.pathname=='${path.substringBefore('?')}'")
-        waitForPage()
-    }
-
     /** Fills in a new transaction, and leaves it there. */
     private fun startEntry(account: Account, memo: String) {
         goTo("/transactions?account=${account.id}&new=1")
@@ -390,73 +351,6 @@ class PagesOnPhoneTest : PhoneTest() {
         "[...document.querySelectorAll('.cb-page-error,.mantine-Notification-root[style*=\"-red-\"]')].map(e=>e.innerText).join()",
     ))
 
-    /** Waits until the script gives something other than false and null. */
-    private fun page(what: String, script: String) {
-        try {
-            until(what) { js(script).takeIf { it != false } }
-        } catch (e: AssertionError) {
-            throw AssertionError("${e.message}. The page: ${js("location.href")}", e)
-        }
-    }
-
-    /** What a script gives in the open page. Null while there is no page. */
-    private fun js(script: String): Any? {
-        val out = sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es js ${word(script)}")
-        val json = out.substringAfter("data=\"", "").substringBeforeLast('"')
-        return if (json.isEmpty()) null else JSONTokener(json).nextValue().takeIf { it != JSONObject.NULL }
-    }
-
-    private fun word(text: String) = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
-
-    /** Puts a link over the whole page, set up by a script that calls it a, and touches it. */
-    private fun touch(link: String) {
-        js("var a=document.createElement('a');a.id='way';a.style='position:fixed;inset:0;z-index:99999';$link;document.body.append(a)")
-        val page = pageBounds()
-        tap(page.width() / 2, page.height() / 2)
-        Thread.sleep(1_000)
-        js("document.getElementById('way')?.remove()")
-    }
-
-    /**
-     * At a place in the page, in pixels. After a return, Android shows a picture of the
-     * app over it for a moment, and drops what is touched through that. Such a picture of
-     * an app behind this one can stay, unseen. What Android says of its last hang is old.
-     */
-    private fun tap(x: Int, y: Int) {
-        val page = pageBounds()
-        var over = emptyList<String>()
-        try {
-            untilTrue("nothing covers the page") {
-                over = sh("dumpsys input").substringBefore("at time of last ANR").lines().filter {
-                    ("SnapshotStartingWindow" in it || "Splash Screen" in it) && "frame=[" in it &&
-                        "NOT_VISIBLE" !in it && "visible=false" !in it
-                }
-                over.isEmpty()
-            }
-        } catch (e: AssertionError) {
-            throw AssertionError("${e.message}. Over the page: $over", e)
-        }
-        sh("input tap ${page.left + x} ${page.top + y}")
-    }
-
-    private fun back() {
-        Thread.sleep(1_000) // Android has to know who takes it
-        sh("input keyevent KEYCODE_BACK")
-    }
-
-    private fun pageBounds() = until("the page on the screen") {
-        find { it.packageName == APP && it.className == "android.webkit.WebView" }?.let { Rect().apply(it::getBoundsInScreen) }
-    }
-
-    private fun find(good: (AccessibilityNodeInfo) -> Boolean) =
-        windows().firstNotNullOfOrNull { window -> window.root?.let { find(it, good) } }
-
-    private fun find(node: AccessibilityNodeInfo, good: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
-        if (good(node)) node
-        else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, good) } }
-
-    private fun says(text: String) = find { it.text?.contains(text) == true } != null
-
     /** Whether Android was asked during this test to open an address that begins so, by its own log. */
     private fun asked(address: String) = activityLog(began).lines()
         .any { "android.intent.action.VIEW" in it && "dat=$address" in it }
@@ -464,10 +358,6 @@ class PagesOnPhoneTest : PhoneTest() {
     /** What draws our page, by Android's own log: other apps have such processes too. */
     private fun renderer() = Regex("Start proc (\\d+):\\S*:sandboxed_process\\S* for .*\\{$APP/")
         .findAll(sh("logcat -d -s ActivityManager:I")).lastOrNull()?.groupValues?.get(1)
-
-    private fun chrome() = Regex("Current WebView package[^(]*\\(name, version\\): \\([^,]+, (\\d+)")
-        .find(sh("dumpsys webviewupdate"))?.groupValues?.get(1)?.toInt()
-        ?: throw AssertionError("no WebView in: ${sh("dumpsys webviewupdate")}")
 
     /** Another app's server on this phone: it keeps what it hears. */
     private class OtherServer(private val socket: ServerSocket) : AutoCloseable {

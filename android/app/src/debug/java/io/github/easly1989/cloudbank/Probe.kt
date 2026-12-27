@@ -46,7 +46,7 @@ class PageProbe : BroadcastReceiver() {
             return
         }
         val page = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull(::webView) ?: return
-        text(intent, "html")?.let { page.loadDataWithBaseURL(page.url, it, "text/html", null, null) }
+        text(intent, "html")?.let { page.loadDataWithBaseURL(text(intent, "base") ?: page.url, it, "text/html", null, null) }
         val script = text(intent, "js") ?: return
         val answer = goAsync()
         var open = true

@@ -1,6 +1,8 @@
 // Minimal fetch wrapper for the CloudBank JSON API. All requests are
 // same-origin and send cookies (session auth, added in a later milestone).
 
+import { saveFile, saveFromServer } from "../saveFile";
+
 /** The reconciled transactions a change touches: how many, and where. */
 export interface ReconciledCount {
   count: number;
@@ -176,6 +178,8 @@ export const api = {
   del: <T>(path: string, headers?: Record<string, string>) =>
     write<T>(path, { method: "DELETE", headers }),
   postForm: <T>(path: string, form: FormData) => write<T>(path, { method: "POST", body: form }),
+  /** Sends a JSON file as it is, without reading it into the page's memory. */
+  postFile: <T>(path: string, file: File) => write<T>(path, { method: "POST", body: file }),
 };
 
 export interface Health {
@@ -187,19 +191,14 @@ export const getHealth = () => api.get<Health>("/healthz");
 
 export const getVersion = () => api.get<{ version: string }>("/api/v1/version");
 
-export async function downloadFile(path: string, filename: string): Promise<void> {
+/** Saves a file of the server. False when nothing was saved, which only the Android app can tell. */
+export async function downloadFile(path: string, filename: string): Promise<boolean> {
+  const inApp = saveFromServer(path, filename);
+  if (inApp) return inApp;
   const res = await fetch(path, {
     credentials: "same-origin",
     headers: { "X-Requested-With": "XMLHttpRequest" },
   });
   if (!res.ok) throw new ApiError(res.status, res.statusText);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  return saveFile(await res.blob(), filename);
 }

@@ -50,16 +50,16 @@ adb install -r devicetest/build/outputs/apk/debug/devicetest-debug.apk
 
 id=io.github.easly1989.cloudbank.devicetest
 # Each test has a limit of its own. This one is for when the phone itself hangs.
-if ! timeout --foreground 900 adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt; then
-  echo "The tests did not end within 15 minutes, or lost the phone. The last one was:"
+if ! timeout --foreground 1260 adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt; then
+  echo "The tests did not end within 21 minutes, or lost the phone. The last one was:"
   grep 'TestRunner: started: ' out/logcat.txt | tail -1
   exit 1
 fi
 # "OK" counts skipped tests too: say how many of the pages' tests did not run.
 adb logcat -d -v raw -s TestRunner | awk '
   /^run started: /{ all = skipped = 0 }
-  /^started: .*PagesOnPhoneTest/{ all++ }
-  /^assumption failed: .*PagesOnPhoneTest/{ skipped++ }
+  /^started: .*(Pages|Files)OnPhoneTest/{ all++ }
+  /^assumption failed: .*(Pages|Files)OnPhoneTest/{ skipped++ }
   END { print "Tests of the pages: " skipped + 0 " of " all + 0 " skipped" }' | tee out/skipped.txt
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   sed 's/^/- /' out/skipped.txt >> "$GITHUB_STEP_SUMMARY"

@@ -35,6 +35,8 @@ server {
 
     location / {
         proxy_pass http://cloudbank:8080;
+        # With HTTP/1.0, nginx's old default, CloudBank makes a backup in memory first.
+        proxy_http_version 1.1;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;

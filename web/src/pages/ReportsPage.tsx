@@ -59,6 +59,7 @@ import {
 } from "../components/reports/reportState";
 import { baseFmt } from "../components/reports/reportUtils";
 import classes from "../components/reports/reports.module.css";
+import { saveFile } from "../saveFile";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
 import { RegisterFilters } from "./RegisterFilters";
@@ -159,25 +160,15 @@ export function ReportsPage() {
     </ActionIcon>
   );
 
-  const download = (href: string, file: string) => {
-    const a = document.createElement("a");
-    a.href = href;
-    a.download = file;
-    a.click();
-  };
   const downloadCsv = () => {
     const e = exportRef.current;
     if (!e?.rows) return;
-    const url = URL.createObjectURL(
-      new Blob([toCsv(e.rows())], { type: "text/csv;charset=utf-8" }),
-    );
-    download(url, `${e.name}.csv`);
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    void saveFile(new Blob([toCsv(e.rows())], { type: "text/csv;charset=utf-8" }), `${e.name}.csv`);
   };
   const downloadPng = () => {
     const e = exportRef.current;
     const url = e?.png?.();
-    if (e && url) download(url, `${e.name}.png`);
+    if (e && url) void saveFile(url, `${e.name}.png`);
   };
 
   const chips = reportChips(state.filters, t, {
