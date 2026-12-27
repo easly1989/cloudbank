@@ -111,6 +111,7 @@ class FilesOnPhoneTest : PageTest() {
         goTo("/settings/wallet/backup")
         val app = sh("pidof $APP")
         val before = peak(app)
+        val served = peak(server.pid)
         click("Download backup")
         val name = saveAs("wallet-1-backup.json")
         val copy = sumOfBackup(answer(server, "/api/v1/wallets/1/backup"))
@@ -119,6 +120,8 @@ class FilesOnPhoneTest : PageTest() {
         val after = peak(app)
         answer("Saving 100 MB: the app had $before MB of memory at most, then $after MB. The server had ${peak(server.pid)} MB")
         assertTrue("the app held the file in memory: $before MB, then $after MB", after - before < 80)
+        // Android closes other programs, the page too, when the server takes much more.
+        assertTrue("the server held the file in memory: $served MB, then ${peak(server.pid)} MB", peak(server.pid) - served < 100)
 
         waitForPage()
         val pages = renderers()

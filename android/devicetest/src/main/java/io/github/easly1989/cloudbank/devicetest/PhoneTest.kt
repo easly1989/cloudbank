@@ -61,8 +61,12 @@ abstract class PhoneTest {
 
     /**
      * WebView gets fonts from Google Play services. Those start again by themselves, mostly on a
-     * new phone, and Android then closes each app that still holds on to them. Only a test
-     * that this has hit runs once more.
+     * new phone, and Android then closes each app that still holds on to them.
+     *
+     * On the image with 16 KB pages a page's process can die in its first seconds: Android's own
+     * runtime calls userfaultfd there (0x143), which WebView's sandbox forbids.
+     *
+     * Only a test that one of these has hit runs once more.
      */
     @get:Rule(order = 0) val again = TestRule { test, _ ->
         object : Statement() {
@@ -71,8 +75,11 @@ abstract class PhoneTest {
                 try {
                     test.evaluate()
                 } catch (e: Throwable) {
-                    val closed = Regex("Killing \\d+:$APP/.*depends on provider com\\.google\\.android\\.gms/.*")
-                        .find(sh("logcat -d -T $start -s ActivityManager:I")) ?: throw e
+                    val log = sh("logcat -d -T $start -s ActivityManager:I cr_seccomp:E")
+                    val pages = Regex("Start proc (\\d+):\\S*:sandboxed_process\\S* for +\\{$APP/").findAll(log).map { it.groupValues[1] }.toSet()
+                    val closed = Regex("Killing \\d+:$APP/.*depends on provider com\\.google\\.android\\.gms/.*").find(log)
+                        ?: Regex(" (\\d+) +\\d+ E cr_seccomp: nr=0x143 .*").findAll(log).find { it.groupValues[1] in pages }
+                        ?: throw e
                     answer("A test runs again after: ${closed.value}")
                     test.evaluate()
                 }

@@ -218,6 +218,15 @@ func (s *Service) Bytes(walletID int64, storageKey string) ([]byte, error) {
 	return os.ReadFile(s.path(walletID, storageKey))
 }
 
+// Check reports why a stored file cannot be read, without reading it.
+func (s *Service) Check(walletID int64, storageKey string) error {
+	f, err := os.Open(s.path(walletID, storageKey))
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
 // Put writes file bytes under a wallet's directory at the given storage key,
 // creating the directory as needed. Used by the backup restorer.
 func (s *Service) Put(walletID int64, storageKey string, data []byte) error {

@@ -58,7 +58,7 @@ func (h *backupHandlers) exportXHB(w http.ResponseWriter, r *http.Request) {
 
 func (h *backupHandlers) export(w http.ResponseWriter, r *http.Request) {
 	wl, _ := walletFromContext(r.Context())
-	doc, err := h.svc.Export(r.Context(), wl.ID)
+	write, err := h.svc.ExportTo(r.Context(), wl.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not export the wallet")
 		return
@@ -67,7 +67,10 @@ func (h *backupHandlers) export(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition",
 		fmt.Sprintf("attachment; filename=\"wallet-%d-backup.json\"", wl.ID))
 	w.WriteHeader(http.StatusOK)
-	_ = json.NewEncoder(w).Encode(doc)
+	if err := write(w); err != nil {
+		// Half a backup must not arrive as a whole one: cut the connection.
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // restore reads a backup document and restores it into a new wallet owned by the

@@ -290,6 +290,78 @@ func TestBackupRestoreAttachments(t *testing.T) {
 	}
 }
 
+// TestExportToWritesWhatExportHolds compares the streamed backup with the
+// document encoded whole, byte for byte.
+func TestExportToWritesWhatExportHolds(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	ctx := context.Background()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := st.Write().Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w, err := db.New(st.Write()).CreateWallet(ctx, db.CreateWalletParams{Title: "Casa & <più>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`PRAGMA foreign_keys = OFF`) // attachments without their transactions
+	att := attachment.NewService(st.Write(), t.TempDir())
+	svc := NewService(st.Write())
+	svc.SetAttachments(att)
+
+	same := func(name string) {
+		t.Helper()
+		var want, got bytes.Buffer
+		for range 5 { // both must be made in the same second
+			want.Reset()
+			got.Reset()
+			doc, err := svc.Export(ctx, w.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.NewEncoder(&want).Encode(doc); err != nil {
+				t.Fatal(err)
+			}
+			write, err := svc.ExportTo(ctx, w.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := write(&got); err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Equal(want.Bytes(), got.Bytes()) {
+				return
+			}
+		}
+		t.Errorf("%s:\n got %s\nwant %s", name, got.Bytes(), want.Bytes())
+	}
+	add := func(key, filename string, data []byte) {
+		t.Helper()
+		if err := att.Put(w.ID, key, data); err != nil {
+			t.Fatal(err)
+		}
+		exec(`INSERT INTO attachments (wallet_id, transaction_id, filename, content_type, size, storage_key)
+			VALUES (?, 1, ?, 'image/png', ?, ?)`, w.ID, filename, len(data), key)
+	}
+	same("no attachments")
+	add("one", `a "b" <c>.png`, []byte{0xfb, 0xff, 0xbf, 0})
+	same("one attachment")
+	add("two", "empty.png", nil)
+	exec(`INSERT INTO vehicles (wallet_id, name) VALUES (?, 'Panda & <co>')`, w.ID)
+	same("attachments and a vehicle")
+
+	exec(`INSERT INTO attachments (wallet_id, transaction_id, filename, content_type, size, storage_key)
+		VALUES (?, 1, 'gone.pdf', 'application/pdf', 1, 'gone')`, w.ID)
+	if _, err := svc.ExportTo(ctx, w.ID); !errors.Is(err, errAttachmentMissing) {
+		t.Errorf("a missing file = %v, want it before the first byte", err)
+	}
+}
+
 // TestBackupRestoreGoals verifies savings goals and their signed contributions
 // survive an export → JSON → restore cycle, with the optional linked account
 // remapped to the restored wallet.

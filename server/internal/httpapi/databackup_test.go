@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 )
@@ -241,5 +243,36 @@ func TestAdminUpdateCheck(t *testing.T) {
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("bob %s = %d, want 403", m, resp.StatusCode)
 		}
+	}
+}
+
+// A file that cannot be read once the answer has begun cuts the connection:
+// the client must not take what it got for a whole backup.
+func TestBackupCutShortIsNotWhole(t *testing.T) {
+	c := newTestAPI(t)
+	wid, acc := makeAccount(t, c)
+	uploadAttachment(t, c, wid, makeTxn(t, c, wid, acc), "a.pdf", "application/pdf", []byte("data")).Body.Close()
+	files, err := filepath.Glob(filepath.Join(c.dir, "attachments", "*", "*"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("files = %v, %v", files, err)
+	}
+	// A folder in its place can be opened but not read.
+	if err := os.Remove(files[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(files[0], 0o750); err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest(http.MethodGet, c.base+"/api/v1/wallets/"+strconv.FormatInt(wid, 10)+"/backup", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return // cut before the header was sent
+	}
+	defer resp.Body.Close()
+	if body, err := io.ReadAll(resp.Body); err == nil {
+		t.Fatalf("a cut backup arrived as a whole one: %d %s", resp.StatusCode, body)
 	}
 }
