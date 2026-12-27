@@ -72,6 +72,7 @@ var uncaptured = map[string]string{
 	"bank_links":                "bank sync runs on the server",
 	"bank_pluggy_config":        "bank sync runs on the server; holds secrets",
 	"bank_sync_runs":            "bank sync runs on the server",
+	"import_ref_days":           "bank sync runs on the server",
 	"mailboxes":                 "mail is read on the server; holds secrets",
 	"mail_messages":             "mail is read on the server",
 	"mail_patterns":             "mail is read on the server",

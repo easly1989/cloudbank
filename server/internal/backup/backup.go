@@ -178,6 +178,7 @@ type Transaction struct {
 	Memo        string   `json:"memo"`
 	IsSplit     bool     `json:"isSplit"`
 	ImportRef   string   `json:"importRef,omitempty"`
+	BankDay     string   `json:"bankDay,omitempty"` // the bank's, when the date is not
 	Tags        []string `json:"tags,omitempty"`
 	Splits      []Split  `json:"splits,omitempty"`
 	VehicleID   *int64   `json:"vehicleId,omitempty"`
@@ -529,13 +530,21 @@ func (s *Service) exportData(ctx context.Context, walletID int64) (*Document, er
 		if err != nil {
 			return nil, err
 		}
+		kept, err := q.ListImportRefDays(ctx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		bankDays := map[string]string{}
+		for _, k := range kept {
+			bankDays[k.ImportRef] = k.Day
+		}
 		for _, r := range rows {
 			txn := Transaction{
 				ID: r.ID, AccountID: r.AccountID, Date: r.Date, Amount: r.Amount,
 				PaymentMode: r.PaymentMode, Status: r.Status, Info: r.Info,
 				PayeeID: dbconv.NullToPtr(r.PayeeID), CategoryID: dbconv.NullToPtr(r.CategoryID), Memo: r.Memo,
 				IsSplit: r.IsSplit != 0, ImportRef: r.ImportRef, VehicleID: dbconv.NullToPtr(r.VehicleID),
-				TemplateID: dbconv.NullToPtr(r.TemplateID),
+				TemplateID: dbconv.NullToPtr(r.TemplateID), BankDay: bankDays[r.ImportRef],
 			}
 			if txn.Tags, err = q.ListTransactionTags(ctx, r.ID); err != nil {
 				return nil, err
@@ -860,6 +869,13 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 			return 0, err
 		}
 		txnMap[t.ID] = row.ID
+		if _, err := time.Parse("2006-01-02", t.BankDay); err == nil && t.ImportRef != "" {
+			if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{
+				AccountID: row.AccountID, ImportRef: t.ImportRef, Day: t.BankDay,
+			}); err != nil {
+				return 0, err
+			}
+		}
 		for _, sp := range t.Splits {
 			if err := q.InsertSplit(ctx, db.InsertSplitParams{
 				TransactionID: row.ID, CategoryID: dbconv.PtrToNull(remapCat(sp.CategoryID)),

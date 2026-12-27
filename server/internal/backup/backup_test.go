@@ -609,6 +609,57 @@ func TestRestoreBackupWithoutVehicles(t *testing.T) {
 	}
 }
 
+// The bank's day of a reconciled row that keeps its own date (import_ref_days)
+// comes back with the wallet: the next sync still finds the row by it.
+func TestBackupRestoreBankDay(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	q := db.New(st.Write())
+	ctx := context.Background()
+	user, _ := q.CreateUser(ctx, db.CreateUserParams{Username: "u", PasswordHash: "x"})
+	w, _ := q.CreateWallet(ctx, db.CreateWalletParams{Title: "W"})
+	cur, _ := q.InsertCurrency(ctx, db.InsertCurrencyParams{WalletID: w.ID, IsoCode: "EUR", FracDigits: 2, IsBase: 1, Rate: 1})
+	acc, _ := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: w.ID, Name: "Checking", Type: "bank", CurrencyID: cur.ID, Position: 1})
+	for _, ref := range []string{"enablebanking:1", ""} {
+		if _, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+			WalletID: w.ID, AccountID: acc.ID, Date: "2026-10-13", Amount: -643, Status: 2, ImportRef: ref,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: acc.ID, ImportRef: "enablebanking:1", Day: "2026-10-16"}); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewService(st.Write())
+	doc, err := svc.Export(ctx, w.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(doc)
+	var again Document
+	if err := json.Unmarshal(raw, &again); err != nil {
+		t.Fatal(err)
+	}
+	// Written by hand: a day for no ref, which every row without one would
+	// share, and one that is not a day.
+	again.Transactions = append(again.Transactions,
+		Transaction{ID: 98, AccountID: acc.ID, Date: "2026-10-13", Amount: -643, BankDay: "2026-10-16"},
+		Transaction{ID: 99, AccountID: acc.ID, Date: "2026-10-13", Amount: -643, ImportRef: "enablebanking:2", BankDay: "soon"})
+	newID, err := svc.Restore(ctx, user.ID, &again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accts, _ := q.ListAccountsForWallet(ctx, newID)
+	days, err := q.ListImportRefDays(ctx, accts[0].ID)
+	if err != nil || len(days) != 1 || days[0].ImportRef != "enablebanking:1" || days[0].Day != "2026-10-16" {
+		t.Fatalf("restored bank days = %+v, %v", days, err)
+	}
+}
+
 func TestRestoreRejectsUnknownVersion(t *testing.T) {
 	st, _ := store.Open(t.TempDir())
 	t.Cleanup(func() { _ = st.Close() })

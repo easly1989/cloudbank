@@ -7,7 +7,30 @@ package db
 
 import (
 	"context"
+	"database/sql"
 )
+
+const countTransactionsOnBankDay = `-- name: CountTransactionsOnBankDay :one
+SELECT COUNT(*) FROM import_ref_days d
+CROSS JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
+WHERE d.account_id = ? AND d.day = ? AND t.amount = ?
+`
+
+type CountTransactionsOnBankDayParams struct {
+	AccountID int64
+	Day       string
+	Amount    int64
+}
+
+// Transactions of this amount whose bank's day, kept because it is not their own
+// date, is the given one: for the duplicate mark of a file import. It runs for
+// every row of a file, so the few days are read first (CROSS JOIN).
+func (q *Queries) CountTransactionsOnBankDay(ctx context.Context, arg CountTransactionsOnBankDayParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countTransactionsOnBankDay, arg.AccountID, arg.Day, arg.Amount)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const deleteEBankingAuth = `-- name: DeleteEBankingAuth :exec
 DELETE FROM bank_ebanking_auth WHERE state = ?
@@ -30,6 +53,23 @@ func (q *Queries) DeleteEBankingConfig(ctx context.Context, walletID int64) (int
 	return result.RowsAffected()
 }
 
+const deleteImportRefDay = `-- name: DeleteImportRefDay :exec
+DELETE FROM import_ref_days WHERE import_ref_days.account_id = ? AND import_ref_days.import_ref = ?
+  AND NOT EXISTS (SELECT 1 FROM transactions t
+    WHERE t.account_id = import_ref_days.account_id AND t.import_ref = import_ref_days.import_ref)
+`
+
+type DeleteImportRefDayParams struct {
+	AccountID int64
+	ImportRef string
+}
+
+// The day of a ref that a transaction still carries stays.
+func (q *Queries) DeleteImportRefDay(ctx context.Context, arg DeleteImportRefDayParams) error {
+	_, err := q.db.ExecContext(ctx, deleteImportRefDay, arg.AccountID, arg.ImportRef)
+	return err
+}
+
 const deleteStaleEBankingAuth = `-- name: DeleteStaleEBankingAuth :exec
 DELETE FROM bank_ebanking_auth
 WHERE wallet_id = ? AND created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')
@@ -41,14 +81,24 @@ func (q *Queries) DeleteStaleEBankingAuth(ctx context.Context, walletID int64) e
 }
 
 const findEBRekeyCandidates = `-- name: FindEBRekeyCandidates :many
-SELECT id, import_ref
-FROM transactions
-WHERE wallet_id = ?1 AND account_id = ?2
-  AND amount = ?3
-  AND date IN (?4, ?5)
-  AND date >= ?6
-  AND import_ref LIKE 'enablebanking:%'
-ORDER BY id
+SELECT t.id, t.import_ref
+FROM transactions t
+WHERE +t.wallet_id = ?1 AND t.account_id = ?2
+  AND t.amount = ?3
+  AND t.date IN (?4, ?5)
+  AND t.date >= ?6
+  AND t.import_ref LIKE 'enablebanking:%'
+  AND NOT EXISTS (SELECT 1 FROM import_ref_days d WHERE d.account_id = t.account_id AND d.import_ref = t.import_ref)
+UNION ALL
+SELECT t.id, t.import_ref
+FROM import_ref_days d
+CROSS JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
+WHERE t.wallet_id = ?1 AND d.account_id = ?2
+  AND t.amount = ?3
+  AND d.day IN (?4, ?5)
+  AND d.day >= ?6
+  AND t.import_ref LIKE 'enablebanking:%'
+ORDER BY 1
 `
 
 type FindEBRekeyCandidatesParams struct {
@@ -67,7 +117,10 @@ type FindEBRekeyCandidatesRow struct {
 
 // Enable Banking rows of an account that a booked transaction coming back
 // under a new entry_reference may be (#916): the same signed amount, dated on
-// its booking or value date, no earlier than the fetched window.
+// its booking or value date, no earlier than the fetched window. The day is the
+// bank's where one is kept, the row's date otherwise: two halves, so that each
+// has an index. The + and CROSS JOIN keep SQLite on it: it would rather walk the
+// whole wallet.
 func (q *Queries) FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error) {
 	rows, err := q.db.QueryContext(ctx, findEBRekeyCandidates,
 		arg.WalletID,
@@ -214,6 +267,43 @@ func (q *Queries) InsertEBankingConnection(ctx context.Context, arg InsertEBanki
 	return i, err
 }
 
+const listImportRefDays = `-- name: ListImportRefDays :many
+SELECT d.import_ref, d.day, t.amount FROM import_ref_days d
+LEFT JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
+WHERE d.account_id = ?
+`
+
+type ListImportRefDaysRow struct {
+	ImportRef string
+	Day       string
+	Amount    sql.NullInt64
+}
+
+// The days kept for an account's refs, with the amount of the transaction that
+// has the ref now: none when it was deleted.
+func (q *Queries) ListImportRefDays(ctx context.Context, accountID int64) ([]ListImportRefDaysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listImportRefDays, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListImportRefDaysRow{}
+	for rows.Next() {
+		var i ListImportRefDaysRow
+		if err := rows.Scan(&i.ImportRef, &i.Day, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOtherEBConsentsForAccount = `-- name: ListOtherEBConsentsForAccount :many
 SELECT c.valid_until FROM bank_links l
 JOIN bank_connections c ON c.id = l.connection_id
@@ -342,5 +432,21 @@ func (q *Queries) UpsertEBankingConfig(ctx context.Context, arg UpsertEBankingCo
 		arg.PrivateKey,
 		arg.Environment,
 	)
+	return err
+}
+
+const upsertImportRefDay = `-- name: UpsertImportRefDay :exec
+INSERT INTO import_ref_days (account_id, import_ref, day) VALUES (?, ?, ?)
+ON CONFLICT (account_id, import_ref) DO UPDATE SET day = excluded.day
+`
+
+type UpsertImportRefDayParams struct {
+	AccountID int64
+	ImportRef string
+	Day       string
+}
+
+func (q *Queries) UpsertImportRefDay(ctx context.Context, arg UpsertImportRefDayParams) error {
+	_, err := q.db.ExecContext(ctx, upsertImportRefDay, arg.AccountID, arg.ImportRef, arg.Day)
 	return err
 }
