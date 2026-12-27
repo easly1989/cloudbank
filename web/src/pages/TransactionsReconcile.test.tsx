@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import {
   bulkEditTransactions,
+  getRegisterSelection,
   getRegisterWindow,
   setTransactionStatus,
   type RegisterRow,
@@ -17,6 +18,8 @@ import { TransactionsPage } from "./TransactionsPage";
 
 // An account of the server's: what it answers follows the request's own filters.
 let ledger: { id: number; amount: number; status: number }[] = [];
+// How many of the next reads of the rows to keep fail.
+let failing = 0;
 const kept = (query: string) => {
   const p = new URLSearchParams(query);
   const keep = (p.get("keep") ?? "").split(",").map(Number);
@@ -31,10 +34,10 @@ const kept = (query: string) => {
 vi.mock(import("../api/client"), async (original) => ({
   ...(await original()),
   listAccounts: vi.fn(() =>
-    Promise.resolve([
-      {
-        id: 1,
-        name: "Everyday",
+    Promise.resolve(
+      ["Everyday", "Savings"].map((name, i) => ({
+        id: i + 1,
+        name,
         initialBalance: 0,
         closed: false,
         currencyFracDigits: 2,
@@ -42,8 +45,8 @@ vi.mock(import("../api/client"), async (original) => ({
         currencyGroupChar: ",",
         currencySymbol: "$",
         currencySymbolPrefix: true,
-      },
-    ] as never),
+      })) as never,
+    ),
   ),
   getRegisterWindow: vi.fn((_w: number, _a: number, offset: number, limit: number, q = "") => {
     const rows = kept(q);
@@ -58,6 +61,10 @@ vi.mock(import("../api/client"), async (original) => ({
     } as never);
   }),
   getRegisterSelection: vi.fn((_w: number, _a: number, q = "") => {
+    if (q.includes("keep=") && failing > 0) {
+      failing--;
+      return Promise.reject(new Error("no"));
+    }
     const rows = kept(q);
     return Promise.resolve({
       ids: rows.map((r) => r.id),
@@ -89,15 +96,22 @@ vi.mock("./RegisterBankRow", () => ({ RegisterBankRow: () => null }));
 vi.mock("./goals/RegisterGoalsFigure", () => ({ RegisterGoalsFigure: () => null }));
 vi.mock("../components/PageHeader", () => ({
   // Reconcile is in a menu on a desktop, and in this list on a phone.
-  PageHeader: ({ bar }: { bar: { more: ({ label: string; onClick?: () => void } | false)[] } }) =>
-    bar.more.map(
-      (m) =>
-        m && (
-          <button key={m.label} onClick={m.onClick}>
-            {m.label}
-          </button>
-        ),
-    ),
+  PageHeader: (p: {
+    title: ReactNode;
+    bar: { more: ({ label: string; onClick?: () => void } | false)[] };
+  }) => (
+    <>
+      {p.title}
+      {p.bar.more.map(
+        (m) =>
+          m && (
+            <button key={m.label} onClick={m.onClick}>
+              {m.label}
+            </button>
+          ),
+      )}
+    </>
+  ),
 }));
 // The ledger measures itself to draw its rows, which jsdom cannot: plain rows
 // instead, with the tick and the status change the page is given.
@@ -106,6 +120,7 @@ vi.mock("./RegisterTable", () => ({
     rows: RegisterRow[];
     selected: Set<number>;
     onToggleSelect: (id: number) => void;
+    onToggleAll: (ids: number[], on: boolean) => void;
     onToggleStatus: (r: RegisterRow, status: number) => void;
     empty?: ReactNode;
     notice?: ReactNode;
@@ -113,6 +128,16 @@ vi.mock("./RegisterTable", () => ({
     <div>
       {p.notice}
       {p.empty}
+      <button
+        onClick={() =>
+          p.onToggleAll(
+            p.rows.map((r) => r.id),
+            true,
+          )
+        }
+      >
+        All
+      </button>
       {p.rows.map((r) => (
         <div key={r.id} data-testid="row">
           <input
@@ -134,6 +159,7 @@ beforeAll(async () => {
 beforeEach(() => {
   localStorage.clear();
   vi.mocked(getRegisterWindow).mockClear();
+  failing = 0;
   ledger = [
     { id: 1, amount: -1000, status: 2 },
     { id: 2, amount: -2000, status: 1 },
@@ -248,6 +274,59 @@ it("keeps and counts once a ticked row marked somewhere else, as by the bank syn
   await waitFor(() => expect(cleared()).toContain("70.00"));
 });
 
+it.each(["at the next refresh", "by itself"])(
+  "checks the ticks again %s after a check failed, and Finish waits for it",
+  async (when) => {
+    await open();
+    start();
+    await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+    tick(2);
+    tick(3);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Finish (2)" })).toBeEnabled());
+    ledger = ledger.map((r) => (r.id === 2 ? { ...r, status: 2 } : r));
+    failing = 1;
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        void client.invalidateQueries({ queryKey: ["register"] });
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(failing).toBe(0);
+      expect.soft(screen.getByRole("button", { name: /^Finish/ })).toBeDisabled();
+      await act(async () => {
+        // The same answer as before: nothing on the page has changed since.
+        if (when === "at the next refresh")
+          void client.invalidateQueries({ queryKey: ["register"] });
+        await vi.advanceTimersByTimeAsync(when === "by itself" ? 6000 : 100);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(cleared()).toContain("73.00");
+    expect(screen.getByRole("button", { name: "Finish (1)" })).toBeEnabled();
+  },
+);
+
+it("counts once a row reconciled before the first check and ticked after it", async () => {
+  await open();
+  // The page has it open; by the time what is open is read, it is not.
+  const read = vi.mocked(getRegisterSelection).getMockImplementation()!;
+  vi.mocked(getRegisterSelection).mockImplementationOnce((...args) => {
+    ledger = ledger.map((r) => (r.id === 2 ? { ...r, status: 2 } : r));
+    return read(...args);
+  });
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  await waitFor(() => expect(ledger[1].status).toBe(2));
+  tick(2);
+  await act(() => client.invalidateQueries({ queryKey: ["register"] }));
+  // It is kept on screen as any other, once the check has found it.
+  await waitFor(() => expect(vi.mocked(getRegisterWindow).mock.lastCall?.[4]).toContain("keep=2"));
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  expect(cleared()).toContain("70.00");
+  expect(screen.getByRole("button", { name: "Finish (0)" })).toBeDisabled();
+});
+
 it("drops the tick of a row deleted somewhere else", async () => {
   await open();
   start();
@@ -296,6 +375,51 @@ it("goes on with the same rows and ticks when Finish fails", async () => {
   expect(shown()).toEqual(labels(2, 3));
   expect(ticked()).toEqual(labels(2));
   expect(screen.getByRole("button", { name: "Finish (1)" })).toBeEnabled();
+});
+
+it("takes no tick, and drops none, while Finish is saving", async () => {
+  let fail = () => {};
+  vi.mocked(bulkEditTransactions).mockImplementationOnce(
+    () => new Promise((_, reject) => (fail = () => reject(new Error("no")))),
+  );
+  await open();
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  tick(2);
+  await press("Finish (1)");
+  tick(3);
+  expect(ticked()).toEqual(labels(2));
+  tick(2);
+  expect(ticked()).toEqual(labels(2));
+  await press("All");
+  expect(ticked()).toEqual(labels(2));
+  // Not saved: the ticks are the reader's again.
+  await act(async () => fail());
+  tick(3);
+  expect(ticked()).toEqual(labels(2, 3));
+});
+
+it("leaves another account's reconcile alone when Finish has saved", async () => {
+  let done = () => {};
+  vi.mocked(bulkEditTransactions).mockImplementationOnce(
+    () => new Promise((resolve) => (done = () => resolve({ updated: 1 }))),
+  );
+  await open();
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  tick(2);
+  await press("Finish (1)");
+  fireEvent.click(screen.getByRole("button", { name: /Everyday/ }));
+  // Hidden: jsdom has no layout, so the menu takes its button for scrolled away.
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Savings", hidden: true }));
+  await waitFor(() => expect(shown()).toEqual(labels(1, 2, 3, 4)));
+  start();
+  await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+  tick(3);
+  await act(async () => done());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Finish (1)" })).toBeEnabled());
+  expect(shown()).toEqual(labels(2, 3));
+  expect(ticked()).toEqual(labels(3));
 });
 
 it("shows the reconciled rows too on request, with the same ticks, and not at the next start", async () => {

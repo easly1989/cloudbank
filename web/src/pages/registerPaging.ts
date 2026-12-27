@@ -388,6 +388,8 @@ const combine = (results: UseQueryResult<RegisterWindow>[]) => {
   const updatedAt = done.map((r) => r.dataUpdatedAt);
   return {
     head,
+    // When it was answered: it moves on even if the answer is the same.
+    readAt: at,
     ...loadedRows(windows, updatedAt),
     marks: loadedMarks(windows, updatedAt, head?.total ?? null),
   };

@@ -45,6 +45,7 @@ import {
   type Account,
   type BulkField,
   type RegisterRow,
+  type RegisterWindow,
   type Transaction,
   bulkDeleteTransactions,
   bulkEditTransactions,
@@ -133,6 +134,11 @@ const BALANCE_HELP: Record<BalanceKey, string> = {
 };
 
 const noneChanged: Map<number, number> = new Map();
+// The page's answer the ticks were last checked against, or the checks that have
+// failed since, one after the other.
+type TickCheck = { head?: RegisterWindow; failed: number; err?: unknown };
+const notChecked: TickCheck = { failed: 0 };
+const RECHECK_MS = 5_000;
 const sameIds = (a: Map<number, number>, b: Map<number, number>) =>
   a.size === b.size && [...a.keys()].every((id) => b.has(id));
 
@@ -334,7 +340,12 @@ export function TransactionsPage() {
   // the cleared balance never counts one as both reconciled and ticked. All of it
   // is read without the reader's filters, which may hide a ticked row.
   const opened = useRef(new Map<number, number>());
+  // The ticked rows not known to be reconciled, with their status.
+  const ticks = useRef(new Map<number, number>());
   const recheckRun = useRef(0);
+  const { head, readAt } = pages;
+  const latestHead = useRef(head);
+  const [check, setCheck] = useState(notChecked);
   const recheckTicks = useCallback(async () => {
     const run = ++recheckRun.current;
     const read = async (kept: number[]) =>
@@ -348,6 +359,9 @@ export function TransactionsPage() {
       );
     try {
       let now = await read([]);
+      // Ticked, but reconciled before the first check: the page had it open.
+      for (const [id, was] of ticks.current)
+        if (!opened.current.has(id)) opened.current.set(id, was);
       const gone = [...opened.current.keys()].filter((id) => !now.has(id));
       // Marked reconciled, or deleted: only the first are still there to read.
       if (gone.length > 0) now = await read(gone);
@@ -363,8 +377,9 @@ export function TransactionsPage() {
         const left = [...sel].filter((id) => now.has(id) || !opened.current.has(id));
         return left.length === sel.size ? sel : new Set(left);
       });
+      setCheck({ head: latestHead.current, failed: 0 });
     } catch (err) {
-      if (run === recheckRun.current) notifyError(err);
+      if (run === recheckRun.current) setCheck((c) => ({ failed: c.failed + 1, err }));
     }
   }, [walletId, accountId]);
   // Each reconcile starts from what is open then.
@@ -372,11 +387,19 @@ export function TransactionsPage() {
     recheckRun.current++;
     opened.current = new Map();
   }, [reconcile, accountId]);
-  // Each answer that differs from the last one is a new `head`.
-  const { head } = pages;
+  // Each answer that differs from the last one is a new `head`. Until its check
+  // succeeds, every answer asks for it again, and so does a failure after a while.
+  const checked = !!head && check.head === head;
   useEffect(() => {
-    if (reconcile && head) void recheckTicks();
-  }, [reconcile, head, recheckTicks]);
+    latestHead.current = head;
+    if (reconcile && head && !checked) void recheckTicks();
+  }, [reconcile, head, readAt, checked, recheckTicks]);
+  useEffect(() => {
+    if (check.failed === 0) return;
+    if (check.failed === 1) notifyError(check.err);
+    const again = setTimeout(() => void recheckTicks(), RECHECK_MS);
+    return () => clearTimeout(again);
+  }, [check, recheckTicks]);
 
   // The rows are read again once the page knows which to keep, in an effect so
   // that the requests carry them.
@@ -493,6 +516,7 @@ export function TransactionsPage() {
     setReconcile(false);
     setShowReconciled(false);
     setChanged(noneChanged);
+    setCheck(notChecked);
     setSelectMode(false);
   }
   // After the reset above, which would end it.
@@ -513,7 +537,12 @@ export function TransactionsPage() {
       ids.forEach((id) => next.delete(id));
       return next;
     });
+  // The ticks stay as they are while they are saved. `opened` is a new one for
+  // each account and each reconcile, so it tells whether that is still the one on
+  // screen; a ref, as a Shift range may be ticked long after the click.
+  const saving = useRef<Map<number, number> | null>(null);
   const toggleSelect = (id: number) => {
+    if (saving.current === opened.current) return;
     if (selected.has(id)) forget([id]);
     setSelected((s) => {
       const next = new Set(s);
@@ -523,6 +552,7 @@ export function TransactionsPage() {
     });
   };
   const toggleAll = (ids: number[], on: boolean) => {
+    if (saving.current === opened.current) return;
     if (!on) forget(ids);
     setSelected((s) => {
       const next = new Set(s);
@@ -554,6 +584,14 @@ export function TransactionsPage() {
       }),
     [loadedById, picks, selected],
   );
+  useEffect(() => {
+    ticks.current = new Map(
+      [...selected].flatMap((id) => {
+        const r = loadedById.get(id) ?? picks.get(id);
+        return r && r.status !== 2 ? [[id, r.status] as const] : [];
+      }),
+    );
+  }, [loadedById, picks, selected]);
   // Sum of the selected register rows (net, plus inflow/outflow split) so the
   // bulk bar can show a subtotal of the current selection (HomeBank-style).
   const selectionTotals = useMemo(() => {
@@ -587,15 +625,24 @@ export function TransactionsPage() {
   const bulk = useMutation({
     mutationFn: (v: { ids: number[]; field: BulkField; value: number | null }) =>
       bulkEditTransactions(walletId, v.ids, v.field, v.value),
-    onSuccess: (res) => {
+    onMutate: () => (saving.current = opened.current),
+    onSuccess: (res, _v, of) => {
       invalidate();
       // As on a desktop, a bulk change ends the picking: Select rows too.
-      clearSelection();
-      setSelectMode(false);
-      setBulkEditOpen(false);
+      if (of === opened.current) {
+        clearSelection();
+        setSelectMode(false);
+        setBulkEditOpen(false);
+      }
       notifications.show({ color: "green", message: t("bulk.done", { count: res.updated }) });
     },
-    onError,
+    onError: (err) => {
+      onError(err);
+      if (reconcile) void recheckTicks();
+    },
+    onSettled: () => {
+      saving.current = null;
+    },
   });
   const bulkDelete = useMutation({
     mutationFn: (ids: number[]) => bulkDeleteTransactions(walletId, ids),
@@ -857,6 +904,7 @@ export function TransactionsPage() {
     setReconcile(false);
     setShowReconciled(false);
     setChanged(noneChanged);
+    setCheck(notChecked);
   };
   const startReconcile = () => {
     // Finishing: it ends by itself once the rows are marked.
@@ -917,6 +965,7 @@ export function TransactionsPage() {
       showReconciled={showReconciled}
       onShowReconciled={setShowReconciled}
       busy={bulk.isPending}
+      waiting={!checked}
       // The rows are a few pages (#846): the server's reconciled total
       // plus the ticked rows not reconciled yet.
       cleared={pagedCleared(picked, summary?.reconciled ?? account.initialBalance)}
@@ -924,14 +973,14 @@ export function TransactionsPage() {
       onFinish={() => {
         // Nothing on screen changes until the rows are marked: if that fails,
         // the reconcile goes on with its ticks.
+        const of = opened.current;
         bulk.mutate(
           { ids: toFinish, field: "status", value: 2 },
           {
             onSuccess: () => {
-              endReconcile();
+              if (of === opened.current) endReconcile();
               void qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
             },
-            onError: () => void recheckTicks(),
           },
         );
       }}
@@ -1628,6 +1677,7 @@ export function ReconcilePanel({
   showReconciled,
   onShowReconciled,
   busy,
+  waiting = false,
   onFinish,
   onCancel,
 }: {
@@ -1642,6 +1692,8 @@ export function ReconcilePanel({
   onShowReconciled: (on: boolean) => void;
   /** The ticked rows are being marked. */
   busy: boolean;
+  /** The ticks are still to be checked against the rows on screen. */
+  waiting?: boolean;
   onFinish: () => void;
   onCancel: () => void;
 }) {
@@ -1726,7 +1778,12 @@ export function ReconcilePanel({
           <Button variant="default" disabled={busy} onClick={onCancel}>
             {t("reconcile.cancel")}
           </Button>
-          <Button color="teal" disabled={count === 0} loading={busy} onClick={() => void finish()}>
+          <Button
+            color="teal"
+            disabled={count === 0 || waiting}
+            loading={busy}
+            onClick={() => void finish()}
+          >
             {t("reconcile.finish", { count })}
           </Button>
         </Group>
