@@ -407,11 +407,33 @@ export function TransactionsPage() {
     if (refresh > 0 || keepKey)
       void qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
   }, [qc, walletId, accountId, refresh, keepKey]);
+  // Resolves once the rows are read again (in a reconcile, once the ticks are).
   const invalidate = (id?: number) => {
-    if (reconcile) void recheckTicks().then(() => setRefresh((n) => n + 1));
-    else void qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
+    const reread = reconcile
+      ? recheckTicks().then(() => setRefresh((n) => n + 1))
+      : qc.invalidateQueries({ queryKey: ["register", walletId, accountId] });
     void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
     if (id != null) setSavedMark(arrival(id));
+    return reread;
+  };
+  // A change can take a ticked row out of the list (a status filter), and its
+  // copy stands in for it from then on: it takes what was saved. Only after the
+  // rows are read again, or the old row would be copied back over it.
+  const repick = (id: number, saved: Partial<Picked>) =>
+    setPicks((p) => {
+      const was = p.get(id);
+      return was ? new Map(p).set(id, { ...was, ...saved }) : p;
+    });
+  // What the entry sheet saved is read back: it says only which row.
+  const afterSave = async (id?: number) => {
+    await invalidate(id);
+    if (id == null || !picks.has(id)) return;
+    try {
+      const { status, amount } = await getTransaction(walletId, id);
+      repick(id, { status, amount });
+    } catch (err) {
+      notifyError(err);
+    }
   };
   const onError = (err: unknown) => notifyError(err);
 
@@ -617,7 +639,10 @@ export function TransactionsPage() {
   const toggleStatus = useMutation({
     mutationFn: (v: { id: number; status: number }) =>
       setTransactionStatus(walletId, v.id, v.status),
-    onSuccess: () => invalidate(),
+    onSuccess: async (_, v) => {
+      await invalidate();
+      repick(v.id, { status: v.status });
+    },
     onError,
   });
   const bulk = useMutation({
@@ -760,12 +785,34 @@ export function TransactionsPage() {
     });
   };
 
+  // How many of the selected rows are reconciled, in a sentence: without a
+  // number when a selected row was never read, and nothing when none is.
+  const lockedSelected = () => {
+    if (picked.length < selected.size) return t("reconcile.selectedMaybeLocked");
+    const count = picked.filter((r) => r.status === 2).length;
+    return count > 0 ? t("reconcile.selectedLocked", { count }) : "";
+  };
+  // A bulk edit that touches a reconciled row asks first, unless it marks the
+  // rows reconciled. `status` is the one it sets, when it sets one.
+  const mayEditSelected = async (status?: number | null) => {
+    const locked = status === 2 ? "" : lockedSelected();
+    if (!locked) return true;
+    const ask = status == null ? "reconcile.lockedBulk" : "reconcile.lockedBulkStatus";
+    return confirm({
+      title: t("reconcile.lockedBulkTitle"),
+      body: `${locked} ${t(ask)}`,
+      confirmLabel: t("reconcile.lockedEditAction"),
+      // A held or doubled Enter must not answer it unseen.
+      careful: true,
+    });
+  };
+
   const deleteSelected = async () => {
     const ids = [...selected];
     if (ids.length === 0) return;
     const ok = await confirm({
       title: t("bulk.confirmDeleteTitle", { count: ids.length }),
-      body: t("bulk.confirmDeleteBody"),
+      body: [t("bulk.confirmDeleteBody"), lockedSelected()].filter(Boolean).join("\n"),
       confirmLabel: t("bulk.confirmDeleteAction"),
       cancelLabel: t("bulk.confirmDeleteKeep", { count: ids.length }),
       danger: true,
@@ -773,19 +820,28 @@ export function TransactionsPage() {
     if (ok) bulkDelete.mutate(ids);
   };
 
-  // Reconciled rows are locked: editing or deleting one requires an explicit
-  // unreconcile first.
+  // Reconciled rows are locked: editing, deleting or unreconciling one asks
+  // first. An edit keeps the row reconciled unless its status is changed.
   const RECONCILED = 2;
-  const editRow = async (row: RegisterRow) => {
+  const askUnlock = (body: "reconcile.lockedEdit" | "reconcile.lockedUnreconcile") =>
+    confirm({
+      title: t("reconcile.lockedEditTitle"),
+      body: t(body),
+      confirmLabel: t("reconcile.lockedEditAction"),
+      careful: true,
+    });
+  // The badge, C and R and the row's menu all come here.
+  const changeStatus = async (row: RegisterRow, status: number) => {
     if (
       row.status === RECONCILED &&
-      !(await confirm({
-        title: t("reconcile.lockedEditTitle"),
-        body: t("reconcile.lockedEdit"),
-        confirmLabel: t("reconcile.lockedEditAction"),
-      }))
+      status !== RECONCILED &&
+      !(await askUnlock("reconcile.lockedUnreconcile"))
     )
       return;
+    toggleStatus.mutate({ id: row.id, status });
+  };
+  const editRow = async (row: RegisterRow) => {
+    if (row.status === RECONCILED && !(await askUnlock("reconcile.lockedEdit"))) return;
     // A transfer opens the same panel, on Transfer.
     if (row.transferId != null) {
       setEditing(null);
@@ -1269,7 +1325,8 @@ export function TransactionsPage() {
           onEdit={editRow}
           onDuplicate={duplicateRow}
           onDelete={deleteRow}
-          onToggleStatus={(row, status) => toggleStatus.mutate({ id: row.id, status })}
+          onToggleStatus={changeStatus}
+          reconciling={reconciling}
           onSaveTemplate={templateFromRow}
           onBulkMerge={canMerge && !mergeWhy ? () => void openMerge() : undefined}
           onBulkEdit={() => setBulkEditOpen(true)}
@@ -1331,7 +1388,7 @@ export function TransactionsPage() {
           onEdit={editRow}
           onDuplicate={duplicateRow}
           onDelete={deleteRow}
-          onToggleStatus={(row, status) => toggleStatus.mutate({ id: row.id, status })}
+          onToggleStatus={changeStatus}
           onSaveTemplate={templateFromRow}
           onBulkMerge={canMerge && !mergeWhy ? () => void openMerge() : undefined}
           onBulkEdit={() => setBulkEditOpen(true)}
@@ -1428,8 +1485,15 @@ export function TransactionsPage() {
         categories={categoriesQuery.data ?? []}
         tags={tagsQuery.data ?? []}
         loading={bulk.isPending || bulkTags.isPending}
-        onApply={(field, value) => bulk.mutate({ ids: [...selected], field, value })}
-        onApplyTags={(tags, replace) => bulkTags.mutate({ ids: [...selected], tags, replace })}
+        onApply={async (field, value) => {
+          const ids = [...selected];
+          if (await mayEditSelected(field === "status" ? value : null))
+            bulk.mutate({ ids, field, value });
+        }}
+        onApplyTags={async (tags, replace) => {
+          const ids = [...selected];
+          if (await mayEditSelected()) bulkTags.mutate({ ids, tags, replace });
+        }}
       />
 
       {account && (
@@ -1448,7 +1512,7 @@ export function TransactionsPage() {
           duplicate={duplicating}
           editingTransferId={editingTransferId}
           duplicateTransferId={duplicatingTransferId}
-          onSaved={invalidate}
+          onSaved={afterSave}
           templates={templates}
           onTemplateSaved={invalidateTemplates}
           startKind={kind === "income" || kind === "expense" ? kind : undefined}

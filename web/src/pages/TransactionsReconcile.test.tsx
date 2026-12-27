@@ -6,18 +6,22 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import {
+  bulkDeleteTransactions,
   bulkEditTransactions,
+  bulkTagTransactions,
   getRegisterSelection,
   getRegisterWindow,
   setTransactionStatus,
   type RegisterRow,
 } from "../api/client";
-import { ConfirmContext } from "../components/confirmContext";
+import { type Ask, ConfirmContext } from "../components/confirmContext";
 import { i18nReady } from "../i18n";
 import { TransactionsPage } from "./TransactionsPage";
 
 // An account of the server's: what it answers follows the request's own filters.
 let ledger: { id: number; amount: number; status: number }[] = [];
+// What the page asks, and what the reader answers.
+const confirm = vi.fn<Ask>(() => Promise.resolve(false));
 // How many of the next reads of the rows to keep fail.
 let failing = 0;
 const kept = (query: string) => {
@@ -78,7 +82,12 @@ vi.mock(import("../api/client"), async (original) => ({
     ledger = ledger.map((r) => (r.id === id ? { ...r, status } : r));
     return Promise.resolve({} as never);
   }),
-  bulkEditTransactions: vi.fn(),
+  getTransaction: vi.fn((_w: number, id: number) =>
+    Promise.resolve(ledger.find((r) => r.id === id) as never),
+  ),
+  bulkEditTransactions: vi.fn(() => Promise.resolve({ updated: 0 })),
+  bulkDeleteTransactions: vi.fn(() => Promise.resolve({ deleted: 0 })),
+  bulkTagTransactions: vi.fn(() => Promise.resolve({ updated: 0 })),
   getTransactionReview: vi.fn(() => Promise.resolve({} as never)),
   listGoals: vi.fn(() => Promise.resolve([])),
   listCurrencies: vi.fn(() => Promise.resolve([])),
@@ -122,8 +131,12 @@ vi.mock("./RegisterTable", () => ({
     onToggleSelect: (id: number) => void;
     onToggleAll: (ids: number[], on: boolean) => void;
     onToggleStatus: (r: RegisterRow, status: number) => void;
+    onEdit: (r: RegisterRow) => void;
     empty?: ReactNode;
     notice?: ReactNode;
+    reconciling?: boolean;
+    onBulkEdit: () => void;
+    onBulkDelete: () => void;
   }) => (
     <div>
       {p.notice}
@@ -138,6 +151,10 @@ vi.mock("./RegisterTable", () => ({
       >
         All
       </button>
+      <button onClick={() => p.onToggleAll([2, 99], true)}>Unread</button>
+      <button onClick={p.onBulkEdit}>Edit picked</button>
+      <button onClick={p.onBulkDelete}>Delete picked</button>
+      {p.reconciling && <span>badge locked</span>}
       {p.rows.map((r) => (
         <div key={r.id} data-testid="row">
           <input
@@ -147,9 +164,52 @@ vi.mock("./RegisterTable", () => ({
             onChange={() => p.onToggleSelect(r.id)}
           />
           <button onClick={() => p.onToggleStatus(r, 2)}>{`R ${r.id}`}</button>
+          <button onClick={() => p.onToggleStatus(r, 0)}>{`U ${r.id}`}</button>
+          <button onClick={() => p.onEdit(r)}>{`E ${r.id}`}</button>
         </div>
       ))}
     </div>
+  ),
+}));
+
+// The editor's fields are its own business: one button per change it can ask.
+vi.mock("../components/BulkEditModal", () => ({
+  BulkEditModal: (p: {
+    opened: boolean;
+    onApply: (field: string, value: number | null) => void;
+    onApplyTags: (tags: string[], replace: boolean) => void;
+  }) =>
+    p.opened && (
+      <>
+        <button onClick={() => p.onApply("category", null)}>Set category</button>
+        <button onClick={() => p.onApply("status", 1)}>Set cleared</button>
+        <button onClick={() => p.onApply("status", 2)}>Set reconciled</button>
+        <button onClick={() => p.onApplyTags(["x"], false)}>Set tags</button>
+      </>
+    ),
+}));
+
+// The phone's list, with the status change the page gives its rows' menu.
+vi.mock("./RegisterPhoneList", () => ({
+  RegisterPhoneList: (p: {
+    rows: RegisterRow[];
+    onToggleStatus: (r: RegisterRow, status: number) => void;
+  }) =>
+    p.rows.map((r) => (
+      <button key={r.id} onClick={() => p.onToggleStatus(r, 0)}>{`Phone U ${r.id}`}</button>
+    )),
+}));
+// The entry sheet: a save that marks row 2 reconciled.
+vi.mock("../components/TransactionForm", () => ({
+  TransactionForm: (p: { onSaved: (id: number) => void }) => (
+    <button
+      onClick={() => {
+        ledger = ledger.map((r) => (r.id === 2 ? { ...r, status: 2 } : r));
+        p.onSaved(2);
+      }}
+    >
+      Save 2
+    </button>
   ),
 }));
 
@@ -158,6 +218,11 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   localStorage.clear();
+  confirm.mockReset().mockResolvedValue(false);
+  vi.mocked(setTransactionStatus).mockClear();
+  vi.mocked(bulkEditTransactions).mockClear();
+  vi.mocked(bulkDeleteTransactions).mockClear();
+  vi.mocked(bulkTagTransactions).mockClear();
   vi.mocked(getRegisterWindow).mockClear();
   failing = 0;
   ledger = [
@@ -174,7 +239,7 @@ async function open(address = "/transactions") {
   render(
     <MantineProvider>
       <QueryClientProvider client={client}>
-        <ConfirmContext.Provider value={() => Promise.resolve(false)}>
+        <ConfirmContext.Provider value={confirm}>
           <MemoryRouter initialEntries={[address]}>
             <TransactionsPage />
           </MemoryRouter>
@@ -451,4 +516,136 @@ it("says so when nothing is left to reconcile", async () => {
   await waitFor(() => expect(shown()).toHaveLength(4));
   start();
   expect(await screen.findByText("Nothing left to reconcile.")).toBeTruthy();
+});
+
+it("asks before a row is taken out of reconciled, and Cancel changes nothing", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press("U 1");
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm.mock.lastCall?.[0].title).toBe("Edit a reconciled transaction?");
+  expect(confirm.mock.lastCall?.[0].body).toContain("(it will be unreconciled)");
+  expect(setTransactionStatus).not.toHaveBeenCalled();
+  confirm.mockResolvedValue(true);
+  await press("U 1");
+  expect(setTransactionStatus).toHaveBeenCalledWith(1, 1, 0);
+});
+
+it("does not ask to mark a row reconciled, or to change one that is not", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await mark(2);
+  await press("U 3");
+  expect(confirm).not.toHaveBeenCalled();
+  expect(setTransactionStatus).toHaveBeenCalledTimes(2);
+});
+
+it("tells the ledger to leave the status alone only while reconciling", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  expect(screen.queryByText("badge locked")).toBeNull();
+  start();
+  expect(await screen.findByText("badge locked")).toBeTruthy();
+});
+
+it.each(["Set category", "Set cleared", "Set tags"])(
+  "asks before the bulk edit '%s' changes reconciled rows",
+  async (change) => {
+    await open();
+    await waitFor(() => expect(shown()).toHaveLength(4));
+    await press("All");
+    await press("Edit picked");
+    await press(change);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm.mock.lastCall?.[0].body).toMatch(
+      /^2 of the selected transactions are reconciled\. Edit anyway/,
+    );
+    expect(bulkEditTransactions).not.toHaveBeenCalled();
+    expect(bulkTagTransactions).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
+    await press(change);
+    expect(
+      vi.mocked(bulkEditTransactions).mock.calls.length +
+        vi.mocked(bulkTagTransactions).mock.calls.length,
+    ).toBe(1);
+  },
+);
+
+it("does not ask to mark rows reconciled in bulk, or to edit rows that are not", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press("All");
+  await press("Edit picked");
+  await press("Set reconciled");
+  expect(bulkEditTransactions).toHaveBeenCalledWith(1, [1, 2, 3, 4], "status", 2);
+  tick(2);
+  await press("Edit picked");
+  await press("Set category");
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+it("says in the bulk delete question how many rows are reconciled", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press("All");
+  await press("Delete picked");
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm.mock.lastCall?.[0].body).toContain(
+    "\n2 of the selected transactions are reconciled.",
+  );
+  expect(bulkDeleteTransactions).not.toHaveBeenCalled();
+});
+
+it("claims no number when a picked row was never read", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press("Unread");
+  await press("Delete picked");
+  expect(confirm.mock.lastCall?.[0].body).toContain(
+    "\nSome of the selected transactions may be reconciled.",
+  );
+});
+
+it("does not say an edit will unreconcile the row, as it keeps it reconciled", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press("E 1");
+  expect(confirm.mock.lastCall?.[0].body).toBe("This transaction is reconciled. Edit it anyway?");
+});
+
+it.each(["R 2", "Save 2"])(
+  "counts a ticked row that '%s' marked reconciled and a status filter then hid",
+  async (change) => {
+    ledger = ledger.map((r) => (r.id === 3 ? { ...r, status: 1 } : r));
+    await open("/transactions?st=1");
+    await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
+    tick(2);
+    tick(3);
+    await press(change);
+    await waitFor(() => expect(shown()).toEqual(labels(3)));
+    await press("Edit picked");
+    await press("Set cleared");
+    expect(confirm.mock.lastCall?.[0].body).toMatch(
+      /^1 of the selected transactions is reconciled\./,
+    );
+    expect(bulkEditTransactions).not.toHaveBeenCalled();
+    await press("Delete picked");
+    expect(confirm.mock.lastCall?.[0].body).toContain("1 of the selected transactions is");
+  },
+);
+
+it("guards the status on a phone's list too", async () => {
+  const desktop = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    ...desktop(query),
+    matches: query === "(max-width: 47.99em)",
+  })) as typeof window.matchMedia;
+  try {
+    await open();
+    await press("Phone U 1");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(setTransactionStatus).not.toHaveBeenCalled();
+  } finally {
+    window.matchMedia = desktop;
+  }
 });

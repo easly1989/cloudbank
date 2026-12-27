@@ -14,6 +14,11 @@ All notable changes to CloudBank are documented here. The format is based on
   (#1001).
 - If **Finish** in the reconcile panel fails, the reconcile stays open with your
   ticks (#1001).
+- While you reconcile, clicking a row's status or pressing **C** or **R** no
+  longer changes it. The row's menu still does.
+- CloudBank asks before it takes a transaction out of reconciled, and before a
+  bulk edit that includes reconciled ones. The bulk delete question says how many
+  are reconciled.
 
 ### Fixed
 
