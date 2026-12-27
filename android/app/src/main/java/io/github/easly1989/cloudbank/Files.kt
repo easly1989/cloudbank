@@ -85,6 +85,9 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     private var choosing: ValueCallback<Array<Uri>>? = null
     private var opening = false
 
+    /** Why a copy failed, until the app is on the screen: Android can drop what an app says from behind another. */
+    private var failed: Int? = null
+
     /**
      * Whether writing has begun, whether the place had something before, and the place. When it
      * is there at a start, the app was killed half way.
@@ -187,7 +190,7 @@ internal class Files(private val activity: Activity, private val server: LocalSe
                     file?.delete()
                     return@runOnUiThread say(trouble ?: R.string.not_saved)
                 }
-                if (trouble != null) say(trouble)
+                if (trouble != null) failed = trouble
                 else saving = Bundle().apply {
                     putString("made", file?.name)
                     putString("name", name)
@@ -197,8 +200,10 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         }
     }
 
-    /** Opens "Save as" for a file that was ready while the app was not on the screen. */
+    /** Opens "Save as" for a file that was ready while the app was not on the screen, or says why there is none. */
     fun onScreen() {
+        failed?.let(::say)
+        failed = null
         val wish = saving ?: return
         val name = wish.getString("name") ?: return
         wish.remove("name")
