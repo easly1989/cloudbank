@@ -123,7 +123,7 @@ func openTestAPI(t *testing.T, dir string) *testClient {
 	files := filepath.Join(dir, "attachments")
 	attsvc := attachment.NewService(write, files)
 	attsvc.SetOps(ops)
-	tsvc.SetAttachmentPurger(attsvc.PurgeTransactions)
+	tsvc.SetAttachmentPurger(attsvc.RemoveFiles)
 	bksvc.SetAttachments(attsvc)
 	// Microsoft is never reached in these tests: the mail endpoints are
 	// exercised for their gate (CB_SECRET_KEY) and their wallet scoping.

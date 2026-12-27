@@ -29,6 +29,7 @@ func (h *transactionHandlers) walletRoutes(r chi.Router) {
 	r.Post("/transactions/bulk", h.bulk)
 	r.Post("/transactions/bulk-delete", h.bulkDelete)
 	r.Post("/transactions/bulk-tags", h.bulkTags)
+	r.Post("/transactions/reconciled", h.reconciled)
 	r.Post("/transactions/bulk-categorize", h.bulkCategorize)
 	r.Get("/transactions/review", h.review)
 	r.Get("/transactions/review/counts", h.reviewCounts)
@@ -318,6 +319,7 @@ func (h *transactionHandlers) bulk(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]int{"updated": n})
 	case errors.Is(err, transaction.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "transaction, category or payee not found")
+	case refusedReconciled(w, err):
 	case errors.Is(err, transaction.ErrInvalidBulkField):
 		writeError(w, http.StatusBadRequest, "invalid_field", "invalid bulk field")
 	case errors.Is(err, transaction.ErrInvalidStatus):
@@ -347,6 +349,7 @@ func (h *transactionHandlers) bulkDelete(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusOK, map[string]int{"deleted": n})
 	case errors.Is(err, transaction.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "transaction not found")
+	case refusedReconciled(w, err):
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", "could not delete transactions")
 	}
@@ -372,9 +375,28 @@ func (h *transactionHandlers) bulkTags(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]int{"updated": n})
 	case errors.Is(err, transaction.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "transaction not found")
+	case refusedReconciled(w, err):
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", "could not update tags")
 	}
+}
+
+// reconciled counts the reconciled transactions a change would touch, for the
+// question asked before it is sent. It changes nothing.
+func (h *transactionHandlers) reconciled(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
+	var body struct {
+		IDs []int64 `json:"ids"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	found, err := h.svc.Reconciled(r.Context(), wl.ID, body.IDs)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not count the reconciled transactions")
+		return
+	}
+	writeJSON(w, http.StatusOK, found)
 }
 
 func (h *transactionHandlers) bulkCategorize(w http.ResponseWriter, r *http.Request) {
@@ -491,6 +513,7 @@ func (h *transactionHandlers) mergeTransactions(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusBadRequest, "not_mergeable", "a transfer or a split cannot be merged")
 	case errors.Is(err, transaction.ErrMergeField):
 		writeError(w, http.StatusBadRequest, "invalid_field", "unknown merge field")
+	case refusedReconciled(w, err):
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", "could not merge")
 	}
@@ -599,6 +622,9 @@ func (h *transactionHandlers) setStatus(w http.ResponseWriter, r *http.Request) 
 	if err := h.svc.SetStatus(r.Context(), t.ID, body.Status); err != nil {
 		if errors.Is(err, transaction.ErrInvalidStatus) {
 			writeError(w, http.StatusBadRequest, "invalid_status", "invalid status")
+			return
+		}
+		if refusedReconciled(w, err) {
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "internal", "could not update status")
@@ -762,6 +788,9 @@ func (h *transactionHandlers) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.Delete(r.Context(), t.ID); err != nil {
+		if refusedReconciled(w, err) {
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "internal", "could not delete transaction")
 		return
 	}

@@ -27,8 +27,11 @@ import {
   type IntegrityAction,
   type IntegrityIssue,
   type IntegrityRow as Row,
+  type ReconciledCount,
 } from "../api/client";
+import { askReconciled } from "../askReconciled";
 import { categoryOptionsOf } from "../components/categoryOptions";
+import { useConfirm } from "../components/confirmContext";
 import { dashboardBalancesQuery } from "../components/dashboard/dashboardQueries";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useDateFormat } from "../dates";
@@ -40,6 +43,7 @@ type Accounts = Map<number, { name: string; currency: MoneyFormat }>;
 
 export function IntegrityRow() {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const { currentWallet } = useWallet();
   const walletId = currentWallet?.id ?? 0;
@@ -63,8 +67,9 @@ export function IntegrityRow() {
   });
 
   // After any change the check runs again; a changed amount or category also
-  // refreshes what shows transactions.
-  const changed = () => {
+  // refreshes what shows transactions. Null: given up when asked, nothing changed.
+  const changed = (res: object | null) => {
+    if (!res) return;
     run.mutate(null);
     for (const key of ["register", "accounts", "dashboard"])
       void qc.invalidateQueries({ queryKey: [key, walletId] });
@@ -76,20 +81,38 @@ export function IntegrityRow() {
     if (err instanceof ApiError && (err.status === 404 || err.status === 409)) run.mutate(err);
   };
 
+  const askFix = ({ count }: ReconciledCount) =>
+    confirm({
+      title: t("integrity.fixLockedTitle"),
+      body: t("integrity.fixLocked", { count }),
+      confirmLabel: t("integrity.fix"),
+      careful: true,
+    });
+  const askEdit = ({ count }: ReconciledCount) =>
+    confirm({
+      title: t("reconcile.lockedBulkTitle"),
+      body: `${t("reconcile.selectedLocked", { count })} ${t("reconcile.lockedBulk")}`,
+      confirmLabel: t("reconcile.lockedEditAction"),
+      careful: true,
+    });
   const fix = useMutation({
-    mutationFn: (type: string) => fixIntegrity(walletId, type),
+    mutationFn: (type: string) =>
+      askReconciled((known) => fixIntegrity(walletId, type, known), askFix),
     onSuccess: changed,
     onError,
   });
   const resolve = useMutation({
     mutationFn: (v: { type: string; action: IntegrityAction; ids: number[] }) =>
-      resolveIntegrity(walletId, v.type, v.action, v.ids),
+      askReconciled((known) => resolveIntegrity(walletId, v.type, v.action, v.ids, known), askEdit),
     onSuccess: changed,
     onError: onActionError,
   });
   const move = useMutation({
     mutationFn: (v: { ids: number[]; categoryId: number }) =>
-      bulkEditTransactions(walletId, v.ids, "category", v.categoryId),
+      askReconciled(
+        (known) => bulkEditTransactions(walletId, v.ids, "category", v.categoryId, known),
+        askEdit,
+      ),
     onSuccess: changed,
     onError: onActionError,
   });

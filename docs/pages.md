@@ -147,8 +147,11 @@ With the list open, type part of a name to jump to the closest account, then pre
 - **Status.** Click a row's status to cycle it, or press **C** or **R** to mark
   it cleared or reconciled. While you reconcile, neither changes anything: use
   the row's menu.
-- **Reconciled rows.** CloudBank asks before you edit or delete one, take it out
-  of reconciled, or change several rows that include one.
+- **Reconciled rows.** CloudBank asks before you edit, delete or merge one, take
+  it out of reconciled, or change several rows that include one. Editing or
+  deleting a transfer changes both of its sides, so it also asks when only the
+  side in the other account is reconciled, and names that account. A row that was
+  reconciled after the page showed it, on another device say, asks too.
 - **Several rows at once.** Tick rows to select them, then **Edit** sets a
   category, payee, payment mode, tags or status on all of them. **Delete**
   removes them.
