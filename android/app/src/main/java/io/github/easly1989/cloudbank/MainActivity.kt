@@ -223,7 +223,8 @@ class MainActivity : Activity() {
             if (broken) return
             missed(request)
             // What was asked of a dead server fails when the next one is there, maybe after show.
-            if (broken && onScreen) check()
+            // Not once the app has given up: a page that kills its server would start it for ever.
+            if (broken && onScreen && current != null) check()
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) =
