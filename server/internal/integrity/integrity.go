@@ -5,10 +5,12 @@ package integrity
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -227,16 +229,29 @@ func (s *Service) CheckAll(ctx context.Context) ([]WalletReport, error) {
 func (s *Service) Fix(ctx context.Context, walletID int64, issueType string) (int, error) {
 	switch issueType {
 	case TypeFutureReconciled:
-		today := time.Now().UTC().Format("2006-01-02")
-		res, err := s.db.ExecContext(ctx,
-			`UPDATE transactions SET status = 1 WHERE wallet_id = ? AND status = 2 AND date > ?
-  AND NOT EXISTS (SELECT 1 FROM integrity_ignored i WHERE i.transaction_id = transactions.id AND i.type = ?)`,
-			walletID, today, issueType)
+		const which = ` WHERE wallet_id = ? AND status = 2 AND date > ?
+  AND NOT EXISTS (SELECT 1 FROM integrity_ignored i WHERE i.transaction_id = transactions.id AND i.type = ?)`
+		args := []any{walletID, time.Now().UTC().Format("2006-01-02"), issueType}
+		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
 			return 0, err
 		}
-		n, _ := res.RowsAffected()
-		return int(n), nil
+		defer func() { _ = tx.Rollback() }()
+		var list string
+		var ids []int64
+		if err := tx.QueryRowContext(ctx, `SELECT json_group_array(id) FROM transactions`+which, args...).Scan(&list); err != nil {
+			return 0, err
+		}
+		if err := json.Unmarshal([]byte(list), &ids); err != nil {
+			return 0, err
+		}
+		if err := reconciled.Check(ctx, tx, ids, false); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE transactions SET status = 1`+which, args...); err != nil {
+			return 0, err
+		}
+		return len(ids), tx.Commit()
 	default:
 		return 0, fmt.Errorf("issue type %q has no automatic fix", issueType)
 	}
@@ -313,6 +328,11 @@ func (s *Service) Resolve(ctx context.Context, walletID int64, typ, action strin
 		}
 		n, _ := res.RowsAffected()
 		changed += int(n)
+	}
+	if action == ActionFlip { // which leaves the statuses as they are
+		if err := reconciled.Check(ctx, tx, ids, false); err != nil {
+			return 0, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, err

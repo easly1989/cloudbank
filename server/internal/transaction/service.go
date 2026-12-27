@@ -10,6 +10,7 @@ import (
 
 	"github.com/easly1989/cloudbank/server/internal/dbconv"
 	"github.com/easly1989/cloudbank/server/internal/provenance"
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 	"github.com/easly1989/cloudbank/server/internal/walletref"
 )
@@ -112,10 +113,10 @@ type Service struct {
 	q    *db.Queries // write pool (mutations)
 	rq   *db.Queries // read pool (read-only methods)
 	// purgeAttachments, when set, removes the backing files of the given
-	// transactions' attachments. The DB rows cascade on transaction delete; this
-	// hook cleans the on-disk files. It is injected to avoid a hard dependency on
-	// the attachment service (which owns the filesystem).
-	purgeAttachments func(ctx context.Context, txnIDs []int64) error
+	// attachments. The DB rows cascade on transaction delete; this hook cleans
+	// the on-disk files. It is injected to avoid a hard dependency on the
+	// attachment service (which owns the filesystem).
+	purgeAttachments func([]db.Attachment)
 }
 
 // NewService builds a Service backed by the write connection pool for both
@@ -133,7 +134,7 @@ func NewServiceWithRead(read, write *sql.DB) *Service {
 
 // SetAttachmentPurger wires the attachment file cleanup invoked when a
 // transaction is deleted. Optional; when unset, deletion skips file cleanup.
-func (s *Service) SetAttachmentPurger(fn func(ctx context.Context, txnIDs []int64) error) {
+func (s *Service) SetAttachmentPurger(fn func([]db.Attachment)) {
 	s.purgeAttachments = fn
 }
 
@@ -271,6 +272,9 @@ func (s *Service) Update(ctx context.Context, walletID, id int64, in Input) (Tra
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
 
+	if err := reconciled.Check(ctx, tx, []int64{id}, false); err != nil {
+		return Transaction{}, err
+	}
 	if err := qtx.UpdateTransaction(ctx, db.UpdateTransactionParams{
 		Date: in.Date, Amount: in.Amount, PaymentMode: int64(in.PaymentMode), Status: int64(in.Status),
 		Info: in.Info, PayeeID: nullID(in.PayeeID), CategoryID: nullID(categoryID), Memo: in.Memo,
@@ -704,14 +708,16 @@ func (s *Service) BulkUpdate(ctx context.Context, walletID int64, ids []int64, f
 		}
 	}
 
-	for _, id := range ids {
-		row, err := qtx.GetTransaction(ctx, id)
-		if errors.Is(err, sql.ErrNoRows) || (err == nil && row.WalletID != walletID) {
-			return 0, ErrNotFound
-		}
-		if err != nil {
+	if err := inWallet(ctx, qtx, walletID, ids); err != nil {
+		return 0, err
+	}
+	// Marking a reconciled row reconciled changes nothing.
+	if field != BulkFieldStatus || *value != StatusReconciled {
+		if err := reconciled.Check(ctx, tx, ids, false); err != nil {
 			return 0, err
 		}
+	}
+	for _, id := range ids {
 		if err := applyBulkField(ctx, qtx, id, field, value); err != nil {
 			return 0, err
 		}
@@ -767,27 +773,37 @@ func (s *Service) BulkCategorize(ctx context.Context, walletID int64, rows []Cat
 	return len(rows), nil
 }
 
-// BulkDelete removes several transactions at once (each with its transfer leg and
-// attachments, exactly like Delete). Every id must belong to the wallet, checked
-// up front so a bad id rejects the whole batch before anything is removed.
-func (s *Service) BulkDelete(ctx context.Context, walletID int64, ids []int64) (int, error) {
+// inWallet checks that every id is a transaction of the wallet (ErrNotFound).
+func inWallet(ctx context.Context, q *db.Queries, walletID int64, ids []int64) error {
 	for _, id := range ids {
-		row, err := s.q.GetTransaction(ctx, id)
+		row, err := q.GetTransaction(ctx, id)
 		if errors.Is(err, sql.ErrNoRows) || (err == nil && row.WalletID != walletID) {
-			return 0, ErrNotFound
+			return ErrNotFound
 		}
 		if err != nil {
-			return 0, err
+			return err
 		}
 	}
-	n := 0
-	for _, id := range ids {
-		if err := s.Delete(ctx, id); err != nil {
-			return n, err
-		}
-		n++
+	return nil
+}
+
+// Reconciled counts the reconciled transactions that deleting ids, or editing
+// their transfers, touches, for the question asked before the change is sent.
+func (s *Service) Reconciled(ctx context.Context, walletID int64, ids []int64) (reconciled.Found, error) {
+	return reconciled.Count(ctx, s.read, walletID, ids, true)
+}
+
+// BulkDelete removes several transactions at once (each with its transfer leg and
+// attachments, exactly like Delete), all or nothing. Every id must belong to the
+// wallet, checked up front so a bad id rejects the whole batch.
+func (s *Service) BulkDelete(ctx context.Context, walletID int64, ids []int64) (int, error) {
+	if err := inWallet(ctx, s.q, walletID, ids); err != nil {
+		return 0, err
 	}
-	return n, nil
+	if err := s.delete(ctx, ids); err != nil {
+		return 0, err
+	}
+	return len(ids), nil
 }
 
 // BulkSetTags applies tags to several transactions at once. When replace is true
@@ -814,14 +830,11 @@ func (s *Service) BulkSetTags(ctx context.Context, walletID int64, ids []int64, 
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
 
-	for _, id := range ids {
-		row, err := qtx.GetTransaction(ctx, id)
-		if errors.Is(err, sql.ErrNoRows) || (err == nil && row.WalletID != walletID) {
-			return 0, ErrNotFound
-		}
-		if err != nil {
-			return 0, err
-		}
+	if err := inWallet(ctx, qtx, walletID, ids); err != nil {
+		return 0, err
+	}
+	if err := reconciled.Check(ctx, tx, ids, false); err != nil {
+		return 0, err
 	}
 
 	tagIDs := make([]int64, 0, len(clean))
@@ -884,41 +897,48 @@ func applyBulkField(ctx context.Context, qtx *db.Queries, id int64, field string
 // transaction is one leg of an internal transfer, the paired leg is removed too
 // (and the transfers row cascades) so no orphan legs are ever left behind.
 func (s *Service) Delete(ctx context.Context, id int64) error {
-	tr, err := s.q.GetTransferByTransaction(ctx, db.GetTransferByTransactionParams{TxnFromID: id, TxnToID: id})
-	if errors.Is(err, sql.ErrNoRows) {
-		// Remove attachment files before the delete cascades away their rows.
-		s.purgeFiles(ctx, id)
-		return s.q.DeleteTransaction(ctx, id)
-	}
-	if err != nil {
-		return err
-	}
-	// Remove attachment files of both legs before the delete cascades their rows.
-	s.purgeFiles(ctx, tr.TxnFromID, tr.TxnToID)
+	return s.delete(ctx, []int64{id})
+}
+
+func (s *Service) delete(ctx context.Context, ids []int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
-	if err := qtx.DeleteTransaction(ctx, tr.TxnFromID); err != nil {
+	if err := reconciled.Check(ctx, tx, ids, true); err != nil {
 		return err
 	}
-	if err := qtx.DeleteTransaction(ctx, tr.TxnToID); err != nil {
+	var files []db.Attachment
+	for _, id := range ids {
+		legs := []int64{id}
+		tr, err := qtx.GetTransferByTransaction(ctx, db.GetTransferByTransactionParams{TxnFromID: id, TxnToID: id})
+		if err == nil {
+			legs = []int64{tr.TxnFromID, tr.TxnToID}
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		for _, leg := range legs {
+			// Read before the delete cascades away their rows.
+			atts, err := qtx.ListAttachmentsForTransaction(ctx, leg)
+			if err != nil {
+				return err
+			}
+			files = append(files, atts...)
+			if err := qtx.DeleteTransaction(ctx, leg); err != nil {
+				return err
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
-	return tx.Commit()
-}
-
-// purgeFiles best-effort removes the on-disk files of the given transactions'
-// attachments. Call it before the DB rows cascade away (the purger reads them
-// to find the files). Failures are ignored so a filesystem hiccup never fails
-// the delete — an orphaned file is harmless.
-func (s *Service) purgeFiles(ctx context.Context, txnIDs ...int64) {
-	if s.purgeAttachments == nil {
-		return
+	// Only now: a delete that is refused or fails must keep its files.
+	if s.purgeAttachments != nil {
+		s.purgeAttachments(files)
 	}
-	_ = s.purgeAttachments(ctx, txnIDs)
+	return nil
 }
 
 // SetStatus updates only a transaction's reconciliation status (used by the
@@ -928,9 +948,22 @@ func (s *Service) SetStatus(ctx context.Context, id int64, status int) error {
 	if status < 0 || status >= statusCount {
 		return ErrInvalidStatus
 	}
-	return s.q.UpdateTransactionStatus(ctx, db.UpdateTransactionStatusParams{
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if status != StatusReconciled {
+		if err := reconciled.Check(ctx, tx, []int64{id}, false); err != nil {
+			return err
+		}
+	}
+	if err := s.q.WithTx(tx).UpdateTransactionStatus(ctx, db.UpdateTransactionStatusParams{
 		Status: int64(status), ID: id,
-	})
+	}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // FindDuplicates returns transactions in the same account with the same amount

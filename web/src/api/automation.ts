@@ -1,4 +1,4 @@
-import { api, downloadFile } from "./core";
+import { api, downloadFile, reconciledLimit } from "./core";
 import type { Split } from "./ledger";
 
 // --- Templates ---
@@ -256,11 +256,12 @@ export const createTransfer = (walletId: number, body: TransferInput) =>
 export const getTransfer = (walletId: number, id: number) =>
   api.get<Transfer>(`/api/v1/wallets/${walletId}/transfers/${id}`);
 
-export const updateTransfer = (walletId: number, id: number, body: TransferInput) =>
-  api.patch<Transfer>(`/api/v1/wallets/${walletId}/transfers/${id}`, body);
+// `known`: as for a transaction's changes (ledger.ts).
+export const updateTransfer = (walletId: number, id: number, body: TransferInput, known?: number) =>
+  api.patch<Transfer>(`/api/v1/wallets/${walletId}/transfers/${id}`, body, reconciledLimit(known));
 
-export const deleteTransfer = (walletId: number, id: number) =>
-  api.del<void>(`/api/v1/wallets/${walletId}/transfers/${id}`);
+export const deleteTransfer = (walletId: number, id: number, known?: number) =>
+  api.del<void>(`/api/v1/wallets/${walletId}/transfers/${id}`, reconciledLimit(known));
 
 // --- Assignment rules ---
 

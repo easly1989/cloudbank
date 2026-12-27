@@ -19,6 +19,18 @@ All notable changes to CloudBank are documented here. The format is based on
 - CloudBank asks before it takes a transaction out of reconciled, and before a
   bulk edit that includes reconciled ones. The bulk delete question says how many
   are reconciled.
+- CloudBank also asks before it edits or deletes a transfer whose side in another
+  account is reconciled, and names that account; before it merges a reconciled
+  transaction in the register; and before the integrity check changes reconciled
+  ones, saying how many. It asks as well when a transaction was reconciled
+  somewhere else after the page showed it. Deleting a reconciled transaction asks
+  once, no longer twice.
+- API: with the new header `X-Reconciled-Limit`, a change that touches more
+  reconciled transactions than the number given is refused with 409
+  `touches_reconciled`, and nothing is written. Requests without it work as
+  before. `POST /wallets/{id}/transactions/reconciled` counts them without
+  changing anything.
+- Deleting several transactions at once is all or nothing.
 
 ### Fixed
 

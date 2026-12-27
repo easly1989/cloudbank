@@ -41,12 +41,14 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   type Account,
   type BulkField,
+  type ReconciledCount,
   type RegisterRow,
   type RegisterWindow,
   type Transaction,
   bulkDeleteTransactions,
   bulkEditTransactions,
   bulkTagTransactions,
+  countReconciled,
   createTemplateFromTransaction,
   deleteTransaction,
   deleteTransfer,
@@ -61,12 +63,13 @@ import {
   savePreferences,
   ApiError,
 } from "../api/client";
+import { askReconciled } from "../askReconciled";
 import { sinceNow } from "../bankSyncNotice";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useAmountParser } from "../useAmountParser";
-import { useConfirm } from "../components/confirmContext";
+import { type ConfirmOptions, useConfirm } from "../components/confirmContext";
 import { BulkEditModal } from "../components/BulkEditModal";
-import { TransactionForm } from "../components/TransactionForm";
+import { type SendEdit, TransactionForm } from "../components/TransactionForm";
 import { useHoldUpdateNotice } from "../components/updateNoticeHold";
 import { useWallet } from "../wallet/WalletProvider";
 import { useAuth } from "../auth/AuthProvider";
@@ -626,31 +629,44 @@ export function TransactionsPage() {
     return { total, inflow, outflow };
   }, [picked]);
 
+  // Null: the reader was asked about reconciled rows and said no. The page did
+  // not know of them, so its rows are read again.
   const remove = useMutation({
-    mutationFn: (id: number) => deleteTransaction(walletId, id),
-    onSuccess: () => invalidate(),
-    onError,
-  });
-  const removeTransfer = useMutation({
-    mutationFn: (id: number) => deleteTransfer(walletId, id),
+    mutationFn: ({ row, known }: { row: RegisterRow; known: number }) =>
+      askReconciled(
+        (n) =>
+          row.transferId != null
+            ? deleteTransfer(walletId, row.transferId, n)
+            : deleteTransaction(walletId, row.id, n),
+        (found) => confirm(deleteQuestion(row, found)),
+        known,
+      ),
     onSuccess: () => invalidate(),
     onError,
   });
   const toggleStatus = useMutation({
-    mutationFn: (v: { id: number; status: number }) =>
-      setTransactionStatus(walletId, v.id, v.status),
-    onSuccess: async (_, v) => {
+    mutationFn: (v: { id: number; status: number; known: number }) =>
+      askReconciled(
+        (n) => setTransactionStatus(walletId, v.id, v.status, n),
+        () => askUnlock("reconcile.lockedUnreconcile"),
+        v.known,
+      ),
+    onSuccess: async (res, v) => {
       await invalidate();
-      repick(v.id, { status: v.status });
+      if (res !== null) repick(v.id, { status: v.status });
     },
     onError,
   });
   const bulk = useMutation({
     mutationFn: (v: { ids: number[]; field: BulkField; value: number | null }) =>
-      bulkEditTransactions(walletId, v.ids, v.field, v.value),
+      askReconciled(
+        (n) => bulkEditTransactions(walletId, v.ids, v.field, v.value, n),
+        (found) => askBulk(found, v.field === "status"),
+      ),
     onMutate: () => (saving.current = opened.current),
     onSuccess: (res, _v, of) => {
       invalidate();
+      if (!res) return;
       // As on a desktop, a bulk change ends the picking: Select rows too.
       if (of === opened.current) {
         clearSelection();
@@ -668,9 +684,15 @@ export function TransactionsPage() {
     },
   });
   const bulkDelete = useMutation({
-    mutationFn: (ids: number[]) => bulkDeleteTransactions(walletId, ids),
+    mutationFn: (v: { ids: number[]; known: number }) =>
+      askReconciled(
+        (n) => bulkDeleteTransactions(walletId, v.ids, n),
+        (found) => confirm(bulkDeleteQuestion(v.ids.length, found)),
+        v.known,
+      ),
     onSuccess: (res) => {
       invalidate();
+      if (!res) return;
       clearSelection();
       setSelectMode(false);
       notifications.show({ color: "green", message: t("bulk.deleted", { count: res.deleted }) });
@@ -679,9 +701,13 @@ export function TransactionsPage() {
   });
   const bulkTags = useMutation({
     mutationFn: (v: { ids: number[]; tags: string[]; replace: boolean }) =>
-      bulkTagTransactions(walletId, v.ids, v.tags, v.replace),
+      askReconciled(
+        (n) => bulkTagTransactions(walletId, v.ids, v.tags, v.replace, n),
+        (found) => askBulk(found),
+      ),
     onSuccess: (res) => {
       invalidate();
+      if (!res) return;
       void qc.invalidateQueries({ queryKey: ["tags", walletId] });
       clearSelection();
       setSelectMode(false);
@@ -785,39 +811,53 @@ export function TransactionsPage() {
     });
   };
 
-  // How many of the selected rows are reconciled, in a sentence: without a
-  // number when a selected row was never read, and nothing when none is.
-  const lockedSelected = () => {
-    if (picked.length < selected.size) return t("reconcile.selectedMaybeLocked");
-    const count = picked.filter((r) => r.status === 2).length;
-    return count > 0 ? t("reconcile.selectedLocked", { count }) : "";
+  // Before a question that is asked in any case, and before an edit is typed:
+  // what the change would touch, so that one question says it all. The page
+  // cannot know: the other side of a transfer is in another account, and a row
+  // may be reconciled since it was read. Undefined when it could not be asked.
+  const countTouched = (ids: number[]) =>
+    countReconciled(walletId, ids).catch((err: unknown) => void onError(err));
+  // The sides of transfers in accounts that are not on screen.
+  const elsewhere = (found: ReconciledCount) => found.accounts.filter((a) => a.id !== account?.id);
+  // How many of the selected rows are reconciled, in a sentence or two; nothing
+  // when none is.
+  const lockedSelected = (found: ReconciledCount) => {
+    const others = elsewhere(found);
+    const there = others.reduce((n, a) => n + a.count, 0);
+    const here = found.count - there;
+    return [
+      here > 0 && t("reconcile.selectedLocked", { count: here }),
+      there > 0 &&
+        t("reconcile.selectedOtherSide", {
+          count: there,
+          accounts: others.map((a) => a.name).join(", "),
+        }),
+    ]
+      .filter(Boolean)
+      .join(" ");
   };
-  // A bulk edit that touches a reconciled row asks first, unless it marks the
-  // rows reconciled. `status` is the one it sets, when it sets one.
-  const mayEditSelected = async (status?: number | null) => {
-    const locked = status === 2 ? "" : lockedSelected();
-    if (!locked) return true;
-    const ask = status == null ? "reconcile.lockedBulk" : "reconcile.lockedBulkStatus";
-    return confirm({
+  const askBulk = (found: ReconciledCount, status = false) =>
+    confirm({
       title: t("reconcile.lockedBulkTitle"),
-      body: `${locked} ${t(ask)}`,
+      body: `${lockedSelected(found)} ${t(status ? "reconcile.lockedBulkStatus" : "reconcile.lockedBulk")}`,
       confirmLabel: t("reconcile.lockedEditAction"),
       // A held or doubled Enter must not answer it unseen.
       careful: true,
     });
-  };
 
+  const bulkDeleteQuestion = (count: number, found: ReconciledCount): ConfirmOptions => ({
+    title: t("bulk.confirmDeleteTitle", { count }),
+    body: [t("bulk.confirmDeleteBody"), lockedSelected(found)].filter(Boolean).join("\n"),
+    confirmLabel: t("bulk.confirmDeleteAction"),
+    cancelLabel: t("bulk.confirmDeleteKeep", { count }),
+    danger: true,
+  });
   const deleteSelected = async () => {
     const ids = [...selected];
     if (ids.length === 0) return;
-    const ok = await confirm({
-      title: t("bulk.confirmDeleteTitle", { count: ids.length }),
-      body: [t("bulk.confirmDeleteBody"), lockedSelected()].filter(Boolean).join("\n"),
-      confirmLabel: t("bulk.confirmDeleteAction"),
-      cancelLabel: t("bulk.confirmDeleteKeep", { count: ids.length }),
-      danger: true,
-    });
-    if (ok) bulkDelete.mutate(ids);
+    const found = await countTouched(ids);
+    if (found && (await confirm(bulkDeleteQuestion(ids.length, found))))
+      bulkDelete.mutate({ ids, known: found.count });
   };
 
   // Reconciled rows are locked: editing, deleting or unreconciling one asks
@@ -830,28 +870,55 @@ export function TransactionsPage() {
       confirmLabel: t("reconcile.lockedEditAction"),
       careful: true,
     });
+  // Which side of a transfer is reconciled: this row, the other one, or both.
+  const lockedRow = (what: "Edit" | "Delete", found: ReconciledCount) => {
+    const [other] = elsewhere(found);
+    const side = !other ? "" : found.count > 1 ? "Both" : "Other";
+    return t(`reconcile.locked${what}${side}`, { account: other?.name });
+  };
+  const askEdit = (found: ReconciledCount) =>
+    confirm({
+      title: t("reconcile.lockedEditTitle"),
+      body: lockedRow("Edit", found),
+      confirmLabel: t("reconcile.lockedEditAction"),
+      careful: true,
+    });
+  // How many reconciled rows the edit in the sheet was opened on.
+  const [knownEdit, setKnownEdit] = useState(0);
+  const sendEdit: SendEdit = async (edit, unreconciles) => {
+    const saved = await askReconciled(
+      edit,
+      (found) => (unreconciles ? askUnlock("reconcile.lockedUnreconcile") : askEdit(found)),
+      knownEdit,
+    );
+    if (saved === null) invalidate();
+    return saved;
+  };
   // The badge, C and R and the row's menu all come here.
   const changeStatus = async (row: RegisterRow, status: number) => {
-    if (
-      row.status === RECONCILED &&
-      status !== RECONCILED &&
-      !(await askUnlock("reconcile.lockedUnreconcile"))
-    )
-      return;
-    toggleStatus.mutate({ id: row.id, status });
+    const locked = row.status === RECONCILED && status !== RECONCILED;
+    if (locked && !(await askUnlock("reconcile.lockedUnreconcile"))) return;
+    toggleStatus.mutate({ id: row.id, status, known: locked ? 1 : 0 });
   };
   const editRow = async (row: RegisterRow) => {
-    if (row.status === RECONCILED && !(await askUnlock("reconcile.lockedEdit"))) return;
-    // A transfer opens the same panel, on Transfer.
+    // A transfer opens the same panel, on Transfer. Its edit changes both sides.
     if (row.transferId != null) {
+      const found = await countTouched([row.id]);
+      if (!found || (found.count > 0 && !(await askEdit(found)))) return;
+      setKnownEdit(found.count);
       setEditing(null);
       setDuplicating(null);
       setDuplicatingTransferId(null);
       setEditingTransferId(row.transferId);
       form.open();
     } else {
+      // Read first: the row may have been reconciled since it was listed.
       const full = await loadWhole(row);
       if (!full) return;
+      if (full.status !== row.status) invalidate();
+      const locked = full.status === RECONCILED;
+      if (locked && !(await askUnlock("reconcile.lockedEdit"))) return;
+      setKnownEdit(locked ? 1 : 0);
       setDuplicating(null);
       setEditingTransferId(null);
       setDuplicatingTransferId(null);
@@ -890,36 +957,29 @@ export function TransactionsPage() {
       return null;
     }
   };
+  const deleteQuestion = (row: RegisterRow, found: ReconciledCount): ConfirmOptions => {
+    // A transfer is two rows; deleting it removes both, which is the part
+    // people do not expect.
+    const what = row.transferId != null ? "transfers" : "transactions";
+    const body = t(`${what}.confirmDeleteBody`);
+    return found.count > 0
+      ? {
+          title: t("reconcile.lockedDeleteTitle"),
+          body: `${body}\n${lockedRow("Delete", found)}`,
+          confirmLabel: t("reconcile.lockedDeleteAction"),
+          danger: true,
+        }
+      : {
+          title: t(`${what}.confirmDeleteTitle`),
+          body,
+          confirmLabel: t(`${what}.confirmDeleteAction`),
+          danger: true,
+        };
+  };
   const deleteRow = async (row: RegisterRow) => {
-    if (
-      row.status === RECONCILED &&
-      !(await confirm({
-        title: t("reconcile.lockedDeleteTitle"),
-        body: t("reconcile.lockedDelete"),
-        confirmLabel: t("reconcile.lockedDeleteAction"),
-        danger: true,
-      }))
-    )
-      return;
-    if (row.transferId != null) {
-      const ok = await confirm({
-        title: t("transfers.confirmDeleteTitle"),
-        // A transfer is two rows; deleting it removes both, which is the part
-        // people do not expect.
-        body: t("transfers.confirmDeleteBody"),
-        confirmLabel: t("transfers.confirmDeleteAction"),
-        danger: true,
-      });
-      if (ok) removeTransfer.mutate(row.transferId);
-      return;
-    }
-    const ok = await confirm({
-      title: t("transactions.confirmDeleteTitle"),
-      body: t("transactions.confirmDeleteBody"),
-      confirmLabel: t("transactions.confirmDeleteAction"),
-      danger: true,
-    });
-    if (ok) remove.mutate(row.id);
+    const found = await countTouched([row.id]);
+    if (found && (await confirm(deleteQuestion(row, found))))
+      remove.mutate({ row, known: found.count });
   };
 
   const saveTemplateFromRow = useMutation({
@@ -1485,19 +1545,13 @@ export function TransactionsPage() {
         categories={categoriesQuery.data ?? []}
         tags={tagsQuery.data ?? []}
         loading={bulk.isPending || bulkTags.isPending}
-        onApply={async (field, value) => {
-          const ids = [...selected];
-          if (await mayEditSelected(field === "status" ? value : null))
-            bulk.mutate({ ids, field, value });
-        }}
-        onApplyTags={async (tags, replace) => {
-          const ids = [...selected];
-          if (await mayEditSelected()) bulkTags.mutate({ ids, tags, replace });
-        }}
+        onApply={(field, value) => bulk.mutate({ ids: [...selected], field, value })}
+        onApplyTags={(tags, replace) => bulkTags.mutate({ ids: [...selected], tags, replace })}
       />
 
       {account && (
         <TransactionForm
+          sendEdit={sendEdit}
           opened={formOpened || openNew}
           onClose={() => {
             form.close();

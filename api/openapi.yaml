@@ -2544,6 +2544,7 @@ paths:
     post:
       operationId: fixIntegrity
       summary: Apply the automatic fix for a fixable issue type
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -2552,6 +2553,7 @@ paths:
       responses:
         "200": { description: The fix result., content: { application/json: { schema: { type: object, properties: { fixed: { type: integer } }, required: [fixed] } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/integrity/resolve:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -2563,6 +2565,7 @@ paths:
         transfer legs); `ignore` sets the rows aside, so the check no longer reports them for the type and lists them
         under `ignored`; `unignore` reports them again. Every id must be a transaction of the wallet (404), flip and
         ignore act only on rows that have the problem, and flip never on one set aside (409 `not_applicable`).
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -2578,7 +2581,7 @@ paths:
         "200": { description: How many rows changed., content: { application/json: { schema: { type: object, properties: { changed: { type: integer } }, required: [changed] } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409": { description: "not_applicable: a transaction does not have this problem (any more).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`not_applicable`: a transaction does not have this problem (any more); `touches_reconciled`: flip would change more reconciled transactions than X-Reconciled-Limit.", content: { application/json: { schema: { $ref: "#/components/schemas/ReconciledRefusal" } } } }
   /api/v1/admin/users:
     get:
       operationId: listUsers
@@ -3432,6 +3435,7 @@ paths:
     post:
       operationId: bulkEditTransactions
       summary: Atomically set one field across many transactions (all-or-nothing)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3461,12 +3465,14 @@ paths:
                 required: [updated]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/bulk-delete:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
     post:
       operationId: bulkDeleteTransactions
       summary: Delete many transactions at once (each with its transfer leg)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3488,12 +3494,37 @@ paths:
                 required: [deleted]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
+  /api/v1/wallets/{walletId}/transactions/reconciled:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      operationId: countReconciledTransactions
+      summary: Count the reconciled transactions that a change to these would touch
+      description: >-
+        It changes nothing: it is for asking before a change is sent. Send the change with the count in
+        X-Reconciled-Limit, so that a transaction reconciled in the meantime is not changed unasked. The other
+        side of a transfer counts too. An id that is not in the wallet is not counted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: { type: array, items: { type: integer, format: int64 } }
+              required: [ids]
+      responses:
+        "200": { description: How many and in which accounts., content: { application/json: { schema: { $ref: "#/components/schemas/ReconciledCount" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/transactions/bulk-tags:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
     post:
       operationId: bulkTagTransactions
       summary: Add or replace tags across many transactions (all-or-nothing)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3519,6 +3550,7 @@ paths:
                 required: [updated]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/bulk-categorize:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -3637,6 +3669,7 @@ paths:
         still counts as imported, so sync does not bring the dropped row back. Both rows must be on
         one account, and neither a transfer leg nor a split. The merge replaces the wallet's last
         one, which DELETE undoes.
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3666,6 +3699,7 @@ paths:
           description: "`different_accounts`, `not_mergeable` (a transfer leg or a split), `invalid_field`, or invalid ids."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
     delete:
       operationId: undoTransactionMerge
       summary: Undo the wallet's last register merge
@@ -3902,6 +3936,7 @@ paths:
     patch:
       operationId: updateTransaction
       summary: Update a transaction
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3911,12 +3946,15 @@ paths:
         "200": { description: Updated., content: { application/json: { schema: { $ref: "#/components/schemas/Transaction" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
     delete:
       operationId: deleteTransaction
       summary: Delete a transaction
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       responses:
         "204": { description: Deleted. }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/{transactionId}/status:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -3924,6 +3962,7 @@ paths:
     patch:
       operationId: setTransactionStatus
       summary: Update only a transaction's reconciliation status (register inline edit)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3937,6 +3976,7 @@ paths:
         "204": { description: Updated. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/{transactionId}/snooze:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -3997,6 +4037,7 @@ paths:
     patch:
       operationId: updateTransfer
       summary: Update an internal transfer (date and amounts; accounts are fixed)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -4006,12 +4047,15 @@ paths:
         "200": { description: Updated., content: { application/json: { schema: { $ref: "#/components/schemas/Transfer" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
     delete:
       operationId: deleteTransfer
       summary: Delete an internal transfer (removes both legs)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       responses:
         "204": { description: Deleted. }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/templates:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -5125,6 +5169,15 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 components:
   parameters:
+    ReconciledLimit:
+      name: X-Reconciled-Limit
+      in: header
+      required: false
+      schema: { type: integer, minimum: 0 }
+      description: >-
+        Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled
+        transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the
+        transfer; marking a transaction reconciled touches none. Without the header nothing is refused.
     SyncVersion:
       name: syncVersion
       in: query
@@ -5132,6 +5185,14 @@ components:
       schema: { type: integer }
       description: The version the app speaks. The server answers only its own, which /app-sync/status says.
   responses:
+    TouchesReconciled:
+      description: >-
+        `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit.
+        Nothing was changed. Only for a request with that header.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReconciledRefusal"
     SyncConflict:
       description: >-
         app_too_old or server_too_old: the two speak different sync versions;
@@ -5337,6 +5398,27 @@ components:
               type: string
           required: [code, message]
       required: [error]
+    ReconciledCount:
+      type: object
+      properties:
+        count: { type: integer }
+        accounts:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer, format: int64 }
+              name: { type: string }
+              count: { type: integer }
+            required: [id, name, count]
+      required: [count, accounts]
+    ReconciledRefusal:
+      allOf:
+        - $ref: "#/components/schemas/Error"
+        - type: object
+          properties:
+            reconciled:
+              $ref: "#/components/schemas/ReconciledCount"
     User:
       type: object
       properties:

@@ -3272,6 +3272,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/transactions/reconciled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count the reconciled transactions that a change to these would touch
+         * @description It changes nothing: it is for asking before a change is sent. Send the change with the count in X-Reconciled-Limit, so that a transaction reconciled in the meantime is not changed unasked. The other side of a transfer counts too. An id that is not in the wallet is not counted.
+         */
+        post: operations["countReconciledTransactions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/transactions/bulk-tags": {
         parameters: {
             query?: never;
@@ -5035,6 +5057,18 @@ export interface components {
                 code: string;
                 message: string;
             };
+        };
+        ReconciledCount: {
+            count: number;
+            accounts: {
+                /** Format: int64 */
+                id: number;
+                name: string;
+                count: number;
+            }[];
+        };
+        ReconciledRefusal: components["schemas"]["Error"] & {
+            reconciled?: components["schemas"]["ReconciledCount"];
         };
         User: {
             /** Format: int64 */
@@ -7893,6 +7927,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit. Nothing was changed. Only for a request with that header. */
+        TouchesReconciled: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ReconciledRefusal"];
+            };
+        };
         /** @description app_too_old or server_too_old: the two speak different sync versions; nothing was read, and the one named has to be updated. full_copy_required: the server cannot tell what changed since the cursor, because a backup was restored, no phone was linked for a while, or the cursor is of another syncVersion. The app deletes its whole copy, then starts without a cursor and copies every wallet. Changes not sent yet are not part of the copy, and stay. */
         SyncConflict: {
             headers: {
@@ -7940,6 +7983,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+        ReconciledLimit: number;
         /** @description The version the app speaks. The server answers only its own, which /app-sync/status says. */
         SyncVersion: number;
     };
@@ -12699,7 +12744,10 @@ export interface operations {
     fixIntegrity: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -12725,12 +12773,16 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     resolveIntegrity: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -12761,13 +12813,13 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
-            /** @description not_applicable: a transaction does not have this problem (any more). */
+            /** @description `not_applicable`: a transaction does not have this problem (any more); `touches_reconciled`: flip would change more reconciled transactions than X-Reconciled-Limit. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ReconciledRefusal"];
                 };
             };
         };
@@ -14308,7 +14360,10 @@ export interface operations {
     bulkEditTransactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -14342,12 +14397,16 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     bulkDeleteTransactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -14374,12 +14433,46 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
+        };
+    };
+    countReconciledTransactions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description How many and in which accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciledCount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
         };
     };
     bulkTagTransactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -14409,6 +14502,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     bulkCategorizeTransactions: {
@@ -14559,7 +14653,10 @@ export interface operations {
     mergeTransactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -14606,6 +14703,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     undoTransactionMerge: {
@@ -14960,7 +15058,10 @@ export interface operations {
     deleteTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transactionId: number;
@@ -14977,12 +15078,16 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     updateTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transactionId: number;
@@ -15006,12 +15111,16 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     setTransactionStatus: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transactionId: number;
@@ -15036,6 +15145,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     snoozeReviewRow: {
@@ -15153,7 +15263,10 @@ export interface operations {
     deleteTransfer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transferId: number;
@@ -15170,12 +15283,16 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     updateTransfer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transferId: number;
@@ -15199,6 +15316,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     listTemplates: {

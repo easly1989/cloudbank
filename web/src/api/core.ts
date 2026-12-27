@@ -1,12 +1,20 @@
 // Minimal fetch wrapper for the CloudBank JSON API. All requests are
 // same-origin and send cookies (session auth, added in a later milestone).
 
+/** The reconciled transactions a change touches: how many, and where. */
+export interface ReconciledCount {
+  count: number;
+  accounts: { id: number; name: string; count: number }[];
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
     /** The server's error code (e.g. "demo_limit"), when it sent one. */
     public readonly code?: string,
+    /** What a change refused by its `known` count (reconciledLimit) touches. */
+    public readonly reconciled?: ReconciledCount,
   ) {
     super(message);
     this.name = "ApiError";
@@ -68,16 +76,21 @@ async function read<T>(res: Response): Promise<T> {
     // back to a non-empty message rather than showing an empty error toast.
     let message = res.statusText || `Request failed (HTTP ${res.status})`;
     let code: string | undefined;
+    let reconciled: ReconciledCount | undefined;
     try {
-      const body = (await res.json()) as { error?: { message?: string; code?: string } };
+      const body = (await res.json()) as {
+        error?: { message?: string; code?: string };
+        reconciled?: ReconciledCount;
+      };
       if (body?.error?.message) message = body.error.message;
       code = body?.error?.code;
+      reconciled = body?.reconciled;
     } catch {
       // non-JSON error body; keep the fallback
     }
     // Every 401 CloudBank sends carries a code; one without came from the proxy.
     if (res.status === 401 && !code) reauthAtProxy();
-    throw new ApiError(res.status, message, code);
+    throw new ApiError(res.status, message, code, reconciled);
   }
 
   if (res.status === 204) return undefined as T;
@@ -131,7 +144,7 @@ async function getValidated<T>(path: string): Promise<T> {
 // pattern test, an import preview, an AI proposal or question) do not.
 const WALLET_WRITE = /^\/api\/v1\/wallets\/\d+(\/|$)/;
 const ONLY_READS =
-  /\/(test|preview|ai\/(suggest-category|parse-entry|propose-categories|payee-cleanup|csv-mapping)|insights\/ask)$/;
+  /\/(test|preview|transactions\/reconciled|ai\/(suggest-category|parse-entry|propose-categories|payee-cleanup|csv-mapping)|insights\/ask)$/;
 const walletWriteListeners = new Set<() => void>();
 
 /** Calls fn after each successful write to a wallet; returns the unsubscribe. */
@@ -148,15 +161,20 @@ async function write<T>(path: string, init: RequestInit): Promise<T> {
   return body;
 }
 
+/** The server refuses the change if it touches more reconciled transactions than this. */
+export const reconciledLimit = (known?: number): Record<string, string> | undefined =>
+  known == null ? undefined : { "X-Reconciled-Limit": String(known) };
+
 export const api = {
   get: <T>(path: string) => getValidated<T>(path),
   post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
     write<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, headers }),
   put: <T>(path: string, body?: unknown) =>
     write<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
-  patch: <T>(path: string, body?: unknown) =>
-    write<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }),
-  del: <T>(path: string) => write<T>(path, { method: "DELETE" }),
+  patch: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    write<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined, headers }),
+  del: <T>(path: string, headers?: Record<string, string>) =>
+    write<T>(path, { method: "DELETE", headers }),
   postForm: <T>(path: string, form: FormData) => write<T>(path, { method: "POST", body: form }),
 };
 

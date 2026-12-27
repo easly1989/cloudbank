@@ -6,20 +6,45 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import {
+  ApiError,
   bulkDeleteTransactions,
   bulkEditTransactions,
   bulkTagTransactions,
+  countReconciled,
+  deleteTransaction,
+  deleteTransfer,
   getRegisterSelection,
   getRegisterWindow,
   setTransactionStatus,
+  updateTransaction,
+  updateTransfer,
   type RegisterRow,
 } from "../api/client";
 import { type Ask, ConfirmContext } from "../components/confirmContext";
+import type { SendEdit } from "../components/TransactionForm";
 import { i18nReady } from "../i18n";
 import { TransactionsPage } from "./TransactionsPage";
 
 // An account of the server's: what it answers follows the request's own filters.
-let ledger: { id: number; amount: number; status: number }[] = [];
+// A transfer's id is its row's times ten, and `other` its status in Savings.
+let ledger: { id: number; amount: number; status: number; transferId?: number; other?: number }[] =
+  [];
+// The reconciled rows a change to these touches, on both sides or on this one.
+const touched = (ids: number[], bothSides: boolean) => {
+  const rows = ledger.filter((r) => ids.includes(r.id));
+  const accounts = [
+    { id: 1, name: "Everyday", count: rows.filter((r) => r.status === 2).length },
+    { id: 2, name: "Savings", count: bothSides ? rows.filter((r) => r.other === 2).length : 0 },
+  ].filter((a) => a.count > 0);
+  return { count: accounts.reduce((n, a) => n + a.count, 0), accounts };
+};
+// The server's answer to a change: refused when it touches more than is known.
+const change = <T,>(ids: number[], bothSides: boolean, known: number | undefined, done: T) => {
+  const found = touched(ids, bothSides);
+  return known != null && found.count > known
+    ? Promise.reject(new ApiError(409, "no", "touches_reconciled", found))
+    : Promise.resolve(done);
+};
 // What the page asks, and what the reader answers.
 const confirm = vi.fn<Ask>(() => Promise.resolve(false));
 // How many of the next reads of the rows to keep fail.
@@ -78,16 +103,37 @@ vi.mock(import("../api/client"), async (original) => ({
       splits: [],
     });
   }),
-  setTransactionStatus: vi.fn((_w: number, id: number, status: number) => {
+  setTransactionStatus: vi.fn(async (_w: number, id: number, status: number, known?: number) => {
+    if (status !== 2) await change([id], false, known, null);
     ledger = ledger.map((r) => (r.id === id ? { ...r, status } : r));
-    return Promise.resolve({} as never);
   }),
+  countReconciled: vi.fn((_w: number, ids: number[]) => Promise.resolve(touched(ids, true))),
+  deleteTransaction: vi.fn((_w: number, id: number, known?: number) =>
+    change([id], true, known, undefined),
+  ),
+  deleteTransfer: vi.fn((_w: number, id: number, known?: number) =>
+    change([id / 10], true, known, undefined),
+  ),
+  updateTransaction: vi.fn((_w: number, id: number, _b: unknown, known?: number) =>
+    change([id], false, known, { id } as never),
+  ),
+  updateTransfer: vi.fn((_w: number, id: number, _b: unknown, known?: number) =>
+    change([id / 10], true, known, { id } as never),
+  ),
   getTransaction: vi.fn((_w: number, id: number) =>
     Promise.resolve(ledger.find((r) => r.id === id) as never),
   ),
-  bulkEditTransactions: vi.fn(() => Promise.resolve({ updated: 0 })),
-  bulkDeleteTransactions: vi.fn(() => Promise.resolve({ deleted: 0 })),
-  bulkTagTransactions: vi.fn(() => Promise.resolve({ updated: 0 })),
+  bulkEditTransactions: vi.fn(
+    (_w: number, ids: number[], field: string, value: number | null, known?: number) =>
+      change(ids, false, field === "status" && value === 2 ? undefined : known, { updated: 0 }),
+  ),
+  bulkDeleteTransactions: vi.fn((_w: number, ids: number[], known?: number) =>
+    change(ids, true, known, { deleted: 0 }),
+  ),
+  bulkTagTransactions: vi.fn(
+    (_w: number, ids: number[], _tags: string[], _replace: boolean, known?: number) =>
+      change(ids, false, known, { updated: 0 }),
+  ),
   getTransactionReview: vi.fn(() => Promise.resolve({} as never)),
   listGoals: vi.fn(() => Promise.resolve([])),
   listCurrencies: vi.fn(() => Promise.resolve([])),
@@ -132,6 +178,7 @@ vi.mock("./RegisterTable", () => ({
     onToggleAll: (ids: number[], on: boolean) => void;
     onToggleStatus: (r: RegisterRow, status: number) => void;
     onEdit: (r: RegisterRow) => void;
+    onDelete: (r: RegisterRow) => void;
     empty?: ReactNode;
     notice?: ReactNode;
     reconciling?: boolean;
@@ -166,6 +213,7 @@ vi.mock("./RegisterTable", () => ({
           <button onClick={() => p.onToggleStatus(r, 2)}>{`R ${r.id}`}</button>
           <button onClick={() => p.onToggleStatus(r, 0)}>{`U ${r.id}`}</button>
           <button onClick={() => p.onEdit(r)}>{`E ${r.id}`}</button>
+          <button onClick={() => p.onDelete(r)}>{`D ${r.id}`}</button>
         </div>
       ))}
     </div>
@@ -199,17 +247,43 @@ vi.mock("./RegisterPhoneList", () => ({
       <button key={r.id} onClick={() => p.onToggleStatus(r, 0)}>{`Phone U ${r.id}`}</button>
     )),
 }));
-// The entry sheet: a save that marks row 2 reconciled.
+// The entry sheet: a save that marks row 2 reconciled, and a save of the edit
+// it is open on.
 vi.mock("../components/TransactionForm", () => ({
-  TransactionForm: (p: { onSaved: (id: number) => void }) => (
-    <button
-      onClick={() => {
-        ledger = ledger.map((r) => (r.id === 2 ? { ...r, status: 2 } : r));
-        p.onSaved(2);
-      }}
-    >
-      Save 2
-    </button>
+  TransactionForm: (p: {
+    opened: boolean;
+    editing: { id: number } | null;
+    editingTransferId: number | null;
+    sendEdit: SendEdit;
+    onSaved: (id: number) => void;
+  }) => (
+    <>
+      <button
+        onClick={() => {
+          ledger = ledger.map((r) => (r.id === 2 ? { ...r, status: 2 } : r));
+          p.onSaved(2);
+        }}
+      >
+        Save 2
+      </button>
+      {p.opened &&
+        ["Save the edit", "Save as cleared"].map((name) => (
+          <button
+            key={name}
+            onClick={() =>
+              void p.sendEdit<unknown>(
+                (known) =>
+                  p.editingTransferId != null
+                    ? updateTransfer(1, p.editingTransferId, {} as never, known)
+                    : updateTransaction(1, p.editing!.id, {} as never, known),
+                name === "Save as cleared",
+              )
+            }
+          >
+            {name}
+          </button>
+        ))}
+    </>
   ),
 }));
 
@@ -219,11 +293,19 @@ beforeAll(async () => {
 beforeEach(() => {
   localStorage.clear();
   confirm.mockReset().mockResolvedValue(false);
-  vi.mocked(setTransactionStatus).mockClear();
-  vi.mocked(bulkEditTransactions).mockClear();
-  vi.mocked(bulkDeleteTransactions).mockClear();
-  vi.mocked(bulkTagTransactions).mockClear();
-  vi.mocked(getRegisterWindow).mockClear();
+  for (const fn of [
+    setTransactionStatus,
+    bulkEditTransactions,
+    bulkDeleteTransactions,
+    bulkTagTransactions,
+    countReconciled,
+    deleteTransaction,
+    deleteTransfer,
+    updateTransaction,
+    updateTransfer,
+    getRegisterWindow,
+  ])
+    vi.mocked(fn).mockClear();
   failing = 0;
   ledger = [
     { id: 1, amount: -1000, status: 2 },
@@ -301,7 +383,7 @@ it("keeps a row marked reconciled on screen until the end, and counts it once", 
   tick(2);
   expect(cleared()).toContain("70.00");
   await mark(2);
-  expect(setTransactionStatus).toHaveBeenCalledWith(1, 2, 2);
+  expect(setTransactionStatus).toHaveBeenCalledWith(1, 2, 2, 0);
   // Read again with the row kept, though its status is hidden now.
   await waitFor(() =>
     expect(vi.mocked(getRegisterWindow).mock.lastCall?.[4]).toMatch(/hideReconciled=true.*keep=2/),
@@ -420,7 +502,7 @@ it("shows everything again only once Finish has marked the rows", async () => {
   await waitFor(() => expect(shown()).toEqual(labels(2, 3)));
   tick(2);
   await press("Finish (1)");
-  expect(bulkEditTransactions).toHaveBeenLastCalledWith(1, [2], "status", 2);
+  expect(bulkEditTransactions).toHaveBeenLastCalledWith(1, [2], "status", 2, 0);
   expect(shown()).toEqual(labels(2, 3));
   await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled());
   expect(shown()).toEqual(labels(2, 3));
@@ -525,10 +607,12 @@ it("asks before a row is taken out of reconciled, and Cancel changes nothing", a
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(confirm.mock.lastCall?.[0].title).toBe("Edit a reconciled transaction?");
   expect(confirm.mock.lastCall?.[0].body).toContain("(it will be unreconciled)");
+  expect(confirm.mock.lastCall?.[0].careful).toBe(true);
   expect(setTransactionStatus).not.toHaveBeenCalled();
   confirm.mockResolvedValue(true);
   await press("U 1");
-  expect(setTransactionStatus).toHaveBeenCalledWith(1, 1, 0);
+  expect(setTransactionStatus).toHaveBeenCalledWith(1, 1, 0, 1);
+  expect(confirm).toHaveBeenCalledTimes(2);
 });
 
 it("does not ask to mark a row reconciled, or to change one that is not", async () => {
@@ -560,14 +644,21 @@ it.each(["Set category", "Set cleared", "Set tags"])(
     expect(confirm.mock.lastCall?.[0].body).toMatch(
       /^2 of the selected transactions are reconciled\. Edit anyway/,
     );
-    expect(bulkEditTransactions).not.toHaveBeenCalled();
-    expect(bulkTagTransactions).not.toHaveBeenCalled();
+    expect(confirm.mock.lastCall?.[0].careful).toBe(true);
+    // How many reconciled rows each request said it knew of: the server refused
+    // the first, and after a no nothing else was sent.
+    const known = () =>
+      [
+        ...vi.mocked(bulkEditTransactions).mock.calls,
+        ...vi.mocked(bulkTagTransactions).mock.calls,
+      ].map((call) => call[4]);
+    expect(known()).toEqual([0]);
+    expect(screen.queryByText("Set category")).toBeTruthy();
     confirm.mockResolvedValue(true);
     await press(change);
-    expect(
-      vi.mocked(bulkEditTransactions).mock.calls.length +
-        vi.mocked(bulkTagTransactions).mock.calls.length,
-    ).toBe(1);
+    expect(known()).toEqual([0, 0, 2]);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Set category")).toBeNull();
   },
 );
 
@@ -577,7 +668,7 @@ it("does not ask to mark rows reconciled in bulk, or to edit rows that are not",
   await press("All");
   await press("Edit picked");
   await press("Set reconciled");
-  expect(bulkEditTransactions).toHaveBeenCalledWith(1, [1, 2, 3, 4], "status", 2);
+  expect(bulkEditTransactions).toHaveBeenCalledWith(1, [1, 2, 3, 4], "status", 2, 0);
   tick(2);
   await press("Edit picked");
   await press("Set category");
@@ -596,14 +687,149 @@ it("says in the bulk delete question how many rows are reconciled", async () => 
   expect(bulkDeleteTransactions).not.toHaveBeenCalled();
 });
 
-it("claims no number when a picked row was never read", async () => {
+it("counts a picked row that was never read too", async () => {
   await open();
   await waitFor(() => expect(shown()).toHaveLength(4));
+  ledger = [...ledger, { id: 99, amount: -1, status: 2 }];
   await press("Unread");
+  confirm.mockResolvedValue(true);
   await press("Delete picked");
   expect(confirm.mock.lastCall?.[0].body).toContain(
-    "\nSome of the selected transactions may be reconciled.",
+    "\n1 of the selected transactions is reconciled.",
   );
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(bulkDeleteTransactions).toHaveBeenCalledWith(1, [2, 99], 1);
+});
+
+const elsewhere = (id: number, status = 2) => {
+  ledger = ledger.map((r) => (r.id === id ? { ...r, status } : r));
+};
+const transfer = (id: number, other: number) => {
+  ledger = ledger.map((r) => (r.id === id ? { ...r, transferId: id * 10, other } : r));
+};
+
+it.each([
+  [3, 2, "The other side of this transfer, in Savings, is reconciled. An edit changes both sides."],
+  [1, 2, "Both sides of this transfer are reconciled, here and in Savings."],
+  [1, 0, "This transaction is reconciled. Edit it anyway?"],
+])("asks before transfer %i, %i on its other side, is edited", async (id, other, body) => {
+  transfer(id, other);
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press(`E ${id}`);
+  expect(confirm.mock.lastCall?.[0].body).toContain(body);
+  expect(confirm.mock.lastCall?.[0].careful).toBe(true);
+  expect(screen.queryByText("Save the edit")).toBeNull();
+  confirm.mockResolvedValue(true);
+  await press(`E ${id}`);
+  await press("Save the edit");
+  // One question for the edit, not another at its save.
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(updateTransfer).mock.calls.map((c) => [c[1], c[3]])).toEqual([
+    [id * 10, touched([id], true).count],
+  ]);
+});
+
+it.each([
+  [3, 2, "Both are deleted.\nThe one in Savings is reconciled. Delete the transfer anyway?"],
+  [1, 2, "Both are deleted.\nBoth are reconciled, here and in Savings."],
+  [3, 0, "Both are deleted."],
+])("asks once before transfer %i, %i on its other side, is deleted", async (id, other, body) => {
+  transfer(id, other);
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press(`D ${id}`);
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm.mock.lastCall?.[0].body).toContain(body);
+  expect(confirm.mock.lastCall?.[0].danger).toBe(true);
+  expect(deleteTransfer).not.toHaveBeenCalled();
+  confirm.mockResolvedValue(true);
+  await press(`D ${id}`);
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(deleteTransfer).mock.calls).toEqual([[1, id * 10, touched([id], true).count]]);
+});
+
+it("asks once, not twice, before a reconciled transaction is deleted", async () => {
+  confirm.mockResolvedValue(true);
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press("D 1");
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm.mock.lastCall?.[0].title).toBe("Delete a reconciled transaction?");
+  expect(deleteTransaction).toHaveBeenCalledWith(1, 1, 1);
+});
+
+it("names the other accounts in the bulk delete question", async () => {
+  transfer(2, 2);
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press("All");
+  await press("Delete picked");
+  expect(confirm.mock.lastCall?.[0].body).toContain(
+    "\n2 of the selected transactions are reconciled. 1 selected transfer is reconciled on its other side, in Savings.",
+  );
+});
+
+it("deletes nothing when what it touches cannot be read", async () => {
+  vi.mocked(countReconciled).mockRejectedValue(new Error("no"));
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  tick(3);
+  await press("D 3");
+  await press("Delete picked");
+  vi.mocked(countReconciled).mockImplementation((_w, ids) => Promise.resolve(touched(ids, true)));
+  expect(confirm).not.toHaveBeenCalled();
+  expect(deleteTransaction).not.toHaveBeenCalled();
+  expect(bulkDeleteTransactions).not.toHaveBeenCalled();
+});
+
+it("asks when a row was reconciled elsewhere after it was shown", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  elsewhere(3);
+  const reads = vi.mocked(getRegisterWindow).mock.calls.length;
+  await press("U 3");
+  expect(confirm.mock.lastCall?.[0].body).toContain("(it will be unreconciled)");
+  expect(ledger[2].status).toBe(2);
+  // The page had it wrong: it reads the rows again.
+  expect(vi.mocked(getRegisterWindow).mock.calls.length).toBeGreaterThan(reads);
+  elsewhere(2);
+  await press("U 2");
+  expect(ledger[1].status).toBe(2);
+  confirm.mockResolvedValue(true);
+  await press("U 2");
+  expect(ledger[1].status).toBe(0);
+});
+
+it("asks when a row is reconciled elsewhere while its edit is open", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  await press("E 3");
+  elsewhere(3);
+  await press("Save the edit");
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm.mock.lastCall?.[0].body).toBe("This transaction is reconciled. Edit it anyway?");
+  // A status picked in the sheet takes the row out of reconciled: it says so.
+  await press("Save as cleared");
+  expect(confirm.mock.lastCall?.[0].body).toContain("(it will be unreconciled)");
+  confirm.mockResolvedValue(true);
+  await press("Save the edit");
+  expect(vi.mocked(updateTransaction).mock.calls.map((c) => c[3])).toEqual([0, 0, 0, 1]);
+});
+
+it("asks before the sheet opens on a row reconciled elsewhere after it was listed", async () => {
+  await open();
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  elsewhere(3);
+  await press("E 3");
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm.mock.lastCall?.[0].body).toBe("This transaction is reconciled. Edit it anyway?");
+  expect(screen.queryByText("Save the edit")).toBeNull();
+  confirm.mockResolvedValue(true);
+  await press("E 3");
+  await press("Save the edit");
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(updateTransaction).mock.calls.map((c) => c[3])).toEqual([1]);
 });
 
 it("does not say an edit will unreconcile the row, as it keeps it reconciled", async () => {
@@ -611,6 +837,12 @@ it("does not say an edit will unreconcile the row, as it keeps it reconciled", a
   await waitFor(() => expect(shown()).toHaveLength(4));
   await press("E 1");
   expect(confirm.mock.lastCall?.[0].body).toBe("This transaction is reconciled. Edit it anyway?");
+  expect(confirm.mock.lastCall?.[0].careful).toBe(true);
+  confirm.mockResolvedValue(true);
+  await press("E 1");
+  await press("Save the edit");
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(updateTransaction).mock.calls.map((c) => c[3])).toEqual([1]);
 });
 
 it.each(["R 2", "Save 2"])(
@@ -628,7 +860,7 @@ it.each(["R 2", "Save 2"])(
     expect(confirm.mock.lastCall?.[0].body).toMatch(
       /^1 of the selected transactions is reconciled\./,
     );
-    expect(bulkEditTransactions).not.toHaveBeenCalled();
+    expect(vi.mocked(bulkEditTransactions).mock.calls.map((c) => c[4])).toEqual([0]);
     await press("Delete picked");
     expect(confirm.mock.lastCall?.[0].body).toContain("1 of the selected transactions is");
   },
