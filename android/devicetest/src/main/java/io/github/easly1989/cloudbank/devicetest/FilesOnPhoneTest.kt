@@ -63,6 +63,8 @@ class FilesOnPhoneTest : PageTest() {
         for ((label, ending) in listOf("Download the figures (CSV)" to "csv", "Download the chart (PNG)" to "png")) {
             page("the page's menu", "(b=>!!b&&(b.click(),true))(document.querySelector('[data-tour~=reports-more]'))")
             click(label)
+            saveField()
+            sh("pm trim-caches 999G") // what Android does by itself when space is short
             val name = saveAs("cash-flow-2026-01.$ending")
             untilTrue("the $ending is saved") { sum(name) == js("window.$ending") }
             waitForPage()
@@ -218,13 +220,11 @@ class FilesOnPhoneTest : PageTest() {
         click("Download backup")
         val name = saveAs("wallet-1-backup.json")
         val app = sh("pidof $APP")
-        val processes = started()
         untilBegun(where(name))
-        val killed = now()
         kill(app)
         val ended = size("/data/data/$APP/files/unfinished-save") == 0L && size("$DOWNLOADS/$name") > WHOLE
         assumeTrue("this phone was too fast: the whole file was saved", !ended)
-        openDead("kill while it saves", killed, processes)
+        open()
         untilTrue("it is said") { synchronized(said) { said.any { "was not saved" in it || "Only a part" in it } } }
         if (said.none { "Only a part" in it }) assertEquals("a part of the file is left", "", sum(name))
         assertEquals("our copy is left", 0, size(COPY))
@@ -479,12 +479,12 @@ class FilesOnPhoneTest : PageTest() {
     /**
      * Ends the app while a screen of the phone covers it. Android does that only once it has the
      * state of the app's screen. Without that it removes the screen too, and nobody gets the answer.
+     * The same when the picker closes before Android knows that the app has died.
      */
     private fun endBehindPicker() {
-        untilTrue("Android has the state of the app's screen") {
-            sh("dumpsys activity activities").split("* Hist").any { "$APP/" in it.lineSequence().first() && "mHaveState=true" in it }
-        }
+        untilTrue("Android has the state of the app's screen") { "mHaveState=true" in screen().orEmpty() }
         kill(sh("pidof $APP"))
+        untilTrue("Android knows that the app is gone") { "app=null" in screen().orEmpty() }
     }
 
     private fun title(name: String) = find { it.viewIdResourceName == "android:id/title" && "${it.text}" == name }
@@ -549,7 +549,7 @@ class FilesOnPhoneTest : PageTest() {
 
     private companion object {
         const val DOWNLOADS = "/data/media/0/Download"
-        const val COPY = "/data/data/$APP/cache/files/copy"
+        const val COPY = "/data/data/$APP/no_backup/saving/copy"
         const val FILLER = "/data/local/tmp/filler"
         const val PARTS = 9
 

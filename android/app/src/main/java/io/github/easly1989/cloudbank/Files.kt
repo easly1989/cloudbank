@@ -69,7 +69,11 @@ internal fun removed(delete: () -> Boolean, size: () -> Long?) = try {
  * open, so what is being saved is in the screen's [state]. For the main thread only.
  */
 internal class Files(private val activity: Activity, private val server: LocalServer, state: Bundle?) {
+    /** For what other apps read. Android may empty it when space is short. */
     private val folder = File(activity.cacheDir, "files")
+
+    /** For what is being saved: a full phone would take it out of the cache while it is written. */
+    private val own = File(activity.noBackupFilesDir, "saving")
 
     /** What to save, while the person picks the place: a "path" of the server, or a file "made" by the page. */
     private var saving = state?.getBundle("saving")
@@ -87,7 +91,8 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         if (!writing) {
             // What the page has made for a save that goes on is still needed.
             val needed = saving?.getString("made")
-            folder.listFiles()?.forEach { if (state == null || it.isFile && it.name != needed) it.deleteRecursively() }
+            own.listFiles()?.forEach { if (it.name != needed) it.delete() }
+            if (state == null) folder.deleteRecursively()
             if (unfinished.exists()) thread {
                 val (begun, old, place) = (unfinished.readText().split(' ', limit = 3) + listOf("", "", "")).take(3)
                 val trouble = cleanUp(Uri.parse(place), begun == "true", old != "false")
@@ -131,8 +136,8 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         try {
             if (path == null) {
                 require(data.length in 1..MAX_MADE)
-                folder.mkdirs()
-                made = File.createTempFile("made", null, folder)
+                own.mkdirs()
+                made = File.createTempFile("made", null, own)
                 made.writeBytes(Base64.decode(data, Base64.DEFAULT))
             }
         } catch (e: Exception) { // no space, or no Base64
@@ -189,7 +194,7 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     }
 
     /** Our own copy of what is saved, while that takes. */
-    private fun copyFor(wish: Bundle) = File(folder, wish.getString("made") ?: "copy")
+    private fun copyFor(wish: Bundle) = File(own, wish.getString("made") ?: "copy")
 
     /**
      * Returns what to tell the person when it fails. The place is another app's: it can throw
@@ -199,14 +204,16 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     private fun write(wish: Bundle, place: Uri): Int? {
         val copy = copyFor(wish)
         val old = size(place) != 0L // also when nobody knows
+        var whole = false
         var begun = false
         try {
             unfinished.writeText("false $old $place")
             keepAccess(place, true)
             wish.getString("path")?.let { path ->
-                folder.mkdirs()
+                own.mkdirs()
                 withServer { it.copy(path) { SparingStream(copy) } }
             }
+            whole = true
             if (space(place) < copy.length() + spare(copy.length())) throw full()
             copy.inputStream().use { from ->
                 unfinished.writeText("true $old $place")
@@ -219,11 +226,13 @@ internal class Files(private val activity: Activity, private val server: LocalSe
             }
             return null
         } catch (e: Exception) {
+            // On a full phone other things fail too, each with an error of its own. What the place has already took its space.
+            val short = if (whole) space(place) < copy.length() + spare(copy.length()) - (size(place) ?: 0) else free(activity.filesDir) < SPARE
             copy.delete() // first: on a full phone Android's own programs fail, also the one that removes the file
-            return cleanUp(place, begun, old) ?: reason(e)
+            return cleanUp(place, begun, old) ?: if (short) R.string.no_space else reason(e)
         } finally {
+            unfinished.delete() // first: without access, the next start would call a good save lost
             keepAccess(place, false)
-            unfinished.delete()
         }
     }
 
@@ -392,10 +401,15 @@ internal class Files(private val activity: Activity, private val server: LocalSe
          * own programs crash, and Android closes the apps that use them, this one too. A small
          * file may still take some of the last space.
          */
-        fun spare(size: Long) = minOf(size, 20_000_000)
+        fun spare(size: Long) = minOf(size, SPARE)
+
+        const val SPARE = 20_000_000L
 
         /** The free bytes where an open file is. Null when that place has no size. */
         fun free(file: FileDescriptor) = Os.fstatvfs(file).run { if (f_blocks > 0) f_bavail * f_frsize else null }
+
+        /** The free bytes on the phone. */
+        fun free(folder: File) = Os.statvfs(folder.path).run { f_bavail * f_frsize }
 
         fun full() = IOException(ErrnoException("write", ENOSPC))
 

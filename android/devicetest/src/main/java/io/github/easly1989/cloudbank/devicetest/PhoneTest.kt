@@ -13,6 +13,7 @@ import android.system.OsConstants.EADDRINUSE
 import android.system.OsConstants.SOCK_STREAM
 import android.system.OsConstants.SOL_SOCKET
 import android.system.OsConstants.SO_REUSEADDR
+import android.system.OsConstants._SC_PAGESIZE
 import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityWindowInfo
@@ -78,7 +79,8 @@ abstract class PhoneTest {
                     val log = sh("logcat -d -T $start -s ActivityManager:I cr_seccomp:E")
                     val pages = Regex("Start proc (\\d+):\\S*:sandboxed_process\\S* for +\\{$APP/").findAll(log).map { it.groupValues[1] }.toSet()
                     val closed = Regex("Killing \\d+:$APP/.*depends on provider com\\.google\\.android\\.gms/.*").find(log)
-                        ?: Regex(" (\\d+) +\\d+ E cr_seccomp: nr=0x143 .*").findAll(log).find { it.groupValues[1] in pages }
+                        ?: Regex(" (\\d+) +\\d+ E cr_seccomp: nr=0x143 .*").findAll(log)
+                            .find { Os.sysconf(_SC_PAGESIZE) == 16384L && it.groupValues[1] in pages }
                         ?: throw e
                     answer("A test runs again after: ${closed.value}")
                     test.evaluate()
@@ -106,11 +108,9 @@ abstract class PhoneTest {
     /** Ends the app and opens it again. Returns the new server. */
     protected fun endApp(server: Server, end: String): Server {
         goHome()
-        val began = now()
-        val processes = started()
         if (end == "force-stop") sh("am force-stop $APP") else kill(sh("pidof $APP"))
         if (end != "kill and return at once") untilTrue("no server after $end") { servers().isEmpty() }
-        openDead(end, began, processes)
+        open()
         val next = until("a new server after $end") { running().takeIf { it.pid != server.pid } }
         // Without the values: what fails is written in the log.
         assertTrue("the same secret after $end", server.secret != next.secret)
@@ -118,21 +118,6 @@ abstract class PhoneTest {
         assertTrue("another key after $end", server.key == next.key)
         answer("The address stays after $end: ${server.url == next.url}")
         return next
-    }
-
-    /** Opens the app after [end], before which [processes] had been started. */
-    protected fun openDead(end: String, began: String, processes: Set<String>) {
-        open()
-        // For some milliseconds Android still has the screen of the dead app. It
-        // gives the start to that one, then removes it, and may start a process
-        // without a screen: a person taps again. An app that did start gets no
-        // second chance.
-        Thread.sleep(1_000)
-        val noScreen = sh("pidof $APP").isNotEmpty() && "ACTIVITY " !in sh("dumpsys activity $APP/$CODE.MainActivity")
-        if (noScreen || (started() - processes).isEmpty() || "Second failure launching $APP/" in activityLog(began)) {
-            answer("Android dropped the start after: $end")
-            open()
-        }
     }
 
     /** One wallet with one account, on a phone that has just chosen "Phone". */
@@ -160,20 +145,44 @@ abstract class PhoneTest {
         }
     }
 
-    /** Does not wait: am start -W has no limit, and each test waits for what it needs. */
+    /**
+     * Opens the app and waits for its screen. For some milliseconds after an app has died Android
+     * still has its screen: it gives the start to that one, then removes it. A person sees
+     * nothing come and taps again. An app that crashed gets no second chance.
+     */
     protected fun open() {
+        val began = now()
+        start()
+        var gone = 0
+        var tapped = false
+        untilTrue("the app's screen") {
+            val screen = screen()
+            gone = if (screen == null) gone + 1 else 0
+            if (gone == 5 && !tapped) {
+                assertFalse("the app crashed", "Process: $APP," in sh("logcat -d -b crash -T $began"))
+                answer("Android dropped a start of the app")
+                tapped = true
+                start()
+            }
+            // The process too: this may still be the screen of a dead one.
+            val process = Regex("app=ProcessRecord\\{\\S+ (\\d+):").find(screen.orEmpty())?.groupValues?.get(1)
+            process != null && process == sh("pidof $APP") && Regex("\\bstate=RESUMED\\b") in screen.orEmpty()
+        }
+    }
+
+    /** Does not wait for anything. am start -W has no limit. */
+    protected fun start() {
         sh("am start -n $APP/$CODE.MainActivity")
     }
+
+    /** What Android knows of the app's screen. Null when it has none. */
+    protected fun screen() = sh("dumpsys activity activities").split("* Hist").drop(1).find { "$APP/" in it.lineSequence().first() }
 
     /** In seconds, as logcat takes it. */
     protected fun now() = System.currentTimeMillis().toString().run { dropLast(3) + "." + takeLast(3) }
 
     /** What Android has started since then, and what it failed to start, by its own log. */
     protected fun activityLog(since: String) = sh("logcat -d -T $since -s ActivityTaskManager:I")
-
-    /** The processes that Android has started for the app, by its own log. */
-    protected fun started() = Regex("Start proc (\\d+):$APP/")
-        .findAll(sh("logcat -d -s ActivityManager:I")).map { it.groupValues[1] }.toSet()
 
     protected fun rotation() = InstrumentationRegistry.getInstrumentation().targetContext
         .getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).rotation

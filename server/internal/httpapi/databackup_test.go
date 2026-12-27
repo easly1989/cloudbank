@@ -1,12 +1,15 @@
 package httpapi
 
 import (
+	"bufio"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -256,6 +259,11 @@ func TestBackupCutShortIsNotWhole(t *testing.T) {
 	if err != nil || len(files) != 1 {
 		t.Fatalf("files = %v, %v", files, err)
 	}
+	url := c.base + "/api/v1/wallets/" + strconv.FormatInt(wid, 10) + "/backup"
+	resp, body := getHTTP10(t, c, url)
+	if resp.StatusCode != http.StatusOK || resp.ContentLength != int64(len(body)) || !json.Valid(body) {
+		t.Fatalf("HTTP/1.0 = %d, length %d for %d bytes: %s", resp.StatusCode, resp.ContentLength, len(body), body)
+	}
 	// A folder in its place can be opened but not read.
 	if err := os.Remove(files[0]); err != nil {
 		t.Fatal(err)
@@ -263,11 +271,10 @@ func TestBackupCutShortIsNotWhole(t *testing.T) {
 	if err := os.Mkdir(files[0], 0o750); err != nil {
 		t.Fatal(err)
 	}
-	req, err := http.NewRequest(http.MethodGet, c.base+"/api/v1/wallets/"+strconv.FormatInt(wid, 10)+"/backup", nil)
-	if err != nil {
-		t.Fatal(err)
+	if resp, body := getHTTP10(t, c, url); resp.StatusCode != http.StatusInternalServerError {
+		t.Errorf("a cut backup over HTTP/1.0 = %d %s, want 500", resp.StatusCode, body)
 	}
-	resp, err := c.hc.Do(req)
+	resp, err = c.hc.Get(url)
 	if err != nil {
 		return // cut before the header was sent
 	}
@@ -275,4 +282,36 @@ func TestBackupCutShortIsNotWhole(t *testing.T) {
 	if body, err := io.ReadAll(resp.Body); err == nil {
 		t.Fatalf("a cut backup arrived as a whole one: %d %s", resp.StatusCode, body)
 	}
+}
+
+// getHTTP10 asks as nginx does by default. Go's own client cannot.
+func getHTTP10(t *testing.T, c *testClient, url string) (*http.Response, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cookies []string
+	for _, k := range c.hc.Jar.Cookies(req.URL) {
+		cookies = append(cookies, k.Name+"="+k.Value)
+	}
+	conn, err := net.Dial("tcp", req.URL.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := io.WriteString(conn, "GET "+req.URL.Path+" HTTP/1.0\r\nHost: "+req.URL.Host+
+		"\r\nCookie: "+strings.Join(cookies, "; ")+"\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.ReadResponse(bufio.NewReader(conn), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp, body
 }

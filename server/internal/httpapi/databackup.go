@@ -2,14 +2,17 @@ package httpapi
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -63,13 +66,29 @@ func (h *backupHandlers) export(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "could not export the wallet")
 		return
 	}
+	// Half a backup must not arrive as a whole one. HTTP/1.0, which nginx speaks
+	// unless told otherwise, has no chunks: a cut answer looks whole without its
+	// length, so the backup is made in memory first.
+	var whole bytes.Buffer
+	if !r.ProtoAtLeast(1, 1) {
+		if err := write(&whole); err != nil {
+			slog.Error("wallet backup failed", "wallet", wl.ID, "error", err)
+			writeError(w, http.StatusInternalServerError, "internal", "could not export the wallet")
+			return
+		}
+		w.Header().Set("Content-Length", strconv.Itoa(whole.Len()))
+		write = func(w io.Writer) error {
+			_, err := whole.WriteTo(w)
+			return err
+		}
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Disposition",
 		fmt.Sprintf("attachment; filename=\"wallet-%d-backup.json\"", wl.ID))
 	w.WriteHeader(http.StatusOK)
 	if err := write(w); err != nil {
-		// Half a backup must not arrive as a whole one: cut the connection.
-		panic(http.ErrAbortHandler)
+		slog.Warn("wallet backup cut short", "wallet", wl.ID, "error", err)
+		panic(http.ErrAbortHandler) // cuts the connection
 	}
 }
 

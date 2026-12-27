@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/easly1989/cloudbank/server/internal/attachment"
@@ -310,7 +311,8 @@ func TestExportToWritesWhatExportHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec(`PRAGMA foreign_keys = OFF`) // attachments without their transactions
-	att := attachment.NewService(st.Write(), t.TempDir())
+	files := t.TempDir()
+	att := attachment.NewService(st.Write(), files)
 	svc := NewService(st.Write())
 	svc.SetAttachments(att)
 
@@ -357,8 +359,8 @@ func TestExportToWritesWhatExportHolds(t *testing.T) {
 
 	exec(`INSERT INTO attachments (wallet_id, transaction_id, filename, content_type, size, storage_key)
 		VALUES (?, 1, 'gone.pdf', 'application/pdf', 1, 'gone')`, w.ID)
-	if _, err := svc.ExportTo(ctx, w.ID); !errors.Is(err, errAttachmentMissing) {
-		t.Errorf("a missing file = %v, want it before the first byte", err)
+	if _, err := svc.ExportTo(ctx, w.ID); !errors.Is(err, errAttachmentMissing) || strings.Contains(err.Error(), files) {
+		t.Errorf("a missing file = %v, want it before the first byte and without its path", err)
 	}
 }
 

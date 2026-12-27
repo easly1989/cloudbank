@@ -4,6 +4,7 @@
 package backup
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"encoding/base64"
@@ -333,7 +334,12 @@ func (s *Service) Export(ctx context.Context, walletID int64) (*Document, error)
 	return doc, nil
 }
 
+// attachmentError names the attachment by its id: these errors are logged, and
+// the path has the file's secret key in it.
 func attachmentError(id int64, err error) error {
+	if p := (*fs.PathError)(nil); errors.As(err, &p) {
+		err = p.Err
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("%w: %d: %w", errAttachmentMissing, id, err)
 	}
@@ -360,10 +366,13 @@ func (s *Service) ExportTo(ctx context.Context, walletID int64) (func(io.Writer)
 			return nil, attachmentError(a.ID, err)
 		}
 	}
-	return func(w io.Writer) error {
+	return func(to io.Writer) error {
 		if len(atts) == 0 {
-			return json.NewEncoder(w).Encode(doc)
+			return json.NewEncoder(to).Encode(doc)
 		}
+		// base64 writes 1 KB at a time. Sent like that, each 2 KB is an HTTP chunk
+		// of its own, and the phone's app makes 40 MB of garbage reading them.
+		w := bufio.NewWriterSize(to, 1<<16)
 		// The vehicles are the only field after the attachments.
 		vehicles := doc.Vehicles
 		doc.Vehicles = nil
@@ -413,8 +422,10 @@ func (s *Service) ExportTo(ctx context.Context, walletID int64) (func(io.Writer)
 			}
 			end = append(append(end, `,"vehicles":`...), v...)
 		}
-		_, err = w.Write(append(end, "}\n"...))
-		return err
+		if _, err := w.Write(append(end, "}\n"...)); err != nil {
+			return err
+		}
+		return w.Flush()
 	}, nil
 }
 
