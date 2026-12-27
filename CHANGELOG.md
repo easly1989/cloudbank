@@ -22,6 +22,9 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Fixed
 
+- Bank sync and file imports no longer change a transaction you have reconciled.
+  A matching bank row used to replace its date, memo and info, and a pending one
+  took it out of reconciled. Now only the bank reference is added (#1030).
 - Review opens on a wallet with thousands of possible duplicates: it shows 50
   pairs at a time, with a button for more. It used to draw them all, and the
   browser froze (#993).

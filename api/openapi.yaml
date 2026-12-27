@@ -7566,7 +7566,7 @@ components:
         tags: { type: array, items: { type: string } }
         status: { type: integer, description: "transaction status to apply (0 None, 1 Cleared)" }
         importRef: { type: string, description: "external reference to persist for future duplicate detection" }
-        updateId: { type: integer, format: int64, description: "reconcile: update this existing pending transaction instead of inserting" }
+        updateId: { type: integer, format: int64, description: "reconcile: update this existing transaction instead of inserting; one already reconciled takes only importRef" }
       required: [date, amount]
     ImportPlugin:
       type: object
