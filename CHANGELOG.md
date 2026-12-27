@@ -6,6 +6,15 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Reconcile** shows only the transactions that are not reconciled yet. They stay
+  on screen until you finish or cancel, and then the full register is back.
+  **Show reconciled too** in the panel shows the others without losing your ticks
+  (#1001).
+- If **Finish** in the reconcile panel fails, the reconcile stays open with your
+  ticks (#1001).
+
 ### Fixed
 
 - Review opens on a wallet with thousands of possible duplicates: it shows 50

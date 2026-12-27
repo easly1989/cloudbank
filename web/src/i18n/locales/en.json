@@ -1851,6 +1851,8 @@
     "finish": "Finish ({{count}})",
     "cancel": "Cancel",
     "help": "Tick each transaction on your statement until the difference is zero, then finish to mark them reconciled.",
+    "showReconciled": "Show reconciled too",
+    "nothingLeft": "Nothing left to reconcile.",
     "lockedEdit": "This transaction is reconciled. Edit it anyway (it will be unreconciled)?",
     "lockedDelete": "This transaction is reconciled. Delete it anyway?",
     "lockedEditTitle": "Edit a reconciled transaction?",
