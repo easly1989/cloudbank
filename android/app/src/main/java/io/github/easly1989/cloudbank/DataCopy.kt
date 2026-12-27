@@ -20,24 +20,30 @@ internal fun hasData(data: File) = File(home(data, DATABASE), DATABASE).length()
 /** Whether a restore waits for a start to put it in place: after three that fail or are killed, the old data comes back. */
 internal fun restoring(data: File) = File(data, "restore").list().orEmpty().any { it.startsWith(MARK) }
 
+/** How often [LocalServer.start], a minute each time, may say that the server is not ready before the person hears of it. */
+internal fun patience(data: File) = if (restoring(data)) 10 else 2
+
 /**
  * Writes the server's [data] to [to] as it is, without SQLite: a zip that a restore takes like
  * any backup. Only while no server runs. The -wal has the last changes, so it goes along.
  */
 internal fun packData(data: File, version: String, to: OutputStream) {
     if (!hasData(data)) throw IOException("There is nothing to save")
+    fun now() = listOf(DATABASE, "$DATABASE-wal").map { File(home(data, it), it) }.map { Triple(it, it.length(), it.lastModified()) }
+    val before = now()
     ZipOutputStream(to).use { zip ->
         fun add(name: String, file: File) {
             zip.putNextEntry(ZipEntry(name))
             file.inputStream().use { it.copyTo(zip) }
         }
-        for (name in listOf(DATABASE, "$DATABASE-wal")) File(home(data, name), name).let { if (it.exists()) add(name, it) }
+        for ((file) in before) if (file.exists()) add(file.name, file)
         for (wallet in list(File(home(data, "attachments"), "attachments"))) if (WALLET.matches(wallet.name)) {
             for (file in list(wallet)) if (KEY.matches(file.name) && file.isFile) add("attachments/${wallet.name}/${file.name}", file)
         }
         zip.putNextEntry(ZipEntry("manifest.json"))
         zip.write("""{"format":1,"raw":true,"version":"$version","createdAt":"${Instant.now()}"}""".toByteArray())
     }
+    if (now() != before) throw IOException("The data has changed meanwhile")
 }
 
 /**

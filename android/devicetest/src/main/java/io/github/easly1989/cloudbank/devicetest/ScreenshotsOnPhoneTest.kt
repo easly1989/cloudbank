@@ -67,6 +67,7 @@ class ScreenshotsOnPhoneTest : PageTest() {
         openHung()
         shoot("start", "Apro i tuoi conti", "Opening your accounts")
         untilTrue("the failure screen", 130_000) { says("did not open") }
+        shoot("slow", "Ci sta mettendo", "This is taking longer")
         dress(Look.IT_DARK)
         pressId("$APP:id/copy") // for 20 seconds the app waits for the server that hangs to end
         try {
@@ -132,28 +133,13 @@ class ScreenshotsOnPhoneTest : PageTest() {
         shoot("damaged", "sembrano danneggiati", "looks damaged")
     }
 
-    /** Without a WebView the app shows the same as with one that is too old. */
+    /** With its WebView turned off the app shows the same as with one that is too old. */
     @Test fun webView() {
         open()
         running()
         dress(Look.IT_DARK)
-        try {
-            val gone = (1..4).any { // Android puts it back at first
-                sh("am force-stop $APP")
-                sh("su 0 pm disable $WEB_VIEW")
-                start()
-                try {
-                    untilTrue("the reason", 15_000) { says("Android System WebView manca") }
-                    true
-                } catch (_: AssertionError) {
-                    false
-                }
-            }
-            if (gone) shoot("webview", "Android System WebView manca", "Android System WebView is missing")
-            else answer("No pictures of a missing WebView: Android puts it back each time")
-        } finally {
-            sh("su 0 pm enable $WEB_VIEW")
-            untilTrue("the WebView is back") { try { chrome() > 0 } catch (_: AssertionError) { false } }
+        withoutWebView("Android System WebView manca") {
+            shoot("webview", "Android System WebView manca", "Android System WebView is missing")
         }
     }
 
@@ -193,6 +179,5 @@ class ScreenshotsOnPhoneTest : PageTest() {
 
     private companion object {
         const val SHOTS = "/data/local/tmp/shots"
-        const val WEB_VIEW = "com.google.android.webview"
     }
 }

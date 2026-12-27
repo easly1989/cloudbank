@@ -28,6 +28,7 @@ class ReportTest {
                 "The server stopped (1)",
             ),
         )
+        assertEquals(listOf("08:13:05 WARN […]"), log(line("WARN", "Mario Rossi paid 123456")))
         assertEquals(
             listOf("java.io.IOException Cannot run program permission denied"),
             log("java.io.IOException: Cannot run program \"/data/app/~~x==/lib/arm64/libcloudbank.so\": permission denied"),
@@ -85,6 +86,15 @@ class ReportTest {
         log("one", "two", "The server stopped (2)", "three", "four"),
     )
 
+    @Test fun `the screen promises only what is known`() {
+        val here = R.string.data_is_here
+        assertEquals(listOf(here, R.string.try_again_helps), lead(Trouble.STOPPED, true))
+        assertEquals(listOf(R.string.try_again_helps), lead(Trouble.PAGE, false))
+        assertEquals("a try would begin an update again", listOf(here, R.string.slow), lead(Trouble.SLOW, true))
+        assertEquals(listOf(R.string.data_damaged), lead(Trouble.DAMAGED, true))
+        for (known in listOf(Trouble.FULL, Trouble.WEB_VIEW)) assertEquals(listOf(here), lead(known, true))
+    }
+
     @Test fun `the cause is what the last server said`() {
         val full = line("ERROR", "fatal", ""","error":"apply 0088_x.sql: database or disk is full"""")
         val stopped = "The server stopped (1)"
@@ -93,6 +103,7 @@ class ReportTest {
             Triple(listOf("java.io.IOException: write failed: ENOSPC (No space left on device)"), 9_000_000L, Trouble.FULL),
             Triple(listOf(stopped), 0L, Trouble.FULL),
             Triple(listOf(line("ERROR", "fatal", ""","error":"file is not a database"""), stopped), 9_000_000L, Trouble.DAMAGED),
+            Triple(listOf(line("ERROR", "http: malformed response"), stopped), 9_000_000L, Trouble.STOPPED),
             Triple(listOf(full, stopped, line("INFO", "starting cloudbank"), stopped), 9_000_000L, Trouble.STOPPED),
             Triple(emptyList(), 9_000_000L, Trouble.STOPPED),
         )) assertEquals("$lines", trouble, trouble(lines, free))

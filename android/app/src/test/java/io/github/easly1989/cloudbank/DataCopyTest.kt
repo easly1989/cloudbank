@@ -49,8 +49,10 @@ class DataCopyTest {
     @Test fun `half way through a restore the copy has what was there before it`() {
         put("cloudbank.db", "cloudbank.db-wal", "attachments/1/$key", "restore/new/cloudbank.db")
         assertFalse("it is only being checked", restoring(folder.root))
+        assertEquals(2, patience(folder.root))
         put("restore/apply-1")
         assertTrue(restoring(folder.root))
+        assertEquals(10, patience(folder.root))
         assertEquals("nothing is aside yet", "cloudbank.db", copy()["cloudbank.db"])
 
         put("restore/old-part/cloudbank.db-wal", "restore/old-part/attachments/2/$key")
@@ -69,6 +71,19 @@ class DataCopyTest {
         File(folder.root, "restore/apply-1").renameTo(File(folder.root, "restore/done"))
         assertFalse(restoring(folder.root))
         assertEquals("the restore is over", "cloudbank.db", copy()["cloudbank.db"])
+    }
+
+    @Test fun `data that changes while it is copied gives no copy`() {
+        for (name in listOf("cloudbank.db", "cloudbank.db-wal")) {
+            put("cloudbank.db")
+            val out = object : ByteArrayOutputStream() {
+                override fun write(bytes: ByteArray, from: Int, size: Int) {
+                    super.write(bytes, from, size)
+                    File(folder.root, name).appendText("x")
+                }
+            }
+            assertThrows(name, IOException::class.java) { packData(folder.root, "3.22.0", out) }
+        }
     }
 
     @Test fun `without a database there is nothing to save`() {

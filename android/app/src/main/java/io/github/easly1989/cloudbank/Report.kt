@@ -3,7 +3,7 @@ package io.github.easly1989.cloudbank
 /** Why the app shows its failure screen, with the words for it in the report. */
 internal enum class Trouble(val words: String) {
     STOPPED("The server does not start"),
-    SLOW("The server is not ready after two minutes"),
+    SLOW("The server is not ready after a long wait"),
     FULL("No space left on the phone"),
     DAMAGED("The database is damaged"),
     WEB_VIEW("Android System WebView is missing or too old"),
@@ -16,7 +16,7 @@ internal fun trouble(lines: List<String>, free: Long): Trouble {
     return when {
         // With less than this SQLite cannot even open a database, and calls that an I/O error.
         free < 1_000_000 || Regex("no space left|disk is full|ENOSPC", RegexOption.IGNORE_CASE) in last -> Trouble.FULL
-        Regex("malformed|not a database") in last -> Trouble.DAMAGED
+        Regex("database disk image is malformed|file is not a database") in last -> Trouble.DAMAGED
         else -> Trouble.STOPPED
     }
 }
@@ -42,14 +42,20 @@ private const val LEFT_OUT = "[…]"
  * Of a line of the log only what is known to be harmless, whatever else is in it. An error can
  * name a payee, a file or an address, so no part of one passes because it looks like none.
  */
-private fun harmless(line: String) = HARMLESS.findAll(line).joinToString(" ") { it.value }.ifEmpty { LEFT_OUT }
+private fun harmless(line: String): String {
+    val parts = HARMLESS.findAll(line).map { it.value }.toList()
+    return (if (parts.all(WHEN::matches)) parts + LEFT_OUT else parts).joinToString(" ")
+}
+
+/** What says nothing without the words after it. */
+private val WHEN = Regex("[0-9:]{8}|DEBUG|INFO|WARN|ERROR")
 
 private val HARMLESS = Regex(
     listOf(
         // The time and level of a line of the server.
         """(?<=^\{"time":"\d{4}-\d\d-\d\dT)\d\d:\d\d:\d\d""", """(?<="level":")(?:DEBUG|INFO|WARN|ERROR)(?=")""",
         // What it says while it starts and stops.
-        "starting cloudbank", "database ready", "secret encryption", "shutdown signal received", """(?<="msg":")fatal(?=")""",
+        "starting cloudbank", "no container memory limit read", "database ready", "secret encryption", "shutdown signal received", """(?<="msg":")fatal(?=")""",
         "the restored data is in place", "the restored data did not open", "the restored database is not there",
         "could not remove what a backup or a restore left", "the phone's time zone is not known", "ready line",
         "web push disabled", "closing database", "http: panic serving",

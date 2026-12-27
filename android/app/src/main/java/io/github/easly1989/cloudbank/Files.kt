@@ -180,6 +180,10 @@ internal class Files(private val activity: Activity, private val server: LocalSe
             }
             activity.runOnUiThread {
                 writing = false
+                if (activity.isDestroyed) { // the next one does not know of this file
+                    file?.delete()
+                    return@runOnUiThread say(trouble ?: R.string.not_saved)
+                }
                 later = {
                     later = null
                     if (trouble != null) say(trouble) else askWhere(name, Bundle().apply { putString("made", file?.name) })

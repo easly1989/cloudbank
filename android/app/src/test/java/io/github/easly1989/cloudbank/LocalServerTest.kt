@@ -33,6 +33,7 @@ class LocalServerTest {
     private lateinit var server: LocalServer
     private lateinit var how: String
     private val savedPorts = mutableListOf<Int>()
+    private var killed = 0
 
     private fun server(how: String, log: (String) -> Unit = {}): LocalServer {
         this.how = how
@@ -44,6 +45,7 @@ class LocalServerTest {
             holdPort = { saved -> savedPorts += saved; if (saved != 0) saved else ServerSocket(0).use { it.localPort } },
             settings = { mapOf("STAND_IN" to this.how, "STARTS" to starts.path) },
             log = log,
+            kill = { if (it.isAlive) killed++; it.destroyForcibly() },
             retryMillis = 1,
             stopSeconds = 1,
         ).also { server = it }
@@ -232,6 +234,7 @@ class LocalServerTest {
         assertThrows(StillStarting::class.java) { server.start("test", 1_000) }
         how = "works"
         server.dropUnready()
+        assertEquals("the one that hangs may not hear anything else", 1, killed)
         val second = server.start("test")
         server.dropUnready()
         assertEquals(200, get(second, "/"))
@@ -251,6 +254,7 @@ class LocalServerTest {
             val count = starts().size
             seen.withoutServer {
                 assertEquals(before, null, old?.let { get(it, "/") })
+                if (before == "stuck") assertEquals(1, killed)
                 how = "works"
                 assertThrows(IOException::class.java) { seen.start("test", 5_000) }
                 assertThrows(IOException::class.java) { seen.withoutServer {} }
@@ -314,7 +318,7 @@ class LocalServerTest {
     }
 
     @Test fun `says when the program is missing`() {
-        server = LocalServer(listOf("no-such-program"), File(folder.root, "port"), { 1 }, { emptyMap() }, {})
+        server = LocalServer(listOf("no-such-program"), File(folder.root, "port"), { 1 }, { emptyMap() }, {}, {})
         assertThrows(IOException::class.java) { server.start("test") }
         assertTrue(server.lastLines().isNotEmpty())
     }

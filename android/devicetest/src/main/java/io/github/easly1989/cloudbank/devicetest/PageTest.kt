@@ -13,6 +13,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeTrue
 
 /** The oldest Chrome that the pages are built for; the app has the same number. */
@@ -196,6 +197,34 @@ abstract class PageTest : PhoneTest() {
             sh("su 0 kill -STOP $pid")
             Thread.sleep(8_000) // one that was ready would be replaced by now
             pid?.takeIf { servers() == listOf(it) && says("Opening your accounts") }
+        }
+    }
+
+    /**
+     * Turns the phone's WebView off, opens the app until it says so in these words, and runs [use].
+     * Skips the test where Android turns the WebView on again each time.
+     */
+    protected fun withoutWebView(words: String, use: () -> Unit) {
+        val name = Regex("Current WebView package[^(]*\\(name, version\\): \\(([^,]+),").find(sh("dumpsys webviewupdate"))!!.groupValues[1]
+        try {
+            val off = (1..4).any { // Android 16 turns it on again the first time
+                sh("am force-stop $APP")
+                sh("su 0 pm disable $name")
+                start()
+                try {
+                    untilTrue("the reason", 15_000) { says(words) }
+                    true
+                } catch (_: AssertionError) {
+                    false
+                }
+            }
+            assertFalse("the app crashed", "Process: $APP," in sh("logcat -d -b crash -T $began"))
+            if (!off) answer("The WebView cannot be turned off: Android turns it on again each time")
+            assumeTrue("the WebView cannot be turned off", off)
+            use()
+        } finally {
+            sh("su 0 pm enable $name")
+            untilTrue("the WebView is back") { try { chrome() > 0 } catch (_: AssertionError) { false } }
         }
     }
 

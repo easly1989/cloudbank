@@ -46,6 +46,7 @@ class StartOnPhoneTest : PageTest() {
         val hung = openHung()
         untilTrue("the failure screen", 130_000) { says(FAILED) }
         assertEquals("it may still get ready", listOf(hung), servers())
+        assertTrue("the screen asks for the wrong thing", says("taking longer than usual") && !says("Trying again is usually enough"))
 
         press(REPORT)
         press("Share…")
@@ -53,6 +54,17 @@ class StartOnPhoneTest : PageTest() {
         open() // Android closes what is over the app's screen
         press("Try again")
         assertNotEquals(hung, running().pid)
+    }
+
+    @Test fun aWebViewThatIsTurnedOffIsSaidAndThePageComesWhenItIsOnAgain() {
+        open()
+        running()
+        withoutWebView("Android System WebView is missing or too old") {
+            press("Update WebView")
+            untilTrue("another app opens") { onTop().let { it != null && it != APP } }
+        }
+        open()
+        if (chrome() >= OLDEST_CHROME) waitForPage()
     }
 
     /** The first servers were killed, so their last changes are only in the database's -wal. */

@@ -4,6 +4,7 @@
     <string name="failed">CloudBank no se ha abierto</string>
     <string name="data_is_here">Tus datos siguen en este teléfono.</string>
     <string name="try_again_helps">Normalmente basta con volver a intentarlo.</string>
+    <string name="slow">Está tardando más de lo normal. Después de una actualización puede necesitar unos minutos: deja CloudBank abierto.</string>
     <string name="data_damaged">Los datos de este teléfono parecen dañados. Guarda una copia antes de pedir ayuda.</string>
     <string name="try_again">Reintentar</string>
     <string name="save_copy">Guardar una copia de los datos</string>

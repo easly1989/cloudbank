@@ -72,6 +72,21 @@ class MainActivity : Activity() {
 
     /** The page, or something that it cannot do without, did not load. */
     @Volatile private var broken = false
+
+    /** The page is not there yet. After a minute that is a failure too. */
+    private var loading = false
+    private val tooLate = Runnable {
+        if (loading && trouble == null) {
+            broken = true // the next try gets a new page
+            fail(Trouble.PAGE)
+        }
+    }
+
+    /** The page gets another try. Until then what the WebView shows in its place stays hidden. */
+    private var again = false
+
+    /** More than the times that a server may die, each of which can break a page. */
+    private val tries = Tries(6)
     private var closedAt = 0L
     private var back: OnBackInvokedCallback? = null
     private var onScreen = false
@@ -113,6 +128,7 @@ class MainActivity : Activity() {
         super.onStart()
         onScreen = true
         waits = 0
+        tries.forget()
         if (page == null && cover == null) starting(R.string.starting)
         files.onScreen()
         server.onChange = onChange
@@ -122,6 +138,7 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         onScreen = false
+        root.removeCallbacks(tooLate) // behind another app the page may get no time
         if (server.onChange === onChange) server.onChange = null
         // It refreshes itself when it goes on, which has to wait for the next check.
         page?.onPause()
@@ -147,7 +164,12 @@ class MainActivity : Activity() {
     }
 
     /** Gets the server, started if needed, and then the page. */
-    private fun check() = checks.execute {
+    private fun check() {
+        root.removeCallbacks(tooLate) // show gives the page its time when the server is there
+        checks.execute(::getServer)
+    }
+
+    private fun getServer() {
         var ready: Running? = null
         var failed = false
         while (ready == null && !failed && !gone) {
@@ -155,15 +177,14 @@ class MainActivity : Activity() {
                 ready = server.start(user)
             } catch (_: StillStarting) {
                 // It goes on, and its page takes the place of the failure screen when it is ready after all.
-                // With a restore there is no such screen: "Try again" would count as one of its failed starts.
-                if (++waits >= MAX_WAITS && !restoring((application as App).data)) runOnUiThread { fail(Trouble.SLOW) }
+                if (++waits >= patience((application as App).data)) runOnUiThread { fail(Trouble.SLOW) }
             } catch (_: IOException) {
                 failed = true
             }
         }
         if (gone) {
             if (isFinishing) server.stop(user)
-            return@execute
+            return
         }
         runOnUiThread { if (ready != null) show(ready) else fail() }
         try {
@@ -186,7 +207,11 @@ class MainActivity : Activity() {
             if (page == null || broken) {
                 if (cover == null || trouble != null) starting(R.string.starting) // until the page has something to show
                 openPage(server.url)
-            } else uncover()
+            } else if (!loading) uncover()
+            if (loading) {
+                root.removeCallbacks(tooLate)
+                root.postDelayed(tooLate, 60_000)
+            }
             page?.visibility = View.VISIBLE
             page?.onResume()
             offerBack()
@@ -253,11 +278,7 @@ class MainActivity : Activity() {
             if (text == null) visibility = View.GONE else setText(text)
         }
         val known = why == Trouble.FULL || why == Trouble.WEB_VIEW
-        val lead = listOfNotNull(
-            R.string.data_is_here.takeIf { saved && why != Trouble.DAMAGED },
-            R.string.try_again_helps.takeIf { !known && why != Trouble.DAMAGED },
-            R.string.data_damaged.takeIf { saved && why == Trouble.DAMAGED },
-        ).joinToString(" ", transform = ::getString)
+        val lead = lead(why, saved).joinToString(" ", transform = ::getString)
         findViewById<TextView>(R.id.lead).run { if (lead.isEmpty()) visibility = View.GONE else text = lead }
         val web = why == Trouble.WEB_VIEW
         show(R.id.cause, if (web) R.string.old_webview else R.string.phone_full.takeIf { known })
@@ -270,9 +291,13 @@ class MainActivity : Activity() {
     }
 
     private fun tryAgain() {
+        val data = (application as App).data
+        // While a restore waits, ending a start that has only just begun would waste one of its tries.
+        val end = trouble == Trouble.SLOW || waits >= patience(data) || !restoring(data)
         waits = 0
+        tries.forget()
         starting(R.string.starting)
-        if (!restoring((application as App).data)) server.dropUnready()
+        if (end) server.dropUnready()
         check()
     }
 
@@ -316,10 +341,15 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Vite builds the pages for Chrome 111 and later. Without any WebView the second call would throw. */
+    /** Vite builds the pages for Chrome 111 and later. */
     private fun tooOld(): Boolean {
         if (WebView.getCurrentWebViewPackage() == null) return true
-        val chrome = Regex("Chrome/(\\d+)").find(WebSettings.getDefaultUserAgent(this))
+        val agent = try {
+            WebSettings.getDefaultUserAgent(this)
+        } catch (_: RuntimeException) { // there is one, but the person has turned it off
+            return true
+        }
+        val chrome = Regex("Chrome/(\\d+)").find(agent)
         return chrome == null || chrome.groupValues[1].toInt() < 111
     }
 
@@ -328,6 +358,8 @@ class MainActivity : Activity() {
     private fun openPage(origin: String) {
         dropPage()
         broken = false
+        again = false
+        loading = true
         page = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -360,6 +392,7 @@ class MainActivity : Activity() {
             it.destroy()
         }
         page = null
+        loading = false
     }
 
     private inner class Client(origin: String) : PageClient(origin) {
@@ -384,7 +417,9 @@ class MainActivity : Activity() {
 
         /** Now it has drawn itself: before, it would be an empty screen after the start screen. */
         override fun onPageFinished(view: WebView, url: String) {
-            if (view === page && view.visibility == View.VISIBLE) uncover()
+            if (view !== page || again) return
+            loading = false
+            if (view.visibility == View.VISIBLE) uncover()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -392,7 +427,9 @@ class MainActivity : Activity() {
             missed(request)
             // What was asked of a dead server fails when the next one is there, maybe after show.
             // Not once the app has given up: a page that kills its server would start it for ever.
-            if (broken && onScreen && current != null) check()
+            if (!broken || !onScreen || current == null) return
+            again = tries.another(SystemClock.elapsedRealtime())
+            if (again) check() else fail(Trouble.PAGE)
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) =
@@ -408,9 +445,9 @@ class MainActivity : Activity() {
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             dropPage()
             val now = SystemClock.elapsedRealtime()
-            val again = closedAt != 0L && now - closedAt < 10_000
+            val soon = closedAt != 0L && now - closedAt < 10_000
             closedAt = now
-            if (again) { // the page itself may be the cause: do not go round for ever
+            if (soon) { // the page itself may be the cause: do not go round for ever
                 place = "/"
                 fail(Trouble.PAGE)
             } else if (!copying) {
@@ -459,12 +496,12 @@ class MainActivity : Activity() {
         val dark = APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS // dark signs on a light bar
         window.insetsController?.setSystemBarsAppearance(if (resources.configuration.isNightModeActive) 0 else dark, dark)
     }
-
-    private companion object {
-        /**
-         * In minutes, what [LocalServer.start] waits for. After a restore the first three starts can
-         * fail, each after waiting for the one before, and the fourth brings the old data back.
-         */
-        const val MAX_WAITS = 2
-    }
 }
+
+/** What the failure screen says above its buttons. [saved] says whether there is any data. */
+internal fun lead(why: Trouble, saved: Boolean): List<Int> = listOfNotNull(
+    R.string.data_is_here.takeIf { saved && why != Trouble.DAMAGED },
+    R.string.try_again_helps.takeIf { why == Trouble.STOPPED || why == Trouble.PAGE },
+    R.string.slow.takeIf { why == Trouble.SLOW }, // each try begins the work of an update again
+    R.string.data_damaged.takeIf { saved && why == Trouble.DAMAGED },
+)

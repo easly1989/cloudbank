@@ -12,8 +12,9 @@ phone, on an address that only the phone can reach. It shows that server's own p
   `MainActivity.kt` also has the start and failure screens, which are not pages (`res/layout`, texts in
   `res/values*`). A server that is not ready after two minutes gets the failure screen but goes on: its page
   comes when it is ready after all. "Try again" ends it, which loses nothing that was saved. While a restore
-  is being put in place (`restore/apply-*` in the server's folder) the start screen stays instead, however long
-  it takes: after three starts that fail or are killed, the server takes the old data back. `DataCopy.kt` is
+  is being put in place (`restore/apply-*` in the server's folder) that screen waits for ten minutes instead:
+  after three starts that fail or are killed, the server takes the old data back. A page that is not there a
+  minute after its server, or that fails again and again, gets the failure screen too. `DataCopy.kt` is
   "Save a copy of the data": it reads the files as they are, so it runs only inside
   `LocalServer.withoutServer`, and a restore takes what it makes. `Report.kt` is "Report the problem". Of the
   server's lines it lets through only words on its list: a new message of a failing start needs its place there.
@@ -62,6 +63,9 @@ many were skipped. With one emulator running:
 ./gradlew :app:assembleDevDebug :devicetest:assembleDebug
 bash emulator-tests.sh apk
 ```
+
+`StartOnPhoneTest.kt` runs after the others, in a call of its own with its own time limit: a hang in one of the two
+leaves the other to run. The end counts both.
 
 `emulator-tests.sh bundle` installs from the app bundle instead, as Google Play does. The workflow
 `android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10, on Android 12L,

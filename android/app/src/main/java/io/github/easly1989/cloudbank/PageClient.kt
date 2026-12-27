@@ -26,6 +26,23 @@ private fun scheme(address: String) = address.substringBefore(':').lowercase()
  * about where that is redirected, nor about WebSockets and what a service worker
  * asks for. All of these only the server's Content-Security-Policy stops.
  */
+/** Counts what goes wrong again and again, each time within a minute of the last. */
+internal class Tries(private val most: Int) {
+    private var count = 0
+    private var last = 0L
+
+    /** Whether another try is worth it, at [now] in milliseconds. */
+    fun another(now: Long): Boolean {
+        count = if (now - last < 60_000) count + 1 else 1
+        last = now
+        return count <= most
+    }
+
+    fun forget() {
+        count = 0
+    }
+}
+
 internal abstract class PageClient(protected val origin: String) : WebViewClient() {
     abstract fun openOutside(request: WebResourceRequest)
 

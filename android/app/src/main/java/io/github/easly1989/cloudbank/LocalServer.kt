@@ -64,7 +64,7 @@ class StillStarting : IOException("The server is still starting")
  * the port of the last time, or 0, and returns the one that no other app can have from
  * then on. The secret is new each time: a browser sends a request again by itself when its
  * server dies, and the next one must not do again what the first may have done.
- * [start] and [stop] block: never call them on the main thread.
+ * [kill] ends one at once, also one that hangs. [start] and [stop] block: never call them on the main thread.
  */
 class LocalServer(
     private val command: List<String>,
@@ -72,6 +72,7 @@ class LocalServer(
     private val holdPort: (Int) -> Int,
     private val settings: () -> Map<String, String>,
     private val log: (String) -> Unit,
+    private val kill: (Process) -> Unit,
     private val retryMillis: Long = 500,
     private val stopSeconds: Long = 20,
 ) {
@@ -116,7 +117,7 @@ class LocalServer(
         lock.withLock {
             // It may have died since it answered.
             if (good && running === server && child?.isAlive == true) return server
-            if (running === server) child?.destroyForcibly()
+            if (running === server) child?.let(kill)
         }
         return await(server, end)
     }
@@ -137,12 +138,15 @@ class LocalServer(
             child
         } ?: return
         endInput(stopping)
-        if (!stopping.waitFor(stopSeconds, TimeUnit.SECONDS) && wasReady) stopping.destroyForcibly().waitFor()
+        if (!stopping.waitFor(stopSeconds, TimeUnit.SECONDS) && wasReady) {
+            kill(stopping)
+            stopping.waitFor()
+        }
     }
 
     /** Ends a server that is not ready, so that the next one takes its place. That loses nothing that was saved. */
     fun dropUnready() = lock.withLock {
-        if (running == null) child?.destroyForcibly()
+        if (running == null) child?.let(kill)
         Unit
     }
 
@@ -163,7 +167,8 @@ class LocalServer(
         try {
             if (last != null) {
                 endInput(last)
-                if (!last.waitFor(stopSeconds, TimeUnit.SECONDS)) last.destroyForcibly().waitFor()
+                if (!last.waitFor(stopSeconds, TimeUnit.SECONDS)) kill(last)
+                last.waitFor()
             }
             // One that the app's last process has left behind: only the server can see it, by its lock.
             val code = last?.exitValue() ?: lock.withLock { lastCode }
@@ -253,7 +258,7 @@ class LocalServer(
             val got = ready.get()
             if (got != null) {
                 val server = Running("http://$address", secret)
-                if (got != address || !answers(server)) process.destroyForcibly()
+                if (got != address || !answers(server)) kill(process)
                 else {
                     lock.withLock {
                         if (process !== stopped && process.isAlive) running = server
@@ -270,7 +275,7 @@ class LocalServer(
             if (code == BAD_START_VALUES && got == null) throw IOException("The server refused to start")
             return code
         } finally {
-            process.destroyForcibly()
+            kill(process)
             lock.withLock {
                 running = null
                 child = null

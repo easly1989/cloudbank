@@ -27,6 +27,16 @@ class PageClientTest {
         }
     }
 
+    @Test fun `a page that always fails gets no more tries, and one that fails now and then does`() {
+        val tries = Tries(6)
+        assertEquals(List(6) { true } + false, List(7) { tries.another(1_000_000L + it * 100) })
+        assertEquals("a minute later", true, tries.another(1_061_000))
+        repeat(20) { assertEquals(true, tries.another(2_000_000L + it * 60_000)) }
+        repeat(6) { tries.another(4_000_000) }
+        tries.forget() // the person tries again
+        assertEquals(true, tries.another(4_000_100))
+    }
+
     @Test fun `only web and mail links open outside`() {
         assertEquals("out", fate("mailto:someone@example.com"))
         val others = listOf(
