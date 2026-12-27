@@ -20,6 +20,7 @@ import { useConfirm } from "../components/confirmContext";
 import { PageHeader } from "../components/PageHeader";
 import { baseFmt } from "../components/reports/reportUtils";
 import { formatMinor } from "../money";
+import { saveFile } from "../saveFile";
 import { useToday } from "../useToday";
 import { useWallet } from "../wallet/WalletProvider";
 import {
@@ -252,12 +253,7 @@ export function BudgetPage() {
       .map(cell)
       .join(",");
     const blob = new Blob([[head, ...lines].join("\n")], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `budget-${period.from}_${period.to}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveFile(blob, `budget-${period.from}_${period.to}.csv`);
   };
 
   if (!currentWallet) return null;

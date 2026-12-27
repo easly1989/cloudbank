@@ -3,6 +3,7 @@ package io.github.easly1989.cloudbank
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
@@ -24,6 +25,25 @@ class Running(val url: String, val secret: String) {
         call.requestMethod = "POST"
         val status = call.responseCode.also { call.disconnect() }
         if (status != 204) throw IOException("The server did not catch up ($status)")
+    }
+
+    /**
+     * Copies the file at [path] to what [to] opens, which it does only once the server gives it.
+     * Returns its type. Throws when not all of it came: a server can die half way. Blocks.
+     */
+    @Throws(IOException::class)
+    fun copy(path: String, to: () -> OutputStream): String? {
+        val call = open(path, 300_000) // a large backup takes a while to begin
+        call.instanceFollowRedirects = false
+        call.setRequestProperty("Accept-Encoding", "identity") // or it does not say how long the file is
+        try {
+            if (call.responseCode != 200) throw IOException("The server gives no file (${call.responseCode})")
+            val size = to().use { call.inputStream.copyTo(it) }
+            if (call.contentLengthLong !in listOf(-1, size)) throw IOException("Only $size bytes came")
+            return call.contentType
+        } finally {
+            call.disconnect()
+        }
     }
 
     internal fun open(path: String, millis: Int) =

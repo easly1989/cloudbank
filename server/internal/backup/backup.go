@@ -4,11 +4,14 @@
 package backup
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"time"
 
@@ -307,6 +310,128 @@ func (s *Service) SetAttachments(a *attachment.Service) { s.attachments = a }
 
 // Export reads a whole wallet into a backup document.
 func (s *Service) Export(ctx context.Context, walletID int64) (*Document, error) {
+	doc, err := s.exportData(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	// Embed attachment files (metadata + base64 bytes) so the backup is
+	// self-contained. Skipped when no attachment store is wired.
+	if s.attachments != nil {
+		atts, err := s.q.ListAttachmentsForWallet(ctx, walletID)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range atts {
+			data, err := s.attachments.Bytes(walletID, a.StorageKey)
+			if err != nil {
+				return nil, attachmentError(a.ID, err)
+			}
+			doc.Attachments = append(doc.Attachments, Attachment{
+				TransactionID: a.TransactionID, Filename: a.Filename, ContentType: a.ContentType,
+				Size: a.Size, Content: base64.StdEncoding.EncodeToString(data),
+			})
+		}
+	}
+	return doc, nil
+}
+
+// attachmentError names the attachment by its id: these errors are logged, and
+// the path has the file's secret key in it.
+func attachmentError(id int64, err error) error {
+	if p := (*fs.PathError)(nil); errors.As(err, &p) {
+		err = p.Err
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: %d: %w", errAttachmentMissing, id, err)
+	}
+	return fmt.Errorf("read attachment %d: %w", id, err)
+}
+
+// ExportTo returns a function that writes the JSON of Export's document, byte
+// for byte, with one attachment in memory at a time: all of them at once took
+// 800 MB for a backup of 100 MB, and a phone closes other programs for that.
+// What can be known to fail before the first byte fails here.
+func (s *Service) ExportTo(ctx context.Context, walletID int64) (func(io.Writer) error, error) {
+	doc, err := s.exportData(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	var atts []db.Attachment
+	if s.attachments != nil {
+		if atts, err = s.q.ListAttachmentsForWallet(ctx, walletID); err != nil {
+			return nil, err
+		}
+	}
+	for _, a := range atts {
+		if err := s.attachments.Check(walletID, a.StorageKey); err != nil {
+			return nil, attachmentError(a.ID, err)
+		}
+	}
+	return func(to io.Writer) error {
+		if len(atts) == 0 {
+			return json.NewEncoder(to).Encode(doc)
+		}
+		// base64 writes 1 KB at a time. Sent like that, each 2 KB is an HTTP chunk
+		// of its own, and the phone's app makes 40 MB of garbage reading them.
+		w := bufio.NewWriterSize(to, 1<<16)
+		// The vehicles are the only field after the attachments.
+		vehicles := doc.Vehicles
+		doc.Vehicles = nil
+		head, err := json.Marshal(doc)
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, `%s,"attachments":[`, head[:len(head)-1]); err != nil {
+			return err
+		}
+		for i, a := range atts {
+			if i > 0 {
+				if _, err := io.WriteString(w, ","); err != nil {
+					return err
+				}
+			}
+			data, err := s.attachments.Bytes(walletID, a.StorageKey)
+			if err != nil {
+				return attachmentError(a.ID, err)
+			}
+			// The content is its last field, and base64 needs no escapes.
+			meta, err := json.Marshal(Attachment{
+				TransactionID: a.TransactionID, Filename: a.Filename, ContentType: a.ContentType, Size: a.Size,
+			})
+			if err != nil {
+				return err
+			}
+			if _, err := w.Write(meta[:len(meta)-len(`"}`)]); err != nil {
+				return err
+			}
+			content := base64.NewEncoder(base64.StdEncoding, w)
+			if _, err := content.Write(data); err != nil {
+				return err
+			}
+			if err := content.Close(); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, `"}`); err != nil {
+				return err
+			}
+		}
+		end := []byte("]")
+		if len(vehicles) > 0 {
+			v, err := json.Marshal(vehicles)
+			if err != nil {
+				return err
+			}
+			end = append(append(end, `,"vehicles":`...), v...)
+		}
+		if _, err := w.Write(append(end, "}\n"...)); err != nil {
+			return err
+		}
+		return w.Flush()
+	}, nil
+}
+
+// exportData reads all of a wallet but its attachments.
+func (s *Service) exportData(ctx context.Context, walletID int64) (*Document, error) {
 	q := s.q
 	wal, err := q.GetWallet(ctx, walletID)
 	if err != nil {
@@ -555,28 +680,6 @@ func (s *Service) Export(ctx context.Context, walletID int64) (*Document, error)
 			})
 		}
 		doc.Goals = append(doc.Goals, gd)
-	}
-
-	// Embed attachment files (metadata + base64 bytes) so the backup is
-	// self-contained. Skipped when no attachment store is wired.
-	if s.attachments != nil {
-		atts, err := q.ListAttachmentsForWallet(ctx, walletID)
-		if err != nil {
-			return nil, err
-		}
-		for _, a := range atts {
-			data, err := s.attachments.Bytes(walletID, a.StorageKey)
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil, fmt.Errorf("%w: %d: %w", errAttachmentMissing, a.ID, err)
-			}
-			if err != nil {
-				return nil, fmt.Errorf("read attachment %d: %w", a.ID, err)
-			}
-			doc.Attachments = append(doc.Attachments, Attachment{
-				TransactionID: a.TransactionID, Filename: a.Filename, ContentType: a.ContentType,
-				Size: a.Size, Content: base64.StdEncoding.EncodeToString(data),
-			})
-		}
 	}
 
 	return doc, nil

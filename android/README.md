@@ -9,6 +9,11 @@ phone, on an address that only the phone can reach. It shows that server's own p
   nothing may load from another one. `AppPort.kt` opens the server's port once and keeps it until the app
   dies; each server only borrows it. So no other app can get what an open page sends after a server has died.
   It waits for the next server, which has another secret and closes the connection: the first may have saved it.
+  `Files.kt` saves, opens and chooses files through the phone's own screens. A page asks it through
+  `window.cloudbankApp`, which only `web/src/saveFile.ts` uses. It gets the server's files by itself, so that
+  a large one never passes through the page. It opens the chosen place only when its own copy is whole: that
+  place can be an older backup, and opening empties it. So a save needs space for two copies for a moment.
+  That copy is not in the cache, which Android empties when space is short, also while a file is written.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 
@@ -36,13 +41,14 @@ The real id has no debug variant on purpose. An app signed with another key cann
 uninstalled, and that deletes the accounts in it.
 
 The pages need Chrome 111 or later in Android System WebView, because that is what Vite builds for. When
-Vite's default changes, change the number in `MainActivity.kt` and `PagesOnPhoneTest.kt` too.
+Vite's default changes, change the number in `MainActivity.kt` and `PageTest.kt` too.
 
 ## Tests on an emulator
 
 The tests need an image with `su`: a `google_apis` one, not `google_play`. The images of Android 10 to 12
-and 13 have a WebView that is too old for the pages, so most of `PagesOnPhoneTest.kt` is skipped there; the
-one of Android 12L has WebView 120. The end of the run says how many were skipped. With one emulator running:
+and 13 have a WebView that is too old for the pages, so most of `PagesOnPhoneTest.kt` and all of
+`FilesOnPhoneTest.kt` is skipped there; the one of Android 12L has WebView 120. The end of the run says how
+many were skipped. With one emulator running:
 
 ```bash
 ./gradlew :app:assembleDevDebug :devicetest:assembleDebug

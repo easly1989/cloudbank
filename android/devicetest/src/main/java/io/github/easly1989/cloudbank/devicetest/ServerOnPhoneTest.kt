@@ -145,7 +145,7 @@ class ServerOnPhoneTest : PhoneTest() {
     @Test fun twoStartsAtOnceGiveOneServer() {
         bookJob()
         val job = thread { runJob() }
-        open()
+        start() // without waiting: what the two do at once is looked at below
         job.join()
         val seen = mutableSetOf<String>()
         val outcome = until("the job ends") {
