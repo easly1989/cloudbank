@@ -81,7 +81,7 @@ class StartOnPhoneTest : PageTest() {
         untilTrue("the copy is saved") { size("$DOWNLOADS/$name") > 0 && "unfinished-save" !in sh("su 0 ls $FILES") }
         untilTrue("our copy is gone") { sh("su 0 ls /data/data/$APP/no_backup/saving").isEmpty() }
 
-        val server = running() // the return from "Save as" has started it
+        val server = running() // started when the copy was ready
         account.save(server, "after the copy")
         val zip = raw("su 0 cat $DOWNLOADS/$name").use { it.readBytes() }
         val put = connect(server, "PUT", "/api/v1/app/restore", 60_000)

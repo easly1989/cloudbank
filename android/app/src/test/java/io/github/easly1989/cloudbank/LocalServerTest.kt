@@ -251,8 +251,9 @@ class LocalServerTest {
             } catch (_: IOException) {
                 null
             }
-            val count = starts().size
+            var count = 0
             seen.withoutServer {
+                count = starts().size // not before: the last one may only just have begun
                 assertEquals(before, null, old?.let { get(it, "/") })
                 if (before == "stuck") assertEquals(1, killed)
                 how = "works"

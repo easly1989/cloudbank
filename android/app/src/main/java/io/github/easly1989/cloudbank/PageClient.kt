@@ -18,14 +18,6 @@ internal fun refused(address: String, origin: String) =
 
 private fun scheme(address: String) = address.substringBefore(':').lowercase()
 
-/**
- * Keeps a page on the server at [origin]. The cookie with the app's secret goes
- * to every port of 127.0.0.1, so no request may leave for another one. Android
- * asks [shouldOverrideUrlLoading] only about links and redirects of the whole
- * page, and [shouldInterceptRequest] about what a page loads or fetches, but not
- * about where that is redirected, nor about WebSockets and what a service worker
- * asks for. All of these only the server's Content-Security-Policy stops.
- */
 /** Counts what goes wrong again and again, each time within a minute of the last. */
 internal class Tries(private val most: Int) {
     private var count = 0
@@ -43,6 +35,14 @@ internal class Tries(private val most: Int) {
     }
 }
 
+/**
+ * Keeps a page on the server at [origin]. The cookie with the app's secret goes
+ * to every port of 127.0.0.1, so no request may leave for another one. Android
+ * asks [shouldOverrideUrlLoading] only about links and redirects of the whole
+ * page, and [shouldInterceptRequest] about what a page loads or fetches, but not
+ * about where that is redirected, nor about WebSockets and what a service worker
+ * asks for. All of these only the server's Content-Security-Policy stops.
+ */
 internal abstract class PageClient(protected val origin: String) : WebViewClient() {
     abstract fun openOutside(request: WebResourceRequest)
 

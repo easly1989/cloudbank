@@ -22,6 +22,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.security.MessageDigest
 import java.util.Collections
+import java.util.concurrent.FutureTask
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import org.json.JSONArray
 import org.junit.After
@@ -185,14 +187,19 @@ class FilesOnPhoneTest : PageTest() {
         saveField()
         pick(name)
         untilTrue("its name is taken") { "${saveField().text}" == name }
+        // All of the save can take less than a second from when the picker closes.
+        val killed = FutureTask {
+            untilBegun(COPY, name)
+            kill(server.pid)
+        }
+        thread { killed.run() }
         // Android asks whether to replace it, with a button that has the same id.
         untilTrue("the picker is left") {
             find { it.viewIdResourceName == "android:id/button1" && it.isEnabled }?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             Thread.sleep(1_000)
             onTop() == APP
         }
-        untilBegun(COPY)
-        kill(server.pid)
+        killed.get()
         untilTrue("the end") { synchronized(said) { said.any { "saved" in it } } || size("$DOWNLOADS/$name") > WHOLE }
         assumeTrue("this phone was too fast: the whole file was saved", size("$DOWNLOADS/$name") < WHOLE)
         untilSaid("was not saved")
@@ -213,7 +220,7 @@ class FilesOnPhoneTest : PageTest() {
         click("Download backup")
         val name = saveAs("wallet-1-backup.json")
         val app = sh("pidof $APP")
-        untilBegun(where(name))
+        untilBegun(where(name), name)
         kill(app)
         val ended = size("/data/data/$APP/files/unfinished-save") == 0L && size("$DOWNLOADS/$name") > WHOLE
         assumeTrue("this phone was too fast: the whole file was saved", !ended)
@@ -224,9 +231,13 @@ class FilesOnPhoneTest : PageTest() {
         waitForPage()
     }
 
-    private fun untilBegun(file: String) {
+    /** Until something is in [file], or the whole backup already in its place, as [name] in Download. */
+    private fun untilBegun(file: String, name: String) {
         val limit = SystemClock.elapsedRealtime() + 90_000
-        while (size(file) == 0L) {
+        val place = "$DOWNLOADS/$name"
+        while (true) {
+            val sizes = sh("su 0 stat -c %s=%n $file $place").lines().associate { it.substringAfter('=') to it.substringBefore('=').toLongOrNull() }
+            if ((sizes[file] ?: 0) > 0 || (sizes[place] ?: 0) > WHOLE) return
             assertTrue("nothing came in $file", SystemClock.elapsedRealtime() < limit)
             Thread.sleep(10)
         }

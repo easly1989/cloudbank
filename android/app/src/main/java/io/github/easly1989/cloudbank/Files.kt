@@ -76,14 +76,14 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     /** For what is being saved: a full phone would take it out of the cache while it is written. */
     private val own = File(activity.noBackupFilesDir, "saving")
 
-    /** What to save, while the person picks the place: a "path" of the server, or a file "made" by the page. */
+    /**
+     * What to save, while the person picks the place: a "path" of the server, or a file "made" by the
+     * page or the app. With a "name" it still waits for the app to be on the screen, to ask for the place.
+     */
     private var saving = state?.getBundle("saving")
     private var reply: JavaScriptReplyProxy? = null
     private var choosing: ValueCallback<Array<Uri>>? = null
     private var opening = false
-
-    /** Opens "Save as" for a file that was ready while the app was not on the screen. */
-    private var later: (() -> Unit)? = null
 
     /**
      * Whether writing has begun, whether the place had something before, and the place. When it
@@ -95,7 +95,10 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         if (!writing) {
             // What the page has made for a save that goes on is still needed.
             val needed = saving?.getString("made")
-            own.listFiles()?.forEach { if (it.name != needed) it.delete() }
+            val lost = own.listFiles().orEmpty().filter { it.name != needed }
+            lost.forEach(File::delete)
+            // Android has closed the app or its screen before the person could pick the place.
+            if (lost.isNotEmpty() && !unfinished.exists()) say(R.string.not_saved)
             if (state == null) folder.deleteRecursively()
             if (unfinished.exists()) thread {
                 val (begun, old, place) = (unfinished.readText().split(' ', limit = 3) + listOf("", "", "")).take(3)
@@ -184,16 +187,23 @@ internal class Files(private val activity: Activity, private val server: LocalSe
                     file?.delete()
                     return@runOnUiThread say(trouble ?: R.string.not_saved)
                 }
-                later = {
-                    later = null
-                    if (trouble != null) say(trouble) else askWhere(name, Bundle().apply { putString("made", file?.name) })
+                if (trouble != null) say(trouble)
+                else saving = Bundle().apply {
+                    putString("made", file?.name)
+                    putString("name", name)
                 }
                 if (made()) onScreen()
             }
         }
     }
 
-    fun onScreen() = later?.invoke() ?: Unit
+    /** Opens "Save as" for a file that was ready while the app was not on the screen. */
+    fun onScreen() {
+        val wish = saving ?: return
+        val name = wish.getString("name") ?: return
+        wish.remove("name")
+        askWhere(name, wish)
+    }
 
     private fun askWhere(name: String, wish: Bundle) {
         saving = wish

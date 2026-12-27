@@ -129,7 +129,7 @@ class MainActivity : Activity() {
         onScreen = true
         waits = 0
         tries.forget()
-        if (page == null && cover == null) starting(R.string.starting)
+        if (cover == null && (page == null || broken)) starting(R.string.starting)
         files.onScreen()
         server.onChange = onChange
         check()
@@ -308,6 +308,8 @@ class MainActivity : Activity() {
         files.save("cloudbank-${LocalDate.now()}.zip", { server.withoutServer { packData(app.data, version(), it) } }) {
             copying = false
             fail(why)
+            waits = 0
+            if (onScreen) check() // the server that was there has ended
             onScreen
         }
     }
@@ -417,7 +419,7 @@ class MainActivity : Activity() {
 
         /** Now it has drawn itself: before, it would be an empty screen after the start screen. */
         override fun onPageFinished(view: WebView, url: String) {
-            if (view !== page || again) return
+            if (view !== page || again || broken && !onScreen) return // onStart sees to the last
             loading = false
             if (view.visibility == View.VISIBLE) uncover()
         }
