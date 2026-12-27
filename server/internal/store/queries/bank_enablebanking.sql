@@ -49,19 +49,22 @@ WHERE id = ? AND provider = 'enablebanking';
 -- Enable Banking rows of an account that a booked transaction coming back
 -- under a new entry_reference may be (#916): the same signed amount, dated on
 -- its booking or value date, no earlier than the fetched window. The day is the
--- bank's where one is kept, the row's date otherwise: two halves, so that each
--- has an index. The + and CROSS JOIN keep SQLite on it: it would rather walk the
--- whole wallet.
-SELECT t.id, t.import_ref
+-- bank's where one is kept, the row's date otherwise. A row with a kept day also
+-- comes by its own date, marked by_own_date, while that day is in the window or
+-- is one of a pending movement: the kept day can be out of date, and the row's
+-- own the bank's. Two halves, so that each has an index. The + and CROSS JOIN
+-- keep SQLite on it: it would rather walk the whole wallet.
+SELECT t.id, t.import_ref, CAST(d.day IS NOT NULL AS INTEGER) AS by_own_date
 FROM transactions t
+LEFT JOIN import_ref_days d ON d.account_id = t.account_id AND d.import_ref = t.import_ref
 WHERE +t.wallet_id = sqlc.arg(wallet_id) AND t.account_id = sqlc.arg(account_id)
   AND t.amount = sqlc.arg(amount)
   AND t.date IN (sqlc.arg(booking_date), sqlc.arg(value_date))
   AND t.date >= sqlc.arg(since)
   AND t.import_ref LIKE 'enablebanking:%'
-  AND NOT EXISTS (SELECT 1 FROM import_ref_days d WHERE d.account_id = t.account_id AND d.import_ref = t.import_ref)
+  AND (d.day IS NULL OR d.day >= sqlc.arg(since) OR d.booked = 0)
 UNION ALL
-SELECT t.id, t.import_ref
+SELECT t.id, t.import_ref, 0
 FROM import_ref_days d
 CROSS JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
 WHERE t.wallet_id = sqlc.arg(wallet_id) AND d.account_id = sqlc.arg(account_id)
@@ -74,7 +77,7 @@ ORDER BY 1;
 -- name: ListImportRefDays :many
 -- The days kept for an account's refs, with the amount of the transaction that
 -- has the ref now: none when it was deleted.
-SELECT d.import_ref, d.day, t.amount FROM import_ref_days d
+SELECT d.import_ref, d.day, d.booked, t.amount FROM import_ref_days d
 LEFT JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
 WHERE d.account_id = ?;
 
@@ -86,9 +89,26 @@ SELECT COUNT(*) FROM import_ref_days d
 CROSS JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
 WHERE d.account_id = ? AND d.day = ? AND t.amount = ?;
 
+-- name: KeepImportRefDay :exec
+-- Keeps a transaction's date as its bank's day before the date, or the row that
+-- has its ref, becomes another one: call it before every UpdateTransaction that
+-- can change the date, and before a merge moves the ref. date is the one the ref
+-- will be on. A day kept before stays, being the bank's; so does one that the
+-- date comes back to, which says the same as none. The sync reconciles what has
+-- booked, so the status now says whether this one had. A person can change it:
+-- a pending one they reconciled can then come in twice, and a booked one they
+-- set back can be taken for a new payment on its date.
+INSERT INTO import_ref_days (account_id, import_ref, day, booked)
+SELECT account_id, import_ref, date, status = 2 FROM transactions
+WHERE id = sqlc.arg(id) AND import_ref <> '' AND date <> sqlc.arg(date)
+ON CONFLICT DO NOTHING;
+
 -- name: UpsertImportRefDay :exec
-INSERT INTO import_ref_days (account_id, import_ref, day) VALUES (?, ?, ?)
-ON CONFLICT (account_id, import_ref) DO UPDATE SET day = excluded.day;
+INSERT INTO import_ref_days (account_id, import_ref, day, booked) VALUES (?, ?, ?, ?)
+ON CONFLICT (account_id, import_ref) DO UPDATE SET day = excluded.day, booked = excluded.booked;
+
+-- name: GetImportRefDay :one
+SELECT day, booked FROM import_ref_days WHERE account_id = ? AND import_ref = ?;
 
 -- name: DeleteImportRefDay :exec
 -- The day of a ref that a transaction still carries stays.

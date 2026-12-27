@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/easly1989/cloudbank/server/internal/dbconv"
 	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
@@ -49,6 +50,8 @@ type mergeUndo struct {
 	// LostRefs are the import refs no row keeps after the merge, recorded by
 	// this merge so import and sync count them as already imported.
 	LostRefs []string `json:"lostRefs,omitempty"`
+	// BankDay is the kept row's from before, when the merge replaced it.
+	BankDay *db.GetImportRefDayRow `json:"bankDay,omitempty"`
 	// What went with the dropped row: its snooze and waiting time on Review,
 	// the pairs marked "not a duplicate", and the integrity problems it is set
 	// aside for.
@@ -173,6 +176,32 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	if from["tags"] {
 		tags = drop.Tags
 	}
+	mail := func(ref string) bool { return strings.HasPrefix(ref, MailRefPrefix) }
+	ref, refRow := k.ImportRef, keepID
+	if d.ImportRef != "" && (k.ImportRef == "" || (mail(k.ImportRef) && !mail(d.ImportRef))) {
+		ref, refRow = d.ImportRef, dropID
+	}
+	// With its date and status, a bank row that is reconciled gives its bank day
+	// too: the kept row was its pending form. Not when the kept row's own bank day
+	// is the date chosen: that one is right.
+	if refRow == keepID && from["date"] && from["status"] && d.Status == StatusReconciled && d.ImportRef != "" && !mail(d.ImportRef) {
+		was, err := bankDay(ctx, qtx, k)
+		if err != nil {
+			return err
+		}
+		day, err := bankDay(ctx, qtx, d)
+		if err != nil {
+			return err
+		}
+		if was.Day != res.Date {
+			undo.BankDay = &was
+			if err := setBankDay(ctx, qtx, k, day); err != nil {
+				return err
+			}
+		}
+	} else if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: refRow, Date: res.Date}); err != nil {
+		return err
+	}
 	if err := qtx.UpdateTransaction(ctx, db.UpdateTransactionParams{
 		Date: res.Date, Amount: res.Amount, PaymentMode: k.PaymentMode, Status: res.Status,
 		Info: k.Info, PayeeID: res.PayeeID, CategoryID: res.CategoryID, Memo: res.Memo,
@@ -180,10 +209,7 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	}); err != nil {
 		return err
 	}
-	mail := func(ref string) bool { return strings.HasPrefix(ref, MailRefPrefix) }
-	ref := k.ImportRef
-	if d.ImportRef != "" && (k.ImportRef == "" || (mail(k.ImportRef) && !mail(d.ImportRef))) {
-		ref = d.ImportRef
+	if refRow == dropID {
 		if err := qtx.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{
 			ImportRef: ref, ID: keepID, WalletID: walletID,
 		}); err != nil {
@@ -226,6 +252,22 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 		return err
 	}
 	return tx.Commit()
+}
+
+// bankDay is the day the bank has for a row's import ref: the kept one, or the
+// row's date without one.
+func bankDay(ctx context.Context, qtx *db.Queries, r db.Transaction) (db.GetImportRefDayRow, error) {
+	day, err := qtx.GetImportRefDay(ctx, db.GetImportRefDayParams{AccountID: r.AccountID, ImportRef: r.ImportRef})
+	if errors.Is(err, sql.ErrNoRows) {
+		return db.GetImportRefDayRow{Day: r.Date, Booked: dbconv.B2i(r.Status == StatusReconciled)}, nil
+	}
+	return day, err
+}
+
+func setBankDay(ctx context.Context, qtx *db.Queries, r db.Transaction, day db.GetImportRefDayRow) error {
+	return qtx.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{
+		AccountID: r.AccountID, ImportRef: r.ImportRef, Day: day.Day, Booked: day.Booked,
+	})
 }
 
 // moveLinks moves the attachments and mails of a row about to be dropped to
@@ -315,6 +357,11 @@ func (s *Service) UndoMerge(ctx context.Context, walletID int64, token string) e
 			return err
 		}
 		if err := s.setTags(ctx, qtx, walletID, r.Row.ID, r.Tags); err != nil {
+			return err
+		}
+	}
+	if undo.BankDay != nil {
+		if err := setBankDay(ctx, qtx, undo.Keep.Row, *undo.BankDay); err != nil {
 			return err
 		}
 	}

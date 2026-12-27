@@ -403,6 +403,7 @@ type ImportRefDay struct {
 	AccountID int64
 	ImportRef string
 	Day       string
+	Booked    int64
 }
 
 type InstanceSetting struct {

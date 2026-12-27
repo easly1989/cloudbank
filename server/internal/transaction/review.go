@@ -355,6 +355,9 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
 	if keep.ImportRef == "" && drop.ImportRef != "" {
+		if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: dropID, Date: keep.Date}); err != nil {
+			return err
+		}
 		if err := qtx.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{
 			ImportRef: drop.ImportRef, ID: keepID, WalletID: walletID,
 		}); err != nil {
