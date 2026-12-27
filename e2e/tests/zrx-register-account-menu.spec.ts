@@ -113,3 +113,26 @@ for (const size of [
     await expect(toggle).toHaveAttribute("aria-checked", "true");
   });
 }
+
+test("typing in the account menu jumps to the closest account", async ({
+  page,
+}) => {
+  await openRegister(page);
+  await picker(page).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const last = page.getByRole("menuitem", { name: "Account 30" });
+  await expect(last).not.toBeInViewport();
+
+  // The n is a letter here, not the page's New transaction shortcut, and the
+  // space part of the name, not a click on the row.
+  await page.keyboard.press("Shift+A");
+  await page.keyboard.type("ccount 30");
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 0.95 });
+  await expect(menu).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.keyboard.press("Enter");
+  await expect(picker(page)).toContainText("Account 30");
+});

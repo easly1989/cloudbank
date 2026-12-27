@@ -127,6 +127,8 @@ The register lists one account's transactions, newest first, with the running
 balance. With more than one account, the account's name at the top of the page
 switches between them. Closed accounts are left out of that list until you tick
 **Show closed accounts** under it; the browser remembers the choice.
+With the list open, type part of a name to jump to the closest account, then press
+**Enter**.
 
 - **Adding.** **Add transaction**, or press **N**, opens the entry sheet. See
   [Getting started](getting-started.md#6-record-transactions). Under its title,

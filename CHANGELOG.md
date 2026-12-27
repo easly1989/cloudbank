@@ -20,7 +20,8 @@ All notable changes to CloudBank are documented here. The format is based on
   is done, and CloudBank says so and shows the schedule as it is (#1003).
 - The account menu at the top of the register is never taller than the window: a
   long list scrolls, so its last accounts can be reached. Closed accounts are
-  left out of it until you tick **Show closed accounts**.
+  left out of it until you tick **Show closed accounts**. Typing part of a name
+  jumps to the closest account.
 
 ## [3.22.0] — 2026-12-25
 
