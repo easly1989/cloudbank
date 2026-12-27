@@ -4,6 +4,7 @@
 #   emulator-tests.sh apk       # the debug APK
 #   emulator-tests.sh bundle    # from the AAB, as Google Play installs it; needs
 #                               # BUNDLETOOL, the path of bundletool's jar
+#   emulator-tests.sh apk screenshots    # no tests, only pictures, in out/shots
 #
 # PAGE_SIZE, when set, is the memory page size the emulator must have.
 set -euo pipefail
@@ -14,7 +15,8 @@ adb logcat -G 16M
 adb logcat > out/logcat.txt 2>&1 &
 log=$!
 # What Android writes about a program that hangs, itself too, says which one held it up.
-trap 'timeout --foreground 30 adb exec-out screencap -p > out/screen.png || true
+trap 'if [ "${2:-}" = screenshots ]; then timeout --foreground 60 adb pull /data/local/tmp/shots out/ || true; fi
+  timeout --foreground 30 adb exec-out screencap -p > out/screen.png || true
   timeout --foreground 60 adb shell "su 0 sh -c \"cat /data/anr/*\"" > out/hangs.txt || true
   kill $log || true' EXIT
 
@@ -49,21 +51,45 @@ fi
 adb install -r devicetest/build/outputs/apk/debug/devicetest-debug.apk
 
 id=io.github.easly1989.cloudbank.devicetest
-# Each test has a limit of its own. This one is for when the phone itself hangs.
-if ! timeout --foreground 1260 adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt; then
-  echo "The tests did not end within 21 minutes, or lost the phone. The last one was:"
-  grep 'TestRunner: started: ' out/logcat.txt | tail -1
-  exit 1
+# Each test has a limit of its own. The one here, in seconds, is for when the phone itself hangs.
+run() { # NAME SECONDS ARGUMENTS...
+  local out=out/$1.txt limit=$2
+  shift 2
+  if ! timeout --foreground "$limit" adb shell am instrument -w "$@" "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee "$out"; then
+    echo "The tests did not end within $limit seconds, or lost the phone. The last one was:"
+    grep 'TestRunner: started: ' out/logcat.txt | tail -1
+    timeout --foreground 30 adb shell am force-stop "$id" || true
+    return 1
+  fi
+  # am instrument succeeds even when tests fail, or when there are none.
+  grep -q '^OK ([1-9]' "$out"
+}
+# What the log has from before is not of these tests.
+adb shell log -t cloudbank-tests begin
+failed=
+if [ "${2:-}" = screenshots ]; then
+  adb shell rm -rf /data/local/tmp/shots
+  run tests 1500 -e class "$id.ScreenshotsOnPhoneTest" || failed=1
+else
+  # The pictures are for a person to look at, so they are left out. The tests of the start take
+  # long, and hang the server and the WebView: on their own, they cannot keep the others from running.
+  run tests 1080 -e notClass "$id.ScreenshotsOnPhoneTest,$id.StartOnPhoneTest" || failed=1
+  run start 600 -e class "$id.StartOnPhoneTest" || failed=1
 fi
+sleep 2 # the end of the log is on its way
 # "OK" counts skipped tests too: say how many of the pages' tests did not run.
-adb logcat -d -v raw -s TestRunner | awk '
-  /^run started: /{ all = skipped = 0 }
-  /^started: .*(Pages|Files)OnPhoneTest/{ all++ }
-  /^assumption failed: .*(Pages|Files)OnPhoneTest/{ skipped++ }
-  END { print "Tests of the pages: " skipped + 0 " of " all + 0 " skipped" }' | tee out/skipped.txt
+awk '
+  / cloudbank-tests: begin/{ all = bad = pages = skipped = 0 }
+  / TestRunner: started: /{ all++ }
+  / TestRunner: failed: /{ bad++ }
+  / TestRunner: started: .*(Pages|Files)OnPhoneTest/{ pages++ }
+  / TestRunner: assumption failed: .*(Pages|Files)OnPhoneTest/{ skipped++ }
+  END {
+    print "Tests started: " all + 0 ", failed: " bad + 0
+    print "Tests of the pages: " skipped + 0 " of " pages + 0 " skipped"
+  }' out/logcat.txt | tee out/skipped.txt
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   sed 's/^/- /' out/skipped.txt >> "$GITHUB_STEP_SUMMARY"
-  adb logcat -d -v raw -s cloudbank-answers:I | sed -n 's/^Android/- &/p' >> "$GITHUB_STEP_SUMMARY"
+  sed -n 's/^.* cloudbank-answers: Android/- Android/p' out/logcat.txt >> "$GITHUB_STEP_SUMMARY"
 fi
-# am instrument succeeds even when tests fail, or when there are none.
-grep -q '^OK ([1-9]' out/tests.txt
+[ -z "$failed" ]

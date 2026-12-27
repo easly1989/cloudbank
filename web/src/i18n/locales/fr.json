@@ -4468,6 +4468,15 @@
     "apiKeyHint": "Reste sur ce téléphone ; elle n’est plus jamais affichée.",
     "aiLimitNote": "À la limite, ce que vous demandez vous-même demande d’abord confirmation.",
     "largeHint": "Une dépense au-dessus du seuil du compte que vous n’avez pas saisie vous-même.",
-    "serverError": "Une erreur s’est produite."
+    "serverError": "Une erreur s’est produite.",
+    "section": "App",
+    "where": "Où sont les comptes",
+    "onThisPhone": "Sur ce téléphone",
+    "wallets_one": "{{count}} classeur",
+    "wallets_other": "{{count}} classeurs",
+    "version": "Version",
+    "versionHint": "Le CloudBank que contient cette application.",
+    "licenceHint": "AGPL-3.0 : vous pouvez lire le code, le modifier et le partager aux mêmes conditions.",
+    "sourceHint": "Le code de CloudBank, sur GitHub."
   }
 }

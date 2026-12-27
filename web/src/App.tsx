@@ -77,6 +77,7 @@ const LegacySettingsRedirect = lazy(() =>
   })),
 );
 const HomeSection = settingsSection("HomeSection");
+const AppSection = settingsSection("AppSection");
 const AccountSection = settingsSection("AccountSection");
 const ApiTokensSection = settingsSection("ApiTokensSection");
 const PersonalizationSection = settingsSection("PersonalizationSection");
@@ -254,6 +255,7 @@ function AuthenticatedApp() {
           {/* /settings itself, and the oldest bookmarks' ?tab=. */}
           <Route index element={<LegacySettingsRedirect />} />
           <Route path="home" element={<HomeSection />} />
+          <Route path="app" element={<AppSection />} />
           <Route path="account" element={<AccountSection />} />
           {!__DEMO__ && <Route path="account/tokens" element={<ApiTokensSection />} />}
           <Route path="personalization" element={<PersonalizationSection />} />

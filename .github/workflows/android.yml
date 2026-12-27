@@ -23,6 +23,11 @@ on:
       - ".github/scripts/check_16kb.py"
   # Everything, for a pull request too: gh workflow run android.yml --ref BRANCH
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Only take pictures of the app's screens, on Android 16
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,7 +40,7 @@ jobs:
   emulator:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 38
+    timeout-minutes: 42
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +50,7 @@ jobs:
         # Android 14, whose Linux may miss who has a port (see AppPort.kt).
         # In the usual 2.5 GB the 16 KB image closes apps all the time.
         include: >-
-          ${{ fromJSON(github.event_name == 'pull_request'
+          ${{ fromJSON((github.event_name == 'pull_request' || inputs.screenshots)
           && '[{"name":"Android 16","api":36,"target":"google_apis","install":"apk","page":4096}]'
           || '[{"name":"Android 16","api":36,"target":"google_apis","install":"apk","page":4096},
           {"name":"Android 16, bundle, 16 KB pages","api":36,"target":"google_apis_ps16k","install":"bundle","page":16384,"ram":"6144M"},
@@ -102,7 +107,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test on the emulator
-        timeout-minutes: 30 # less than the job has left, or its logs would not be saved
+        timeout-minutes: 34 # less than the job has left, or its logs would not be saved
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           PAGE_SIZE: ${{ matrix.page }}
@@ -111,7 +116,16 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           ram-size: ${{ matrix.ram }}
-          script: bash android/emulator-tests.sh ${{ matrix.install }}
+          profile: ${{ inputs.screenshots && 'pixel_6' || '' }}
+          script: bash android/emulator-tests.sh ${{ matrix.install }} ${{ inputs.screenshots && 'screenshots' || '' }}
+      - name: Upload the pictures
+        if: always() && inputs.screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: android/out/shots/
+          retention-days: 1
+          if-no-files-found: error
       - name: Upload the logs of a failed run
         if: failure() || cancelled()
         uses: actions/upload-artifact@v7
@@ -124,7 +138,7 @@ jobs:
           if-no-files-found: ignore
       # To try on a phone: the test id, signed with a key of this run only.
       - name: Upload the test app
-        if: github.event_name == 'workflow_dispatch' && matrix.install == 'apk'
+        if: github.event_name == 'workflow_dispatch' && !inputs.screenshots && matrix.install == 'apk'
         uses: actions/upload-artifact@v7
         with:
           name: cloudbank-dev-apk

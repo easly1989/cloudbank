@@ -97,7 +97,7 @@ class PagesOnPhoneTest : PageTest() {
         val account = openPages()
         startEntry(account, "typed before")
         killAllServers()
-        untilTrue("the reason") { says("does not start") }
+        untilTrue("the reason") { says("did not open") }
         goHome()
         openAgain()
         assertStillTyped("typed before")
@@ -318,7 +318,11 @@ class PagesOnPhoneTest : PageTest() {
     @Test fun aWebViewTooOldForThePagesIsSaid() {
         assumeTrue("this phone's WebView is new enough", chrome() < OLDEST_CHROME)
         open()
-        untilTrue("the reason") { says("Android System WebView") }
+        untilTrue("the reason") { says("Android System WebView is missing or too old") }
+        press("Update WebView")
+        untilTrue("another app opens") { onTop().let { it != null && it != APP } }
+        open()
+        untilTrue("the reason again") { says("Android System WebView is missing or too old") }
     }
 
     /** Fills in a new transaction, and leaves it there. */

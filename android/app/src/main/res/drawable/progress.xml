@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="160dp"
+            android:height="4dp"
+            android:viewportWidth="160"
+            android:viewportHeight="4">
+            <path
+                android:fillColor="@color/line"
+                android:pathData="M2 0h156a2 2 0 0 1 0 4H2a2 2 0 0 1 0-4" />
+            <group android:name="part">
+                <path
+                    android:fillColor="@color/mark"
+                    android:pathData="M2 0h60a2 2 0 0 1 0 4H2a2 2 0 0 1 0-4" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="part">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1200"
+                android:propertyName="translateX"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:valueFrom="0"
+                android:valueTo="96"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

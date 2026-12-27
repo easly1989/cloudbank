@@ -64,7 +64,7 @@ class StillStarting : IOException("The server is still starting")
  * the port of the last time, or 0, and returns the one that no other app can have from
  * then on. The secret is new each time: a browser sends a request again by itself when its
  * server dies, and the next one must not do again what the first may have done.
- * [start] and [stop] block: never call them on the main thread.
+ * [kill] ends one at once, also one that hangs. [start] and [stop] block: never call them on the main thread.
  */
 class LocalServer(
     private val command: List<String>,
@@ -72,6 +72,7 @@ class LocalServer(
     private val holdPort: (Int) -> Int,
     private val settings: () -> Map<String, String>,
     private val log: (String) -> Unit,
+    private val kill: (Process) -> Unit,
     private val retryMillis: Long = 500,
     private val stopSeconds: Long = 20,
 ) {
@@ -85,6 +86,8 @@ class LocalServer(
     private var stopped: Process? = null // was told to stop, but may still be at it
     private var running: Running? = null
     private var failure = ""
+    private var held = false // while something else has the data
+    private var lastCode = 0
 
     private var port = 0 // only the watcher uses it
 
@@ -114,7 +117,7 @@ class LocalServer(
         lock.withLock {
             // It may have died since it answered.
             if (good && running === server && child?.isAlive == true) return server
-            if (running === server) child?.destroyForcibly()
+            if (running === server) child?.let(kill)
         }
         return await(server, end)
     }
@@ -135,7 +138,45 @@ class LocalServer(
             child
         } ?: return
         endInput(stopping)
-        if (!stopping.waitFor(stopSeconds, TimeUnit.SECONDS) && wasReady) stopping.destroyForcibly().waitFor()
+        if (!stopping.waitFor(stopSeconds, TimeUnit.SECONDS) && wasReady) {
+            kill(stopping)
+            stopping.waitFor()
+        }
+    }
+
+    /** Ends a server that is not ready, so that the next one takes its place. That loses nothing that was saved. */
+    fun dropUnready() = lock.withLock {
+        if (running == null) child?.let(kill)
+        Unit
+    }
+
+    /**
+     * Runs [use] while no server has the data: the one that runs ends first, and until [use] is
+     * over [start] fails. Afterwards none runs until somebody asks for it. Blocks.
+     */
+    @Throws(IOException::class)
+    fun <T> withoutServer(use: () -> T): T {
+        val last = lock.withLock {
+            if (held) throw IOException("The data is in use")
+            held = true
+            running = null
+            stopped = child
+            changed.signalAll()
+            child
+        }
+        try {
+            if (last != null) {
+                endInput(last)
+                if (!last.waitFor(stopSeconds, TimeUnit.SECONDS)) kill(last)
+                last.waitFor()
+            }
+            // One that the app's last process has left behind: only the server can see it, by its lock.
+            val code = last?.exitValue() ?: lock.withLock { lastCode }
+            if (code == IN_USE) throw IOException("Another server uses the data")
+            return use()
+        } finally {
+            lock.withLock { held = false }
+        }
     }
 
     /** The end of the server's log, for the person to send when it does not start. */
@@ -157,7 +198,7 @@ class LocalServer(
         var deaths = 0
         while (true) {
             lock.withLock {
-                if (users.isEmpty()) return end("The server was stopped")
+                if (users.isEmpty() || held) return end("The server was stopped")
                 if (deaths > 0) changed.await(retryMillis shl deaths, TimeUnit.MILLISECONDS)
             }
             val began = System.nanoTime()
@@ -204,11 +245,11 @@ class LocalServer(
             "TZ" to TimeZone.getDefault().id,
         )
         val process = lock.withLock {
-            if (users.isEmpty()) return 0
+            if (users.isEmpty() || held) return 0
             builder.start().also { child = it }
         }
         val ready = CompletableFuture<String?>()
-        thread(name = "server-log") { read(process.errorStream) { keep(it.replace(secret, "[secret]")) } }
+        val words = thread(name = "server-log") { read(process.errorStream) { keep(it.replace(secret, "[secret]")) } }
         thread(name = "server-ready") {
             read(process.inputStream) { line -> READY.matchEntire(line)?.let { ready.complete(it.groupValues[1]) } }
             ready.complete(null)
@@ -217,7 +258,7 @@ class LocalServer(
             val got = ready.get()
             if (got != null) {
                 val server = Running("http://$address", secret)
-                if (got != address || !answers(server)) process.destroyForcibly()
+                if (got != address || !answers(server)) kill(process)
                 else {
                     lock.withLock {
                         if (process !== stopped && process.isAlive) running = server
@@ -227,12 +268,14 @@ class LocalServer(
                 }
             }
             val code = process.waitFor()
+            lock.withLock { lastCode = code }
+            words.join(1_000) // its last ones say why it died
             keep("The server stopped ($code)")
             // A crash of a Go program gives the same code, but later.
             if (code == BAD_START_VALUES && got == null) throw IOException("The server refused to start")
             return code
         } finally {
-            process.destroyForcibly()
+            kill(process)
             lock.withLock {
                 running = null
                 child = null
@@ -277,6 +320,7 @@ class LocalServer(
     private companion object {
         val READY = Regex("""CLOUDBANK_READY http://(\S+)""")
         const val BAD_START_VALUES = 2
+        const val IN_USE = 3
         const val MAX_DEATHS = 5
         const val MAX_LINES = 200
         const val HEALTH_MILLIS = 5_000

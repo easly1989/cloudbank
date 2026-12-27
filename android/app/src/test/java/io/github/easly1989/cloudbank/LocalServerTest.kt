@@ -33,6 +33,7 @@ class LocalServerTest {
     private lateinit var server: LocalServer
     private lateinit var how: String
     private val savedPorts = mutableListOf<Int>()
+    private var killed = 0
 
     private fun server(how: String, log: (String) -> Unit = {}): LocalServer {
         this.how = how
@@ -44,6 +45,7 @@ class LocalServerTest {
             holdPort = { saved -> savedPorts += saved; if (saved != 0) saved else ServerSocket(0).use { it.localPort } },
             settings = { mapOf("STAND_IN" to this.how, "STARTS" to starts.path) },
             log = log,
+            kill = { if (it.isAlive) killed++; it.destroyForcibly() },
             retryMillis = 1,
             stopSeconds = 1,
         ).also { server = it }
@@ -227,6 +229,54 @@ class LocalServerTest {
         assertEquals(200, get(second, "/"))
     }
 
+    @Test fun `a server that hangs is replaced when asked, and one that works is not`() {
+        server("stuck")
+        assertThrows(StillStarting::class.java) { server.start("test", 1_000) }
+        how = "works"
+        server.dropUnready()
+        assertEquals("the one that hangs may not hear anything else", 1, killed)
+        val second = server.start("test")
+        server.dropUnready()
+        assertEquals(200, get(second, "/"))
+        assertSame(second, server.start("test"))
+        assertEquals(2, starts().size)
+    }
+
+    @Test fun `no server runs while something else has the data`() {
+        for (before in listOf("works", "stuck", "exit 1")) {
+            starts.delete()
+            val seen = server(before)
+            val old = try {
+                seen.start("test", 2_000)
+            } catch (_: IOException) {
+                null
+            }
+            var count = 0
+            seen.withoutServer {
+                count = starts().size // not before: the last one may only just have begun
+                assertEquals(before, null, old?.let { get(it, "/") })
+                if (before == "stuck") assertEquals(1, killed)
+                how = "works"
+                assertThrows(IOException::class.java) { seen.start("test", 5_000) }
+                assertThrows(IOException::class.java) { seen.withoutServer {} }
+                Thread.sleep(300)
+                assertEquals("$before: one has started", count, starts().size)
+            }
+            Thread.sleep(300)
+            assertEquals("$before: nobody asked for one", count, starts().size)
+            assertEquals(before, 200, get(seen.start("test"), "/"))
+            seen.stop("test")
+        }
+    }
+
+    @Test fun `the data is left alone while a server that is not ours has it`() {
+        assertThrows(IOException::class.java) { server("exit 3").start("test") }
+        assertThrows(IOException::class.java) { server.withoutServer { throw AssertionError("it was used") } }
+        how = "works"
+        server.start("test")
+        server.withoutServer {}
+    }
+
     @Test fun `gives up on a server that keeps dying until asked again`() {
         server("exit 1")
         assertThrows(IOException::class.java) { server.start("test") }
@@ -247,8 +297,6 @@ class LocalServerTest {
 
     @Test fun `keeps the log without the secret`() {
         assertThrows(IOException::class.java) { server("exit 2").start("test") }
-        // The line comes from another thread.
-        repeat(100) { if (server.lastLines().size < 2) Thread.sleep(50) }
         val log = server.lastLines().joinToString("\n")
         assertTrue(log, "starting with [secret]" in log)
         assertFalse(starts()[0][0] in log)
@@ -271,7 +319,7 @@ class LocalServerTest {
     }
 
     @Test fun `says when the program is missing`() {
-        server = LocalServer(listOf("no-such-program"), File(folder.root, "port"), { 1 }, { emptyMap() }, {})
+        server = LocalServer(listOf("no-such-program"), File(folder.root, "port"), { 1 }, { emptyMap() }, {}, {})
         assertThrows(IOException::class.java) { server.start("test") }
         assertTrue(server.lastLines().isNotEmpty())
     }

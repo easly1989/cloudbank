@@ -9,6 +9,15 @@ phone, on an address that only the phone can reach. It shows that server's own p
   nothing may load from another one. `AppPort.kt` opens the server's port once and keeps it until the app
   dies; each server only borrows it. So no other app can get what an open page sends after a server has died.
   It waits for the next server, which has another secret and closes the connection: the first may have saved it.
+  `MainActivity.kt` also has the start and failure screens, which are not pages (`res/layout`, texts in
+  `res/values*`). A server that is not ready after two minutes gets the failure screen but goes on: its page
+  comes when it is ready after all. "Try again" ends it, which loses nothing that was saved. While a restore
+  is being put in place (`restore/apply-*` in the server's folder) that screen waits for ten minutes instead:
+  after three starts that fail or are killed, the server takes the old data back. A page that is not there a
+  minute after its server, or that fails again and again, gets the failure screen too. `DataCopy.kt` is
+  "Save a copy of the data": it reads the files as they are, so it runs only inside
+  `LocalServer.withoutServer`, and a restore takes what it makes. `Report.kt` is "Report the problem". Of the
+  server's lines it lets through only words on its list: a new message of a failing start needs its place there.
   `Files.kt` saves, opens and chooses files through the phone's own screens. A page asks it through
   `window.cloudbankApp`, which only `web/src/saveFile.ts` uses. It gets the server's files by itself, so that
   a large one never passes through the page. It opens the chosen place only when its own copy is whole: that
@@ -55,7 +64,15 @@ many were skipped. With one emulator running:
 bash emulator-tests.sh apk
 ```
 
+`StartOnPhoneTest.kt` runs after the others, in a call of its own with its own time limit: a hang in one of the two
+leaves the other to run. The end counts both.
+
 `emulator-tests.sh bundle` installs from the app bundle instead, as Google Play does. The workflow
 `android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10, on Android 12L,
 on Android 14 and on a phone with 16 KB memory pages. To run all of them for a pull request, start it by hand with
 `gh workflow run android.yml --ref BRANCH`. A manual run also keeps a test APK for seven days.
+
+`gh workflow run android.yml --ref BRANCH -f screenshots=true` runs no tests, but takes pictures of the app's own
+screens and of Settings › App on Android 16 (`ScreenshotsOnPhoneTest.kt`), and keeps them for one day. It also
+checks that the failure screen can be read with the phone's text at 200 %. On an emulator of your own:
+`bash emulator-tests.sh apk screenshots`, and the pictures are in `out/shots`.
