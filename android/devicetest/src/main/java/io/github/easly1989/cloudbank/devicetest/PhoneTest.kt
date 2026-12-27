@@ -91,7 +91,8 @@ abstract class PhoneTest {
     }
 
     /** A test that hangs fails by its name, and the ones after it still run. */
-    @get:Rule(order = 1) val limit: Timeout = Timeout.seconds(240)
+    @get:Rule(order = 1) val limit: Timeout get() = Timeout.seconds(seconds)
+    protected open val seconds = 240L
 
     protected var began = ""
 
@@ -237,13 +238,18 @@ abstract class PhoneTest {
 
     protected fun servers() = sh("pidof libcloudbank.so").split(' ').filter { it.isNotEmpty() }
 
-    /** Kills each new server until the app starts no other. */
-    protected fun killAllServers() {
+    /** Kills this many servers, each when it is ready. */
+    protected fun killServers(count: Int) {
         val dead = mutableSetOf<String>()
-        repeat(5) {
+        repeat(count) {
             dead += until("server ${it + 1}") { running().pid.takeIf { it !in dead } }
             kill(dead.last())
         }
+    }
+
+    /** Kills each new server until the app starts no other. */
+    protected fun killAllServers() {
+        killServers(5)
         Thread.sleep(3_000)
         assertEquals("nobody asked for another one", emptyList<String>(), servers())
     }

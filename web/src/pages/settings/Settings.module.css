@@ -605,3 +605,45 @@ a.row:hover,
     inset: -12px -4px;
   }
 }
+
+/* The App page (#1033), by the numbers of its drawing ("AppTelefono"): the
+   other pages' rows, a little larger. */
+.appPage .groupHead {
+  margin: 12px 0 10px;
+}
+.appPage .group + .group .groupHead {
+  margin-top: 22px;
+}
+.appPage .groupTitle {
+  line-height: normal;
+}
+.appPage .row {
+  grid-template-columns: 36px minmax(0, 1fr) auto auto auto;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: 8px;
+}
+.appPage .icon {
+  width: 22px;
+  margin: 0;
+}
+.appPage .icon svg {
+  width: 22px;
+  height: 22px;
+}
+.appPage .title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: normal;
+}
+.appPage .desc {
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+@media (max-width: 47.99em) {
+  .appPage .row {
+    gap: 0;
+  }
+}

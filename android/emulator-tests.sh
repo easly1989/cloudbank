@@ -4,6 +4,7 @@
 #   emulator-tests.sh apk       # the debug APK
 #   emulator-tests.sh bundle    # from the AAB, as Google Play installs it; needs
 #                               # BUNDLETOOL, the path of bundletool's jar
+#   emulator-tests.sh apk screenshots    # no tests, only pictures, in out/shots
 #
 # PAGE_SIZE, when set, is the memory page size the emulator must have.
 set -euo pipefail
@@ -14,7 +15,8 @@ adb logcat -G 16M
 adb logcat > out/logcat.txt 2>&1 &
 log=$!
 # What Android writes about a program that hangs, itself too, says which one held it up.
-trap 'timeout --foreground 30 adb exec-out screencap -p > out/screen.png || true
+trap 'if [ "${2:-}" = screenshots ]; then timeout --foreground 60 adb pull /data/local/tmp/shots out/ || true; fi
+  timeout --foreground 30 adb exec-out screencap -p > out/screen.png || true
   timeout --foreground 60 adb shell "su 0 sh -c \"cat /data/anr/*\"" > out/hangs.txt || true
   kill $log || true' EXIT
 
@@ -49,8 +51,14 @@ fi
 adb install -r devicetest/build/outputs/apk/debug/devicetest-debug.apk
 
 id=io.github.easly1989.cloudbank.devicetest
+# The pictures are for a person to look at, so the tests leave them out.
+only=(-e notClass "$id.ScreenshotsOnPhoneTest")
+if [ "${2:-}" = screenshots ]; then
+  only=(-e class "$id.ScreenshotsOnPhoneTest")
+  adb shell rm -rf /data/local/tmp/shots
+fi
 # Each test has a limit of its own. This one is for when the phone itself hangs.
-if ! timeout --foreground 1260 adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt; then
+if ! timeout --foreground 1260 adb shell am instrument -w "${only[@]}" "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt; then
   echo "The tests did not end within 21 minutes, or lost the phone. The last one was:"
   grep 'TestRunner: started: ' out/logcat.txt | tail -1
   exit 1

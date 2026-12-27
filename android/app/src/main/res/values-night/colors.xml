@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#242424</color>
-    <color name="text">#c9c9c9</color>
+    <color name="cover">#11161d</color>
+    <color name="line">#2a3442</color>
+    <color name="ink">#e6e8eb</color>
+    <color name="dim">#a3abb5</color>
+    <color name="mark">#6e96f0</color>
+    <color name="fill">#1f4cbe</color>
+    <color name="accent">#a5bdfb</color>
+    <color name="accent_line">#3b4a7a</color>
+    <color name="error">#f08b7e</color>
 </resources>

@@ -4468,6 +4468,15 @@
     "apiKeyHint": "Fica neste celular; nunca mais é mostrada.",
     "aiLimitNote": "No limite, o que você mesmo pede pede confirmação antes.",
     "largeHint": "Um gasto acima do limite da conta que não foi você que lançou.",
-    "serverError": "Algo deu errado."
+    "serverError": "Algo deu errado.",
+    "section": "App",
+    "where": "Onde estão as contas",
+    "onThisPhone": "Neste celular",
+    "wallets_one": "{{count}} carteira",
+    "wallets_other": "{{count}} carteiras",
+    "version": "Versão",
+    "versionHint": "O CloudBank contido neste app.",
+    "licenceHint": "AGPL-3.0: você pode ler o código, alterá-lo e compartilhá-lo nas mesmas condições.",
+    "sourceHint": "O código do CloudBank, no GitHub."
   }
 }

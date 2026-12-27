@@ -16,6 +16,7 @@ fun main() {
     System.err.println("starting with $secret")
     if (how.startsWith("exit ")) exitProcess(how.removePrefix("exit ").toInt())
     if (how == "slow") Thread.sleep(3_000)
+    if (how == "stuck") Thread.sleep(600_000)
 
     val address = InetAddress.getByName("127.0.0.1")
     val wanted = if (how == "elsewhere") 0 else env.getValue("CB_ADDR").substringAfter(':').toInt()

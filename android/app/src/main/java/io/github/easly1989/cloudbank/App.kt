@@ -6,6 +6,9 @@ import android.util.Log
 import java.io.File
 
 class App : Application() {
+    /** The server's folder, with all that the person has. */
+    val data by lazy { File(filesDir, "cloudbank") }
+
     val server by lazy {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val door = File(filesDir, "port-door")
@@ -15,7 +18,7 @@ class App : Application() {
             holdPort = { saved -> holdPort(saved, door) },
             settings = {
                 mapOf(
-                    "CB_DATA_DIR" to File(filesDir, "cloudbank").path,
+                    "CB_DATA_DIR" to data.path,
                     "CB_SECRET_KEY" to serverKey(filesDir),
                     "CB_APP_SOCKET" to door.path,
                     "TMPDIR" to cacheDir.path,

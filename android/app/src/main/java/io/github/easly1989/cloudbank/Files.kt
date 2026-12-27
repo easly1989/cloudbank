@@ -27,6 +27,7 @@ import java.io.File
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.util.UUID
 import kotlin.concurrent.thread
 import org.json.JSONException
@@ -80,6 +81,9 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     private var reply: JavaScriptReplyProxy? = null
     private var choosing: ValueCallback<Array<Uri>>? = null
     private var opening = false
+
+    /** Opens "Save as" for a file that was ready while the app was not on the screen. */
+    private var later: (() -> Unit)? = null
 
     /**
      * Whether writing has begun, whether the place had something before, and the place. When it
@@ -146,11 +150,49 @@ internal class Files(private val activity: Activity, private val server: LocalSe
             return tell(answer, id, false)
         }
         reply = answer
-        saving = Bundle().apply {
+        askWhere(name, Bundle().apply {
             putInt("id", id)
             putString("path", path)
             putString("made", made?.name)
+        })
+    }
+
+    /**
+     * Saves what [make] writes. That is ready before the person picks the place. [made] is
+     * called when it is, or has failed, and says whether the app is on the screen.
+     */
+    fun save(name: String, make: (OutputStream) -> Unit, made: () -> Boolean) {
+        if (saving != null || writing) {
+            made()
+            return say(R.string.not_saved)
         }
+        writing = true
+        thread {
+            var file: File? = null
+            val trouble = try {
+                own.mkdirs()
+                file = File.createTempFile("made", null, own)
+                SparingStream(file).buffered(1 shl 16).use(make)
+                null
+            } catch (e: Exception) {
+                file?.delete()
+                if (free(activity.filesDir) < SPARE) R.string.no_space else reason(e)
+            }
+            activity.runOnUiThread {
+                writing = false
+                later = {
+                    later = null
+                    if (trouble != null) say(trouble) else askWhere(name, Bundle().apply { putString("made", file?.name) })
+                }
+                if (made()) onScreen()
+            }
+        }
+    }
+
+    fun onScreen() = later?.invoke() ?: Unit
+
+    private fun askWhere(name: String, wish: Bundle) {
+        saving = wish
         val where = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType(type(name) ?: ANY).putExtra(Intent.EXTRA_TITLE, name)
         if (!ask(where, SAVE)) saveTo(null)

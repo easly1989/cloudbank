@@ -1,8 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="starting">Avvio…</string>
-    <string name="failed">CloudBank non si avvia</string>
-    <string name="old_webview">Aggiorna Android System WebView, poi riapri CloudBank</string>
+    <string name="starting">Apro i tuoi conti…</string>
+    <string name="failed">CloudBank non si è aperto</string>
+    <string name="data_is_here">I tuoi dati sono ancora su questo telefono.</string>
+    <string name="try_again_helps">Di solito basta riprovare.</string>
+    <string name="data_damaged">I dati su questo telefono sembrano danneggiati. Salva una copia prima di chiedere aiuto.</string>
+    <string name="try_again">Riprova</string>
+    <string name="save_copy">Salva una copia dei dati</string>
+    <string name="save_copy_hint">Un file da tenere al sicuro.</string>
+    <string name="report">Segnala il problema</string>
+    <string name="report_hint">Prima di inviare, vedi che cosa parte.</string>
+    <string name="copying">Preparo la copia…</string>
+    <string name="report_title">Ecco che cosa parte</string>
+    <string name="share">Condividi…</string>
+    <string name="phone_full">Sul telefono non c’è più spazio.</string>
+    <string name="free_space">Libera spazio</string>
+    <string name="old_webview">Android System WebView manca o è troppo vecchio.</string>
+    <string name="update_webview">Aggiorna WebView</string>
     <string name="not_saved">Il file non è stato salvato</string>
     <string name="no_space">Il file non è stato salvato: non c’è più spazio</string>
     <string name="half_saved">È stata salvata solo una parte del file: eliminala</string>

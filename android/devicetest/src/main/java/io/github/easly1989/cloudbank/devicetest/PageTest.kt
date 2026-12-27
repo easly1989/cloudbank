@@ -1,17 +1,35 @@
 package io.github.easly1989.cloudbank.devicetest
 
+import android.app.UiAutomation
 import android.graphics.Rect
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.util.Base64
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.InputStream
+import java.security.MessageDigest
 import org.json.JSONObject
 import org.json.JSONTokener
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 
 /** The oldest Chrome that the pages are built for; the app has the same number. */
 internal const val OLDEST_CHROME = 111
+internal const val DOWNLOADS = "/data/media/0/Download"
 
 /** What the tests of the pages share: a script does what is typed and pressed in them. */
 abstract class PageTest : PhoneTest() {
+    protected val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    /** Files of the tests in Download, which go away afterwards. */
+    protected val saved = mutableListOf<String>()
+
+    @After fun tidy() {
+        for (name in saved) sh("rm -f /sdcard/Download/$name")
+    }
+
     /** Opens the app on a wallet with one account. Skips the test where the WebView is too old. */
     protected fun openPages(): Account {
         assumeTrue("this phone's WebView is too old for the pages", chrome() >= OLDEST_CHROME)
@@ -108,6 +126,83 @@ abstract class PageTest : PhoneTest() {
     protected fun find(node: AccessibilityNodeInfo, good: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
         if (good(node)) node
         else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, good) } }
+
+    protected fun attach(account: Account, server: Server, name: String, type: String, bytes: ByteArray) {
+        val call = connect(server, "POST", "/api/v1/wallets/${account.wallet}/attachments", 60_000)
+        call.setRequestProperty("Content-Type", "multipart/form-data; boundary=edge")
+        call.doOutput = true
+        call.outputStream.use {
+            it.write("--edge\r\nContent-Disposition: form-data; name=\"transactionId\"\r\n\r\n1\r\n".toByteArray())
+            it.write("--edge\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
+            it.write(bytes)
+            it.write("\r\n--edge--\r\n".toByteArray())
+        }
+        assertEquals(201, call.responseCode)
+        call.disconnect()
+    }
+
+    /** The name in the phone's "Save as". */
+    protected fun saveField() = until("the phone's Save as") { find { it.viewIdResourceName == "android:id/title" && it.isEditable } }
+
+    /** Saves under a name of its own, in Download. Returns it. */
+    protected fun saveAs(offered: String): String {
+        val field = saveField()
+        assertEquals("the name that is offered", offered, "${field.text}")
+        val name = "${System.currentTimeMillis()}-$offered"
+        saved += name
+        field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name) },
+        )
+        untilTrue("the button Save") {
+            find { it.viewIdResourceName == "android:id/button1" && it.isEnabled }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+        return name
+    }
+
+    /** The space left on the phone, in bytes. */
+    protected fun free() = sh("df -k /data").lines().last().split(Regex("\\s+"))[3].toLong() * 1024
+
+    protected fun size(file: String) = sh("su 0 stat -c %s $file").toLongOrNull() ?: 0
+
+    /** What a command writes, however much that is. */
+    protected fun raw(command: String): InputStream = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+
+    /** SHA-256 of a file in Download. Empty when it is not there. */
+    protected fun sum(name: String) = sh("su 0 sha256sum $DOWNLOADS/$name").substringBefore(' ')
+
+    protected fun sum(stream: InputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val part = ByteArray(1 shl 16)
+        stream.use { while (true) digest.update(part, 0, it.read(part).also { size -> if (size < 0) return hex(digest) }) }
+    }
+
+    protected fun hex(digest: MessageDigest) = digest.digest().joinToString("") { "%02x".format(it) }
+
+    /** Opens the app with a server that hangs before it is ready. Returns the server's process. */
+    protected fun openHung(): String {
+        open()
+        running() // the first start of all takes longest
+        return until("a server that hangs before it is ready", 50_000) {
+            sh("am force-stop $APP")
+            untilTrue("no server") { servers().isEmpty() }
+            Thread.sleep(1_000)
+            start()
+            var pid: String? = null
+            for (i in 1..200) {
+                pid = servers().singleOrNull() ?: continue
+                break
+            }
+            sh("su 0 kill -STOP $pid")
+            Thread.sleep(8_000) // one that was ready would be replaced by now
+            pid?.takeIf { servers() == listOf(it) && says("Opening your accounts") }
+        }
+    }
+
+    /** Presses a button of the app's own screens, or of a message over them. */
+    protected fun press(words: String) = untilTrue("the button '$words'") {
+        find { "${it.text}".equals(words, ignoreCase = true) && it.isClickable }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
 
     protected fun says(text: String) = find { it.text?.contains(text) == true } != null
 

@@ -2,6 +2,7 @@ package io.github.easly1989.cloudbank
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
@@ -11,7 +12,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.Gravity
+import android.provider.Settings
+import android.system.Os
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
@@ -25,6 +27,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
@@ -33,6 +36,7 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.IOException
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -41,8 +45,20 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     private val server by lazy { (application as App).server }
     private lateinit var root: FrameLayout
-    private lateinit var status: TextView
     private lateinit var files: Files
+
+    /** The app's own screen in front of the page, and how to make it again. Null while the page is there. */
+    private var cover: View? = null
+    private var makeCover: (() -> View)? = null
+
+    /** What the failure screen is about. Null while it is not there. */
+    private var trouble: Trouble? = null
+
+    /** A copy of the data is being made: no server can start, and nothing else takes the screen. */
+    private var copying = false
+
+    /** How many times in a row the server was not ready within a minute. */
+    @Volatile private var waits = 0
 
     /** One name for this screen, kept when Android makes it again. */
     private lateinit var user: String
@@ -70,7 +86,7 @@ class MainActivity : Activity() {
         runOnUiThread {
             if (onScreen) {
                 current = now // a cookie may still be on its way for the one that died
-                if (now != null) show(now) else say(R.string.failed)
+                if (now != null) show(now) else fail()
             }
         }
     }
@@ -80,8 +96,7 @@ class MainActivity : Activity() {
         user = savedInstanceState?.getString("user") ?: "screen ${UUID.randomUUID()}"
         place = savedInstanceState?.getString("place") ?: place
         files = Files(this, server, savedInstanceState)
-        status = TextView(this).apply { gravity = Gravity.CENTER }
-        root = FrameLayout(this).apply { addView(status) }
+        root = FrameLayout(this)
         // Up to Android 14 the system itself keeps the bars and the keyboard off the page, and
         // nothing is left to do here. From 15 on the page would lie under them.
         if (Build.VERSION.SDK_INT >= 30) root.setOnApplyWindowInsetsListener { _, insets ->
@@ -97,7 +112,9 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         onScreen = true
-        if (page == null) say(R.string.starting)
+        waits = 0
+        if (page == null && cover == null) starting(R.string.starting)
+        files.onScreen()
         server.onChange = onChange
         check()
     }
@@ -137,6 +154,9 @@ class MainActivity : Activity() {
             try {
                 ready = server.start(user)
             } catch (_: StillStarting) {
+                // It goes on, and its page takes the place of the failure screen when it is ready after all.
+                // With a restore there is no such screen: "Try again" would count as one of its failed starts.
+                if (++waits >= MAX_WAITS && !restoring((application as App).data)) runOnUiThread { fail(Trouble.SLOW) }
             } catch (_: IOException) {
                 failed = true
             }
@@ -145,7 +165,7 @@ class MainActivity : Activity() {
             if (isFinishing) server.stop(user)
             return@execute
         }
-        runOnUiThread { if (ready != null) show(ready) else say(R.string.failed) }
+        runOnUiThread { if (ready != null) show(ready) else fail() }
         try {
             ready?.catchUp()
         } catch (_: IOException) { // a server that takes its place does this when it starts
@@ -154,15 +174,19 @@ class MainActivity : Activity() {
 
     /** An open page just goes on: the address is the same, and each request takes the new cookie. */
     private fun show(server: Running) {
-        if (tooOld()) return say(R.string.old_webview)
+        if (copying) return
+        if (tooOld()) return fail(Trouble.WEB_VIEW)
         current = server
         val cookie = "cb_app=${server.secret}; Path=/; HttpOnly; SameSite=Strict"
         CookieManager.getInstance().setCookie(server.url, cookie) { set ->
             if (!onScreen) return@setCookie // the next onStart does all of this again
             if (current !== server) return@setCookie // it has died, and a later one has its own call
-            if (!set) return@setCookie say(R.string.failed)
-            if (page == null || broken) openPage(server.url)
-            status.visibility = View.GONE
+            if (copying) return@setCookie
+            if (!set) return@setCookie fail(Trouble.PAGE)
+            if (page == null || broken) {
+                if (cover == null || trouble != null) starting(R.string.starting) // until the page has something to show
+                openPage(server.url)
+            } else uncover()
             page?.visibility = View.VISIBLE
             page?.onResume()
             offerBack()
@@ -170,11 +194,126 @@ class MainActivity : Activity() {
     }
 
     /** Hides the page but keeps it, with what the person typed, for when the server works again. */
-    private fun say(text: Int) {
-        status.setText(text)
-        status.visibility = View.VISIBLE
+    private fun coverWith(make: () -> View) {
+        makeCover = make
         page?.visibility = View.GONE
+        drawCover()
         offerBack()
+    }
+
+    private fun drawCover() {
+        root.removeView(cover)
+        cover = makeCover?.invoke()?.also(root::addView)
+        followPhone()
+    }
+
+    private fun uncover() {
+        makeCover = null
+        trouble = null
+        drawCover()
+    }
+
+    /** The start screen. Its picture is where the splash screen has it, so that one becomes the other. */
+    private fun starting(text: Int) {
+        trouble = null
+        coverWith {
+            layoutInflater.inflate(R.layout.start, root, false).apply {
+                findViewById<TextView>(R.id.status).setText(text)
+                addOnLayoutChangeListener { view, _, top, _, bottom, _, _, _, _ ->
+                    // The splash screen fills the window, the bars of the phone included.
+                    val middle = IntArray(2).also(root::getLocationInWindow)[1] + (top + bottom) / 2f
+                    view.translationY = window.decorView.height / 2f - middle
+                }
+            }
+        }
+    }
+
+    /** The failure screen. It stays until the person or a return to the app tries again. */
+    private fun fail(why: Trouble? = null) {
+        if (copying) return
+        val now = when (why) {
+            null, Trouble.SLOW -> trouble(server.lastLines(), Os.statvfs(filesDir.path).run { f_bavail * f_frsize })
+                .let { if (it == Trouble.STOPPED && why != null) why else it }
+            else -> why
+        }
+        page?.visibility = View.GONE
+        if (trouble == now) return
+        trouble = now
+        val saved = try {
+            hasData((application as App).data)
+        } catch (_: IOException) {
+            false
+        }
+        coverWith { failure(now, saved) }
+    }
+
+    /** [saved] says whether there is any data. Nothing on the screen may promise more than is known. */
+    private fun failure(why: Trouble, saved: Boolean): View = layoutInflater.inflate(R.layout.failure, root, false).apply {
+        fun show(id: Int, text: Int?) = findViewById<TextView>(id).run {
+            if (text == null) visibility = View.GONE else setText(text)
+        }
+        val known = why == Trouble.FULL || why == Trouble.WEB_VIEW
+        val lead = listOfNotNull(
+            R.string.data_is_here.takeIf { saved && why != Trouble.DAMAGED },
+            R.string.try_again_helps.takeIf { !known && why != Trouble.DAMAGED },
+            R.string.data_damaged.takeIf { saved && why == Trouble.DAMAGED },
+        ).joinToString(" ", transform = ::getString)
+        findViewById<TextView>(R.id.lead).run { if (lead.isEmpty()) visibility = View.GONE else text = lead }
+        val web = why == Trouble.WEB_VIEW
+        show(R.id.cause, if (web) R.string.old_webview else R.string.phone_full.takeIf { known })
+        show(R.id.help, if (web) R.string.update_webview else R.string.free_space.takeIf { known })
+        findViewById<Button>(R.id.help).setOnClickListener { if (web) openWebViewPage() else openFirst(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) }
+        findViewById<Button>(R.id.again).setOnClickListener { tryAgain() }
+        findViewById<Button>(R.id.copy).setOnClickListener { saveCopy(why) }
+        if (!saved) findViewById<View>(R.id.copy_group).visibility = View.GONE
+        findViewById<Button>(R.id.report).setOnClickListener { showReport(why) }
+    }
+
+    private fun tryAgain() {
+        waits = 0
+        starting(R.string.starting)
+        if (!restoring((application as App).data)) server.dropUnready()
+        check()
+    }
+
+    private fun saveCopy(why: Trouble) {
+        copying = true
+        starting(R.string.copying)
+        val app = application as App
+        files.save("cloudbank-${LocalDate.now()}.zip", { server.withoutServer { packData(app.data, version(), it) } }) {
+            copying = false
+            fail(why)
+            onScreen
+        }
+    }
+
+    /** Shows what would leave the phone. Only the button sends it on, to the app that the person picks. */
+    private fun showReport(why: Trouble) {
+        val web = WebView.getCurrentWebViewPackage()?.run { "$packageName $versionName" } ?: "none"
+        val text = report(
+            version(), "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", "${Build.MANUFACTURER} ${Build.MODEL}", web, why, server.lastLines(),
+        )
+        AlertDialog.Builder(this).setTitle(R.string.report_title).setMessage(text)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.share) { _, _ ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+            }.show()
+    }
+
+    private fun version() = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+
+    private fun openWebViewPage() {
+        val name = WebView.getCurrentWebViewPackage()?.packageName ?: "com.google.android.webview"
+        openFirst(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$name")), Intent(Settings.ACTION_WEBVIEW_SETTINGS))
+    }
+
+    /** Opens the first of these that the phone has, or its settings. */
+    private fun openFirst(vararg screens: Intent) {
+        for (screen in screens.toList() + Intent(Settings.ACTION_SETTINGS)) try {
+            return startActivity(screen)
+        } catch (_: ActivityNotFoundException) {
+        } catch (_: SecurityException) { // it is there, but not for other apps
+        }
     }
 
     /** Vite builds the pages for Chrome 111 and later. Without any WebView the second call would throw. */
@@ -209,7 +348,7 @@ class MainActivity : Activity() {
                     if (ofPage && text != null) files.hear(text, answer)
                 }
             }
-            root.addView(this)
+            root.addView(this, 0)
             loadUrl(origin + place)
         }
     }
@@ -243,6 +382,11 @@ class MainActivity : Activity() {
             return super.shouldInterceptRequest(view, request)
         }
 
+        /** Now it has drawn itself: before, it would be an empty screen after the start screen. */
+        override fun onPageFinished(view: WebView, url: String) {
+            if (view === page && view.visibility == View.VISIBLE) uncover()
+        }
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (broken) return
             missed(request)
@@ -268,9 +412,9 @@ class MainActivity : Activity() {
             closedAt = now
             if (again) { // the page itself may be the cause: do not go round for ever
                 place = "/"
-                say(R.string.failed)
-            } else {
-                say(R.string.starting)
+                fail(Trouble.PAGE)
+            } else if (!copying) {
+                starting(R.string.starting)
                 if (onScreen) check()
             }
             return true
@@ -304,16 +448,23 @@ class MainActivity : Activity() {
     /** The manifest lists what comes here instead of closing the screen, and the page with it. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        followPhone()
+        drawCover()
         page?.settings?.textZoom = (newConfig.fontScale * 100).toInt()
     }
 
-    /** Light or dark around the page. The page follows by itself. */
+    /** Light or dark around the page or the app's own screen. The page follows by itself. */
     private fun followPhone() {
-        root.setBackgroundColor(getColor(R.color.background))
-        status.setTextColor(getColor(R.color.text))
+        root.setBackgroundColor(getColor(if (cover == null) R.color.background else R.color.cover))
         if (Build.VERSION.SDK_INT < 35) return // there the bars have a colour of their own
         val dark = APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS // dark signs on a light bar
         window.insetsController?.setSystemBarsAppearance(if (resources.configuration.isNightModeActive) 0 else dark, dark)
+    }
+
+    private companion object {
+        /**
+         * In minutes, what [LocalServer.start] waits for. After a restore the first three starts can
+         * fail, each after waiting for the one before, and the fourth brings the old data back.
+         */
+        const val MAX_WAITS = 2
     }
 }

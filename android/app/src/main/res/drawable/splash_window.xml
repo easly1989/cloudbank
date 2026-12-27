@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same for Android 10 and 11, which show only the window's background. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/cover" />
+    <item
+        android:drawable="@drawable/splash"
+        android:gravity="center" />
+</layer-list>

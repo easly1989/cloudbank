@@ -4468,6 +4468,15 @@
     "apiKeyHint": "Resta su questo telefono; non viene più mostrata.",
     "aiLimitNote": "Al limite, quello che chiedi tu chiede prima conferma.",
     "largeHint": "Un’uscita oltre la soglia del conto che non hai inserito tu.",
-    "serverError": "Qualcosa è andato storto."
+    "serverError": "Qualcosa è andato storto.",
+    "section": "App",
+    "where": "Dove sono i conti",
+    "onThisPhone": "Su questo telefono",
+    "wallets_one": "{{count}} portafoglio",
+    "wallets_other": "{{count}} portafogli",
+    "version": "Versione",
+    "versionHint": "Il CloudBank contenuto in questa app.",
+    "licenceHint": "AGPL-3.0: puoi leggere il codice, modificarlo e ridistribuirlo alle stesse condizioni.",
+    "sourceHint": "Il codice di CloudBank, su GitHub."
   }
 }
