@@ -103,6 +103,18 @@ abstract class PhoneTest {
         val processes = started()
         if (end == "force-stop") sh("am force-stop $APP") else kill(sh("pidof $APP"))
         if (end != "kill and return at once") untilTrue("no server after $end") { servers().isEmpty() }
+        openDead(end, began, processes)
+        val next = until("a new server after $end") { running().takeIf { it.pid != server.pid } }
+        // Without the values: what fails is written in the log.
+        assertTrue("the same secret after $end", server.secret != next.secret)
+        assertTrue("no key", server.key.isNotEmpty())
+        assertTrue("another key after $end", server.key == next.key)
+        answer("The address stays after $end: ${server.url == next.url}")
+        return next
+    }
+
+    /** Opens the app after [end], before which [processes] had been started. */
+    protected fun openDead(end: String, began: String, processes: Set<String>) {
         open()
         // For some milliseconds Android still has the screen of the dead app. It
         // gives the start to that one, then removes it, and may start a process
@@ -113,13 +125,6 @@ abstract class PhoneTest {
             answer("Android dropped the start after: $end")
             open()
         }
-        val next = until("a new server after $end") { running().takeIf { it.pid != server.pid } }
-        // Without the values: what fails is written in the log.
-        assertTrue("the same secret after $end", server.secret != next.secret)
-        assertTrue("no key", server.key.isNotEmpty())
-        assertTrue("another key after $end", server.key == next.key)
-        answer("The address stays after $end: ${server.url == next.url}")
-        return next
     }
 
     /** One wallet with one account, on a phone that has just chosen "Phone". */

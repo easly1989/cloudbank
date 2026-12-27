@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -120,6 +121,8 @@ class FilesOnPhoneTest : PageTest() {
         assertTrue("the app held the file in memory: $before MB, then $after MB", after - before < 80)
 
         waitForPage()
+        val pages = renderers()
+        assertFalse("no process of a page was found", pages.isEmpty())
         chooseIn("#restore input[type=file]")
         pick(name)
         waitForPage()
@@ -128,7 +131,12 @@ class FilesOnPhoneTest : PageTest() {
         val wallet = rows(server, "/api/v1/wallets").getJSONObject(1).getInt("id")
         val entry = call(server, "GET", "/api/v1/wallets/$wallet/transactions?limit=10").getJSONArray("transactions").getJSONObject(0)
         assertEquals(PARTS, rows(server, "/api/v1/wallets/$wallet/attachments?transactionId=${entry.getInt("id")}").length())
-        answer("Restoring them: the app had ${peak(app)} MB of memory at most, the server ${peak(server.pid)} MB")
+        val restored = renderers()
+        answer("Restoring them: the app had ${peak(app)} MB of memory at most, the server ${peak(server.pid)} MB, the page $pages, then $restored")
+        assertEquals("the page went on", pages.keys, restored.keys)
+        // Text of 100 MB takes that much at least, and once more to become a document.
+        for ((pid, most) in restored) assertTrue("the page held the file in memory: $pages, then $restored", most - pages.getValue(pid) < 80)
+        assertTrue("the app held the file in memory: $after MB, then ${peak(app)} MB", peak(app) - after < 80)
         assertEquals("the app went on", app, sh("pidof $APP"))
         assertEquals("the server went on", server.pid, running().pid)
     }
@@ -138,39 +146,97 @@ class FilesOnPhoneTest : PageTest() {
         fill(account, running())
         goTo("/settings/wallet/backup")
         js("window.mark='here'")
-        val free = sh("df -k /data").lines().last().split(Regex("\\s+"))[3].toLong() * 1024
-        try {
-            sh("su 0 fallocate -l ${free - 60_000_000} $FILLER")
-            click("Download backup")
-            val name = saveAs("wallet-1-backup.json")
-            untilSaid("no space left")
-            assertEquals("a part of the file is left", "", sum(name))
-        } finally {
-            sh("su 0 rm -f $FILLER")
+        fun free() = sh("df -k /data").lines().last().split(Regex("\\s+"))[3].toLong() * 1024
+        // Space for a part of our own copy, then for that but not for the file in its place.
+        for (left in listOf(60_000_000, 160_000_000)) {
+            val before = free()
+            said.clear()
+            try {
+                sh("su 0 fallocate -l ${before - left} $FILLER")
+                click("Download backup")
+                val name = saveAs("wallet-1-backup.json")
+                untilSaid("no space left")
+                assertEquals("a part of the file is left", "", sum(name))
+                assertEquals("our copy is left", 0, size(COPY))
+            } finally {
+                sh("su 0 rm -f $FILLER")
+            }
+            untilTrue("the space is back") { free() > before - 50_000_000 }
+            waitForPage()
         }
-        waitForPage()
+        assertFalse("other apps failed for want of space", says("keeps stopping"))
         assertEquals("here", js("window.mark"))
         click("Export .xhb")
         val name = saveAs("wallet-1.xhb")
         untilTrue("with space again, a file is saved") { sum(name).isNotEmpty() }
     }
 
-    @Test fun aSaveThatIsCutOffIsSaidAtTheNextStart() {
+    @Test fun aSaveOverAFileKeepsTheOldOneWhenTheServerDies() {
+        val account = openPages()
+        val server = running()
+        goTo("/settings/wallet/backup")
+        click("Download backup")
+        val name = saveAs("wallet-1-backup.json")
+        val lastWeek = sumOfBackup(answer(server, "/api/v1/wallets/1/backup"))
+        untilTrue("the first backup") { sumOfBackup(raw("su 0 cat $DOWNLOADS/$name")) == lastWeek }
+        val old = sum(name)
+        waitForPage()
+        fill(account, server)
+
+        click("Download backup")
+        saveField()
+        pick(name)
+        untilTrue("its name is taken") { "${saveField().text}" == name }
+        // Android asks whether to replace it, with a button that has the same id.
+        untilTrue("the picker is left") {
+            find { it.viewIdResourceName == "android:id/button1" && it.isEnabled }?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            Thread.sleep(1_000)
+            onTop() == APP
+        }
+        untilBegun(COPY)
+        kill(server.pid)
+        untilTrue("the end") { synchronized(said) { said.any { "saved" in it } } || size("$DOWNLOADS/$name") > WHOLE }
+        assumeTrue("this phone was too fast: the whole file was saved", size("$DOWNLOADS/$name") < WHOLE)
+        untilSaid("was not saved")
+        assertEquals("the old file", old, sum(name))
+        assertEquals("our copy is left", 0, size(COPY))
+        waitForPage()
+    }
+
+    @Test fun aSaveThatIsCutOffIsSaidAtTheNextStart() = cutOffApp { COPY }
+
+    @Test fun aSaveThatIsCutOffInItsPlaceIsSaidAtTheNextStart() = cutOffApp { "$DOWNLOADS/$it" }
+
+    /** Kills the app while it writes the file that [where] gives for the name of the backup. */
+    private fun cutOffApp(where: (String) -> String) {
         val account = openPages()
         fill(account, running())
         goTo("/settings/wallet/backup")
         click("Download backup")
         val name = saveAs("wallet-1-backup.json")
-        fun size() = sh("su 0 stat -c %s $DOWNLOADS/$name").toLongOrNull() ?: 0
         val app = sh("pidof $APP")
-        while (size() == 0L) Thread.sleep(20)
+        val processes = started()
+        untilBegun(where(name))
+        val killed = now()
         kill(app)
-        assumeTrue("this phone was too fast: the whole file was there", size() in 1..100_000_000)
-        open()
+        val ended = size("/data/data/$APP/files/unfinished-save") == 0L && size("$DOWNLOADS/$name") > WHOLE
+        assumeTrue("this phone was too fast: the whole file was saved", !ended)
+        openDead("kill while it saves", killed, processes)
         untilTrue("it is said") { synchronized(said) { said.any { "was not saved" in it || "Only a part" in it } } }
         if (said.none { "Only a part" in it }) assertEquals("a part of the file is left", "", sum(name))
+        assertEquals("our copy is left", 0, size(COPY))
         waitForPage()
     }
+
+    private fun untilBegun(file: String) {
+        val limit = SystemClock.elapsedRealtime() + 90_000
+        while (size(file) == 0L) {
+            assertTrue("nothing came in $file", SystemClock.elapsedRealtime() < limit)
+            Thread.sleep(10)
+        }
+    }
+
+    private fun size(file: String) = sh("su 0 stat -c %s $file").toLongOrNull() ?: 0
 
     @Test fun severalFilesOfKindsThatAndroidDoesNotKnowAreAttached() {
         val account = openPages()
@@ -288,16 +354,27 @@ class FilesOnPhoneTest : PageTest() {
         waitForPage()
 
         val began = now()
-        val frame = "<script>try{cloudbankApp.postMessage('${wish.replace("\"", "&quot;")}')}catch(e){};parent.postMessage(typeof cloudbankApp,'*')</script>"
-        val html = """<script>window.told=[];onmessage=e=>told.push(e.data)</script>
-            <iframe sandbox="allow-scripts" srcdoc="$frame"></iframe>
-            <iframe src="data:text/html,$frame"></iframe>"""
-        sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es html ${word(html)}")
-        page("the foreign frames have tried", "window.told&&told.length==2")
-        assertEquals("undefined,undefined", js("told.join()"))
+        val ears = "<script>window.told=[];onmessage=e=>told.push(e.data)</script>"
+        fun attempt(who: String) = "try{cloudbankApp.postMessage('$wish')}catch(e){};top.postMessage('$who: '+typeof cloudbankApp,'*')"
+        fun frame(who: String) = "<script>${attempt(who)}</script>".replace("\"", "&quot;")
+        // In a page of ours: a frame that belongs to no address, and one that the app does not even let load.
+        show("""$ears<iframe sandbox="allow-scripts" srcdoc="${frame("sandbox")}"></iframe><iframe src="data:text/html,${frame("data")}"></iframe>""")
+        page("the foreign frame has tried", "window.told&&told.some(t=>t.startsWith('sandbox'))")
         Thread.sleep(3_000)
-        assertFalse("a foreign frame was heard", askedForAPlace(began))
+        assertEquals("a frame has the way to the app", emptyList<String>(), told().filter { !it.endsWith(": undefined") })
+        // A page of another port, and a frame in it.
+        show("""$ears<script>${attempt("page")}</script><iframe srcdoc="${frame("frame")}"></iframe>""", "http://127.0.0.1:1/")
+        page("the foreign page has tried", "location.origin!='${running().url}'&&window.told&&told.length==2")
+        assertEquals("a foreign page has the way to the app", listOf("frame: undefined", "page: undefined"), told().sorted())
+        Thread.sleep(3_000)
+        assertFalse("a foreign page was heard", askedForAPlace(began))
     }
+
+    private fun told() = js("told.join('|')").toString().split('|')
+
+    /** Shows a page of the test in the app, as if it came from [base], or from the app's own server. */
+    private fun show(html: String, base: String? = null) =
+        sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es html ${word(html)}" + base?.let { " --es base ${word(it)}" }.orEmpty())
 
     private fun askedForAPlace(since: String = began) = "android.intent.action.CREATE_DOCUMENT" in activityLog(since)
 
@@ -415,6 +492,10 @@ class FilesOnPhoneTest : PageTest() {
     /** The most memory that a process has ever had, in MB. */
     private fun peak(pid: String) = Regex("VmHWM:\\s*(\\d+) kB").find(sh("su 0 cat /proc/$pid/status"))!!.groupValues[1].toInt() / 1024
 
+    /** The processes that run pages, with the most memory of each. All of the phone's: the others stay as they are. */
+    private fun renderers() = sh("su 0 ps -A -o PID,NAME").lines().filter { "sandboxed_process" in it }
+        .associate { it.trim().substringBefore(' ').let { pid -> pid to peak(pid) } }
+
     private fun rows(server: Server, path: String) =
         JSONArray(answer(server, path).use { it.readBytes().decodeToString() })
 
@@ -454,8 +535,12 @@ class FilesOnPhoneTest : PageTest() {
 
     private companion object {
         const val DOWNLOADS = "/data/media/0/Download"
+        const val COPY = "/data/data/$APP/cache/files/copy"
         const val FILLER = "/data/local/tmp/filler"
         const val PARTS = 9
+
+        /** In bytes, a little less than the backup of [fill]. */
+        const val WHOLE = 100_000_000L
         const val ATTACH = "[role=dialog] input[type=file][multiple]"
         const val BACKUP_HEAD = """{"version":1,"exportedAt":"2026-01-01T00:00:00Z","""
     }

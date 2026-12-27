@@ -1,9 +1,12 @@
 package httpapi
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -71,9 +74,21 @@ func (h *backupHandlers) export(w http.ResponseWriter, r *http.Request) {
 // current user. Mounted in the authenticated group (not under walletContext).
 func (h *backupHandlers) restore(w http.ResponseWriter, r *http.Request) {
 	user := userFromContext(r.Context())
-	body := http.MaxBytesReader(w, r.Body, backup.MaxRestoreBytes)
+	body := bufio.NewReader(http.MaxBytesReader(w, r.Body, backup.MaxRestoreBytes))
+	// The file comes as it is on the disk: an editor may have put a byte order mark before it.
+	if mark, _ := body.Peek(3); string(mark) == "\xef\xbb\xbf" {
+		_, _ = body.Discard(3)
+	}
 	var doc backup.Document
-	if err := json.NewDecoder(body).Decode(&doc); err != nil {
+	dec := json.NewDecoder(body)
+	err := dec.Decode(&doc)
+	if err == nil {
+		// Decode stops after the document; more text means that the file is damaged.
+		if _, end := dec.Token(); !errors.Is(end, io.EOF) {
+			err = errors.New("text after the backup")
+		}
+	}
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_file", "could not parse the backup file")
 		return
 	}

@@ -9,9 +9,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants.EINVAL
 import android.system.OsConstants.ENOSPC
 import android.util.Base64
 import android.webkit.MimeTypeMap
@@ -21,6 +24,8 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.webkit.JavaScriptReplyProxy
 import java.io.File
+import java.io.FileDescriptor
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 import kotlin.concurrent.thread
@@ -42,6 +47,13 @@ internal fun cleanName(name: String): String {
 internal fun kind(accept: Array<String>) = accept.singleOrNull()?.takeIf { '/' in it } ?: "*/*"
 
 /**
+ * Whether an address that another app gives is one of another app's content. It could name a
+ * private file of ours instead, by its path or by [own], the authority of our own files.
+ */
+internal fun isForeign(scheme: String?, authority: String?, own: String) =
+    scheme == "content" && authority?.substringAfterLast('@') != own
+
+/**
  * Takes files out of CloudBank and into it, through the phone's own screens, for the page in
  * [activity]. Only one is saved at a time. Android may close the app while such a screen is
  * open, so what is being saved is in the screen's [state]. For the main thread only.
@@ -55,17 +67,22 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     private var choosing: ValueCallback<Array<Uri>>? = null
     private var opening = false
 
-    /** Whether writing has begun, and the place. When it is there at a start, the app was killed half way. */
+    /**
+     * Whether writing has begun, whether the place had something before, and the place. When it
+     * is there at a start, the app was killed half way.
+     */
     private val unfinished = File(activity.filesDir, "unfinished-save")
 
     init {
         if (!writing) {
-            if (state == null) folder.deleteRecursively()
+            // What the page has made for a save that goes on is still needed.
+            val needed = saving?.getString("made")
+            folder.listFiles()?.forEach { if (state == null || it.isFile && it.name != needed) it.deleteRecursively() }
             if (unfinished.exists()) thread {
-                val text = unfinished.readText()
-                val clean = cleanUp(Uri.parse(text.substringAfter(' ')), text.startsWith("true "))
+                val (begun, old, place) = (unfinished.readText().split(' ', limit = 3) + listOf("", "", "")).take(3)
+                val trouble = cleanUp(Uri.parse(place), begun == "true", old == "true")
                 unfinished.delete()
-                activity.runOnUiThread { say(if (clean) R.string.not_saved else R.string.half_saved) }
+                activity.runOnUiThread { say(trouble ?: R.string.not_saved) }
             }
         }
     }
@@ -126,12 +143,11 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     /** What a screen of the phone has answered. [data] is null when the person has cancelled it. */
     fun answered(request: Int, data: Intent?) {
         when (request) {
-            SAVE -> saveTo(data?.data)
+            SAVE -> saveTo(data?.data?.takeIf(::isForeign))
             CHOOSE -> {
                 val several = data?.clipData
                 val chosen = if (several == null) listOfNotNull(data?.data) else List(several.itemCount) { several.getItemAt(it).uri }
-                // The app that gives them could name a private file of ours.
-                give(chosen.filter { it.scheme == "content" && it.authority?.substringAfterLast('@') != authority })
+                give(chosen.filter(::isForeign))
             }
             PHOTO -> {
                 val photo = File(folder, "photo").listFiles()?.singleOrNull() ?: return give(emptyList())
@@ -152,7 +168,7 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         writing = true
         thread {
             val trouble = if (place == null) R.string.not_saved else write(wish, place)
-            wish.getString("made")?.let { File(folder, it).delete() }
+            copyFor(wish).delete()
             activity.runOnUiThread {
                 writing = false
                 if (trouble != null) say(trouble)
@@ -161,43 +177,83 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         }
     }
 
-    /** Returns what to tell the person when it fails. The place is another app's: it can throw anything. */
+    /** Our own copy of what is saved, while that takes. */
+    private fun copyFor(wish: Bundle) = File(folder, wish.getString("made") ?: "copy")
+
+    /**
+     * Returns what to tell the person when it fails. The place is another app's: it can throw
+     * anything. It can also be last week's backup, and to open it for writing empties it. So
+     * that comes last, when all of the new file is here and there is space for it.
+     */
     private fun write(wish: Bundle, place: Uri): Int? {
-        val phone = activity.contentResolver
+        val copy = copyFor(wish)
+        val old = size(place) != 0L // also when nobody knows
         var begun = false
-        val out = {
-            unfinished.writeText("true $place")
-            val stream = phone.openOutputStream(place, "wt") ?: throw IOException("Nowhere to write")
-            begun = true
-            stream
-        }
         try {
-            unfinished.writeText("false $place")
-            val path = wish.getString("path")
-            if (path != null) withServer { it.copy(path, out) }
-            else File(folder, wish.getString("made")!!).inputStream().use { from -> out().use { from.copyTo(it) } }
+            unfinished.writeText("false $old $place")
+            wish.getString("path")?.let { path ->
+                folder.mkdirs()
+                withServer { it.copy(path) { SparingStream(copy) } }
+            }
+            if (space(place) < copy.length() + spare(copy.length())) throw full()
+            copy.inputStream().use { from ->
+                unfinished.writeText("true $old $place")
+                val to = activity.contentResolver.openFileDescriptor(place, "wt") ?: throw IOException("Nowhere to write")
+                begun = true
+                ParcelFileDescriptor.AutoCloseOutputStream(to).use {
+                    from.copyTo(it)
+                    settle(to, copy.length())
+                }
+            }
             return null
         } catch (e: Exception) {
-            return if (cleanUp(place, begun)) reason(e) else R.string.half_saved
+            copy.delete() // first: on a full phone Android's own programs fail, also the one that removes the file
+            return cleanUp(place, begun, old) ?: reason(e)
         } finally {
             unfinished.delete()
         }
     }
 
-    /** Removes what a failed save has left. False when a part of the file stays. */
-    private fun cleanUp(place: Uri, begun: Boolean): Boolean {
-        val phone = activity.contentResolver
-        // An older file that the person chose is still whole when nothing was written.
-        val spoiled = begun || try {
-            phone.openFileDescriptor(place, "r")?.use { it.statSize } == 0L
-        } catch (_: Exception) {
-            false
+    /**
+     * Android writes to shared storage later, and closing hides that this has failed: without
+     * asking, half a file on a full phone would count as saved.
+     */
+    private fun settle(file: ParcelFileDescriptor, size: Long) {
+        if (file.statSize < 0) return // no file, but a line to another app
+        try {
+            Os.fsync(file.fileDescriptor)
+        } catch (e: ErrnoException) {
+            if (e.errno == EINVAL) return // an app that keeps its files elsewhere need not answer this
+            throw e
         }
-        return !spoiled || try {
-            DocumentsContract.deleteDocument(phone, place)
+        if (file.statSize != size) throw IOException("Only ${file.statSize} bytes were written")
+    }
+
+    /**
+     * After a failed save. Removes a new file. One that had something before stays, whatever is
+     * in it now. Returns what to tell the person when anything is spoiled.
+     */
+    private fun cleanUp(place: Uri, begun: Boolean, old: Boolean): Int? {
+        if (!begun && size(place) != 0L) return null
+        if (old) return R.string.chosen_lost
+        try {
+            DocumentsContract.deleteDocument(activity.contentResolver, place)
         } catch (_: Exception) {
-            false
         }
+        // What it returns is no proof: it is true too when the app that should remove it has died.
+        return if ((size(place) ?: 0) > 0) R.string.half_saved else null
+    }
+
+    /** In bytes. Null when nobody knows: the place need not be a file on this phone. */
+    private fun size(place: Uri) = look(place) { it.statSize }?.takeIf { it >= 0 }
+
+    /** The free bytes where the place is. Without an answer, enough. */
+    private fun space(place: Uri) = look(place) { if (it.statSize < 0) null else free(it.fileDescriptor) } ?: Long.MAX_VALUE
+
+    private fun look(place: Uri, at: (ParcelFileDescriptor) -> Long?) = try {
+        activity.contentResolver.openFileDescriptor(place, "r")?.use(at)
+    } catch (_: Exception) {
+        null
     }
 
     /** Shows a file of the server in one of the phone's apps, which may only read it. */
@@ -296,9 +352,34 @@ internal class Files(private val activity: Activity, private val server: LocalSe
 
     private val authority = "${activity.packageName}.files"
 
+    private fun isForeign(place: Uri) = isForeign(place.scheme, place.authority, authority)
+
     private fun share(file: File) = FileProvider.getUriForFile(activity, authority, file)
 
+    /** Writes our own copy, and stops before the phone is full. */
+    private class SparingStream(file: File) : FileOutputStream(file) {
+        private var written = 0L
+
+        override fun write(bytes: ByteArray, from: Int, count: Int) {
+            if ((free(fd) ?: Long.MAX_VALUE) < spare(written)) throw full()
+            super.write(bytes, from, count)
+            written += count
+        }
+    }
+
     private companion object {
+        /**
+         * What a file of [size] bytes leaves free on the phone. When nothing is left Android's
+         * own programs crash, and Android closes the apps that use them, this one too. A small
+         * file may still take some of the last space.
+         */
+        fun spare(size: Long) = minOf(size, 20_000_000)
+
+        /** The free bytes where an open file is. Null when that place has no size. */
+        fun free(file: FileDescriptor) = Os.fstatvfs(file).run { if (f_blocks > 0) f_bavail * f_frsize else null }
+
+        fun full() = IOException(ErrnoException("write", ENOSPC))
+
         /** For the whole app: a closed screen still ends what it writes, and the next one leaves that alone. */
         var writing = false
 

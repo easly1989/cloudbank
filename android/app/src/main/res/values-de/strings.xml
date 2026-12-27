@@ -6,6 +6,7 @@
     <string name="not_saved">Die Datei wurde nicht gespeichert</string>
     <string name="no_space">Die Datei wurde nicht gespeichert: kein Speicherplatz mehr</string>
     <string name="half_saved">Nur ein Teil der Datei wurde gespeichert: lösche sie</string>
+    <string name="chosen_lost">Die gewählte Datei ist verloren oder unvollständig: speichere sie noch einmal</string>
     <string name="choose_again">CloudBank wurde inzwischen geschlossen: wähle die Datei erneut</string>
     <string name="not_opened">Die Datei konnte nicht geöffnet werden</string>
     <string name="no_viewer">Keine App auf diesem Telefon öffnet diese Datei</string>

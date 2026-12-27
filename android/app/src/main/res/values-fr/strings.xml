@@ -6,6 +6,7 @@
     <string name="not_saved">Le fichier n’a pas été enregistré</string>
     <string name="no_space">Le fichier n’a pas été enregistré : il n’y a plus d’espace</string>
     <string name="half_saved">Seule une partie du fichier a été enregistrée : supprimez-la</string>
+    <string name="chosen_lost">Le fichier choisi est perdu ou incomplet : enregistrez-le à nouveau</string>
     <string name="choose_again">CloudBank a été fermé entre-temps : choisissez à nouveau le fichier</string>
     <string name="not_opened">Impossible d’ouvrir le fichier</string>
     <string name="no_viewer">Aucune application de ce téléphone n’ouvre ce fichier</string>

@@ -6,6 +6,7 @@
     <string name="not_saved">El archivo no se ha guardado</string>
     <string name="no_space">El archivo no se ha guardado: no queda espacio</string>
     <string name="half_saved">Solo se ha guardado una parte del archivo: elimínalo</string>
+    <string name="chosen_lost">El archivo elegido se ha perdido o está incompleto: guárdalo de nuevo</string>
     <string name="choose_again">CloudBank se cerró mientras tanto: elige el archivo otra vez</string>
     <string name="not_opened">No se ha podido abrir el archivo</string>
     <string name="no_viewer">Ninguna aplicación de este teléfono abre este archivo</string>

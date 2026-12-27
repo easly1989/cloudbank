@@ -11,7 +11,8 @@ phone, on an address that only the phone can reach. It shows that server's own p
   It waits for the next server, which has another secret and closes the connection: the first may have saved it.
   `Files.kt` saves, opens and chooses files through the phone's own screens. A page asks it through
   `window.cloudbankApp`, which only `web/src/saveFile.ts` uses. It gets the server's files by itself, so that
-  a large one never passes through the page.
+  a large one never passes through the page. It opens the chosen place only when its own copy is whole: that
+  place can be an older backup, and opening empties it. So a save needs space for two copies for a moment.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 

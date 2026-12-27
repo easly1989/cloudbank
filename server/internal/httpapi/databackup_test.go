@@ -130,6 +130,51 @@ func TestWalletBackupRestore(t *testing.T) {
 	}
 }
 
+// The page sends the file as it is on the disk. It used to parse it first, which
+// skipped a byte order mark and refused a file with text after the document.
+func TestRestoreTakesWhatABrowserReads(t *testing.T) {
+	c := newTestAPI(t)
+	wid, _ := makeAccount(t, c)
+	resp := c.do(http.MethodGet, "/api/v1/wallets/"+strconv.FormatInt(wid, 10)+"/backup", nil, false)
+	data, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("backup = %d, %v", resp.StatusCode, err)
+	}
+	doc := string(data)
+	const mark = "\xef\xbb\xbf"
+	for name, tc := range map[string]struct {
+		body string
+		want int
+	}{
+		"as saved":          {doc, http.StatusCreated},
+		"byte order mark":   {mark + doc, http.StatusCreated},
+		"spaces after it":   {doc + " \r\n\t", http.StatusCreated},
+		"two marks":         {mark + mark + doc, http.StatusBadRequest},
+		"text after it":     {doc + "x", http.StatusBadRequest},
+		"a second document": {doc + doc, http.StatusBadRequest},
+		"a bracket after":   {doc + "}", http.StatusBadRequest},
+		"cut off":           {doc[:len(doc)/2], http.StatusBadRequest},
+		"only a mark":       {mark, http.StatusBadRequest},
+		"empty":             {"", http.StatusBadRequest},
+	} {
+		r := c.doRaw(http.MethodPost, "/api/v1/backup/restore", tc.body)
+		answer, _ := io.ReadAll(r.Body)
+		r.Body.Close()
+		if r.StatusCode != tc.want {
+			t.Errorf("%s: %d %s, want %d", name, r.StatusCode, answer, tc.want)
+		}
+	}
+	// What was refused has restored nothing.
+	wresp := c.do(http.MethodGet, "/api/v1/wallets", nil, false)
+	defer wresp.Body.Close()
+	var wallets []any
+	_ = json.NewDecoder(wresp.Body).Decode(&wallets)
+	if len(wallets) != 4 {
+		t.Errorf("wallets = %d, want the first and three restored", len(wallets))
+	}
+}
+
 func TestAdminHotBackup(t *testing.T) {
 	c := newTestAPI(t)
 	setupAdmin(c)

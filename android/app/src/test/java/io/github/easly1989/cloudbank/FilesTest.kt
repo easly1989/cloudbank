@@ -25,6 +25,19 @@ class FilesTest {
         assertTrue(cleanName("a." + "b".repeat(500)).length < 255)
     }
 
+    @Test fun `no app can name a file of ours`() {
+        val own = "io.github.easly1989.cloudbank.files"
+        for ((scheme, authority, foreign) in listOf(
+            Triple("content", "com.android.externalstorage.documents", true),
+            Triple("content", "10@com.android.externalstorage.documents", true), // of a work profile
+            Triple("file", "", false),
+            Triple("file", null, false),
+            Triple(null, null, false),
+            Triple("content", own, false),
+            Triple("content", "0@$own", false),
+        )) assertEquals("$scheme://$authority", foreign, isForeign(scheme, authority, own))
+    }
+
     @Test fun `only a single known kind narrows what is offered`() {
         for ((accept, kind) in listOf(
             arrayOf("image/*") to "image/*",
