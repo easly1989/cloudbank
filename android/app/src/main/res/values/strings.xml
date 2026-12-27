@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">CloudBank</string>
     <string name="starting">Starting…</string>
-    <string name="running">The server is running</string>
-    <string name="failed">The server does not start</string>
+    <string name="failed">CloudBank does not start</string>
+    <string name="old_webview">Update Android System WebView, then open CloudBank again</string>
 </resources>

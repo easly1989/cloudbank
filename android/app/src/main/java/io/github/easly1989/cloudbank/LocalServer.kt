@@ -15,20 +15,41 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 
-/** A server that answers. Both change when it starts again. Never log the secret. */
-class Running(val url: String, val secret: String)
+/** A server that answers. The next one has the same address and another secret. Never log the secret. */
+class Running(val url: String, val secret: String) {
+    /** Has it do now what became due while Android held its timers still. Blocks. */
+    @Throws(IOException::class)
+    fun catchUp() {
+        val call = open("/api/v1/app/catch-up", 30_000)
+        call.requestMethod = "POST"
+        val status = call.responseCode.also { call.disconnect() }
+        if (status != 204) throw IOException("The server did not catch up ($status)")
+    }
+
+    internal fun open(path: String, millis: Int) =
+        (URL(url + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            setRequestProperty("Cookie", "cb_app=$secret")
+            setRequestProperty("Connection", "close") // or the next request could go to a server that has died
+            connectTimeout = millis
+            readTimeout = millis
+        }
+}
 
 /** The server is not ready yet, but goes on: ask again to get it. */
 class StillStarting : IOException("The server is still starting")
 
 /**
  * The CloudBank server that the app contains, as a child process: the only code
- * that starts, watches and stops it. A server that dies starts again, with a new
- * secret. [start] and [stop] block, so never call them on the main thread.
+ * that starts, watches and stops it. A server that dies starts again. [holdPort] gets
+ * the port of the last time, or 0, and returns the one that no other app can have from
+ * then on. The secret is new each time: a browser sends a request again by itself when its
+ * server dies, and the next one must not do again what the first may have done.
+ * [start] and [stop] block: never call them on the main thread.
  */
 class LocalServer(
     private val command: List<String>,
     private val portFile: File,
+    private val holdPort: (Int) -> Int,
     private val settings: () -> Map<String, String>,
     private val log: (String) -> Unit,
     private val retryMillis: Long = 500,
@@ -45,7 +66,15 @@ class LocalServer(
     private var running: Running? = null
     private var failure = ""
 
+    private var port = 0 // only the watcher uses it
+
     private val lines = ArrayDeque<String>()
+
+    /**
+     * Called on another thread with the server that has taken the place of one
+     * that died, or with null when no other will. Must not wait for anything.
+     */
+    @Volatile var onChange: ((Running?) -> Unit)? = null
 
     /**
      * Returns the server, started if needed, after checking that it answers.
@@ -63,7 +92,7 @@ class LocalServer(
         val server = await(null, end)
         val good = answers(server)
         lock.withLock {
-            // Another app may have answered, on the port of a server that has died.
+            // It may have died since it answered.
             if (good && running === server && child?.isAlive == true) return server
             if (running === server) child?.destroyForcibly()
         }
@@ -113,17 +142,22 @@ class LocalServer(
             }
             val began = System.nanoTime()
             val code = try {
-                live()
+                live(again = deaths > 0)
             } catch (e: Exception) { // no program, no key, or bad start values
                 keep("$e")
-                return lock.withLock { end("$e") }
+                return giveUp("$e")
             }
             if (System.nanoTime() - began > STEADY_NANOS) deaths = 0
             deaths++
-            if (deaths == MAX_DEATHS) {
-                return lock.withLock { end("The server stopped ($code)") }
-            }
+            if (deaths == MAX_DEATHS) return giveUp("The server stopped ($code)")
         }
+    }
+
+    /** Tells it under the lock, or the next [start] could have its server told of first. */
+    private fun giveUp(why: String) = lock.withLock {
+        end(why)
+        onChange?.invoke(null)
+        Unit
     }
 
     private fun end(why: String) {
@@ -133,13 +167,18 @@ class LocalServer(
     }
 
     /** One server from start to death. Returns its exit code. */
-    private fun live(): Int {
+    private fun live(again: Boolean): Int {
+        if (port == 0) {
+            port = holdPort(savedPort())
+            portFile.writeText("$port")
+        }
         val secret = ByteArray(32).also(SecureRandom()::nextBytes)
             .let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
+        val address = "127.0.0.1:$port"
         val builder = ProcessBuilder(command)
         builder.environment() += settings()
         builder.environment() += mapOf(
-            "CB_ADDR" to "127.0.0.1:${savedPort()}",
+            "CB_ADDR" to address,
             "CB_APP_SECRET" to secret,
             // Go cannot ask Android for it. A server that runs keeps the zone it started with.
             "TZ" to TimeZone.getDefault().id,
@@ -155,20 +194,22 @@ class LocalServer(
             ready.complete(null)
         }
         try {
-            val port = ready.get()
-            if (port != null) {
-                val server = Running("http://127.0.0.1:$port", secret)
-                portFile.writeText(port)
-                if (!answers(server)) process.destroyForcibly()
-                else lock.withLock {
-                    if (process !== stopped && process.isAlive) running = server
-                    changed.signalAll()
+            val got = ready.get()
+            if (got != null) {
+                val server = Running("http://$address", secret)
+                if (got != address || !answers(server)) process.destroyForcibly()
+                else {
+                    lock.withLock {
+                        if (process !== stopped && process.isAlive) running = server
+                        changed.signalAll()
+                    }
+                    if (again) onChange?.invoke(server)
                 }
             }
             val code = process.waitFor()
             keep("The server stopped ($code)")
             // A crash of a Go program gives the same code, but later.
-            if (code == BAD_START_VALUES && port == null) throw IOException("The server refused to start")
+            if (code == BAD_START_VALUES && got == null) throw IOException("The server refused to start")
             return code
         } finally {
             process.destroyForcibly()
@@ -188,10 +229,7 @@ class LocalServer(
     }
 
     private fun answers(server: Running) = try {
-        val call = URL("${server.url}/healthz").openConnection(Proxy.NO_PROXY) as HttpURLConnection
-        call.setRequestProperty("Cookie", "cb_app=${server.secret}")
-        call.connectTimeout = HEALTH_MILLIS
-        call.readTimeout = HEALTH_MILLIS
+        val call = server.open("/healthz", HEALTH_MILLIS)
         (call.responseCode == 200).also { call.disconnect() }
     } catch (_: IOException) {
         false
@@ -217,7 +255,7 @@ class LocalServer(
     }
 
     private companion object {
-        val READY = Regex("""CLOUDBANK_READY http://127\.0\.0\.1:(\d+)""")
+        val READY = Regex("""CLOUDBANK_READY http://(\S+)""")
         const val BAD_START_VALUES = 2
         const val MAX_DEATHS = 5
         const val MAX_LINES = 200

@@ -144,7 +144,8 @@ paths:
       summary: Keep the accounts on this phone (Android app only)
       description: >-
         Exists only on the server inside the Android app, where every request
-        needs the app's cookie and any other answers 403 app_only (#1003).
+        needs the app's cookie: without it the answer is 403 app_only, and with
+        the one of an earlier server the connection closes (#1003).
         Creates the only user, who is not an administrator, in the language of
         Accept-Language. The app's requests are signed in from then on. Asked
         again, it changes nothing.

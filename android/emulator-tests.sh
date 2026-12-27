@@ -10,11 +10,29 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p out
 adb logcat -G 16M
-trap 'adb logcat -d > out/logcat.txt || true; adb exec-out screencap -p > out/screen.png || true' EXIT
+# Written as it comes, so that a run that hangs or is cancelled has it too.
+adb logcat > out/logcat.txt 2>&1 &
+log=$!
+# What Android writes about a program that hangs, itself too, says which one held it up.
+trap 'timeout --foreground 30 adb exec-out screencap -p > out/screen.png || true
+  timeout --foreground 60 adb shell "su 0 sh -c \"cat /data/anr/*\"" > out/hangs.txt || true
+  kill $log || true' EXIT
 
 page=$(adb shell getconf PAGE_SIZE | tr -d '\r')
 echo "Memory pages: $page bytes"
 [ "$page" = "${PAGE_SIZE:-$page}" ]
+
+# This emulator does not tell the Android 10 image how much memory a program may
+# use. Android then takes 16 MB, too little for the system itself: it can crash.
+if [ -z "$(adb shell getprop dalvik.vm.heapsize | tr -d '\r')" ]; then
+  adb shell su 0 setprop dalvik.vm.heapsize 512m
+  adb shell su 0 setprop sys.boot_completed 0
+  adb shell su 0 stop
+  adb shell su 0 start
+  timeout --foreground 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+  adb shell input keyevent 82 # unlocks it
+  echo "Android started again, with more memory for each program"
+fi
 
 if [ "$1" = bundle ]; then
   # A key for this run only: where Gradle keeps its debug key differs by machine.
@@ -31,8 +49,20 @@ fi
 adb install -r devicetest/build/outputs/apk/debug/devicetest-debug.apk
 
 id=io.github.easly1989.cloudbank.devicetest
-adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt
+# Each test has a limit of its own. This one is for when the phone itself hangs.
+if ! timeout --foreground 900 adb shell am instrument -w "$id/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee out/tests.txt; then
+  echo "The tests did not end within 15 minutes, or lost the phone. The last one was:"
+  grep 'TestRunner: started: ' out/logcat.txt | tail -1
+  exit 1
+fi
+# "OK" counts skipped tests too: say how many of the pages' tests did not run.
+adb logcat -d -v raw -s TestRunner | awk '
+  /^run started: /{ all = skipped = 0 }
+  /^started: .*PagesOnPhoneTest/{ all++ }
+  /^assumption failed: .*PagesOnPhoneTest/{ skipped++ }
+  END { print "Tests of the pages: " skipped + 0 " of " all + 0 " skipped" }' | tee out/skipped.txt
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  sed 's/^/- /' out/skipped.txt >> "$GITHUB_STEP_SUMMARY"
   adb logcat -d -v raw -s cloudbank-answers:I | sed -n 's/^Android/- &/p' >> "$GITHUB_STEP_SUMMARY"
 fi
 # am instrument succeeds even when tests fail, or when there are none.

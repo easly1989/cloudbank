@@ -6,15 +6,19 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URL
+import java.util.Optional
 import java.util.TimeZone
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -26,13 +30,18 @@ class LocalServerTest {
     @get:Rule val folder = TemporaryFolder()
     private val starts by lazy { File(folder.root, "starts") }
     private lateinit var server: LocalServer
+    private lateinit var how: String
+    private val savedPorts = mutableListOf<Int>()
 
     private fun server(how: String, log: (String) -> Unit = {}): LocalServer {
+        this.how = how
         val java = File(System.getProperty("java.home"), "bin/java").path
         return LocalServer(
             command = listOf(java, "-cp", System.getProperty("java.class.path"), "io.github.easly1989.cloudbank.StandInKt"),
             portFile = File(folder.root, "port"),
-            settings = { mapOf("STAND_IN" to how, "STARTS" to starts.path) },
+            // Only finds it: here the server opens it itself.
+            holdPort = { saved -> savedPorts += saved; if (saved != 0) saved else ServerSocket(0).use { it.localPort } },
+            settings = { mapOf("STAND_IN" to this.how, "STARTS" to starts.path) },
             log = log,
             retryMillis = 1,
             stopSeconds = 1,
@@ -62,23 +71,22 @@ class LocalServerTest {
 
     @After fun stop() = server.stop("test")
 
-    @Test fun `starts a server on the port of the last time`() {
+    @Test fun `a new app asks for the port of the last time`() {
         val first = server("works").start("test")
         assertEquals(200, get(first, "/"))
         assertEquals(43, first.secret.length)
         server.stop("test")
-        val second = server.start("test")
-        assertEquals(first.url, second.url)
-        assertEquals(listOf("127.0.0.1:0", first.url.removePrefix("http://")), starts().map { it[1] })
+        assertEquals("the port is held only once", first.url, server.start("test").url)
+        server.stop("test")
+        val second = server("works").start("test")
+        assertNotEquals(first.secret, second.secret)
+        assertEquals(listOf(0, URL(first.url).port), savedPorts)
+        assertEquals(List(3) { first.url.removePrefix("http://") }, starts().map { it[1] })
     }
 
-    @Test fun `follows the server to another port when its own is taken`() {
-        ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { other ->
-            File(folder.root, "port").writeText("${other.localPort}")
-            val running = server("works").start("test")
-            assertNotEquals("http://127.0.0.1:${other.localPort}", running.url)
-            assertEquals(200, get(running, "/"))
-        }
+    @Test fun `a server on another port than the held one is not used`() {
+        assertThrows(IOException::class.java) { server("elsewhere").start("test") }
+        assertEquals(5, starts().size)
     }
 
     @Test fun `each start takes the time zone of that moment`() {
@@ -103,13 +111,39 @@ class LocalServerTest {
         assertEquals(1, starts().size)
     }
 
-    @Test fun `a server that dies starts again with a new secret`() {
+    @Test fun `a server that dies starts again at the same address with a new secret`() {
         val first = server("works").start("test")
         get(first, "/die")
         val second = next(first)
+        assertEquals(first.url, second.url)
         assertNotEquals(first.secret, second.secret)
         assertEquals(200, get(second, "/"))
         assertEquals(403, get(second, "/", first.secret))
+    }
+
+    @Test fun `says when another server has taken the place of a dead one`() {
+        val told = LinkedBlockingQueue<Optional<Running>>()
+        val first = server("works").apply { onChange = { told += Optional.ofNullable(it) } }.start("test")
+        assertTrue("not at the first start", told.isEmpty())
+        get(first, "/die")
+        val second = told.poll(20, TimeUnit.SECONDS)?.get()
+        assertNotSame(first, second)
+        assertSame(second, server.start("test"))
+    }
+
+    @Test fun `says when no other server will take the place of a dead one`() {
+        val told = LinkedBlockingQueue<Optional<Running>>()
+        val first = server("works").apply { onChange = { told += Optional.ofNullable(it) } }.start("test")
+        how = "exit 1"
+        get(first, "/die")
+        assertEquals(Optional.empty<Running>(), told.poll(20, TimeUnit.SECONDS))
+        assertEquals("nobody asked for more", 5, starts().size)
+    }
+
+    @Test fun `asks the server to catch up with its secret`() {
+        val running = server("works").start("test")
+        running.catchUp()
+        assertThrows(IOException::class.java) { Running(running.url, "wrong").catchUp() }
     }
 
     @Test fun `a crash with the code of bad start values starts again`() {
@@ -120,9 +154,16 @@ class LocalServerTest {
 
     @Test fun `another program on the port of a dead server is not taken for it`() {
         // While the log waits, the watcher has not seen the death, as after a freeze.
+        val died = CountDownLatch(1)
         val seen = CountDownLatch(1)
-        val first = server("works") { if (it.startsWith("The server stopped")) seen.await() }.start("test")
+        val first = server("works") {
+            if (it.startsWith("The server stopped")) {
+                died.countDown()
+                seen.await()
+            }
+        }.start("test")
         get(first, "/die")
+        died.await() // its port is free a moment before the process counts as dead
         val asked = AtomicInteger()
         ServerSocket(URL(first.url).port, 50, InetAddress.getByName("127.0.0.1")).use { other ->
             thread {
@@ -135,11 +176,9 @@ class LocalServerTest {
                 }
             }
             assertThrows(StillStarting::class.java) { server.start("test", 500) }
-            seen.countDown()
-            val second = server.start("test")
-            assertNotEquals(first.url, second.url)
-            assertEquals(200, get(second, "/"))
         }
+        seen.countDown()
+        assertEquals(200, get(server.start("test"), "/"))
         assertEquals(0, asked.get())
     }
 
@@ -166,7 +205,7 @@ class LocalServerTest {
         val first = server("works").start("test")
         get(first, "/hang")
         val second = server.start("test")
-        assertNotEquals(first.secret, second.secret)
+        assertNotSame(first, second)
         assertEquals(200, get(second, "/"))
     }
 
@@ -214,7 +253,7 @@ class LocalServerTest {
     }
 
     @Test fun `says when the program is missing`() {
-        server = LocalServer(listOf("no-such-program"), File(folder.root, "port"), { emptyMap() }, {})
+        server = LocalServer(listOf("no-such-program"), File(folder.root, "port"), { 1 }, { emptyMap() }, {})
         assertThrows(IOException::class.java) { server.start("test") }
         assertTrue(server.lastLines().isNotEmpty())
     }

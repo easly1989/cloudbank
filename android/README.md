@@ -1,9 +1,14 @@
 # CloudBank for Android
 
 The app contains the CloudBank server (`server/`, built for Android) as a program and runs it on the
-phone, on an address that only the phone can reach. So far it has one placeholder screen.
+phone, on an address that only the phone can reach. It shows that server's own pages.
 
 - `app/`: the app. `LocalServer.kt` is the only code that starts, watches and stops the server.
+  `MainActivity.kt` shows the pages and gives them the cookie `cb_app`, with the secret of the server that
+  runs. `PageClient.kt` keeps them on the server's exact address: cookies go to every port of 127.0.0.1, so
+  nothing may load from another one. `AppPort.kt` opens the server's port once and keeps it until the app
+  dies; each server only borrows it. So no other app can get what an open page sends after a server has died.
+  It waits for the next server, which has another secret and closes the connection: the first may have saved it.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 
@@ -30,9 +35,14 @@ a change in `server/` or `web/`, run the steps before it again.
 The real id has no debug variant on purpose. An app signed with another key cannot be updated, only
 uninstalled, and that deletes the accounts in it.
 
+The pages need Chrome 111 or later in Android System WebView, because that is what Vite builds for. When
+Vite's default changes, change the number in `MainActivity.kt` and `PagesOnPhoneTest.kt` too.
+
 ## Tests on an emulator
 
-The tests need an image with `su`: a `google_apis` one, not `google_play`. With one emulator running:
+The tests need an image with `su`: a `google_apis` one, not `google_play`. The images of Android 10 to 12
+and 13 have a WebView that is too old for the pages, so most of `PagesOnPhoneTest.kt` is skipped there; the
+one of Android 12L has WebView 120. The end of the run says how many were skipped. With one emulator running:
 
 ```bash
 ./gradlew :app:assembleDevDebug :devicetest:assembleDebug
@@ -40,6 +50,6 @@ bash emulator-tests.sh apk
 ```
 
 `emulator-tests.sh bundle` installs from the app bundle instead, as Google Play does. The workflow
-`android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10 and on a
-phone with 16 KB memory pages. To run all of them for a pull request, start
-it by hand with `gh workflow run android.yml --ref BRANCH`. A manual run also keeps a test APK for seven days.
+`android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10, on Android 12L,
+on Android 14 and on a phone with 16 KB memory pages. To run all of them for a pull request, start it by hand with
+`gh workflow run android.yml --ref BRANCH`. A manual run also keeps a test APK for seven days.
