@@ -65,6 +65,7 @@
     "addTitle": "New transaction",
     "editTitle": "Edit transaction",
     "account": "Account",
+    "showClosed": "Show closed accounts ({{n}})",
     "noAccounts": "Create an account first.",
     "empty": "No transactions in this account yet.",
     "date": "Date",

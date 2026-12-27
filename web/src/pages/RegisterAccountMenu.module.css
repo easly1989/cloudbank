@@ -1,0 +1,33 @@
+/* A column no taller than the window leaves (the menu sets its max-height):
+   the accounts scroll, the switch for the closed ones stays in view. */
+.dropdown {
+  display: flex;
+  flex-direction: column;
+}
+.accounts {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The switch and its line keep their height when the accounts are short of room. */
+.accounts ~ * {
+  flex-shrink: 0;
+}
+.closed {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+}
+/* A box, ticked or not: Mantine's item draws only the tick. */
+.box {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--mantine-color-dimmed);
+  border-radius: 4px;
+}
+.box[data-checked] {
+  color: var(--mantine-color-white);
+  background: var(--mantine-primary-color-filled);
+  border-color: var(--mantine-primary-color-filled);
+}

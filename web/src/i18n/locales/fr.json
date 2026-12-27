@@ -65,6 +65,7 @@
     "addTitle": "Nouvelle opération",
     "editTitle": "Modifier l’opération",
     "account": "Compte",
+    "showClosed": "Afficher les comptes clos ({{n}})",
     "noAccounts": "Créez d’abord un compte.",
     "empty": "Aucune opération dans ce compte pour l’instant.",
     "date": "Date",

@@ -65,6 +65,7 @@
     "addTitle": "Nuova transazione",
     "editTitle": "Modifica transazione",
     "account": "Conto",
+    "showClosed": "Mostra i conti chiusi ({{n}})",
     "noAccounts": "Crea prima un conto.",
     "empty": "Nessuna transazione in questo conto.",
     "date": "Data",
