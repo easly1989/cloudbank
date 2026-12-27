@@ -18,7 +18,7 @@ export async function askReconciled<T>(
       const found = err instanceof ApiError ? err.reconciled : undefined;
       if (!found) throw err;
       if (!(await ask(found))) {
-        if (pressed instanceof HTMLElement) giveFocusBack(pressed);
+        if (pressed instanceof HTMLElement && pressed !== document.body) giveFocusBack(pressed);
         return null;
       }
       known = found.count;
@@ -33,6 +33,7 @@ export async function askReconciled<T>(
  */
 function giveFocusBack(pressed: HTMLElement, left = document.activeElement, tries = 10) {
   setTimeout(() => {
+    if (!pressed.isConnected) return;
     if (document.activeElement !== left && document.activeElement !== document.body) return;
     pressed.focus();
     if (document.activeElement !== pressed && tries > 1) giveFocusBack(pressed, left, tries - 1);
