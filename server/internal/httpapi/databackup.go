@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -77,6 +78,7 @@ func (h *backupHandlers) export(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Length", strconv.Itoa(whole.Len()))
+		w.Header().Set("Content-Encoding", "identity") // gzip would drop the length
 		write = func(w io.Writer) error {
 			_, err := whole.WriteTo(w)
 			return err
@@ -87,6 +89,10 @@ func (h *backupHandlers) export(w http.ResponseWriter, r *http.Request) {
 		fmt.Sprintf("attachment; filename=\"wallet-%d-backup.json\"", wl.ID))
 	w.WriteHeader(http.StatusOK)
 	if err := write(w); err != nil {
+		// Without the addresses: one can be the person's own.
+		if op := (*net.OpError)(nil); errors.As(err, &op) {
+			err = op.Err
+		}
 		slog.Warn("wallet backup cut short", "wallet", wl.ID, "error", err)
 		panic(http.ErrAbortHandler) // cuts the connection
 	}

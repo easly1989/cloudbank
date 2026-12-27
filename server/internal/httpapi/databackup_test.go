@@ -301,7 +301,8 @@ func getHTTP10(t *testing.T, c *testClient, url string) (*http.Response, []byte)
 	}
 	defer func() { _ = conn.Close() }()
 	if _, err := io.WriteString(conn, "GET "+req.URL.Path+" HTTP/1.0\r\nHost: "+req.URL.Host+
-		"\r\nCookie: "+strings.Join(cookies, "; ")+"\r\n\r\n"); err != nil {
+		"\r\nCookie: "+strings.Join(cookies, "; ")+
+		"\r\nX-Requested-With: CloudBank\r\nAccept-Encoding: gzip\r\n\r\n"); err != nil {
 		t.Fatal(err)
 	}
 	resp, err := http.ReadResponse(bufio.NewReader(conn), req)

@@ -33,6 +33,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -148,7 +149,8 @@ abstract class PhoneTest {
     /**
      * Opens the app and waits for its screen. For some milliseconds after an app has died Android
      * still has its screen: it gives the start to that one, then removes it. A person sees
-     * nothing come and taps again. An app that crashed gets no second chance.
+     * nothing come and taps again. An app that crashed, or whose screen came and went, gets no
+     * second chance.
      */
     protected fun open() {
         val began = now()
@@ -160,6 +162,9 @@ abstract class PhoneTest {
             gone = if (screen == null) gone + 1 else 0
             if (gone == 5 && !tapped) {
                 assertFalse("the app crashed", "Process: $APP," in sh("logcat -d -b crash -T $began"))
+                // Android 10 says am_, later ones wm_.
+                val created = Regex("[aw]m_on_create_called.*\\.MainActivity").find(sh("logcat -d -b events -T $began"))
+                assertNull("the app opened and went away", created)
                 answer("Android dropped a start of the app")
                 tapped = true
                 start()
