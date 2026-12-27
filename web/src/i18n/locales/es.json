@@ -1851,6 +1851,8 @@
     "finish": "Terminar ({{count}})",
     "cancel": "Cancelar",
     "help": "Marca cada movimiento de tu extracto hasta que la diferencia sea cero, y termina para marcarlos como conciliados.",
+    "showReconciled": "Mostrar también los conciliados",
+    "nothingLeft": "No queda nada por conciliar.",
     "lockedEdit": "Este movimiento está conciliado. ¿Editarlo de todos modos (dejará de estar conciliado)?",
     "lockedDelete": "Este movimiento está conciliado. ¿Eliminarlo de todos modos?",
     "lockedEditTitle": "¿Editar un movimiento conciliado?",

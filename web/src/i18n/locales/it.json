@@ -1851,6 +1851,8 @@
     "finish": "Termina ({{count}})",
     "cancel": "Annulla",
     "help": "Spunta ogni transazione presente sull'estratto conto finché la differenza è zero, poi termina per contrassegnarle come riconciliate.",
+    "showReconciled": "Mostra anche le riconciliate",
+    "nothingLeft": "Niente più da riconciliare.",
     "lockedEdit": "Questa transazione è riconciliata. Modificarla comunque (verrà annullata la riconciliazione)?",
     "lockedDelete": "Questa transazione è riconciliata. Eliminarla comunque?",
     "lockedEditTitle": "Modificare una transazione riconciliata?",

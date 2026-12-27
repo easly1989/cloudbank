@@ -1851,6 +1851,8 @@
     "finish": "Terminer ({{count}})",
     "cancel": "Annuler",
     "help": "Cochez chaque opération de votre relevé jusqu’à ce que l’écart soit nul, puis terminez pour les marquer rapprochées.",
+    "showReconciled": "Afficher aussi les rapprochées",
+    "nothingLeft": "Plus rien à rapprocher.",
     "lockedEdit": "Cette opération est rapprochée. La modifier quand même (elle ne sera plus rapprochée) ?",
     "lockedDelete": "Cette opération est rapprochée. La supprimer quand même ?",
     "lockedEditTitle": "Modifier une opération rapprochée ?",

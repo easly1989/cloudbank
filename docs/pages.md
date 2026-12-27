@@ -175,7 +175,9 @@ switches between them.
     at its right edge while the rest scrolls under them, as long as they are
     the last columns. Moved into the middle, they scroll with the others.
 - **⋯ (More actions).**
-  - **Reconcile.** Tick off a statement against the register. See
+  - **Reconcile.** Tick off a statement against the register, which shows only
+    what is not reconciled yet until you finish or cancel. **Show reconciled
+    too** shows the rest as well. See
     [Getting started](getting-started.md#7-keep-it-matching-the-bank).
 - **Import** brings in a bank file. See [Importing transactions](import.md).
 - **Linked accounts.** When the account is linked to a bank, the header shows
