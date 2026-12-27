@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"path"
 
 	"github.com/go-chi/chi/v5"
 
@@ -84,10 +85,11 @@ func (h *demoHandlers) newWallet(next http.Handler) http.Handler {
 
 // fullWallet refuses anything new in a wallet that holds as many transactions
 // as the demo allows. Reading, editing and deleting still work, so the reader
-// can make room.
+// can make room. So does the count asked for before an edit or a delete.
 func (h *demoHandlers) fullWallet(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
+		counts, _ := path.Match("/api/v1/wallets/*/transactions/reconciled", r.URL.Path)
+		if r.Method == http.MethodPost && !counts {
 			wl, _ := walletFromContext(r.Context())
 			full, err := h.svc.WalletFull(r.Context(), wl.ID)
 			if err != nil {

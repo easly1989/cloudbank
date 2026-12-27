@@ -40,6 +40,9 @@ func (h *integrityHandlers) fix(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fixed, err := h.svc.Fix(r.Context(), wl.ID, in.Type)
+	if refusedReconciled(w, err) {
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "not_fixable", err.Error())
 		return
@@ -68,6 +71,7 @@ func (h *integrityHandlers) resolve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "transaction not found")
 	case errors.Is(err, integrity.ErrNotApplicable):
 		writeError(w, http.StatusConflict, "not_applicable", "a transaction does not have this problem")
+	case refusedReconciled(w, err):
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", "could not resolve the issue")
 	}

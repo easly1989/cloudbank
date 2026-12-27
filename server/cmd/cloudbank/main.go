@@ -263,7 +263,7 @@ func run() error {
 	attachmentsDir := filepath.Join(cfg.DataDir, "attachments")
 	attachmentSvc := attachment.NewService(st.Write(), attachmentsDir)
 	// Remove an attachment's file when its transaction is deleted (rows cascade).
-	transactionSvc.SetAttachmentPurger(attachmentSvc.PurgeTransactions)
+	transactionSvc.SetAttachmentPurger(attachmentSvc.RemoveFiles)
 	// Include attachment files in wallet backup/restore.
 	backupSvc.SetAttachments(attachmentSvc)
 

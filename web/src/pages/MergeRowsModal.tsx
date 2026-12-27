@@ -14,10 +14,12 @@ import { useMediaQuery } from "@mantine/hooks";
 import { IconLock } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, getTransaction, mergeRows } from "../api/client";
 import { amountColor } from "../amountTone";
+import { askReconciled } from "../askReconciled";
+import { ConfirmingContext, useConfirm } from "../components/confirmContext";
 import { useDateFormat } from "../dates";
 import { formatMinor, type MoneyFormat } from "../money";
 import { notifyError } from "../notifyError";
@@ -92,8 +94,17 @@ export function MergeRowsModal({
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
+  // Merge may ask first: the Escape that answers it must not close the choices.
+  const asking = useContext(ConfirmingContext);
   return (
-    <Modal opened onClose={onClose} size={760} fullScreen={phone} title={t("merge.title")}>
+    <Modal
+      opened
+      onClose={onClose}
+      closeOnEscape={!asking}
+      size={760}
+      fullScreen={phone}
+      title={t("merge.title")}
+    >
       <MergeChoices
         walletId={walletId}
         rows={rows}
@@ -154,6 +165,7 @@ function MergeChoices({
   onMerged: (token: string, keptId: number, kept: string) => void;
 }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const fmtDate = useDateFormat();
   const qc = useQueryClient();
   // The register leaves out tags and the import ref: each row is read whole,
@@ -177,9 +189,26 @@ function MergeChoices({
   const pair = whole.data;
   const picks: Picks | null = pair ? { ...defaultPicks(pair), ...chosen } : null;
 
+  // Something changed under the dialog: show the rows as they are now.
+  const reread = () => {
+    void qc.invalidateQueries({ queryKey: ["register", walletId] });
+    void whole.refetch();
+  };
   const merge = useMutation({
-    mutationFn: () => mergeRows(walletId, pair![0].id, pair![1].id, takeFromOther(pair!, picks!)),
+    mutationFn: () =>
+      askReconciled(
+        (known) =>
+          mergeRows(walletId, pair![0].id, pair![1].id, takeFromOther(pair!, picks!), known),
+        ({ count }) =>
+          confirm({
+            title: t("reconcile.lockedMergeTitle"),
+            body: t(count > 1 ? "reconcile.lockedMergeBoth" : "reconcile.lockedMerge"),
+            confirmLabel: t("reconcile.lockedMergeAction"),
+            careful: true,
+          }),
+      ),
     onSuccess: (res) => {
+      if (!res) return reread();
       const kept = mergedRow(pair!, picks!);
       onMerged(
         res.token,
@@ -192,9 +221,7 @@ function MergeChoices({
       const why = err instanceof ApiError ? MERGE_REFUSED[err.code ?? ""] : undefined;
       if (why) notifications.show({ color: "red", message: t(why) });
       else notifyError(err);
-      // Something changed under the dialog: show the rows as they are now.
-      void qc.invalidateQueries({ queryKey: ["register", walletId] });
-      void whole.refetch();
+      reread();
     },
   });
 
