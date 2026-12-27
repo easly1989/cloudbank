@@ -25,13 +25,14 @@ func lend(t *testing.T, ln net.Listener) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = f.Close() })
+	rights := syscall.UnixRights(int(f.Fd())) // here, or it races with the Close above
 	go func() {
 		for {
 			conn, err := door.Accept()
 			if err != nil {
 				return
 			}
-			_, _, _ = conn.(*net.UnixConn).WriteMsgUnix([]byte{1}, syscall.UnixRights(int(f.Fd())), nil)
+			_, _, _ = conn.(*net.UnixConn).WriteMsgUnix([]byte{1}, rights, nil)
 			_ = conn.Close()
 		}
 	}()
