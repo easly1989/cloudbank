@@ -144,7 +144,11 @@ With the list open, type part of a name to jump to the closest account, then pre
   - Right-click a row for more: **Edit**, **Duplicate**, **Mark cleared**,
     **Mark reconciled**, **Save as template** and **Delete**.
   - When you edit a transaction, you can attach files to it, such as a receipt.
-- **Status.** Click a row's status to cycle it.
+- **Status.** Click a row's status to cycle it, or press **C** or **R** to mark
+  it cleared or reconciled. While you reconcile, neither changes anything: use
+  the row's menu.
+- **Reconciled rows.** CloudBank asks before you edit or delete one, take it out
+  of reconciled, or change several rows that include one.
 - **Several rows at once.** Tick rows to select them, then **Edit** sets a
   category, payee, payment mode, tags or status on all of them. **Delete**
   removes them.
