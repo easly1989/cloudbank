@@ -54,6 +54,16 @@ internal fun isForeign(scheme: String?, authority: String?, own: String) =
     scheme == "content" && authority?.substringAfterLast('@') != own
 
 /**
+ * Whether a file is gone for sure. [delete] says true too when the app that should do it has
+ * died. A file that is gone has no [size]; an empty one that is left has.
+ */
+internal fun removed(delete: () -> Boolean, size: () -> Long?) = try {
+    delete() && size() == null
+} catch (_: Exception) { // no access to it any more
+    false
+}
+
+/**
  * Takes files out of CloudBank and into it, through the phone's own screens, for the page in
  * [activity]. Only one is saved at a time. Android may close the app while such a screen is
  * open, so what is being saved is in the screen's [state]. For the main thread only.
@@ -80,7 +90,8 @@ internal class Files(private val activity: Activity, private val server: LocalSe
             folder.listFiles()?.forEach { if (state == null || it.isFile && it.name != needed) it.deleteRecursively() }
             if (unfinished.exists()) thread {
                 val (begun, old, place) = (unfinished.readText().split(' ', limit = 3) + listOf("", "", "")).take(3)
-                val trouble = cleanUp(Uri.parse(place), begun == "true", old == "true")
+                val trouble = cleanUp(Uri.parse(place), begun == "true", old != "false")
+                keepAccess(Uri.parse(place), false)
                 unfinished.delete()
                 activity.runOnUiThread { say(trouble ?: R.string.not_saved) }
             }
@@ -191,6 +202,7 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         var begun = false
         try {
             unfinished.writeText("false $old $place")
+            keepAccess(place, true)
             wish.getString("path")?.let { path ->
                 folder.mkdirs()
                 withServer { it.copy(path) { SparingStream(copy) } }
@@ -210,7 +222,19 @@ internal class Files(private val activity: Activity, private val server: LocalSe
             copy.delete() // first: on a full phone Android's own programs fail, also the one that removes the file
             return cleanUp(place, begun, old) ?: reason(e)
         } finally {
+            keepAccess(place, false)
             unfinished.delete()
+        }
+    }
+
+    /** Without this the next start could not remove what a killed app has left. Not every app allows it. */
+    private fun keepAccess(place: Uri, keep: Boolean) {
+        val all = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            activity.contentResolver.run {
+                if (keep) takePersistableUriPermission(place, all) else releasePersistableUriPermission(place, all)
+            }
+        } catch (_: SecurityException) {
         }
     }
 
@@ -234,14 +258,9 @@ internal class Files(private val activity: Activity, private val server: LocalSe
      * in it now. Returns what to tell the person when anything is spoiled.
      */
     private fun cleanUp(place: Uri, begun: Boolean, old: Boolean): Int? {
-        if (!begun && size(place) != 0L) return null
-        if (old) return R.string.chosen_lost
-        try {
-            DocumentsContract.deleteDocument(activity.contentResolver, place)
-        } catch (_: Exception) {
-        }
-        // What it returns is no proof: it is true too when the app that should remove it has died.
-        return if ((size(place) ?: 0) > 0) R.string.half_saved else null
+        if (old) return if (begun || size(place) == 0L) R.string.chosen_lost else null
+        val gone = removed({ DocumentsContract.deleteDocument(activity.contentResolver, place) }) { size(place) }
+        return if (gone) null else R.string.half_saved
     }
 
     /** In bytes. Null when nobody knows: the place need not be a file on this phone. */

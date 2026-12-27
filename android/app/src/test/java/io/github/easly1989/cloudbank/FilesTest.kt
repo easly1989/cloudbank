@@ -1,6 +1,7 @@
 package io.github.easly1989.cloudbank
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,6 +37,14 @@ class FilesTest {
             Triple("content", own, false),
             Triple("content", "0@$own", false),
         )) assertEquals("$scheme://$authority", foreign, isForeign(scheme, authority, own))
+    }
+
+    @Test fun `a file counts as removed only when that is sure`() {
+        assertTrue(removed({ true }) { null })
+        assertFalse("no access", removed({ throw SecurityException() }) { null })
+        assertFalse("refused", removed({ false }) { null })
+        assertFalse("a part is left", removed({ true }) { 5 })
+        assertFalse("an empty file is left", removed({ true }) { 0 })
     }
 
     @Test fun `only a single known kind narrows what is offered`() {

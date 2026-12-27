@@ -96,7 +96,7 @@ class FilesOnPhoneTest : PageTest() {
         goTo("/settings/wallet/backup")
         click("Export .xhb")
         saveField()
-        kill(sh("pidof $APP"))
+        endBehindPicker()
         untilTrue("no server") { servers().isEmpty() }
         val name = saveAs("wallet-1.xhb")
         untilTrue("the file is saved") { sum(name) == file }
@@ -278,7 +278,7 @@ class FilesOnPhoneTest : PageTest() {
         goTo("/settings/wallet/backup")
         chooseIn("#restore input[type=file]")
         until("the phone's files") { title(name) }
-        kill(sh("pidof $APP"))
+        endBehindPicker()
         pick(name)
         untilSaid("choose the file again")
         waitForPage()
@@ -471,6 +471,17 @@ class FilesOnPhoneTest : PageTest() {
             }
             onTop() == APP
         }
+    }
+
+    /**
+     * Ends the app while a screen of the phone covers it. Android does that only once it has the
+     * state of the app's screen. Without that it removes the screen too, and nobody gets the answer.
+     */
+    private fun endBehindPicker() {
+        untilTrue("Android has the state of the app's screen") {
+            sh("dumpsys activity activities").split("* Hist").any { "$APP/" in it.lineSequence().first() && "mHaveState=true" in it }
+        }
+        kill(sh("pidof $APP"))
     }
 
     private fun title(name: String) = find { it.viewIdResourceName == "android:id/title" && "${it.text}" == name }

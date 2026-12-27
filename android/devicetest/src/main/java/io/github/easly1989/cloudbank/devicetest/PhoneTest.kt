@@ -121,7 +121,8 @@ abstract class PhoneTest {
         // without a screen: a person taps again. An app that did start gets no
         // second chance.
         Thread.sleep(1_000)
-        if ((started() - processes).isEmpty() || "Second failure launching $APP/" in activityLog(began)) {
+        val noScreen = sh("pidof $APP").isNotEmpty() && "ACTIVITY " !in sh("dumpsys activity $APP/$CODE.MainActivity")
+        if (noScreen || (started() - processes).isEmpty() || "Second failure launching $APP/" in activityLog(began)) {
             answer("Android dropped the start after: $end")
             open()
         }
