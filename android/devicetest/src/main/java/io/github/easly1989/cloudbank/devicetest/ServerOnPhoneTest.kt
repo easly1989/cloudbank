@@ -173,6 +173,8 @@ class ServerOnPhoneTest : PhoneTest() {
     }
 
     private fun bookJob() {
+        // Up to a second after the last screen was removed, Android closes the app, a new process too.
+        Thread.sleep(2_000)
         sh("am broadcast --include-stopped-packages -n $APP/$CODE.ProbeReceiver")
         untilTrue("the job is booked") { "$CODE.ProbeJob" in sh("dumpsys jobscheduler $APP") }
     }

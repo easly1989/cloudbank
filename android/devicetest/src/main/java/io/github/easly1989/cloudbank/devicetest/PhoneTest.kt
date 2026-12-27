@@ -35,7 +35,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.TestRule
 import org.junit.rules.Timeout
+import org.junit.runners.model.Statement
 
 internal const val APP = "io.github.easly1989.cloudbank.dev"
 internal const val CODE = "io.github.easly1989.cloudbank"
@@ -57,11 +59,35 @@ abstract class PhoneTest {
             environment.split('\u0000').firstOrNull { it.startsWith("$name=") }?.substringAfter('=').orEmpty()
     }
 
+    /**
+     * WebView gets fonts from Google Play services. Those start again by themselves, mostly on a
+     * new phone, and Android then closes each app that still holds on to them. Only a test
+     * that this has hit runs once more.
+     */
+    @get:Rule(order = 0) val again = TestRule { test, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                val start = now()
+                try {
+                    test.evaluate()
+                } catch (e: Throwable) {
+                    val closed = Regex("Killing \\d+:$APP/.*depends on provider com\\.google\\.android\\.gms/.*")
+                        .find(sh("logcat -d -T $start -s ActivityManager:I")) ?: throw e
+                    answer("A test runs again after: ${closed.value}")
+                    test.evaluate()
+                }
+            }
+        }
+    }
+
     /** A test that hangs fails by its name, and the ones after it still run. */
-    @get:Rule val limit: Timeout = Timeout.seconds(240)
+    @get:Rule(order = 1) val limit: Timeout = Timeout.seconds(240)
+
+    protected var began = ""
 
     /** The test before may have failed anywhere, or have left another app in front. */
     @Before fun freshApp() {
+        began = now()
         sh("pm clear $APP")
         goHome()
     }

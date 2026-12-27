@@ -33,9 +33,6 @@ private const val OLDEST_CHROME = 111
  * tests touch the screen.
  */
 class PagesOnPhoneTest : PhoneTest() {
-    /** JUnit makes a new object for each test. */
-    private val began = now()
-
     @Test fun afterAMinuteInTheBackgroundThePageSavesOnceWhatWasTyped() {
         val account = openPages()
         startEntry(account, "after a minute")
