@@ -32,9 +32,16 @@ internal fun holdPort(saved: Int, door: File): Int {
     } catch (e: ErrnoException) {
         throw IOException(e)
     } ?: throw IOException("Other programs have the ports")
-    door.delete() // of the app's last process
-    val entry = LocalSocket().apply { bind(LocalSocketAddress(door.path, LocalSocketAddress.Namespace.FILESYSTEM)) }
-    val asked = LocalServerSocket(entry.fileDescriptor)
+    val entry = LocalSocket()
+    val asked = try {
+        door.delete() // of the app's last process
+        entry.bind(LocalSocketAddress(door.path, LocalSocketAddress.Namespace.FILESYSTEM))
+        LocalServerSocket(entry.fileDescriptor)
+    } catch (e: IOException) {
+        entry.close()
+        Os.close(socket)
+        throw e
+    }
     thread(name = "port") {
         entry.use { // or it would close when nobody refers to it any more
             while (true) asked.accept().use {
@@ -49,32 +56,30 @@ internal fun holdPort(saved: Int, door: File): Int {
     return port(socket)
 }
 
-/** Null when another app has the [port]. */
+/**
+ * Null when another app has the [port]. Linux 6.1 to 6.1.53 does not tell an IPv4 socket about
+ * one that has it as ::ffff:127.0.0.1, and could give that one our connections. So an IPv6 one
+ * asks first, and keeps the port until IPv4 listens: whoever comes after that is refused by
+ * every version. Only sockets of this app can share a port with SO_REUSEPORT.
+ */
 private fun listen(port: Int): FileDescriptor? {
-    val socket = tcp(AF_INET)
+    val check = Os.socket(AF_INET6, SOCK_STREAM, 0)
+    val socket = Os.socket(AF_INET, SOCK_STREAM, 0)
     try {
-        Os.bind(socket, HOST, port)
+        Os.setsockoptInt(check, SOL_SOCKET, SO_REUSEPORT, 1)
+        Os.bind(check, HOST, port)
+        Os.setsockoptInt(socket, SOL_SOCKET, SO_REUSEPORT, 1)
+        Os.setsockoptInt(socket, SOL_SOCKET, SO_REUSEADDR, 1)
+        Os.bind(socket, HOST, port(check))
         Os.listen(socket, 128)
-        // Linux 6.1 to 6.1.53 does not notice here who had the port before as ::ffff:127.0.0.1, and could
-        // give that one our connections. This notices. Whoever comes later is refused by every version.
-        val check = tcp(AF_INET6)
-        try {
-            Os.bind(check, HOST, port(socket))
-        } finally {
-            Os.close(check)
-        }
         return socket
     } catch (e: ErrnoException) {
         Os.close(socket)
         if (e.errno == EADDRINUSE) return null
         throw e
+    } finally {
+        Os.close(check)
     }
-}
-
-/** Both options let in only sockets of this app: one for [listen]'s check, and what its last process left. */
-private fun tcp(family: Int) = Os.socket(family, SOCK_STREAM, 0).also {
-    Os.setsockoptInt(it, SOL_SOCKET, SO_REUSEADDR, 1)
-    Os.setsockoptInt(it, SOL_SOCKET, SO_REUSEPORT, 1)
 }
 
 private fun port(socket: FileDescriptor) = (Os.getsockname(socket) as InetSocketAddress).port

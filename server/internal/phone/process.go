@@ -18,8 +18,8 @@ import (
 	_ "time/tzdata" // so that UseTimeZone knows every zone on any system
 )
 
-// The app puts the secret that it makes when it starts itself in secretEnv: 32
-// random bytes, base64url without padding.
+// The app puts the secret that it makes for each start in secretEnv: 32 random
+// bytes, base64url without padding.
 const (
 	secretEnv = "CB_APP_SECRET"
 	secretLen = 43

@@ -15,7 +15,7 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 
-/** A server that answers. The next one has the same address and secret, until the app dies. Never log the secret. */
+/** A server that answers. The next one has the same address and another secret. Never log the secret. */
 class Running(val url: String, val secret: String) {
     /** Has it do now what became due while Android held its timers still. Blocks. */
     @Throws(IOException::class)
@@ -42,8 +42,9 @@ class StillStarting : IOException("The server is still starting")
  * The CloudBank server that the app contains, as a child process: the only code
  * that starts, watches and stops it. A server that dies starts again. [holdPort] gets
  * the port of the last time, or 0, and returns the one that no other app can have from
- * then on. So the secret can stay too, and what a page asks while no server runs is
- * still good for the next. [start] and [stop] block: never call them on the main thread.
+ * then on. The secret is new each time: a browser sends a request again by itself when its
+ * server dies, and the next one must not do again what the first may have done.
+ * [start] and [stop] block: never call them on the main thread.
  */
 class LocalServer(
     private val command: List<String>,
@@ -56,8 +57,6 @@ class LocalServer(
 ) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
-    private val secret = ByteArray(32).also(SecureRandom()::nextBytes)
-        .let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
 
     // All of these only under the lock.
     private val users = mutableSetOf<String>()
@@ -169,7 +168,12 @@ class LocalServer(
 
     /** One server from start to death. Returns its exit code. */
     private fun live(again: Boolean): Int {
-        if (port == 0) port = holdPort(savedPort()).also { portFile.writeText("$it") }
+        if (port == 0) {
+            port = holdPort(savedPort())
+            portFile.writeText("$port")
+        }
+        val secret = ByteArray(32).also(SecureRandom()::nextBytes)
+            .let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
         val address = "127.0.0.1:$port"
         val builder = ProcessBuilder(command)
         builder.environment() += settings()

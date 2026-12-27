@@ -1,6 +1,7 @@
 package io.github.easly1989.cloudbank.devicetest
 
 import android.os.Build
+import android.system.Os
 import java.net.URL
 import java.util.concurrent.FutureTask
 import kotlin.concurrent.thread
@@ -35,6 +36,7 @@ class ServerOnPhoneTest : PhoneTest() {
         open()
         val after = running()
         assertNotEquals(before.pid, after.pid)
+        assertTrue("the same secret", before.secret != after.secret)
 
         val account = Account(after).apply { save(after, "before") }
         goHome()
@@ -93,7 +95,7 @@ class ServerOnPhoneTest : PhoneTest() {
         assertTrue("the app itself goes on", sh("pidof $APP").isNotEmpty())
     }
 
-    @Test fun whileNoServerRunsItsPortIsTakenAndWhatIsAskedWaits() {
+    @Test fun whileNoServerRunsItsPortIsTakenAndTheNextDoesNotAnswerForIt() {
         open()
         val before = running()
         answer("Linux ${sh("uname -r")}")
@@ -107,17 +109,24 @@ class ServerOnPhoneTest : PhoneTest() {
         assertFalse("nobody can answer yet", asked.isDone)
         goHome()
         open()
-        assertTrue("the next server answers it", asked.get())
+        assertFalse("the next server did what the dead one was asked", asked.get())
         assertEquals(before.url, running().url)
     }
 
-    @Test fun aPortTakenByAnotherAppIsNotUsed() {
+    @Test fun aPortThatAnotherAppHadBeforeTheStartIsNotUsed() {
         open()
-        val before = running()
-        sh("am force-stop $APP")
-        takePort(before).use {
-            open()
-            assertNotEquals(before.url, running().url)
+        var last = running()
+        for (place in places) {
+            sh("am force-stop $APP")
+            val stranger = takePort(last, place)
+            try {
+                open()
+                val next = running()
+                assertNotEquals("another app listens as $place", last.url, next.url)
+                last = next
+            } finally {
+                Os.close(stranger)
+            }
         }
     }
 

@@ -76,6 +76,33 @@ class PagesOnPhoneTest : PhoneTest() {
         assertEquals(listOf("typed before"), account.saved(after))
     }
 
+    /** The browser sends such a request again by itself, to the next server. */
+    @Test fun whatADyingServerHasSavedIsNotSavedAgain() {
+        val account = openPages()
+        startEntry(account, "typed before")
+        val before = running()
+        fun saved(server: Server) = call(server, "GET", "/api/v1/ai/sends").getJSONArray("sends").length()
+        // The server saves what it asks an AI, then waits for the answer. This one never gives any.
+        listen(0).use { silent ->
+            val ai = JSONObject().put("enabled", true).put("baseUrl", "http://127.0.0.1:${silent.localPort}/v1")
+            ai.put("model", "test").put("apiKey", "test").put("features", JSONObject().put("entry", true))
+            call(before, "PUT", "/api/v1/ai/settings", ai)
+            js("""fetch('/healthz').then(r=>r.text()).then(()=>fetch('/api/v1/wallets/${account.wallet}/ai/parse-entry',{
+                method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+                body:JSON.stringify({text:'coffee 3',confirm:true})})).then(r=>window.outcome=r.status,()=>window.outcome='failed');0""")
+            untilTrue("the server has saved it") { saved(before) == 1 }
+            kill(before.pid)
+            val after = until("a new server") { running().takeIf { it.pid != before.pid } }
+            page("the page reaches the new server", "fetch('/healthz').then(r=>window.health=r.status,()=>0);window.health==200")
+            Thread.sleep(3_000)
+            assertEquals("times saved", 1, saved(after))
+            assertEquals("the page is told", "failed", js("window.outcome"))
+            assertStillTyped("typed before")
+            saveEntry("typed before")
+            assertEquals(listOf("typed before"), account.saved(after))
+        }
+    }
+
     @Test fun aServerThatKeepsDyingIsSaidAndTheNextReturnTriesAgain() {
         val account = openPages()
         startEntry(account, "typed before")
@@ -104,9 +131,7 @@ class PagesOnPhoneTest : PhoneTest() {
 
     @Test fun aPageThatDidNotGetItsFirstAnswerIsLoadedAgain() {
         openPages()
-        // A server that dies is not enough: what the page asks then waits for the next one.
-        js("window.mark='old';fetch('/api/v1/bootstrap',{method:'POST'}).then(r=>window.failed=!r.ok);0")
-        page("the failure", "window.failed")
+        js("window.mark='old';var f=()=>fetch('/api/v1/bootstrap').then(()=>setTimeout(f,20),()=>{});f()")
         kill(running().pid)
         page("the page is loaded again", "window.mark!='old'")
         waitForPage()
@@ -126,11 +151,12 @@ class PagesOnPhoneTest : PhoneTest() {
     @Test fun nobodyElseGetsInAndNoPageReachesTheSecret() {
         openPages()
         val server = running()
-        for (cookie in listOf("", "cb_app=", "cb_app=${"x".repeat(43)}")) {
+        for ((cookie, answer) in listOf("" to 403, "cb_app=" to null, "cb_app=${"x".repeat(43)}" to null)) {
             for (path in listOf("/", "/healthz", "/api/v1/wallets", "/assets/none.js")) {
                 val call = URL(server.url + path).openConnection() as HttpURLConnection
                 call.setRequestProperty("Cookie", cookie)
-                assertEquals("$path with '$cookie'", 403, call.responseCode)
+                val got = try { call.responseCode } catch (_: IOException) { null }
+                assertEquals("$path with '$cookie'", answer, got)
             }
         }
         page("the page itself gets in", "fetch('/healthz').then(r=>window.health=r.status);window.health==200")

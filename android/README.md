@@ -8,6 +8,7 @@ phone, on an address that only the phone can reach. It shows that server's own p
   runs. `PageClient.kt` keeps them on the server's exact address: cookies go to every port of 127.0.0.1, so
   nothing may load from another one. `AppPort.kt` opens the server's port once and keeps it until the app
   dies; each server only borrows it. So no other app can get what an open page sends after a server has died.
+  It waits for the next server, which has another secret and closes the connection: the first may have saved it.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 
@@ -49,6 +50,6 @@ bash emulator-tests.sh apk
 ```
 
 `emulator-tests.sh bundle` installs from the app bundle instead, as Google Play does. The workflow
-`android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10, on Android 12L
-and on a phone with 16 KB memory pages. To run all of them for a pull request, start it by hand with
+`android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10, on Android 12L,
+on Android 14 and on a phone with 16 KB memory pages. To run all of them for a pull request, start it by hand with
 `gh workflow run android.yml --ref BRANCH`. A manual run also keeps a test APK for seven days.

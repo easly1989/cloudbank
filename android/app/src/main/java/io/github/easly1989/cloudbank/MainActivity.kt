@@ -56,7 +56,7 @@ class MainActivity : Activity() {
 
     @Volatile private var gone = false
 
-    /** One at a time: each waits for the server. */
+    /** One at a time, or a late answer could put back the secret of a server that has died. */
     private val checks = Executors.newSingleThreadExecutor()
 
     /** Without [check], which would start a server that keeps dying again and again. */
@@ -141,7 +141,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** An open page just goes on: the next server has the same address and secret. */
+    /** An open page just goes on: the address is the same, and each request takes the new cookie. */
     private fun show(server: Running) {
         if (tooOld()) return say(R.string.old_webview)
         current = server
@@ -219,8 +219,12 @@ class MainActivity : Activity() {
             return super.shouldInterceptRequest(view, request)
         }
 
-        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) =
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (broken) return
             missed(request)
+            // What was asked of a dead server fails when the next one is there, maybe after show.
+            if (broken && onScreen) check()
+        }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) =
             missed(request)

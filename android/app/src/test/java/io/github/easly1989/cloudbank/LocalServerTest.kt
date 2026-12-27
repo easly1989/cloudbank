@@ -111,13 +111,14 @@ class LocalServerTest {
         assertEquals(1, starts().size)
     }
 
-    @Test fun `a server that dies starts again with the same address and secret`() {
+    @Test fun `a server that dies starts again at the same address with a new secret`() {
         val first = server("works").start("test")
         get(first, "/die")
         val second = next(first)
         assertEquals(first.url, second.url)
-        assertEquals(200, get(second, "/", first.secret))
-        assertEquals(403, get(second, "/", "wrong"))
+        assertNotEquals(first.secret, second.secret)
+        assertEquals(200, get(second, "/"))
+        assertEquals(403, get(second, "/", first.secret))
     }
 
     @Test fun `says when another server has taken the place of a dead one`() {

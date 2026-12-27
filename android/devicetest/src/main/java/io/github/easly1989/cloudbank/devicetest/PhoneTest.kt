@@ -17,8 +17,8 @@ import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.FileDescriptor
 import java.io.IOException
-import java.net.BindException
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -203,23 +203,29 @@ abstract class PhoneTest {
     /** Listens on [port] of this phone, as another app could. 0 is any free one. */
     protected fun listen(port: Int) = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
 
+    protected val places = listOf(AF_INET to "127.0.0.1", AF_INET to "0.0.0.0", AF_INET6 to "127.0.0.1", AF_INET6 to "::")
+
+    /** The same with all that Android offers for it. Null when it does not allow this. */
+    protected fun listen(port: Int, place: Pair<Int, String>, options: List<Int>): FileDescriptor? {
+        val socket = Os.socket(place.first, SOCK_STREAM, 0)
+        try {
+            for (option in options) Os.setsockoptInt(socket, SOL_SOCKET, option, 1)
+            Os.bind(socket, InetAddress.getByName(place.second), port)
+            Os.listen(socket, 1)
+            return socket
+        } catch (e: ErrnoException) {
+            Os.close(socket)
+            if (e.errno != EADDRINUSE) throw e
+            return null
+        }
+    }
+
     /** Tries to listen on [port] in 16 ways, as another app could. Returns the ones that Android allowed. */
-    protected fun waysToListen(port: Int): List<String> {
-        val places = listOf(AF_INET to "127.0.0.1", AF_INET to "0.0.0.0", AF_INET6 to "127.0.0.1", AF_INET6 to "::")
-        return places.flatMap { (family, address) ->
-            listOf(listOf(), listOf(SO_REUSEADDR), listOf(SO_REUSEPORT), listOf(SO_REUSEADDR, SO_REUSEPORT)).mapNotNull {
-                val socket = Os.socket(family, SOCK_STREAM, 0)
-                try {
-                    for (option in it) Os.setsockoptInt(socket, SOL_SOCKET, option, 1)
-                    Os.bind(socket, InetAddress.getByName(address), port)
-                    Os.listen(socket, 1)
-                    "$address, family $family, options $it"
-                } catch (e: ErrnoException) {
-                    if (e.errno != EADDRINUSE) throw e
-                    null
-                } finally {
-                    Os.close(socket)
-                }
+    protected fun waysToListen(port: Int) = places.flatMap { place ->
+        listOf(listOf(), listOf(SO_REUSEADDR), listOf(SO_REUSEPORT), listOf(SO_REUSEADDR, SO_REUSEPORT)).mapNotNull {
+            listen(port, place, it)?.let { socket ->
+                Os.close(socket)
+                "$place, options $it"
             }
         }
     }
@@ -228,14 +234,10 @@ abstract class PhoneTest {
      * Takes the port of a server whose app was killed too. The system lets go of the name
      * of a dead process first, and closes its socket some milliseconds later.
      */
-    protected fun takePort(dead: Server): ServerSocket {
+    protected fun takePort(dead: Server, place: Pair<Int, String>): FileDescriptor {
         untilTrue("no server") { servers().isEmpty() }
-        return until("the port of the dead server", 10_000) {
-            try {
-                listen(URL(dead.url).port)
-            } catch (_: BindException) {
-                null
-            }
+        return until("the port of the dead server as $place", 10_000) {
+            listen(URL(dead.url).port, place, listOf(SO_REUSEADDR, SO_REUSEPORT))
         }
     }
 
