@@ -65,6 +65,7 @@
     "addTitle": "Novo lançamento",
     "editTitle": "Editar lançamento",
     "account": "Conta",
+    "showClosed": "Mostrar contas encerradas ({{n}})",
     "noAccounts": "Crie uma conta primeiro.",
     "empty": "Ainda não há lançamentos nesta conta.",
     "date": "Data",
