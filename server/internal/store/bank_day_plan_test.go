@@ -42,6 +42,11 @@ func (p *planner) QueryRowContext(ctx context.Context, query string, args ...any
 	return p.DB.QueryRowContext(ctx, query, args...)
 }
 
+func (p *planner) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	p.explain(ctx, query, args)
+	return p.DB.ExecContext(ctx, query, args...)
+}
+
 // The queries on the bank's days run for every row of a file, a bank mail or a
 // sync: each step must look its rows up, never walk an account or a wallet.
 func TestBankDayQueriesUseTheirIndexes(t *testing.T) {
@@ -65,6 +70,9 @@ func TestBankDayQueriesUseTheirIndexes(t *testing.T) {
 			})
 			return err
 		}, []string{byDate, byDay, byRef}},
+		"KeepImportRefDay": {func(q *db.Queries) error {
+			return q.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: 1, Date: "2026-10-16"})
+		}, []string{"SEARCH transactions USING INTEGER PRIMARY KEY (rowid=?)"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := &planner{DB: newTestStore(t).Write()}

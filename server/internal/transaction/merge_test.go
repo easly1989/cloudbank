@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -275,5 +276,23 @@ func TestMergingTwoBankRowsKeepsTheDroppedRefImported(t *testing.T) {
 	}
 	if refs := refsOf(t, q, acc); !slices.Equal(refs, []string{"eb:b"}) {
 		t.Fatalf("merged refs = %v, want the Review merge's kept", refs)
+	}
+}
+
+// A merge on Review that the limit refuses changes nothing.
+func TestMergeRefusedByTheReconciledLimit(t *testing.T) {
+	s, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	hand, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299, Status: StatusReconciled})
+	bank, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-27", Amount: -1299, Status: StatusReconciled, ImportRef: "eb:a"})
+	var refused *reconciled.Refused
+	if err := s.Merge(reconciled.WithLimit(ctx, wid, 0), wid, hand.ID, bank.ID); !errors.As(err, &refused) {
+		t.Fatalf("Merge = %v, want refused", err)
+	}
+	if r, err := q.GetTransaction(ctx, hand.ID); err != nil || r.ImportRef != "" {
+		t.Errorf("the refused merge gave the kept row %q (%v)", r.ImportRef, err)
+	}
+	if days, err := q.ListImportRefDays(ctx, acc); err != nil || len(days) != 0 {
+		t.Errorf("the refused merge kept a day: %+v (%v)", days, err)
 	}
 }

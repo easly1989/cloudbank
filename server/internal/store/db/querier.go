@@ -188,9 +188,11 @@ type Querier interface {
 	// Enable Banking rows of an account that a booked transaction coming back
 	// under a new entry_reference may be (#916): the same signed amount, dated on
 	// its booking or value date, no earlier than the fetched window. The day is the
-	// bank's where one is kept, the row's date otherwise: two halves, so that each
-	// has an index. The + and CROSS JOIN keep SQLite on it: it would rather walk the
-	// whole wallet.
+	// bank's where one is kept, the row's date otherwise. A row with a kept day also
+	// comes by its own date, marked by_own_date, while that day is in the window or
+	// is one of a pending movement: the kept day can be out of date, and the row's
+	// own the bank's. Two halves, so that each has an index. The + and CROSS JOIN
+	// keep SQLite on it: it would rather walk the whole wallet.
 	FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error)
 	FindMailboxByAddress(ctx context.Context, arg FindMailboxByAddressParams) (Mailbox, error)
 	FindNotificationCode(ctx context.Context, arg FindNotificationCodeParams) (FindNotificationCodeRow, error)
@@ -219,6 +221,7 @@ type Querier interface {
 	GetEBankingConfig(ctx context.Context, walletID int64) (BankEbankingConfig, error)
 	GetGoal(ctx context.Context, id int64) (Goal, error)
 	GetGoalRepeat(ctx context.Context, id int64) (GoalRepeat, error)
+	GetImportRefDay(ctx context.Context, arg GetImportRefDayParams) (GetImportRefDayRow, error)
 	GetInstanceSetting(ctx context.Context, key string) (string, error)
 	GetLinkedPhoneByHash(ctx context.Context, credentialHash string) (LinkedPhone, error)
 	GetMailMessage(ctx context.Context, arg GetMailMessageParams) (MailMessage, error)
@@ -323,6 +326,16 @@ type Querier interface {
 	InsertValuation(ctx context.Context, arg InsertValuationParams) (AssetValuation, error)
 	InsertVehicle(ctx context.Context, arg InsertVehicleParams) (Vehicle, error)
 	IsNotificationWalletOff(ctx context.Context, arg IsNotificationWalletOffParams) (int64, error)
+	// Keeps a transaction's date as its bank's day before the date, or the row that
+	// has its ref, becomes another one: call it before every UpdateTransaction that
+	// can change the date, and before a merge moves the ref. date is the one the ref
+	// will be on. A day kept before stays, being the bank's. One that the date came
+	// back to, or that an undone merge put back, says the same as none: only whether
+	// it had booked is brought up to date. The sync reconciles what has
+	// booked, so the status now says whether this one had. A person can change it:
+	// a pending one they reconciled can then come in twice, and a booked one they
+	// set back can be taken for a new payment on its date.
+	KeepImportRefDay(ctx context.Context, arg KeepImportRefDayParams) error
 	// The month's largest expenses for a report (#696): date, amount in the
 	// account's currency, payee. Transfers and categories kept out of the reports
 	// are left out, as on the overview's chart; the caller converts and keeps the

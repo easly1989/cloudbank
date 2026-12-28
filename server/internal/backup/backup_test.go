@@ -630,7 +630,7 @@ func TestBackupRestoreBankDay(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: acc.ID, ImportRef: "enablebanking:1", Day: "2026-10-16"}); err != nil {
+	if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: acc.ID, ImportRef: "enablebanking:1", Day: "2026-10-16", Booked: 1}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -178,7 +178,7 @@ type Transaction struct {
 	Memo        string   `json:"memo"`
 	IsSplit     bool     `json:"isSplit"`
 	ImportRef   string   `json:"importRef,omitempty"`
-	BankDay     string   `json:"bankDay,omitempty"` // the bank's, when the date is not
+	BankDay     string   `json:"bankDay,omitempty"` // the bank's, when the date is not or was not
 	Tags        []string `json:"tags,omitempty"`
 	Splits      []Split  `json:"splits,omitempty"`
 	VehicleID   *int64   `json:"vehicleId,omitempty"`
@@ -871,7 +871,7 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 		txnMap[t.ID] = row.ID
 		if _, err := time.Parse("2006-01-02", t.BankDay); err == nil && t.ImportRef != "" {
 			if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{
-				AccountID: row.AccountID, ImportRef: t.ImportRef, Day: t.BankDay,
+				AccountID: row.AccountID, ImportRef: t.ImportRef, Day: t.BankDay, Booked: 1,
 			}); err != nil {
 				return 0, err
 			}
