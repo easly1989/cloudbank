@@ -218,8 +218,12 @@ paths:
                     description: >-
                       waiting: the server has yet to start again. done: the data
                       is the restored one. undone: the restored data did not
-                      open, and the data from before is back.
+                      open, and the data from before is back. These two stay
+                      until a DELETE or the next PUT.
                   retype: { $ref: "#/components/schemas/AppRetype" }
+                  restored:
+                    description: What the restored backup had in it; only with done.
+                    allOf: [{ $ref: "#/components/schemas/AppBackup" }]
                 required: [outcome, retype]
         "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     put:
@@ -256,7 +260,7 @@ paths:
         "507": { description: "disk_full: the phone has no space to unpack it.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     delete:
       operationId: discardAppRestore
-      summary: Forget the checked backup (Android app only)
+      summary: Forget the checked backup, and how the last restore ended (Android app only)
       security: []
       responses:
         "204": { description: Forgotten; its space is free again. }
@@ -271,10 +275,12 @@ paths:
         start puts the backup in place, and only then answers. If the restored
         data does not open in three starts, the fourth has the data from before.
       security: []
+      parameters:
+        - { name: ifEmpty, in: query, schema: { type: boolean }, description: "Refuse when there are wallets here, which the backup would replace." }
       responses:
         "204": { description: The server is about to stop. }
         "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "409": { description: "nothing_checked: no file was checked since the server started.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "nothing_checked: no file was checked since the server started. in_use: with ifEmpty, there are wallets here.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/config:
     get:
       operationId: getAuthConfig

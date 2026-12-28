@@ -4524,6 +4524,72 @@
       "nobodyTakes": "Ninguna app de este teléfono acepta el archivo.",
       "sendCopy": "Enviar una copia",
       "whoHasFile": "Quien tenga el archivo puede leer tus cuentas: guárdalo en un lugar seguro."
+    },
+    "restore": {
+      "have": "Tengo una copia de seguridad",
+      "checking": "Comprobando el archivo…",
+      "restoring": "Recuperando tus cuentas…",
+      "takes": "Puede tardar unos minutos: deja CloudBank abierto.",
+      "right": "¿Es esta la copia correcta?",
+      "of": "Copia del {{day}}",
+      "at": "{{time}}, {{size}}",
+      "transactions_one": "{{n}} transacción",
+      "transactions_other": "{{n}} transacciones",
+      "last": "Última transacción",
+      "attachments": "Adjuntos",
+      "good": "El archivo está bien. Aquí todavía no hay cuentas, así que no pierdes nada.",
+      "missing_one": "Falta {{count}} adjunto: ya no estaba cuando se hizo la copia.",
+      "missing_other": "Faltan {{count}} adjuntos: ya no estaban cuando se hizo la copia.",
+      "take": "Recuperar estas cuentas",
+      "chooseOther": "Elegir otro archivo",
+      "chooseAgain": "Elegir el archivo de nuevo",
+      "toStart": "Volver al inicio",
+      "back": "Tus cuentas han vuelto",
+      "found": "{{wallets}} y {{transactions}}.",
+      "foundUntil": "{{wallets}} y {{transactions}}, hasta el {{day}}.",
+      "backupOn": "La copia de seguridad automática ya está activada.",
+      "ai": "Si usabas la IA, escribe de nuevo su clave en Ajustes: no está en la copia.",
+      "open": "Abrir CloudBank",
+      "unchanged": "En este teléfono no ha cambiado nada.",
+      "update": "Actualizar CloudBank",
+      "why": {
+        "damaged": {
+          "title": "Este archivo no se puede usar",
+          "body": "Está incompleto o dañado. Prueba con la copia de otro día."
+        },
+        "newer": {
+          "title": "Primero actualiza CloudBank",
+          "body": "La copia viene de una versión más nueva que esta. Actualiza la app y después elige el archivo de nuevo."
+        },
+        "no_accounts": {
+          "title": "En esta copia no hay cuentas",
+          "body": "Se hizo cuando CloudBank todavía estaba vacío. Prueba con la copia de otro día."
+        },
+        "not_phone": {
+          "title": "Esta copia viene de un servidor",
+          "body": "Aquí solo se puede recuperar una copia hecha por la app en un teléfono."
+        },
+        "disk_full": {
+          "title": "El teléfono está lleno",
+          "body": "Tus cuentas necesitan más espacio del que hay. Libera un poco y después elige el archivo de nuevo."
+        },
+        "stopped": {
+          "title": "La comprobación no ha terminado",
+          "body": "Elige el archivo de nuevo. Si está en la nube, descárgalo antes en el teléfono."
+        },
+        "nothing_checked": {
+          "title": "Elige el archivo de nuevo",
+          "body": "Mientras tanto CloudBank se ha cerrado, así que hay que comprobar el archivo otra vez."
+        },
+        "in_use": {
+          "title": "Aquí ya hay cuentas",
+          "body": "Una copia solo se puede recuperar en un teléfono sin cuentas."
+        },
+        "undone": {
+          "title": "Tus cuentas no han vuelto",
+          "body": "CloudBank no ha podido abrir lo que hay en la copia. Inténtalo de nuevo o prueba con la copia de otro día."
+        }
+      }
     }
   }
 }

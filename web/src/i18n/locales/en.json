@@ -4524,6 +4524,72 @@
       "nobodyTakes": "No app on this phone takes the file.",
       "sendCopy": "Send a copy",
       "whoHasFile": "Whoever has the file can read your accounts: keep it in a safe place."
+    },
+    "restore": {
+      "have": "I have a backup",
+      "checking": "Checking the file…",
+      "restoring": "Putting your accounts back…",
+      "takes": "It can take a few minutes: keep CloudBank open.",
+      "right": "Is this the right backup?",
+      "of": "Backup of {{day}}",
+      "at": "{{time}}, {{size}}",
+      "transactions_one": "{{n}} transaction",
+      "transactions_other": "{{n}} transactions",
+      "last": "Last transaction",
+      "attachments": "Attachments",
+      "good": "The file is in order. There are no accounts here yet, so you lose nothing.",
+      "missing_one": "{{count}} attachment is missing: it was already gone when the backup was made.",
+      "missing_other": "{{count}} attachments are missing: they were already gone when the backup was made.",
+      "take": "Restore these accounts",
+      "chooseOther": "Choose another file",
+      "chooseAgain": "Choose the file again",
+      "toStart": "Back to the start",
+      "back": "Your accounts are back",
+      "found": "{{wallets}} and {{transactions}}.",
+      "foundUntil": "{{wallets}} and {{transactions}}, up to {{day}}.",
+      "backupOn": "Automatic backup is already on.",
+      "ai": "If you used AI, type its key again in Settings: it is not in the backup.",
+      "open": "Open CloudBank",
+      "unchanged": "Nothing on this phone has changed.",
+      "update": "Update CloudBank",
+      "why": {
+        "damaged": {
+          "title": "This file cannot be used",
+          "body": "It is incomplete or damaged. Try the backup of another day."
+        },
+        "newer": {
+          "title": "Update CloudBank first",
+          "body": "The backup comes from a newer version than this one. Update the app, then choose the file again."
+        },
+        "no_accounts": {
+          "title": "This backup has no accounts in it",
+          "body": "It was made while CloudBank was still empty. Try the backup of another day."
+        },
+        "not_phone": {
+          "title": "This backup comes from a server",
+          "body": "Here you can only restore a backup made by the app on a phone."
+        },
+        "disk_full": {
+          "title": "The phone is full",
+          "body": "Your accounts need more space than there is. Free some, then choose the file again."
+        },
+        "stopped": {
+          "title": "The check did not finish",
+          "body": "Choose the file again. If it is in the cloud, download it to the phone first."
+        },
+        "nothing_checked": {
+          "title": "Choose the file again",
+          "body": "CloudBank was closed meanwhile, so the file has to be checked again."
+        },
+        "in_use": {
+          "title": "There are accounts here already",
+          "body": "A backup can only be restored on a phone without accounts."
+        },
+        "undone": {
+          "title": "Your accounts did not come back",
+          "body": "CloudBank could not open what is in the backup. Try again, or try the backup of another day."
+        }
+      }
     }
   }
 }

@@ -25,4 +25,5 @@
     <string name="choose_again">CloudBank a été fermé entre-temps : choisissez à nouveau le fichier</string>
     <string name="not_opened">Impossible d’ouvrir le fichier</string>
     <string name="no_viewer">Aucune application de ce téléphone n’ouvre ce fichier</string>
+    <string name="no_store">Aucun magasin d’applications sur ce téléphone</string>
 </resources>

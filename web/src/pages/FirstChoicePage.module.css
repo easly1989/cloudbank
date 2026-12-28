@@ -1,4 +1,4 @@
-/* Drawing 1B (#1012): its numbers and its two palettes; text in rem, so it
+/* Drawings 1B (#1012) and 3A to 3G (#1043): their numbers and its two palettes; text in rem, so it
    follows a larger one. A wider screen keeps the drawing's column, centred. */
 .start {
   --line: #e2e6ec;
@@ -8,6 +8,10 @@
   --ico: #2457d6;
   --card: #fff;
   --fill: #2457d6;
+  --acc: #1c46ae;
+  --accline: #c3d4fa;
+  --err: #a33529;
+  --ok: #10704e;
   box-sizing: border-box;
   width: 100%;
   max-width: 430px;
@@ -29,6 +33,10 @@
   --ico: #6e96f0;
   --card: #161c25;
   --fill: #1f4cbe;
+  --acc: #a5bdfb;
+  --accline: #3b4a7a;
+  --err: #f08b7e;
+  --ok: #4fc095;
 }
 :global(body):has(.start) {
   background: var(--cb-shell-bg);
@@ -55,6 +63,25 @@
   line-height: 1.25;
   font-weight: 700;
   text-wrap: balance;
+}
+.title:focus {
+  outline: none;
+}
+.lead {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.bad,
+.good {
+  margin-bottom: 4px;
+}
+.bad {
+  color: var(--err);
+}
+.good {
+  color: var(--ok);
 }
 .card {
   background: var(--card);
@@ -134,7 +161,8 @@
   cursor: default;
 }
 .choice label:has(:focus-visible),
-.go:focus-visible {
+.go:focus-visible,
+.other:focus-visible {
   outline: 2px solid var(--ico);
   outline-offset: 2px;
 }
@@ -165,14 +193,75 @@
 .space {
   flex: 1;
 }
+.file {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.file svg {
+  flex-shrink: 0;
+}
+.file div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.file strong {
+  font-size: 0.9375rem;
+  line-height: normal;
+  font-weight: 600;
+}
+.file span {
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  color: var(--dim);
+}
+.facts {
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  font-size: 0.875rem;
+  font-variant-numeric: normal;
+  line-height: normal;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--dim);
+}
+.facts dd {
+  margin: 0;
+  text-align: right;
+}
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.other {
+  border: 1px solid var(--accline);
+  background: transparent;
+  color: var(--acc);
+}
 .go {
+  border: 0;
+  background: var(--fill);
+  color: #fff;
+}
+.go,
+.other {
+  box-sizing: border-box;
   min-height: 48px;
   width: 100%;
   padding: 0 10px;
-  border: 0;
   border-radius: 8px;
-  background: var(--fill);
-  color: #fff;
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 600;

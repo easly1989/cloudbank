@@ -99,6 +99,7 @@ describe("App routing", () => {
   it("asks the app's person where the accounts are, and starts on the phone", async () => {
     const routes: Routes = {
       "/api/v1/setup/status": { body: { needsSetup: true, app: true } },
+      "/api/v1/app/restore": { body: { outcome: "none", retype: [] } },
       "/api/v1/auth/me": { status: 401, body: { error: { code: "unauthorized", message: "no" } } },
       "/api/v1/app/start": { body: null },
     };
@@ -123,10 +124,41 @@ describe("App routing", () => {
   it("asks again in the app when a start stopped halfway", async () => {
     mockFetch({
       "/api/v1/setup/status": { body: { needsSetup: false, app: true } },
+      "/api/v1/app/restore": { body: { outcome: "none", retype: [] } },
       "/api/v1/auth/me": { status: 401, body: { error: { code: "unauthorized", message: "no" } } },
     });
     renderApp("/transactions");
     expect(await screen.findByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  // Also when the app was closed before it could say so (#1043).
+  it("says in the app that the accounts are back, once", async () => {
+    const routes: Routes = {
+      "/api/v1/setup/status": { body: { needsSetup: false, app: true } },
+      "/api/v1/auth/me": { body: { ...admin, locale: "it" } },
+      "/api/v1/wallets": { body: [] },
+      "/api/v1/catalog/currencies": { body: [] },
+      "/api/v1/app/restore": { body: { outcome: "done", retype: [] } },
+    };
+    mockFetch(routes);
+    renderApp("/setup");
+    expect(await screen.findByText("I tuoi conti sono tornati")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Apri CloudBank" }));
+    expect(await screen.findByText("Crea il tuo primo portafoglio")).toBeInTheDocument();
+    const asked = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/v1/app/restore");
+    expect(asked.map(([, init]) => init?.method ?? "GET")).toEqual(["GET", "DELETE"]);
+    await i18n.changeLanguage("en");
+  });
+
+  it("shows no page of before while a restore waits for its server", async () => {
+    mockFetch({
+      "/api/v1/setup/status": { body: { needsSetup: false, app: true } },
+      "/api/v1/auth/me": { body: admin },
+      "/api/v1/app/restore": { body: { outcome: "waiting", retype: [] } },
+    });
+    renderApp("/transactions");
+    expect(await screen.findByText("Putting your accounts back…")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("shows the login page when not authenticated", async () => {

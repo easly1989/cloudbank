@@ -150,6 +150,10 @@ func TestPhoneBackupAndRestore(t *testing.T) {
 	b.json("DELETE", "/app/restore", "", 204)
 	b.json("POST", "/app/restore/apply", "", 409)
 	b.ask("PUT", "/app/restore", "application/zip", bytes.NewReader(file), 200)
+	// The page of a new phone asks for this: nothing may be here that would be lost.
+	if got := b.json("POST", "/app/restore/apply?ifEmpty=true", "", 409); fmt.Sprint(got["error"].(map[string]any)["code"]) != "in_use" {
+		t.Errorf("over a wallet = %v", got)
+	}
 	b.json("POST", "/app/restore/apply", "", 204)
 	// It stops by itself, in the clean way.
 	if code := b.code(t); code != 0 {
@@ -157,8 +161,9 @@ func TestPhoneBackupAndRestore(t *testing.T) {
 	}
 
 	b = running(t, to, nextKey)
-	if got := b.json("GET", "/app/restore", "", 200); got["outcome"] != "done" || fmt.Sprint(got["retype"]) != "[ai]" {
-		t.Errorf("after = %v", got)
+	if got := b.json("GET", "/app/restore", "", 200); got["outcome"] != "done" || fmt.Sprint(got["retype"]) != "[ai]" ||
+		fmt.Sprint(got["restored"]) != fmt.Sprint(seen) {
+		t.Errorf("after = %v, want %v in it", got, seen)
 	}
 	if got := b.json("GET", wallet, "", 200); got["title"] != "Casa" {
 		t.Errorf("wallet = %v", got)
@@ -173,8 +178,20 @@ func TestPhoneBackupAndRestore(t *testing.T) {
 	if got := b.json("GET", "/app/restore", "", 200); fmt.Sprint(got["retype"]) != "[]" {
 		t.Errorf("with the key typed again = %v", got)
 	}
+	b.json("DELETE", "/app/restore", "", 204) // the person has seen it
+	if got := b.json("GET", "/app/restore", "", 200); got["outcome"] != "none" || got["restored"] != nil {
+		t.Errorf("once seen = %v", got)
+	}
 	b.ask("PUT", "/app/restore", "application/zip", strings.NewReader("no zip"), 422)
 	b.json("POST", "/app/backup", "", 200)
+
+	// On a phone that nobody has used.
+	c := running(t, t.TempDir(), nextKey)
+	c.ask("PUT", "/app/restore", "application/zip", bytes.NewReader(file), 200)
+	c.json("POST", "/app/restore/apply?ifEmpty=true", "", 204)
+	if code := c.code(t); code != 0 {
+		t.Fatalf("exit %d\n%s", code, c.stderr.String())
+	}
 }
 
 // Android kills the server at any moment of a restore: whatever starts next has

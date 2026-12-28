@@ -179,7 +179,7 @@ export interface paths {
          */
         put: operations["checkAppRestore"];
         post?: never;
-        /** Forget the checked backup (Android app only) */
+        /** Forget the checked backup, and how the last restore ended (Android app only) */
         delete: operations["discardAppRestore"];
         options?: never;
         head?: never;
@@ -8315,11 +8315,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         /**
-                         * @description waiting: the server has yet to start again. done: the data is the restored one. undone: the restored data did not open, and the data from before is back.
+                         * @description waiting: the server has yet to start again. done: the data is the restored one. undone: the restored data did not open, and the data from before is back. These two stay until a DELETE or the next PUT.
                          * @enum {string}
                          */
                         outcome: "none" | "waiting" | "done" | "undone";
                         retype: components["schemas"]["AppRetype"];
+                        /** @description What the restored backup had in it; only with done. */
+                        restored?: components["schemas"]["AppBackup"];
                     };
                 };
             };
@@ -8441,7 +8443,10 @@ export interface operations {
     };
     applyAppRestore: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Refuse when there are wallets here, which the backup would replace. */
+                ifEmpty?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8464,7 +8469,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description nothing_checked: no file was checked since the server started. */
+            /** @description nothing_checked: no file was checked since the server started. in_use: with ifEmpty, there are wallets here. */
             409: {
                 headers: {
                     [name: string]: unknown;

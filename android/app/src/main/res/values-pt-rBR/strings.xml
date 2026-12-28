@@ -25,4 +25,5 @@
     <string name="choose_again">O CloudBank foi fechado nesse meio-tempo: escolha o arquivo de novo</string>
     <string name="not_opened">Não foi possível abrir o arquivo</string>
     <string name="no_viewer">Nenhum app deste celular abre este arquivo</string>
+    <string name="no_store">Não há loja de apps neste celular</string>
 </resources>

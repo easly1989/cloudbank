@@ -26,4 +26,5 @@
     <string name="choose_again">CloudBank was closed meanwhile: choose the file again</string>
     <string name="not_opened">The file could not be opened</string>
     <string name="no_viewer">No app on this phone opens this file</string>
+    <string name="no_store">No app store on this phone</string>
 </resources>

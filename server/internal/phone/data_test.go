@@ -365,7 +365,7 @@ func TestBackupComesBackWhole(t *testing.T) {
 	if diff := differences(want, dump(t, to)); len(diff) > 0 {
 		t.Errorf("not the same: %v", diff)
 	}
-	if left := names(t, filepath.Join(to, "restore")); !slices.Equal(left, []string{"done"}) {
+	if left := names(t, filepath.Join(to, "restore")); !slices.Equal(left, []string{found, "done"}) {
 		t.Errorf("left in restore/: %v", left)
 	}
 }
@@ -460,6 +460,30 @@ func TestAFullPhoneIsSeenBeforeAnythingIsWritten(t *testing.T) {
 	}
 	if _, err := d.Backup(t.Context()); code(err) != "disk_full" {
 		t.Errorf("backup = %v", err)
+	}
+}
+
+// The restored data is unpacked next to the file, and the phone keeps some space.
+func TestARestoreThatWouldFillThePhoneIsRefused(t *testing.T) {
+	from := t.TempDir()
+	phoneData(t, from, "one")
+	file := backedUp(t, from)
+	total := int64(0)
+	for _, e := range entries(t, file) {
+		total += int64(len(e.data))
+	}
+	d, _ := mustBegin(t, t.TempDir())
+	d.room = func(_ string, size int64) error {
+		if size != total {
+			t.Errorf("asked for %d bytes, want %d", size, total)
+		}
+		return syscall.ENOSPC
+	}
+	if _, err := d.Stage(t.Context(), bytes.NewReader(file)); code(err) != "disk_full" {
+		t.Errorf("restore = %v", err)
+	}
+	if left := names(t, d.path("restore")); len(left) > 0 {
+		t.Errorf("left: %v", left)
 	}
 }
 
@@ -589,7 +613,9 @@ func TestBadFilesAreRefused(t *testing.T) {
 		"a size that is no number":   {database(`UPDATE attachments SET size = 'x' WHERE id = 1`), "damaged"},
 		"a trigger that does more": {database(`DROP TRIGGER rev_payees_upd`,
 			`CREATE TRIGGER rev_payees_upd AFTER UPDATE ON payees BEGIN DELETE FROM transactions; END`), "not_backup"},
-		"a trigger too many":         {database(`CREATE TRIGGER x AFTER INSERT ON payees BEGIN DELETE FROM transactions; END`), "not_backup"},
+		"a trigger too many": {database(`CREATE TRIGGER x AFTER INSERT ON payees BEGIN DELETE FROM transactions; END`), "not_backup"},
+		"a trigger with a name of SQLite's own": {database(`CREATE TRIGGER x AFTER INSERT ON payees BEGIN DELETE FROM transactions; END`,
+			`PRAGMA writable_schema = ON`, `UPDATE sqlite_master SET name = 'sqlite_x', sql = replace(sql, 'TRIGGER x', 'TRIGGER sqlite_x') WHERE name = 'x'`), "not_backup"},
 		"another program's database": {edit(dbName, func([]byte) []byte { return changed(t, nil, `CREATE TABLE notes (id)`) }), "not_backup"},
 		"two people":                 {database(`INSERT INTO users (username, password_hash) VALUES ('b', 'x')`), "not_phone"},
 		"an administrator":           {database(`UPDATE users SET is_admin = 1`), "not_phone"},

@@ -150,8 +150,9 @@ abstract class PhoneTest {
     /**
      * Opens the app and waits for its screen. For some milliseconds after an app has died Android
      * still has its screen: it gives the start to that one, then removes it. A person sees
-     * nothing come and taps again. An app that crashed, or whose screen came and went, gets no
-     * second chance.
+     * nothing come and taps again. A second after a task was removed Android 14 can also kill the
+     * new process of the app, and leaves its screen without one. An app that crashed, or whose
+     * screen came and went by itself, gets no second chance.
      */
     protected fun open() {
         val began = now()
@@ -160,19 +161,21 @@ abstract class PhoneTest {
         var tapped = false
         untilTrue("the app's screen") {
             val screen = screen()
-            gone = if (screen == null) gone + 1 else 0
+            val alive = sh("pidof $APP")
+            gone = if (screen == null || alive.isEmpty()) gone + 1 else 0
             if (gone == 5 && !tapped) {
                 assertFalse("the app crashed", "Process: $APP," in sh("logcat -d -b crash -T $began"))
                 // Android 10 says am_, later ones wm_.
                 val created = Regex("[aw]m_on_create_called.*\\.MainActivity").find(sh("logcat -d -b events -T $began"))
-                assertNull("the app opened and went away", created)
+                val removed = Regex("Killing \\d+:$APP/.*: remove task").find(sh("logcat -d -b system -T $began"))
+                if (removed == null) assertNull("the app opened and went away", created)
                 answer("Android dropped a start of the app")
                 tapped = true
                 start()
             }
             // The process too: this may still be the screen of a dead one.
             val process = Regex("app=ProcessRecord\\{\\S+ (\\d+):").find(screen.orEmpty())?.groupValues?.get(1)
-            process != null && process == sh("pidof $APP") && Regex("\\bstate=RESUMED\\b") in screen.orEmpty()
+            process != null && process == alive && Regex("\\bstate=RESUMED\\b") in screen.orEmpty()
         }
     }
 

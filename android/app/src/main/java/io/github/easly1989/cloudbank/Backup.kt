@@ -180,7 +180,7 @@ internal class Backup(private val context: Context, private val server: LocalSer
                     return true
                 }
                 when (code(answer)) {
-                    "no_accounts" -> return false
+                    "no_accounts", "restarting" -> return false // nothing yet, or a restore that puts all of it there soon
                     "disk_full" -> throw NoBackup("full")
                     "busy" -> throw NoBackup("busy")
                     else -> throw NoBackup("failed")

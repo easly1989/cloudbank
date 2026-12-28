@@ -5,17 +5,21 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The automatic backup: from the app that is left to a file that another app can take. */
+/** The automatic backup: from the app that is left to a file that another app can take, and back on an empty phone. */
 class BackupOnPhoneTest : PageTest() {
     private val today = "CloudBank-${LocalDate.now()}.zip"
 
@@ -285,7 +289,118 @@ class BackupOnPhoneTest : PageTest() {
         until("the app that takes it") { find { "${it.text}" == BOX } }
     }
 
+    /** The app as on a new phone, with the backup of the one before in Download/CloudBank. */
+    private fun emptied() {
+        ask("now")
+        untilOnly(today)
+        sh("pm clear $APP")
+        openFirstPage()
+    }
+
+    private fun openFirstPage() {
+        assumeTrue("this phone's WebView is too old for the pages", chrome() >= OLDEST_CHROME)
+        open()
+        waitForPage()
+        goInDownloads()
+    }
+
+    /** Presses a button of the page with a real touch, without which no page may ask for a file, and picks that. */
+    private fun choose(button: String, vararg way: String) {
+        val found = "[...document.querySelectorAll('button')].find(b=>b.textContent=='$button')"
+        page("the button '$button'", "!!$found")
+        touch("a.onclick=()=>{$found.click();return false}")
+        way.forEach(::pick)
+        waitForPage()
+    }
+
+    @Test fun theBackupComesBackOnAnEmptyPhoneAndTheNextOnesStandBesideIt() {
+        val account = openPages()
+        val receipt = Random.nextBytes(100_000)
+        account.save(running(), "first")
+        attach(account, running(), "receipt.jpg", "image/jpeg", receipt)
+        emptied()
+        val old = sumOf("$USUAL/$today")
+        choose("I have a backup", "CloudBank", today)
+        untilSaid("Is this the right backup?")
+        untilSaid("so you lose nothing")
+        click("Restore these accounts")
+        goHome()
+        Thread.sleep(3_000)
+        openAgain()
+        untilSaid("Your accounts are back")
+        untilSaid("1 wallet and 1 transaction, up to January 15")
+        click("Open CloudBank")
+        page("the account", "document.body.innerText.includes('Bank')&&!document.body.innerText.includes('are back')")
+        val server = running()
+        assertEquals(listOf("first"), account.saved(server))
+        val photo = connect(server, "GET", "/api/v1/wallets/${account.wallet}/attachments/1", 30_000).inputStream
+        assertEquals("the receipt", sum(receipt.inputStream()), sum(photo))
+
+        account.save(server, "later")
+        goHome()
+        val beside = today.replace(".zip", " (1).zip")
+        untilTrue("the next backup") { files() == listOf(beside, today).sorted() && whole(beside) }
+        assertEquals("the file that was restored", old, sumOf("$USUAL/$today"))
+    }
+
+    @Test fun aRestoreWhoseAppIsKilledEndsAtTheNextStart() {
+        val account = openPages()
+        account.save(running(), "first")
+        emptied()
+        choose("I have a backup", "CloudBank", today)
+        untilSaid("Is this the right backup?")
+        val app = sh("pidof $APP")
+        click("Restore these accounts")
+        untilTrue("the restore has begun") { files(RESTORE).any { it.startsWith("apply-") || it == "done" } }
+        kill(app)
+        openAgain()
+        untilSaid("Your accounts are back")
+        assertEquals(listOf("first"), account.saved(running()))
+    }
+
+    @Test fun aFileOfNoUseChangesNothing() {
+        openFirstPage()
+        val began = System.currentTimeMillis()
+        val newer = ByteArrayOutputStream()
+        ZipOutputStream(newer).use {
+            it.putNextEntry(ZipEntry("manifest.json"))
+            it.write("""{"format":2}""".toByteArray())
+        }
+        put("$began-damaged.zip", Random.nextBytes(100_000))
+        put("$began-newer.zip", newer.toByteArray())
+        choose("I have a backup", "$began-damaged.zip")
+        untilSaid("This file cannot be used")
+        choose("Choose another file", "$began-newer.zip")
+        untilSaid("Update CloudBank first")
+        click("Update CloudBank")
+        Thread.sleep(3_000)
+        if (onTop() != APP) back() // this phone has a store
+        waitForPage()
+        back()
+        untilSaid("Where do you want to keep your accounts?")
+        assertEquals(emptyList<String>(), files(RESTORE))
+        assertTrue("somebody has begun", call(running(), "GET", "/api/v1/setup/status").getBoolean("needsSetup"))
+    }
+
+    @Test fun aPhoneThatIsTooFullForTheBackupSaysSo() {
+        fill(openPages(), running())
+        emptied()
+        val before = free()
+        try {
+            sh("su 0 fallocate -l ${before - 60_000_000} $FILLER")
+            choose("I have a backup", "CloudBank", today)
+            untilSaid("The phone is full")
+            assertEquals("a part of it is left", emptyList<String>(), files(RESTORE))
+        } finally {
+            sh("su 0 rm -f $FILLER")
+        }
+        untilTrue("the space is back") { free() > before / 2 }
+        choose("Choose the file again", "CloudBank", today)
+        untilSaid("Is this the right backup?")
+    }
+
     private companion object {
+        const val RESTORE = "$FILES/cloudbank/restore"
         const val USUAL = "$DOWNLOADS/CloudBank"
         const val MADE = "$FILES/cloudbank/backup/cloudbank.zip"
         const val WORK = "$FILES/cloudbank/backup/work"

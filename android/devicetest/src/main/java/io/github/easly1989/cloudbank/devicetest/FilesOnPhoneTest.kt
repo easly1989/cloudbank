@@ -403,14 +403,6 @@ class FilesOnPhoneTest : PageTest() {
             ".find(b=>b.textContent.startsWith('More details'));!!b&&(b.ariaExpanded=='true'||(b.click(),false))")
     }
 
-    /** The phone's picker opens where this app was last: after this, in Download. */
-    private fun goInDownloads() {
-        js("""cloudbankApp.postMessage('{"do":"save","id":1,"name":"first.txt","data":"eA=="}')""")
-        val name = saveAs("first.txt")
-        untilTrue("the first file") { sum(name).isNotEmpty() }
-        waitForPage()
-    }
-
     /** With an open keyboard the first Back only closes that. */
     private fun leavePicker() {
         val picker = until("the picker is in use") { onTop().takeIf { it != APP } }

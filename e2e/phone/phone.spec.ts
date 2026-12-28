@@ -1,45 +1,23 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 
 import { expect, test } from "@playwright/test";
 
-// The server as the Android app starts it, with the variables it gets there.
-const secret = randomBytes(32).toString("base64url");
+import { letIn, type PhoneServer, startPhone } from "./server";
+
 let dir = "";
-let server: ChildProcess;
+let server: PhoneServer;
 let url = "";
 
 test.beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "cloudbank-phone-"));
-  server = spawn(process.env.E2E_PHONE_BINARY!, {
-    env: {
-      CB_ADDR: "127.0.0.1:0",
-      CB_DATA_DIR: dir,
-      CB_APP_SECRET: secret,
-      CB_SECRET_KEY: randomBytes(32).toString("base64url"),
-      TMPDIR: dir,
-      TZ: "Europe/Rome",
-    },
-    stdio: ["pipe", "pipe", "inherit"],
-  });
-  const line = await new Promise<string>((resolve, reject) => {
-    createInterface({ input: server.stdout! }).once("line", resolve);
-    server.once("error", reject);
-    server.once("exit", (code) => reject(new Error(`exit ${code}`)));
-  });
-  expect(line).toMatch(/^CLOUDBANK_READY http:\/\/127\.0\.0\.1:\d+$/);
-  url = line.split(" ")[1];
+  server = await startPhone(dir);
+  url = server.url;
 });
 
-// Closing its stdin is how the app stops it.
 test.afterAll(async () => {
-  const code = new Promise((resolve) => server.once("exit", resolve));
-  server.stdin!.end();
-  expect(await code).toBe(0);
+  expect(await server.stop()).toBe(0);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -57,15 +35,7 @@ test("nobody gets in without the app's cookie", async ({ page }) => {
 });
 
 test("with it the person is in, and adds a transaction", async ({ page }) => {
-  await page.context().addCookies([
-    {
-      name: "cb_app",
-      value: secret,
-      url,
-      httpOnly: true,
-      sameSite: "Strict",
-    },
-  ]);
+  await letIn(page.context(), server);
   await page.goto(url);
   await expect(page.getByRole("radio", { name: "Phone" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Server" })).toBeDisabled();

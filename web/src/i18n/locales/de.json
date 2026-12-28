@@ -4524,6 +4524,72 @@
       "nobodyTakes": "Keine App auf diesem Telefon nimmt die Datei an.",
       "sendCopy": "Kopie senden",
       "whoHasFile": "Wer die Datei hat, kann deine Konten lesen: Bewahre sie an einem sicheren Ort auf."
+    },
+    "restore": {
+      "have": "Ich habe eine Sicherung",
+      "checking": "Die Datei wird geprüft…",
+      "restoring": "Deine Konten werden wiederhergestellt…",
+      "takes": "Das kann ein paar Minuten dauern: Lass CloudBank geöffnet.",
+      "right": "Ist das die richtige Sicherung?",
+      "of": "Sicherung vom {{day}}",
+      "at": "{{time}} Uhr, {{size}}",
+      "transactions_one": "{{n}} Buchung",
+      "transactions_other": "{{n}} Buchungen",
+      "last": "Letzte Buchung",
+      "attachments": "Anhänge",
+      "good": "Die Datei ist in Ordnung. Hier gibt es noch keine Konten, du verlierst also nichts.",
+      "missing_one": "{{count}} Anhang fehlt: Er war schon weg, als die Sicherung gemacht wurde.",
+      "missing_other": "{{count}} Anhänge fehlen: Sie waren schon weg, als die Sicherung gemacht wurde.",
+      "take": "Diese Konten wiederherstellen",
+      "chooseOther": "Andere Datei wählen",
+      "chooseAgain": "Datei noch einmal wählen",
+      "toStart": "Zurück zum Anfang",
+      "back": "Deine Konten sind wieder da",
+      "found": "{{wallets}} und {{transactions}}.",
+      "foundUntil": "{{wallets}} und {{transactions}}, bis {{day}}.",
+      "backupOn": "Die automatische Sicherung ist schon an.",
+      "ai": "Wenn du die KI genutzt hast, gib ihren Schlüssel in den Einstellungen noch einmal ein: In der Sicherung ist er nicht.",
+      "open": "CloudBank öffnen",
+      "unchanged": "Auf diesem Telefon hat sich nichts geändert.",
+      "update": "CloudBank aktualisieren",
+      "why": {
+        "damaged": {
+          "title": "Diese Datei lässt sich nicht verwenden",
+          "body": "Sie ist unvollständig oder beschädigt. Versuche es mit der Sicherung eines anderen Tages."
+        },
+        "newer": {
+          "title": "Aktualisiere zuerst CloudBank",
+          "body": "Die Sicherung stammt aus einer neueren Version als dieser. Aktualisiere die App und wähle dann die Datei noch einmal."
+        },
+        "no_accounts": {
+          "title": "In dieser Sicherung sind keine Konten",
+          "body": "Sie wurde gemacht, als CloudBank noch leer war. Versuche es mit der Sicherung eines anderen Tages."
+        },
+        "not_phone": {
+          "title": "Diese Sicherung stammt von einem Server",
+          "body": "Hier lässt sich nur eine Sicherung wiederherstellen, die die App auf einem Telefon gemacht hat."
+        },
+        "disk_full": {
+          "title": "Das Telefon ist voll",
+          "body": "Deine Konten brauchen mehr Platz, als da ist. Mach etwas Platz frei und wähle dann die Datei noch einmal."
+        },
+        "stopped": {
+          "title": "Die Prüfung wurde nicht fertig",
+          "body": "Wähle die Datei noch einmal. Wenn sie in der Cloud liegt, lade sie zuerst auf das Telefon herunter."
+        },
+        "nothing_checked": {
+          "title": "Wähle die Datei noch einmal",
+          "body": "CloudBank wurde inzwischen geschlossen, deshalb muss die Datei noch einmal geprüft werden."
+        },
+        "in_use": {
+          "title": "Hier gibt es schon Konten",
+          "body": "Eine Sicherung lässt sich nur auf einem Telefon ohne Konten wiederherstellen."
+        },
+        "undone": {
+          "title": "Deine Konten sind nicht zurückgekommen",
+          "body": "CloudBank konnte den Inhalt der Sicherung nicht öffnen. Versuche es noch einmal oder nimm die Sicherung eines anderen Tages."
+        }
+      }
     }
   }
 }

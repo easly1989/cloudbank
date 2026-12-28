@@ -25,4 +25,5 @@
     <string name="choose_again">CloudBank wurde inzwischen geschlossen: wähle die Datei erneut</string>
     <string name="not_opened">Die Datei konnte nicht geöffnet werden</string>
     <string name="no_viewer">Keine App auf diesem Telefon öffnet diese Datei</string>
+    <string name="no_store">Auf diesem Telefon gibt es keinen App Store</string>
 </resources>
