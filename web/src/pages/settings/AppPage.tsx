@@ -4,10 +4,11 @@ import { Navigate } from "react-router-dom";
 import { SOURCE_URL, useVersion } from "../../aboutLinks";
 import { useInApp } from "../../bootQueries";
 import { useWallet } from "../../wallet/WalletProvider";
+import { AppBackups } from "./AppBackups";
 import { SettingRow, SettingsGroup } from "./SettingRow";
 import classes from "./Settings.module.css";
 
-/** Settings › App (#1033), only in the Android app: where the accounts are, and what the app is. */
+/** Settings › App (#1033), only in the Android app: where the accounts are, their backups, and what the app is. */
 export function AppSection() {
   const { t } = useTranslation();
   const { wallets } = useWallet();
@@ -22,6 +23,7 @@ export function AppSection() {
           description={t("inApp.wallets", { count: wallets.length })}
         />
       </SettingsGroup>
+      <AppBackups />
       <SettingsGroup title={t("settings.about")}>
         <SettingRow id="app-version" description={version ?? "…"} />
         <SettingRow id="app-licence" />

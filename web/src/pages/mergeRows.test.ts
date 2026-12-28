@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../api/client";
-import { bankFirst, defaultPicks, mergeBlock, mergedRow, takeFromOther } from "./mergeRows";
+import {
+  bankFirst,
+  choose,
+  currentPicks,
+  defaultPicks,
+  keepOwn,
+  lockedField,
+  mergeBlock,
+  mergedRow,
+  takeFromOther,
+  type Side,
+} from "./mergeRows";
 
 const row = (over: Partial<Transaction>): Transaction => ({
   id: 1,
@@ -54,6 +65,9 @@ describe("merging two rows", () => {
       payee: 1,
       category: 1,
       memo: 1,
+      vehicle: 1,
+      info: 1,
+      paymentMode: 1,
       tags: 1,
     });
   });
@@ -76,6 +90,78 @@ describe("merging two rows", () => {
       memo: "Humble Choice",
       categoryId: 5,
     });
+  });
+
+  it("starts from the row to keep, and fills a word it lacks from the other (#999)", () => {
+    expect(defaultPicks([bank, hand], 0)).toMatchObject({ date: 0, payee: 0, memo: 0, tags: 1 });
+    expect(defaultPicks([bank, { ...hand, memo: " " }], 1)).toEqual({
+      date: 1,
+      amount: 1,
+      status: 1,
+      payee: 1,
+      category: 1,
+      memo: 0,
+      vehicle: 1,
+      info: 1,
+      paymentMode: 1,
+      tags: 1,
+    });
+  });
+
+  it.each<[Side, Side]>([
+    [0, 1],
+    [1, 0],
+  ])("keeps date, amount and status of the only reconciled row, %i", (side, keep) => {
+    const pair: [Transaction, Transaction] = [
+      { ...bank, status: side === 0 ? 2 : 1 },
+      { ...hand, status: side === 1 ? 2 : 0 },
+    ];
+    // Whichever row is kept, and whatever was chosen before it was reconciled.
+    const picks = currentPicks(pair, { date: keep, payee: keep }, keep);
+    expect(picks).toMatchObject({ date: side, amount: side, status: side, payee: keep });
+    expect(lockedField(pair, "date")).toBe(true);
+    expect(lockedField(pair, "payee")).toBe(false);
+    // Equal in both: nothing to explain.
+    expect(lockedField(pair, "amount")).toBe(false);
+  });
+
+  it("locks nothing when both rows are reconciled, or neither is", () => {
+    for (const status of [1, 2]) {
+      const pair: [Transaction, Transaction] = [
+        { ...bank, status },
+        { ...hand, status },
+      ];
+      expect(currentPicks(pair, { date: 1 }).date).toBe(1);
+      expect(lockedField(pair, "date")).toBe(false);
+    }
+  });
+
+  it("takes vehicle, info and payment mode from the row that has them", () => {
+    const pair: [Transaction, Transaction] = [
+      { ...bank, info: "ref 1", paymentMode: 6 },
+      { ...hand, paymentMode: 4, vehicleId: 8 },
+    ];
+    // The register: what a person filled in, else the bank's.
+    const picks = currentPicks(pair, {});
+    expect(picks).toMatchObject({ vehicle: 1, info: 0, paymentMode: 1 });
+    expect(keepOwn(pair, picks)).toEqual(["info"]);
+    // Keep this on the bank's.
+    expect(currentPicks(pair, {}, 0)).toMatchObject({ vehicle: 1, info: 0, paymentMode: 0 });
+  });
+
+  it("never parts a vehicle from the memo with its figures", () => {
+    const fill = { ...hand, vehicleId: 8, memo: "D = 45210 v=38,2" };
+    const pair: [Transaction, Transaction] = [bank, fill];
+    expect(currentPicks(pair, {}, 0)).toMatchObject({ vehicle: 1, memo: 1, payee: 0 });
+    expect(choose(pair, "memo", 0)).toEqual({ memo: 0, vehicle: 0 });
+    expect(choose(pair, "payee", 0)).toEqual({ payee: 0 });
+    // Without figures, or with one vehicle on both, each is a choice of its own.
+    for (const other of [
+      { ...fill, memo: "Shell" },
+      { ...fill, vehicleId: undefined },
+    ])
+      expect(choose([bank, other], "memo", 0)).toEqual({ memo: 0 });
+    expect(choose([{ ...bank, vehicleId: 8 }, fill], "memo", 0)).toEqual({ memo: 0 });
   });
 
   it("says why a pair cannot be merged", () => {

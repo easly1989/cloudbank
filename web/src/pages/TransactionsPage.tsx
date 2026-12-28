@@ -48,10 +48,7 @@ import {
   bulkDeleteTransactions,
   bulkEditTransactions,
   bulkTagTransactions,
-  countReconciled,
   createTemplateFromTransaction,
-  deleteTransaction,
-  deleteTransfer,
   getRegisterSelection,
   getTransaction,
   getTransfer,
@@ -60,9 +57,7 @@ import {
   listTags,
   listTemplates,
   setTransactionStatus,
-  undoTransactionMerge,
   savePreferences,
-  ApiError,
 } from "../api/client";
 import { askReconciled } from "../askReconciled";
 import { sinceNow } from "../bankSyncNotice";
@@ -70,7 +65,7 @@ import { formatMinor, type MoneyFormat } from "../money";
 import { useAmountParser } from "../useAmountParser";
 import { type ConfirmOptions, useConfirm } from "../components/confirmContext";
 import { BulkEditModal } from "../components/BulkEditModal";
-import { type SendEdit, TransactionForm } from "../components/TransactionForm";
+import { TransactionForm } from "../components/TransactionForm";
 import { useHoldUpdateNotice } from "../components/updateNoticeHold";
 import { useWallet } from "../wallet/WalletProvider";
 import { useAuth } from "../auth/AuthProvider";
@@ -122,6 +117,8 @@ import {
 import { arrival, useArrival, useCountUp, type Arrival } from "../motion";
 import { BAND_INSET, BAND_PADDING, ROW_GAP, ROW_TYPE } from "./registerTheme";
 import { notifyError } from "../notifyError";
+import { useMergedMessage } from "./useMergedMessage";
+import { elsewhere, RECONCILED, useReconciledRows } from "./useReconciledRows";
 
 // The three figures, and where each name and explanation live.
 const BALANCE_LABEL: Record<BalanceKey, string> = {
@@ -659,21 +656,10 @@ export function TransactionsPage() {
     return { total, inflow, outflow };
   }, [picked]);
 
-  // Null: the reader was asked about reconciled rows and said no. The page did
-  // not know of them, so its rows are read again.
-  const remove = useMutation({
-    mutationFn: ({ row, known }: { row: RegisterRow; known: number }) =>
-      askReconciled(
-        (n) =>
-          row.transferId != null
-            ? deleteTransfer(walletId, row.transferId, n)
-            : deleteTransaction(walletId, row.id, n),
-        (found) => confirm(deleteQuestion(row, found)),
-        known,
-      ),
-    onSuccess: () => invalidate(),
-    onError,
-  });
+  const { countTouched, askUnlock, openEdit, sendEdit, deleteRow } = useReconciledRows(
+    walletId,
+    invalidate,
+  );
   const toggleStatus = useMutation({
     mutationFn: (v: { id: number; status: number; known: number }) =>
       askReconciled(
@@ -784,21 +770,7 @@ export function TransactionsPage() {
     for (const key of ["review", "dashboard"])
       void qc.invalidateQueries({ queryKey: [key, walletId] });
   };
-  const undoMerge = useMutation({
-    mutationFn: (token: string) => undoTransactionMerge(walletId, token),
-    onSuccess: () => {
-      refreshMerged();
-      notifications.show({ color: "green", message: t("merge.undone") });
-    },
-    onError: (err) => {
-      // The kept row changed since, or a later merge took this one's place.
-      const why = err instanceof ApiError ? UNDO_REFUSED[err.code ?? ""] : undefined;
-      if (why) notifications.show({ color: "red", message: t(why) });
-      else notifyError(err);
-    },
-  });
-  // Undo puts back the last merge only, so an older toast's Undo goes.
-  const mergeToast = useRef("");
+  const showMerged = useMergedMessage(walletId, refreshMerged);
   const merged = (token: string, keptId: number, kept: string) => {
     setMerging(null);
     clearSelection();
@@ -814,45 +786,13 @@ export function TransactionsPage() {
       },
       { replace: true },
     );
-    notifications.hide(mergeToast.current);
-    const id = (mergeToast.current = `merge-${Date.now()}`);
-    notifications.show({
-      id,
-      color: "green",
-      autoClose: 10000,
-      closeButtonProps: { "aria-label": t("common.close") },
-      message: (
-        <Group justify="space-between" wrap="nowrap" gap="sm">
-          <Text fz="sm">{t("merge.done", { row: kept })}</Text>
-          <Button
-            size="compact-sm"
-            variant="subtle"
-            // The message wraps; the action keeps its whole label.
-            style={{ flexShrink: 0 }}
-            onClick={() => {
-              notifications.hide(id);
-              undoMerge.mutate(token);
-            }}
-          >
-            {t("merge.undoMerge")}
-          </Button>
-        </Group>
-      ),
-    });
+    showMerged(token, kept);
   };
 
-  // Before a question that is asked in any case, and before an edit is typed:
-  // what the change would touch, so that one question says it all. The page
-  // cannot know: the other side of a transfer is in another account, and a row
-  // may be reconciled since it was read. Undefined when it could not be asked.
-  const countTouched = (ids: number[]) =>
-    countReconciled(walletId, ids).catch((err: unknown) => void onError(err));
-  // The sides of transfers in accounts that are not on screen.
-  const elsewhere = (found: ReconciledCount) => found.accounts.filter((a) => a.id !== account?.id);
   // How many of the selected rows are reconciled, in a sentence or two; nothing
   // when none is.
   const lockedSelected = (found: ReconciledCount) => {
-    const others = elsewhere(found);
+    const others = elsewhere(found, account?.id);
     const there = others.reduce((n, a) => n + a.count, 0);
     const here = found.count - there;
     return [
@@ -890,40 +830,6 @@ export function TransactionsPage() {
       bulkDelete.mutate({ ids, known: found.count });
   };
 
-  // Reconciled rows are locked: editing, deleting or unreconciling one asks
-  // first. An edit keeps the row reconciled unless its status is changed.
-  const RECONCILED = 2;
-  const askUnlock = (body: "reconcile.lockedEdit" | "reconcile.lockedUnreconcile") =>
-    confirm({
-      title: t("reconcile.lockedEditTitle"),
-      body: t(body),
-      confirmLabel: t("reconcile.lockedEditAction"),
-      careful: true,
-    });
-  // Which side of a transfer is reconciled: this row, the other one, or both.
-  const lockedRow = (what: "Edit" | "Delete", found: ReconciledCount) => {
-    const [other] = elsewhere(found);
-    const side = !other ? "" : found.count > 1 ? "Both" : "Other";
-    return t(`reconcile.locked${what}${side}`, { account: other?.name });
-  };
-  const askEdit = (found: ReconciledCount) =>
-    confirm({
-      title: t("reconcile.lockedEditTitle"),
-      body: lockedRow("Edit", found),
-      confirmLabel: t("reconcile.lockedEditAction"),
-      careful: true,
-    });
-  // How many reconciled rows the edit in the sheet was opened on.
-  const [knownEdit, setKnownEdit] = useState(0);
-  const sendEdit: SendEdit = async (edit, unreconciles) => {
-    const saved = await askReconciled(
-      edit,
-      (found) => (unreconciles ? askUnlock("reconcile.lockedUnreconcile") : askEdit(found)),
-      knownEdit,
-    );
-    if (saved === null) invalidate();
-    return saved;
-  };
   // The badge, C and R and the row's menu all come here.
   const changeStatus = async (row: RegisterRow, status: number) => {
     const locked = row.status === RECONCILED && status !== RECONCILED;
@@ -931,30 +837,14 @@ export function TransactionsPage() {
     toggleStatus.mutate({ id: row.id, status, known: locked ? 1 : 0 });
   };
   const editRow = async (row: RegisterRow) => {
-    // A transfer opens the same panel, on Transfer. Its edit changes both sides.
-    if (row.transferId != null) {
-      const found = await countTouched([row.id]);
-      if (!found || (found.count > 0 && !(await askEdit(found)))) return;
-      setKnownEdit(found.count);
-      setEditing(null);
-      setDuplicating(null);
-      setDuplicatingTransferId(null);
-      setEditingTransferId(row.transferId);
-      form.open();
-    } else {
-      // Read first: the row may have been reconciled since it was listed.
-      const full = await loadWhole(row);
-      if (!full) return;
-      if (full.status !== row.status) invalidate();
-      const locked = full.status === RECONCILED;
-      if (locked && !(await askUnlock("reconcile.lockedEdit"))) return;
-      setKnownEdit(locked ? 1 : 0);
-      setDuplicating(null);
-      setEditingTransferId(null);
-      setDuplicatingTransferId(null);
-      setEditing(full);
-      form.open();
-    }
+    // A transfer opens the same panel, on Transfer.
+    const opens = await openEdit(row);
+    if (!opens) return;
+    setDuplicating(null);
+    setDuplicatingTransferId(null);
+    setEditing(opens.whole && { ...row, ...opens.whole });
+    setEditingTransferId(opens.transferId);
+    form.open();
   };
   // Duplicate: open the entry form pre-filled from the row as a NEW
   // transaction, or as a new transfer.
@@ -1014,31 +904,6 @@ export function TransactionsPage() {
       return null;
     }
   };
-  const deleteQuestion = (row: RegisterRow, found: ReconciledCount): ConfirmOptions => {
-    // A transfer is two rows; deleting it removes both, which is the part
-    // people do not expect.
-    const what = row.transferId != null ? "transfers" : "transactions";
-    const body = t(`${what}.confirmDeleteBody`);
-    return found.count > 0
-      ? {
-          title: t("reconcile.lockedDeleteTitle"),
-          body: `${body}\n${lockedRow("Delete", found)}`,
-          confirmLabel: t("reconcile.lockedDeleteAction"),
-          danger: true,
-        }
-      : {
-          title: t(`${what}.confirmDeleteTitle`),
-          body,
-          confirmLabel: t(`${what}.confirmDeleteAction`),
-          danger: true,
-        };
-  };
-  const deleteRow = async (row: RegisterRow) => {
-    const found = await countTouched([row.id]);
-    if (found && (await confirm(deleteQuestion(row, found))))
-      remove.mutate({ row, known: found.count });
-  };
-
   const saveTemplateFromRow = useMutation({
     mutationFn: (v: { id: number; name: string }) =>
       createTemplateFromTransaction(walletId, v.id, v.name),
@@ -1704,12 +1569,6 @@ function PhoneBalance({ label, value, fmt }: { label: string; value: number; fmt
     </div>
   );
 }
-
-// Why an undo was refused, by the server's code.
-const UNDO_REFUSED: Record<string, string> = {
-  undo_conflict: "merge.undoConflict",
-  undo_stale: "merge.undoStale",
-};
 
 // BulkBar summarises the current selection and opens the bulk editor or a bulk
 // delete for every selected transaction (the same actions are also on the

@@ -31,6 +31,8 @@ class App : Application() {
             kill = ::kill,
         )
     }
+
+    internal val backup by lazy { Backup(this, server, data) }
 }
 
 /**

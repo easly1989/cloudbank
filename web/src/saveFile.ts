@@ -71,3 +71,38 @@ export function openInPhone(path: string, name: string): boolean {
   app?.postMessage(JSON.stringify({ do: "open", name, path }));
   return !!app;
 }
+
+/** How the app's automatic backup stands (Backup.kt). */
+export interface PhoneBackup {
+  on: boolean;
+  /** The folder that the person has chosen. Without it, Download/CloudBank. */
+  folder?: string;
+  /** One that the person has asked for is being made. */
+  running: boolean;
+  /** When the last good one was made, and when the person sent a copy: in milliseconds. */
+  last?: number;
+  sent?: number;
+  /** Attachments that the last one has not, because the phone has lost them. */
+  missing: number;
+  /** Why the newest try did not work. */
+  trouble?: "full" | "gone" | "access" | "card" | "folderFull" | "busy" | "failed";
+  /** No app on the phone takes the file. */
+  nobody: boolean;
+}
+
+/** Asks the Android app for something about its backup. The answer comes through watchBackup. */
+export function changeBackup(what: "on" | "off" | "now" | "folder" | "usual" | "send" | "state") {
+  shell()?.postMessage(JSON.stringify({ do: "backup", what }));
+}
+
+/** Tells how the backup stands, now and at each change, until the answer is called. Silent in a browser. */
+export function watchBackup(tell: (backup: PhoneBackup) => void): () => void {
+  const app = shell();
+  const hear = (e: MessageEvent<string>) => {
+    const { backup } = JSON.parse(e.data) as { backup?: PhoneBackup };
+    if (backup) tell(backup);
+  };
+  app?.addEventListener("message", hear);
+  changeBackup("state");
+  return () => app?.removeEventListener("message", hear);
+}

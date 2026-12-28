@@ -303,6 +303,33 @@ func (q *Queries) ListDuplicateDismissalsFor(ctx context.Context, id int64) ([]L
 	return items, nil
 }
 
+const listImportRefsMergedInto = `-- name: ListImportRefsMergedInto :many
+SELECT import_ref FROM merged_import_refs WHERE transaction_id = ?
+`
+
+func (q *Queries) ListImportRefsMergedInto(ctx context.Context, transactionID sql.NullInt64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listImportRefsMergedInto, transactionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var import_ref string
+		if err := rows.Scan(&import_ref); err != nil {
+			return nil, err
+		}
+		items = append(items, import_ref)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listImportedUncategorized = `-- name: ListImportedUncategorized :many
 SELECT id, wallet_id, account_id, date, amount, payment_mode, status, info, payee_id, category_id, memo, is_split, created_at, updated_at, template_id, import_ref, vehicle_id, origin, created_by
 FROM transactions
@@ -793,21 +820,6 @@ func (q *Queries) MoveMailMessagesByIDs(ctx context.Context, arg MoveMailMessage
 	return err
 }
 
-const moveMailMessagesToTransaction = `-- name: MoveMailMessagesToTransaction :exec
-UPDATE mail_messages SET transaction_id = ?1 WHERE transaction_id = ?2
-`
-
-type MoveMailMessagesToTransactionParams struct {
-	ToID   sql.NullInt64
-	FromID sql.NullInt64
-}
-
-// The mails that wrote a transaction now point at the one it was merged into.
-func (q *Queries) MoveMailMessagesToTransaction(ctx context.Context, arg MoveMailMessagesToTransactionParams) error {
-	_, err := q.db.ExecContext(ctx, moveMailMessagesToTransaction, arg.ToID, arg.FromID)
-	return err
-}
-
 const restoreTransaction = `-- name: RestoreTransaction :exec
 INSERT INTO transactions (
     id, wallet_id, account_id, date, amount, payment_mode, status, info,
@@ -883,6 +895,21 @@ func (q *Queries) RestoreTransaction(ctx context.Context, arg RestoreTransaction
 		arg.Origin,
 		arg.CreatedBy,
 	)
+	return err
+}
+
+const setMergedImportRefRow = `-- name: SetMergedImportRefRow :exec
+UPDATE merged_import_refs SET transaction_id = ? WHERE account_id = ? AND import_ref = ?
+`
+
+type SetMergedImportRefRowParams struct {
+	TransactionID sql.NullInt64
+	AccountID     int64
+	ImportRef     string
+}
+
+func (q *Queries) SetMergedImportRefRow(ctx context.Context, arg SetMergedImportRefRowParams) error {
+	_, err := q.db.ExecContext(ctx, setMergedImportRefRow, arg.TransactionID, arg.AccountID, arg.ImportRef)
 	return err
 }
 
