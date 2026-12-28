@@ -214,6 +214,9 @@ func (s *Service) updateLeg(ctx context.Context, qtx *db.Queries, txnID, amount 
 	if err != nil {
 		return err
 	}
+	if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: txnID, Date: in.Date}); err != nil {
+		return err
+	}
 	return qtx.UpdateTransaction(ctx, db.UpdateTransactionParams{
 		Date: in.Date, Amount: amount, PaymentMode: paymodeInternalTransfer,
 		Status:  cur.Status, // keep the leg's own status

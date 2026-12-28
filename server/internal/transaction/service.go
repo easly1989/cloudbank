@@ -275,6 +275,9 @@ func (s *Service) Update(ctx context.Context, walletID, id int64, in Input) (Tra
 	if err := reconciled.Check(ctx, tx, []int64{id}, false); err != nil {
 		return Transaction{}, err
 	}
+	if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: id, Date: in.Date}); err != nil {
+		return Transaction{}, err
+	}
 	if err := qtx.UpdateTransaction(ctx, db.UpdateTransactionParams{
 		Date: in.Date, Amount: in.Amount, PaymentMode: int64(in.PaymentMode), Status: int64(in.Status),
 		Info: in.Info, PayeeID: nullID(in.PayeeID), CategoryID: nullID(categoryID), Memo: in.Memo,

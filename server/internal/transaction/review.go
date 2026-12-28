@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/recurrence"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
@@ -506,7 +507,14 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 	}
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
+	// As Delete asks below, before anything is written.
+	if err := reconciled.Check(ctx, tx, []int64{dropID}, true); err != nil {
+		return err
+	}
 	if keep.ImportRef == "" && drop.ImportRef != "" {
+		if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: dropID, Date: keep.Date}); err != nil {
+			return err
+		}
 		if err := qtx.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{
 			ImportRef: drop.ImportRef, ID: keepID, WalletID: walletID,
 		}); err != nil {
@@ -517,6 +525,9 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 		if _, err := qtx.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
 			AccountID: drop.AccountID, ImportRef: drop.ImportRef, TransactionID: sql.NullInt64{Int64: keepID, Valid: true},
 		}); err != nil {
+			return err
+		}
+		if _, err := takeBankDay(ctx, qtx, keep, drop, false); err != nil {
 			return err
 		}
 	}

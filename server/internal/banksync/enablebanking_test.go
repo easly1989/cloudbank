@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/store"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 	"github.com/easly1989/cloudbank/server/internal/transaction"
+	"github.com/easly1989/cloudbank/server/internal/transfer"
 )
 
 // ebSessionJSON is the POST /sessions response — full account objects + access.
@@ -985,7 +987,7 @@ func ebCoffee(ref, status, booking, value string) ebTxn {
 
 // newLinkedEB is newEBFixture with its account linked, a function that syncs
 // what the bank gives, and one that enters a reconciled coffee by hand.
-func newLinkedEB(t *testing.T) (q *db.Queries, acc int64, sync func(...ebTxn), enter func(date string) db.Transaction) {
+func newLinkedEB(t *testing.T) (svc *Service, q *db.Queries, acc int64, sync func(...ebTxn), enter func(date string) db.Transaction) {
 	t.Helper()
 	svc, q, wid, acc, pemStr := newEBFixture(t)
 	ctx := context.Background()
@@ -1021,7 +1023,7 @@ func newLinkedEB(t *testing.T) (q *db.Queries, acc int64, sync func(...ebTxn), e
 		}
 		return row
 	}
-	return q, acc, sync, enter
+	return svc, q, acc, sync, enter
 }
 
 // A reconciled transaction entered by hand takes only the bank's reference, and
@@ -1073,7 +1075,7 @@ func TestEnableBankingReconciledRowKeepsItsFields(t *testing.T) {
 		{"booked without a day", day(-4), [][]ebTxn{{coffee("p1", "PDNG", day(-1), day(-1))}, {coffee("p1", "BOOK", "", "")}, {coffee("b1", "BOOK", day(-1), day(-1))}}, 1, "b1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			q, acc, sync, enter := newLinkedEB(t)
+			_, q, acc, sync, enter := newLinkedEB(t)
 			ctx := context.Background()
 			was := enter(tc.date)
 			for _, txns := range tc.syncs {
@@ -1093,6 +1095,517 @@ func TestEnableBankingReconciledRowKeepsItsFields(t *testing.T) {
 			}
 			if days, _ := q.ListImportRefDays(ctx, acc); len(days) != 1 || days[0].ImportRef != was.ImportRef {
 				t.Errorf("bank days = %+v, want one, for %s", days, was.ImportRef)
+			}
+		})
+	}
+}
+
+// A bank row whose date changed, whoever changed it, is still found by the bank's
+// day when its reference changes, and a new payment on its own date is another.
+func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
+	day := ebDay
+	booked := func(ref string, n int) ebTxn { return ebCoffee(ref, "BOOK", day(n), day(n)) }
+	pending := func(ref string, n int) ebTxn { return ebCoffee(ref, "PDNG", day(n), day(n)) }
+	type steps struct {
+		sync   func(...ebTxn)
+		enter  func(date string) int64 // a transaction by hand
+		row    func() db.Transaction   // the one with a bank's reference
+		nth    func(n int) db.Transaction
+		edit   func(date string)           // that one's date, in the form
+		set    func(id int64, date string) // the same for any row
+		mark   func(id int64, ref string)  // gives a row a reference
+		status func(id int64, status int)
+		move   func(date string) // as before the bank's day was kept
+		merge  func(keep, drop int64, take ...string) string
+		undo   func(token string)
+		review func(keep, drop int64) // the merge on Review
+		legs   func(date string) (edit func(date string))
+		remove func()
+	}
+	for _, tc := range []struct {
+		name      string
+		do        func(s steps)
+		rows      int
+		date, ref string // of the row with a bank's reference, the first one
+	}{
+		{"edited", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.edit(day(-4))
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+		{"a new payment on the row's date", func(s steps) {
+			s.sync(booked("x", -5))
+			s.edit(day(-1))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "x"},
+		{"edited twice", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.edit(day(-4))
+			s.edit(day(-3))
+			s.sync(booked("b1", -1))
+		}, 1, day(-3), "b1"},
+		{"edited, and back", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.edit(day(-4))
+			s.edit(day(-1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"reference changed twice", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.edit(day(-4))
+			s.sync(booked("b1", -1))
+			s.sync(booked("b2", -1))
+		}, 1, day(-4), "b2"},
+		{"pending, edited, then booked", func(s steps) {
+			s.sync(pending("p1", -2))
+			s.edit(day(-4))
+			s.sync(booked("p1", -1)) // takes the bank's date, as it always did
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"pending, edited, then booked under another reference", func(s steps) {
+			s.sync(pending("p1", -1))
+			s.edit(day(-4))
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"edited, deleted, imported again", func(s steps) {
+			s.sync(booked("p1", -2))
+			s.edit(day(-4))
+			s.remove()
+			s.sync(booked("p1", -1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"merged into one by hand", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.merge(s.enter(day(-4)), s.row().ID, "status")
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+		{"merged into one by hand, with date and status", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.merge(s.enter(day(-4)), s.row().ID, "date", "status")
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"merged, with the date of one by hand", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.merge(s.row().ID, s.enter(day(-4)), "date", "status")
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+		{"edited, then merged into one by hand", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.edit(day(-3))
+			s.merge(s.enter(day(-4)), s.row().ID)
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+		{"merged and undone", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.undo(s.merge(s.enter(day(-4)), s.row().ID))
+			s.sync(booked("b1", -1))
+		}, 2, day(-1), "b1"},
+		{"edited, merged on the bank's day and undone", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.edit(day(-4))
+			s.undo(s.merge(s.row().ID, s.enter(day(-1)), "date"))
+			s.sync(booked("b1", -1))
+		}, 2, day(-4), "b1"},
+		{"merged on Review", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.review(s.enter(day(-4)), s.row().ID)
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+		// The kept day is out of date, and the row's own is the bank's.
+		{"pending, dated as it books, under another reference", func(s steps) {
+			s.sync(pending("p1", -2))
+			s.edit(day(-1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"pending and booked merged, then another reference", func(s steps) {
+			s.sync(pending("p1", -2))
+			s.sync(booked("b1", -1))
+			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
+			s.sync(booked("b2", -1))
+		}, 1, day(-1), "b2"},
+		{"pending and booked merged on Review, then dated", func(s steps) {
+			s.sync(pending("p1", -2))
+			s.sync(booked("b1", -1))
+			s.review(s.nth(0).ID, s.nth(1).ID)
+			s.edit(day(-1))
+			s.sync(booked("b2", -1))
+		}, 1, day(-1), "b2"},
+		{"moved before days were kept, then back", func(s steps) {
+			s.sync(booked("p1", -1))
+			s.move(day(-3))
+			s.edit(day(-1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"pending for longer than the window, dated as it books", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.edit(day(-1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"pending for longer than the window, merged with booked", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.sync(booked("b1", -1))
+			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
+			s.sync(booked("b2", -1))
+		}, 1, day(-1), "b2"},
+		{"the same, undone", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.sync(booked("b1", -1))
+			s.undo(s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status"))
+			s.sync(booked("b2", -1))
+		}, 2, day(-20), "p1"},
+		{"merged with only the date of another bank row", func(s steps) {
+			s.sync(booked("p1", -3), booked("b1", -1))
+			s.merge(s.nth(0).ID, s.nth(1).ID, "date")
+			s.sync(booked("p3", -3))
+		}, 1, day(-1), "p3"},
+		{"merged with the date and status of a mail's", func(s steps) {
+			s.sync(booked("p1", -3))
+			mail := s.enter(day(-1))
+			s.mark(mail, "mail:1")
+			s.merge(s.row().ID, mail, "date", "status")
+			s.sync(booked("p3", -3))
+		}, 1, day(-1), "p3"},
+		{"merged with the date and status of a pending one", func(s steps) {
+			s.sync(booked("p1", -3), pending("p2", -1))
+			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
+			s.sync(booked("p3", -3))
+		}, 1, day(-3), "p3"},
+		{"pending, edited, then merged with booked", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.edit(day(-10))
+			s.sync(booked("b1", -1))
+			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
+			s.sync(booked("b2", -1))
+		}, 1, day(-1), "b2"},
+		{"the same, reconciled while it was edited", func(s steps) {
+			s.sync(pending("p1", -20))
+			p1 := s.row().ID
+			s.status(p1, 2)
+			s.edit(day(-10))
+			s.status(p1, 1)
+			s.sync(booked("b1", -1))
+			s.merge(p1, s.nth(1).ID, "date", "status")
+			s.sync(booked("b2", -1))
+		}, 1, day(-1), "b2"},
+		{"pending, edited, reconciled, then dated as it books", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.edit(day(-10))
+			s.status(s.row().ID, 2)
+			s.edit(day(-1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"the same, undone after the edit", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.edit(day(-10))
+			s.sync(booked("b1", -1))
+			s.undo(s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status"))
+			s.sync(booked("b2", -1))
+		}, 2, day(-10), "p1"},
+		{"merged with a booked one that was edited", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.sync(booked("b1", -1))
+			s.set(s.nth(1).ID, day(-6))
+			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
+			s.sync(booked("b2", -1))
+		}, 1, day(-6), "b2"},
+		{"booked, merged with a pending one on its date", func(s steps) {
+			s.enter(day(-2))
+			s.sync(pending("p1", -6))
+			s.sync(booked("b1", -2))
+			s.merge(s.nth(1).ID, s.nth(0).ID, "date", "status")
+			s.sync(booked("b2", -2))
+		}, 1, day(-2), "b2"},
+		{"pending, edited, merged with a pending one of another day", func(s steps) {
+			s.sync(pending("p1", -1))
+			p1 := s.row().ID
+			s.edit(day(-4))
+			s.sync(pending("p2", -3))
+			s.merge(p1, s.nth(1).ID)
+			s.sync(booked("b1", -1))
+		}, 1, day(-1), "b1"},
+		{"pending, merged with one by hand", func(s steps) {
+			s.sync(pending("p1", -1))
+			s.merge(s.row().ID, s.enter(day(-4)), "date", "status")
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+		{"pending, merged with a reconciled mail's", func(s steps) {
+			s.sync(pending("p1", -1))
+			p1, mail := s.row().ID, s.enter(day(-4))
+			s.mark(mail, "mail:1")
+			s.merge(p1, mail, "date", "status")
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+		{"merged into one by hand that is not reconciled", func(s steps) {
+			s.sync(booked("p1", -1))
+			hand := s.enter(day(-4))
+			s.status(hand, 1)
+			s.merge(hand, s.row().ID, "status")
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+		{"that merge, undone", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.sync(booked("b1", -1))
+			s.set(s.nth(1).ID, day(-6))
+			s.undo(s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status"))
+			s.sync(booked("b2", -1))
+		}, 2, day(-20), "p1"},
+		// None of these takes a new payment for the old one.
+		{"by hand, booked before the window, no longer reconciled", func(s steps) {
+			id := s.enter(day(-1))
+			s.sync(booked("p1", -5))
+			s.status(id, 1)
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"by hand, pending, and a new payment before it books", func(s steps) {
+			s.enter(day(-1))
+			s.sync(pending("p1", -5))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"pending, edited, reconciled, then booked on the same day", func(s steps) {
+			s.sync(pending("p1", -5))
+			s.edit(day(-1))
+			s.status(s.row().ID, 2)
+			s.sync(booked("p1", -5))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"pending, edited, reconciled, then booked for another amount", func(s steps) {
+			s.sync(pending("p1", -5))
+			s.edit(day(-1))
+			s.status(s.row().ID, 2)
+			nine := booked("p1", -5)
+			nine.TransactionAmount.Amount = "9.00"
+			s.sync(nine)
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		// The merge window sends only the fields that differ.
+		{"dated as the booked one, merged with its status, then edited", func(s steps) {
+			s.sync(pending("p1", -20))
+			p1 := s.row().ID
+			s.sync(booked("b1", -5))
+			s.set(p1, day(-5))
+			s.merge(p1, s.nth(1).ID, "status")
+			s.edit(day(-1))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"dated, reconciled, merged with the booked one's date, then edited", func(s steps) {
+			s.sync(pending("p1", -20))
+			p1 := s.row().ID
+			s.edit(day(-10))
+			s.status(p1, 2)
+			s.sync(booked("b1", -5))
+			s.merge(p1, s.nth(1).ID, "date")
+			s.edit(day(-1))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"dated, merged with the booked one's status only", func(s steps) {
+			s.sync(pending("p1", -20))
+			p1 := s.row().ID
+			s.edit(day(-1))
+			s.sync(booked("b1", -5))
+			s.merge(p1, s.nth(1).ID, "status")
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"merged while not reconciled, undone, reconciled, then edited", func(s steps) {
+			s.sync(booked("p1", -5), booked("b1", -5))
+			p1 := s.row().ID
+			s.status(p1, 1)
+			s.undo(s.merge(p1, s.nth(1).ID, "status"))
+			s.status(p1, 2)
+			s.edit(day(-1))
+			s.sync(booked("y", -1))
+		}, 3, day(-1), "p1"},
+		{"dated, merged with the booked one on Review", func(s steps) {
+			s.sync(pending("p1", -20))
+			p1 := s.row().ID
+			s.edit(day(-1))
+			s.sync(booked("b1", -5))
+			s.review(p1, s.nth(1).ID)
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"dated, merged back on its bank day, then edited", func(s steps) {
+			s.sync(pending("p1", -5))
+			p1 := s.row().ID
+			s.edit(day(-10))
+			s.sync(booked("b1", -4))
+			s.set(s.nth(1).ID, day(-5))
+			s.merge(p1, s.nth(1).ID, "date", "status")
+			s.edit(day(-1))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"booked, merged with its pending one that was dated and reconciled", func(s steps) {
+			s.sync(pending("p1", -20))
+			p1 := s.row().ID
+			s.edit(day(-1))
+			s.status(p1, 2)
+			s.sync(booked("b1", -5))
+			s.merge(s.nth(1).ID, p1, "date", "status")
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "b1"},
+		{"edited and back, then edited while not reconciled", func(s steps) {
+			s.sync(booked("p1", -5))
+			s.edit(day(-3))
+			s.edit(day(-5))
+			s.status(s.row().ID, 0)
+			s.edit(day(-1))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"edited while reconciled, then no longer reconciled", func(s steps) {
+			s.sync(booked("p1", -5))
+			s.edit(day(-1))
+			s.status(s.row().ID, 0)
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"pending, and a new payment before it books", func(s steps) {
+			s.sync(pending("p1", -20))
+			s.edit(day(-2))
+			s.sync(booked("y", -2))
+			s.sync(booked("y", -2), booked("b1", -1))
+		}, 2, day(-2), "y"},
+		{"one on the kept day, one on the row's date", func(s steps) {
+			s.sync(booked("p1", -3))
+			s.edit(day(-1))
+			s.sync(booked("b1", -3), booked("y", -1))
+		}, 2, day(-1), "b1"},
+		{"one on the row's date, one on the kept day", func(s steps) {
+			s.sync(booked("p1", -3))
+			s.edit(day(-1))
+			s.sync(booked("y", -1), booked("b1", -3))
+		}, 2, day(-1), "b1"},
+		{"the old one still pending", func(s steps) {
+			s.sync(pending("p1", -3))
+			s.edit(day(-1))
+			s.sync(pending("p1", -3), booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"the old one still pending, under another reference", func(s steps) {
+			s.sync(pending("p1", -3))
+			s.edit(day(-1))
+			s.sync(pending("p2", -3), booked("y", -1))
+		}, 2, day(-1), "y"},
+		{"the old one before the window", func(s steps) {
+			s.sync(booked("p1", -20))
+			s.edit(day(-1))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"merged, and the bank still gives the other one", func(s steps) {
+			s.sync(pending("p1", -2))
+			s.sync(booked("b1", -1))
+			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
+			s.sync(booked("b1", -1), booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"merged, and the bank still gives the pending one", func(s steps) {
+			s.sync(pending("p1", -2))
+			s.sync(booked("b1", -1))
+			s.merge(s.nth(1).ID, s.nth(0).ID)
+			s.sync(pending("p1", -2), booked("b2", -1))
+		}, 1, day(-1), "b2"},
+		{"two rows, each on the other's day", func(s steps) {
+			s.sync(booked("x1", -3), booked("x2", -1))
+			s.set(s.nth(0).ID, day(-1))
+			s.set(s.nth(1).ID, day(-3))
+			s.sync(booked("y1", -1), booked("y3", -3), booked("new", -1))
+		}, 3, day(-1), "y3"},
+		{"a transfer", func(s steps) {
+			edit := s.legs(day(-2))
+			s.sync(booked("p1", -1))
+			edit(day(-4))
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, q, acc, sync, enter := newLinkedEB(t)
+			ctx := context.Background()
+			txns, trs := transaction.NewService(svc.wdb), transfer.NewService(svc.wdb)
+			ok := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			account, err := q.GetAccount(ctx, acc)
+			ok(err)
+			wid := account.WalletID
+			all := func() []db.ListTransactionsForAccountRow {
+				rows, err := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+				ok(err)
+				return rows
+			}
+			// nth is a transaction with a bank's reference, in the order they came.
+			nth := func(n int) db.Transaction {
+				t.Helper()
+				var bank []db.Transaction
+				for _, r := range all() {
+					got, err := q.GetTransaction(ctx, r.ID)
+					ok(err)
+					if got.ImportRef != "" {
+						bank = append(bank, got)
+					}
+				}
+				if len(bank) <= n {
+					t.Fatalf("%d transactions from the bank, want more than %d", len(bank), n)
+				}
+				slices.SortFunc(bank, func(a, b db.Transaction) int { return int(a.ID - b.ID) })
+				return bank[n]
+			}
+			row := func() db.Transaction { return nth(0) }
+			set := func(id int64, date string) {
+				t.Helper()
+				r, err := q.GetTransaction(ctx, id)
+				ok(err)
+				_, err = txns.Update(ctx, wid, id, transaction.Input{
+					AccountID: acc, Date: date, Amount: r.Amount, Status: int(r.Status), Memo: r.Memo,
+				})
+				ok(err)
+			}
+			tc.do(steps{
+				sync:   sync,
+				enter:  func(date string) int64 { return enter(date).ID },
+				row:    row,
+				nth:    nth,
+				edit:   func(date string) { set(row().ID, date) },
+				set:    set,
+				status: func(id int64, status int) { ok(txns.SetStatus(ctx, id, status)) },
+				mark: func(id int64, ref string) {
+					ok(q.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{ImportRef: ref, ID: id, WalletID: wid}))
+				},
+				move: func(date string) {
+					_, err := svc.wdb.ExecContext(ctx, `UPDATE transactions SET date = ? WHERE id = ?`, date, row().ID)
+					ok(err)
+				},
+				merge: func(keep, drop int64, take ...string) string {
+					token, err := txns.MergeRows(ctx, wid, keep, drop, take)
+					ok(err)
+					return token
+				},
+				undo:   func(token string) { ok(txns.UndoMerge(ctx, wid, token)) },
+				review: func(keep, drop int64) { ok(txns.Merge(ctx, wid, keep, drop)) },
+				legs: func(date string) func(string) {
+					other, err := q.InsertAccount(ctx, db.InsertAccountParams{
+						WalletID: wid, Name: "Cash", Type: "cash", CurrencyID: account.CurrencyID, Position: 2,
+					})
+					ok(err)
+					in := transfer.Input{FromAccountID: acc, ToAccountID: other.ID, Date: date, FromAmount: 350}
+					tr, err := trs.Create(ctx, wid, in)
+					ok(err)
+					return func(date string) {
+						in.Date = date
+						_, err := trs.Update(ctx, wid, tr.ID, in)
+						ok(err)
+					}
+				},
+				remove: func() { ok(txns.Delete(ctx, row().ID)) },
+			})
+			if n := len(all()); n != tc.rows {
+				t.Errorf("account has %d transactions, want %d", n, tc.rows)
+			}
+			days, err := q.ListImportRefDays(ctx, acc)
+			ok(err)
+			for _, d := range days {
+				if d.ImportRef == "" { // every row without a reference would have it
+					t.Errorf("a day is kept for no reference: %+v", d)
+				}
+			}
+			if got := row(); got.Date != tc.date || got.ImportRef != "enablebanking:"+tc.ref {
+				t.Errorf("row is on %s with %s, want %s with %s", got.Date, got.ImportRef, tc.date, tc.ref)
 			}
 		})
 	}
@@ -1119,7 +1632,7 @@ func TestEnableBankingADayLeftByADeletedTransaction(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			q, acc, sync, enter := newLinkedEB(t)
+			_, q, acc, sync, enter := newLinkedEB(t)
 			ctx := context.Background()
 			row := enter(day(-4))
 			sync(tc.left)

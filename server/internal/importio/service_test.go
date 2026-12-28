@@ -3,6 +3,7 @@ package importio
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
 	"testing"
 
@@ -528,6 +529,7 @@ func TestTheBankDayFollowsItsRef(t *testing.T) {
 		rows, err := q.FindEBRekeyCandidates(ctx, db.FindEBRekeyCandidatesParams{
 			WalletID: wid, AccountID: acc, Amount: -643, BookingDate: day, ValueDate: day, Since: "2026-10-01",
 		})
+		rows = slices.DeleteFunc(rows, func(r db.FindEBRekeyCandidatesRow) bool { return r.ByOwnDate == 1 })
 		if err != nil || len(rows) > 1 {
 			t.Fatalf("on %s: %+v, %v", day, rows, err)
 		}
@@ -652,5 +654,44 @@ func TestAFileMarksARowOnTheBankDay(t *testing.T) {
 	count("imported again", 4)
 	if n, _ := q.CountTransactionsOnBankDay(ctx, db.CountTransactionsOnBankDayParams{AccountID: acc, Day: bank.Date, Amount: -643}); n == 0 {
 		t.Fatal("the bank's day of the first row is gone")
+	}
+}
+
+// The same mark for a bank row that was dated by hand later.
+func TestAFileMarksAnEditedRowOnTheBankDay(t *testing.T) {
+	s, txn, _, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	row := Row{Line: 1, Date: "2026-10-16", Amount: -6430000, Memo: "POS SHOP", FITID: "enablebanking:1", Status: 1}
+	syncRows(t, s, wid, acc, true, []Row{row}, nil)
+	rows, err := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("%d transactions, want 1 (%v)", len(rows), err)
+	}
+	hand, err := txn.Create(ctx, wid, transaction.Input{AccountID: acc, Date: "2026-10-01", Amount: -100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit := func(id int64, date string, amount int64) {
+		t.Helper()
+		if _, err := txn.Update(ctx, wid, id, transaction.Input{AccountID: acc, Date: date, Amount: amount, Status: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Neither a row without a ref nor an edit that leaves the date keeps a day.
+	edit(hand.ID, "2026-10-02", -100)
+	edit(rows[0].ID, "2026-10-16", -643)
+	if days, err := q.ListImportRefDays(ctx, acc); err != nil || len(days) != 0 {
+		t.Fatalf("bank days = %+v, want none (%v)", days, err)
+	}
+	edit(rows[0].ID, "2026-10-13", -643)
+	row.FITID = ""
+	other := row
+	other.Date = "2026-10-15"
+	pv, err := s.PreviewParsed(ctx, wid, acc, []Row{row, other}, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !pv.Rows[0].Duplicate || pv.Rows[1].Duplicate {
+		t.Fatalf("marked = %v and %v, want the bank's day only", pv.Rows[0].Duplicate, pv.Rows[1].Duplicate)
 	}
 }
