@@ -10,6 +10,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p out
+# The connection can drop once just after Android has started: wait until it has held for 10 seconds.
+timeout --foreground 120 bash -c 'held=0; while [ $held -lt 10 ]; do
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; then held=$((held + 1)); else held=0; fi
+  sleep 1
+done'
 adb logcat -G 16M
 # Written as it comes, so that a run that hangs or is cancelled has it too.
 adb logcat > out/logcat.txt 2>&1 &
