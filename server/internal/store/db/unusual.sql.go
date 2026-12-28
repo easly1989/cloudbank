@@ -148,6 +148,42 @@ func (q *Queries) ListAIUnusualUsers(ctx context.Context) ([]ListAIUnusualUsersR
 	return items, nil
 }
 
+const listOpenAIDoubles = `-- name: ListOpenAIDoubles :many
+SELECT transaction_id, CAST(other_id AS INTEGER) AS other_id
+FROM ai_unusual
+WHERE wallet_id = ? AND kind = 'double' AND state = 'open' AND other_id IS NOT NULL
+`
+
+type ListOpenAIDoublesRow struct {
+	TransactionID int64
+	OtherID       int64
+}
+
+// The double charges flagged in a wallet, for any of its people, and not put
+// away as fine: Review keeps their pairs in its main list.
+func (q *Queries) ListOpenAIDoubles(ctx context.Context, walletID int64) ([]ListOpenAIDoublesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenAIDoubles, walletID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOpenAIDoublesRow{}
+	for rows.Next() {
+		var i ListOpenAIDoublesRow
+		if err := rows.Scan(&i.TransactionID, &i.OtherID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpenAIUnusual = `-- name: ListOpenAIUnusual :many
 SELECT f.id, f.transaction_id, f.kind, f.usual, f.payments,
     t.account_id, t.date, t.amount, COALESCE(p.name, '') AS payee, a.currency_id,

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { errorText } from "../errorText";
 import i18n from "../i18n";
-import { countReconciled } from "./ledger";
+import { countReconciled, dismissAllDuplicatePairs } from "./ledger";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,4 +23,18 @@ it.each([
   );
   const err = await countReconciled(1, [1]).catch((e: unknown) => e);
   expect(errorText(err).message).toContain(says);
+});
+
+// Each "Mark all" has a route of its own: an older server answers 404 to the
+// group's, instead of marking the main list.
+it.each([
+  [false, "dismiss-all"],
+  [true, "dismiss-probably-fine"],
+])("marks all, probably fine %s, through %s", async (probablyFine, route) => {
+  const fetch = vi.fn((url: string) =>
+    Promise.resolve(new Response(JSON.stringify({ dismissed: url.length }), { status: 200 })),
+  );
+  vi.stubGlobal("fetch", fetch);
+  await dismissAllDuplicatePairs(1, probablyFine);
+  expect(fetch.mock.calls[0][0]).toBe(`/api/v1/wallets/1/transactions/duplicates/${route}`);
 });

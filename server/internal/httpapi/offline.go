@@ -91,6 +91,7 @@ var offlineRoutes = map[string]offlineMode{
 	"POST /wallets/{walletId}/transactions/bulk-tags":                          offlineQueue,
 	"POST /wallets/{walletId}/transactions/duplicates/dismiss":                 offlineQueue,
 	"POST /wallets/{walletId}/transactions/duplicates/dismiss-all":             offlineQueue,
+	"POST /wallets/{walletId}/transactions/duplicates/dismiss-probably-fine":   offlineQueue,
 	"DELETE /wallets/{walletId}/transactions/merge":                            offlineQueue,
 	"POST /wallets/{walletId}/transactions/merge":                              offlineQueue,
 	"POST /wallets/{walletId}/transactions/merge-mail":                         offlineQueue,

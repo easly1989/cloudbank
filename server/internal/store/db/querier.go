@@ -405,7 +405,7 @@ type Querier interface {
 	ListDueNotificationDeliveries(ctx context.Context, arg ListDueNotificationDeliveriesParams) ([]NotificationDelivery, error)
 	// Every transaction of the wallet, reduced to what the duplicate finder compares
 	// and ordered for it: by account, amount, then date. The account/date index
-	// holds all four columns, so this reads no table rows (#541).
+	// holds all five columns, so this reads no table rows (#541).
 	ListDuplicateCandidates(ctx context.Context, walletID int64) ([]ListDuplicateCandidatesRow, error)
 	ListDuplicateDismissals(ctx context.Context, walletID int64) ([]ListDuplicateDismissalsRow, error)
 	ListDuplicateDismissalsFor(ctx context.Context, id int64) ([]ListDuplicateDismissalsForRow, error)
@@ -460,6 +460,9 @@ type Querier interface {
 	ListNotificationThresholds(ctx context.Context, arg ListNotificationThresholdsParams) ([]ListNotificationThresholdsRow, error)
 	// Newest first; a notification about a wallet the person has left is hidden.
 	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error)
+	// The double charges flagged in a wallet, for any of its people, and not put
+	// away as fine: Review keeps their pairs in its main list.
+	ListOpenAIDoubles(ctx context.Context, walletID int64) ([]ListOpenAIDoublesRow, error)
 	// The proposals waiting for the user on a wallet: open, or back from later.
 	ListOpenAIProposals(ctx context.Context, arg ListOpenAIProposalsParams) ([]ListOpenAIProposalsRow, error)
 	// The expenses flagged and not handled, flagged since a moment, newest first.
@@ -482,6 +485,10 @@ type Querier interface {
 	ListPayeesForWallet(ctx context.Context, walletID int64) ([]Payee, error)
 	ListPushSubscriptionsForUser(ctx context.Context, userID int64) ([]ListPushSubscriptionsForUserRow, error)
 	ListPushUserIDs(ctx context.Context) ([]int64, error)
+	// The wallet's reconciled rows the bank sync created (origin) or only matched,
+	// which keep their origin and take the ref of the provider. It books rows
+	// reconciled, so nobody may have looked at them (#996).
+	ListReconciledBankSyncIDs(ctx context.Context, walletID int64) ([]int64, error)
 	// What a recurring payment can be found in (#693): the wallet's transactions
 	// with a payee in a date range, with their account's currency, leaving out
 	// transfers, reminders and void ones, and the payees a schedule already pays.
@@ -496,6 +503,12 @@ type Querier interface {
 	// amount (signed), the target account and its currency (for base conversion),
 	// and the recurrence state used to enumerate occurrences and classify them.
 	ListScheduleBills(ctx context.Context, walletID int64) ([]ListScheduleBillsRow, error)
+	// The interval of each of the wallet's schedules, by the template it posts from.
+	// On its own: joined to the above, every row would look through all schedules.
+	ListScheduleIntervals(ctx context.Context, walletID int64) ([]ListScheduleIntervalsRow, error)
+	// The wallet's transactions a schedule posted, with the template it posted them
+	// from: two of one template can be probably fine (#995).
+	ListScheduledTransactions(ctx context.Context, walletID int64) ([]ListScheduledTransactionsRow, error)
 	// The transactions schedules registered between two dates. A transfer is two
 	// rows with the same template; only the leg on the template's own account
 	// stands for the occurrence.
