@@ -406,6 +406,7 @@ export function useRegisterPages({
   walletId,
   accountId,
   filters,
+  typing = false,
   reconciling = false,
   keep = [],
   sort,
@@ -415,6 +416,8 @@ export function useRegisterPages({
   walletId: number;
   accountId: string | null;
   filters: Filters;
+  /** The search is being typed, rather than one the address came with. */
+  typing?: boolean;
   /** Only the rows not reconciled (#1001). */
   reconciling?: boolean;
   /** Rows the status does not hide: marked since the reconcile started. */
@@ -426,9 +429,11 @@ export function useRegisterPages({
   // Typing a search is one request when the typing stops, not one per key; a
   // scrollbar dragged across the ledger asks for where it stops, not for every
   // page it passes.
-  // An emptied search is taken at once, with the filters cleared beside it.
+  // An emptied search is taken at once, with the filters cleared beside it, and
+  // so is one the address came with (a link, the browser's Back): the rows read
+  // without it first would be another ledger, and lose the row landed on.
   const [typed] = useDebouncedValue(filters.text, 250);
-  const text = filters.text.trim() ? typed : "";
+  const text = !typing ? filters.text : filters.text.trim() ? typed : "";
   // The key is the request itself, today and resolved dates included, so the
   // two cannot drift and a preset moves on at midnight: useToday renders again
   // when the day turns.

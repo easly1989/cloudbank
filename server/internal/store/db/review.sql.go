@@ -191,7 +191,7 @@ func (q *Queries) ListBankRowsNear(ctx context.Context, arg ListBankRowsNearPara
 }
 
 const listDuplicateCandidates = `-- name: ListDuplicateCandidates :many
-SELECT n.id, n.account_id, n.amount, n.date
+SELECT n.id, n.account_id, n.amount, n.date, n.status
 FROM accounts a
 JOIN transactions n ON n.account_id = a.id
 WHERE a.wallet_id = ?
@@ -203,11 +203,12 @@ type ListDuplicateCandidatesRow struct {
 	AccountID int64
 	Amount    int64
 	Date      string
+	Status    int64
 }
 
 // Every transaction of the wallet, reduced to what the duplicate finder compares
 // and ordered for it: by account, amount, then date. The account/date index
-// holds all four columns, so this reads no table rows (#541).
+// holds all five columns, so this reads no table rows (#541).
 func (q *Queries) ListDuplicateCandidates(ctx context.Context, walletID int64) ([]ListDuplicateCandidatesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listDuplicateCandidates, walletID)
 	if err != nil {
@@ -222,6 +223,7 @@ func (q *Queries) ListDuplicateCandidates(ctx context.Context, walletID int64) (
 			&i.AccountID,
 			&i.Amount,
 			&i.Date,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}
@@ -463,6 +465,39 @@ func (q *Queries) ListPayeeCategoryCounts(ctx context.Context, arg ListPayeeCate
 	return items, nil
 }
 
+const listReconciledBankSyncIDs = `-- name: ListReconciledBankSyncIDs :many
+SELECT id FROM transactions
+WHERE wallet_id = ? AND status = 2
+  AND (origin = 'bank'
+    OR import_ref LIKE 'enablebanking:%' OR import_ref LIKE 'simplefin:%' OR import_ref LIKE 'pluggy:%' OR import_ref LIKE 'demo:%')
+`
+
+// The wallet's reconciled rows the bank sync created (origin) or only matched,
+// which keep their origin and take the ref of the provider. It books rows
+// reconciled, so nobody may have looked at them (#996).
+func (q *Queries) ListReconciledBankSyncIDs(ctx context.Context, walletID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listReconciledBankSyncIDs, walletID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReviewSnoozes = `-- name: ListReviewSnoozes :many
 SELECT transaction_id, until FROM review_snoozes WHERE wallet_id = ? AND until > ?
 `
@@ -488,6 +523,76 @@ func (q *Queries) ListReviewSnoozes(ctx context.Context, arg ListReviewSnoozesPa
 	for rows.Next() {
 		var i ListReviewSnoozesRow
 		if err := rows.Scan(&i.TransactionID, &i.Until); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScheduleIntervals = `-- name: ListScheduleIntervals :many
+SELECT template_id, unit, every_n FROM schedules WHERE wallet_id = ?
+`
+
+type ListScheduleIntervalsRow struct {
+	TemplateID int64
+	Unit       string
+	EveryN     int64
+}
+
+// The interval of each of the wallet's schedules, by the template it posts from.
+// On its own: joined to the above, every row would look through all schedules.
+func (q *Queries) ListScheduleIntervals(ctx context.Context, walletID int64) ([]ListScheduleIntervalsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listScheduleIntervals, walletID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListScheduleIntervalsRow{}
+	for rows.Next() {
+		var i ListScheduleIntervalsRow
+		if err := rows.Scan(&i.TemplateID, &i.Unit, &i.EveryN); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScheduledTransactions = `-- name: ListScheduledTransactions :many
+SELECT id, template_id FROM transactions
+WHERE wallet_id = ? AND template_id IS NOT NULL AND origin = 'schedule'
+`
+
+type ListScheduledTransactionsRow struct {
+	ID         int64
+	TemplateID sql.NullInt64
+}
+
+// The wallet's transactions a schedule posted, with the template it posted them
+// from: two of one template can be probably fine (#995).
+func (q *Queries) ListScheduledTransactions(ctx context.Context, walletID int64) ([]ListScheduledTransactionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listScheduledTransactions, walletID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListScheduledTransactionsRow{}
+	for rows.Next() {
+		var i ListScheduledTransactionsRow
+		if err := rows.Scan(&i.ID, &i.TemplateID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

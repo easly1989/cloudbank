@@ -9,15 +9,20 @@ import {
   Stack,
   Text,
   Tooltip,
+  UnstyledButton,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
   IconArrowLeft,
   IconArrowsLeftRight,
+  IconCalendarRepeat,
   IconChecks,
+  IconChevronDown,
+  IconCircleCheck,
   IconFilter,
   IconGitMerge,
+  IconLock,
   IconPencil,
   IconSparkles,
   IconTrash,
@@ -30,6 +35,8 @@ import { useConfirm } from "../components/confirmContext";
 
 import {
   type Account,
+  type DuplicatePair,
+  type FinePair,
   type ReviewTxn,
   type Transaction,
   deleteTransaction,
@@ -79,6 +86,9 @@ const FIELD_LABEL: Record<CompareField, string> = {
 // How many possible duplicates are drawn at a time: a long history can hold
 // thousands of pairs, and drawing them all freezes the browser.
 const PAIRS_STEP = 50;
+
+// The probably fine group's icons sit back, as the text beside them leads.
+const FINE_ICON = { flexShrink: 0, opacity: 0.6 };
 
 // A compared row's rule, between it and the next.
 const ROW_RULE = "1px solid var(--mantine-color-default-border)";
@@ -144,6 +154,14 @@ export function ReviewPage() {
   const dups = (review.data?.duplicates ?? []).filter(
     (p) => !onlyAccount || p.a.accountId === onlyAccount || p.b.accountId === onlyAccount,
   );
+  // Pairs that look alike for a known reason (#995, #996): folded under the
+  // others, and not among what is left to review.
+  const fine = (review.data?.probablyFine ?? []).filter(
+    (p) => !onlyAccount || p.a.accountId === onlyAccount || p.b.accountId === onlyAccount,
+  );
+  const [fineOpen, setFineOpen] = useState(false);
+  const [fineShown, setFineShown] = useState(PAIRS_STEP);
+  const moreFine = Math.min(PAIRS_STEP, fine.length - fineShown);
   const unconfirmed = (review.data?.unconfirmed ?? []).filter(
     (r) => !onlyAccount || r.accountId === onlyAccount,
   );
@@ -246,12 +264,14 @@ export function ReviewPage() {
   });
   // Every pair in the wallet, or — when the page is narrowed to one account —
   // only that account's pairs, the ones under "Show more" too: "all" is the
-  // number the title and the question give.
+  // number the title and the question give. The probably fine pairs have a
+  // button of their own, and each leaves the other's alone.
   const dismissAll = useMutation({
-    mutationFn: async () => {
-      if (!onlyAccount) return dismissAllDuplicatePairs(walletId);
-      for (const p of dups) await dismissDuplicatePair(walletId, p.a.id, p.b.id);
-      return { dismissed: dups.length };
+    mutationFn: async (group: "list" | "fine") => {
+      if (!onlyAccount) return dismissAllDuplicatePairs(walletId, group === "fine");
+      const pairs = group === "fine" ? fine : dups;
+      for (const p of pairs) await dismissDuplicatePair(walletId, p.a.id, p.b.id);
+      return { dismissed: pairs.length };
     },
     onSuccess: (res) => {
       refresh();
@@ -263,13 +283,15 @@ export function ReviewPage() {
     },
     onError,
   });
-  const askDismissAll = async () => {
+  const askDismissAll = async (group: "list" | "fine") => {
     const ok = await confirm({
-      title: t("review.confirmDismissAllTitle", { count: dups.length }),
+      title: t("review.confirmDismissAllTitle", {
+        count: (group === "fine" ? fine : dups).length,
+      }),
       body: t("review.confirmDismissAllBody"),
       confirmLabel: t("review.dismissAll"),
     });
-    if (ok) dismissAll.mutate();
+    if (ok) dismissAll.mutate(group);
   };
   const remove = useMutation({
     mutationFn: (id: number) => deleteTransaction(walletId, id),
@@ -485,6 +507,102 @@ export function ReviewPage() {
     );
   };
 
+  // One pair, with its buttons; a probably fine one says why it is.
+  const pairCard = (p: DuplicatePair, reason?: FinePair["reason"]) => (
+    <Card
+      key={`${p.a.id}:${p.b.id}`}
+      id={pairAnchor(p.a.id, p.b.id)}
+      withBorder
+      padding="sm"
+      bg="var(--mantine-color-body)"
+    >
+      {reason && (
+        <Group gap={6} mb="xs" wrap="nowrap">
+          {reason === "schedule" ? (
+            <IconCalendarRepeat size={15} style={FINE_ICON} />
+          ) : (
+            <IconLock size={15} style={FINE_ICON} />
+          )}
+          <Text size="sm" fw={600}>
+            {t(`review.fineReason.${reason}`)}
+          </Text>
+        </Group>
+      )}
+      {comparison(p.a, p.b)}
+      <Divider my="xs" />
+      <Group justify="flex-end">
+        <Button
+          size="xs"
+          variant="subtle"
+          color="gray"
+          onClick={() => dismiss.mutate({ aId: p.a.id, bId: p.b.id })}
+          loading={dismiss.isPending}
+        >
+          {t("review.notDuplicate")}
+        </Button>
+      </Group>
+    </Card>
+  );
+
+  const fineGroup = fine.length > 0 && (
+    <Box pt="sm" style={{ borderTop: ROW_RULE }} data-testid="review-probably-fine">
+      <UnstyledButton
+        onClick={() => setFineOpen((o) => !o)}
+        aria-expanded={fineOpen}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          width: "100%",
+          // A thumb's target on a phone.
+          minHeight: phone ? 44 : undefined,
+        }}
+      >
+        <IconCircleCheck size={16} style={FINE_ICON} />
+        <Text size="sm" fw={600}>
+          {t("review.probablyFine", { count: fine.length })}
+        </Text>
+        <IconChevronDown
+          size={16}
+          style={{
+            marginLeft: "auto",
+            opacity: 0.6,
+            transform: fineOpen ? "rotate(180deg)" : undefined,
+          }}
+        />
+      </UnstyledButton>
+      {fineOpen && (
+        <Stack gap="sm" mt="xs">
+          <Group justify="space-between" gap="xs">
+            <Text c="dimmed" size="sm">
+              {t("review.probablyFineHint")}
+            </Text>
+            <Button
+              size="xs"
+              h={phone ? 44 : undefined}
+              variant="light"
+              color="gray"
+              loading={dismissAll.isPending && dismissAll.variables === "fine"}
+              onClick={() => void askDismissAll("fine")}
+            >
+              {t("review.dismissAll")}
+            </Button>
+          </Group>
+          {fine.slice(0, fineShown).map((p) => pairCard(p, p.reason))}
+          {moreFine > 0 && (
+            <Button
+              variant="default"
+              h={phone ? 44 : undefined}
+              onClick={() => setFineShown((n) => n + PAIRS_STEP)}
+            >
+              {t("review.showMore", { count: moreFine })}
+            </Button>
+          )}
+        </Stack>
+      )}
+    </Box>
+  );
+
   // Kept while only snoozed rows are left: they can be brought back.
   const unconfirmedBlock = (unconfirmed.length > 0 ||
     reversals.length > 0 ||
@@ -564,7 +682,7 @@ export function ReviewPage() {
                 label: t("review.dismissAll"),
                 icon: IconChecks,
                 disabled: dismissAll.isPending,
-                onClick: () => void askDismissAll(),
+                onClick: () => void askDismissAll("list"),
               },
             ],
           }}
@@ -644,7 +762,8 @@ export function ReviewPage() {
       {/* On a phone the rows that need a category come first (#923). */}
       {phone && unconfirmedBlock}
 
-      {!done && (
+      {/* With nothing left to review, only for the pairs that are probably fine. */}
+      {(!done || fine.length > 0) && (
         <Card withBorder data-tour="review-duplicates">
           <Stack gap="sm">
             {/* Wraps on a phone, where the title and the button do not fit one line. */}
@@ -656,42 +775,19 @@ export function ReviewPage() {
                   size="xs"
                   variant="light"
                   color="gray"
-                  loading={dismissAll.isPending}
-                  onClick={() => void askDismissAll()}
+                  loading={dismissAll.isPending && dismissAll.variables === "list"}
+                  onClick={() => void askDismissAll("list")}
                 >
                   {t("review.dismissAll")}
                 </Button>
               )}
             </Group>
-            {dups.length === 0 ? (
+            {dups.length === 0 && !done && (
               <Text c="dimmed" size="sm">
                 {t("review.duplicatesEmpty")}
               </Text>
-            ) : (
-              drawnDups.map((p) => (
-                <Card
-                  key={`${p.a.id}:${p.b.id}`}
-                  id={pairAnchor(p.a.id, p.b.id)}
-                  withBorder
-                  padding="sm"
-                  bg="var(--mantine-color-body)"
-                >
-                  {comparison(p.a, p.b)}
-                  <Divider my="xs" />
-                  <Group justify="flex-end">
-                    <Button
-                      size="xs"
-                      variant="subtle"
-                      color="gray"
-                      onClick={() => dismiss.mutate({ aId: p.a.id, bId: p.b.id })}
-                      loading={dismiss.isPending}
-                    >
-                      {t("review.notDuplicate")}
-                    </Button>
-                  </Group>
-                </Card>
-              ))
             )}
+            {drawnDups.map((p) => pairCard(p))}
             {moreDups > 0 && (
               <Button
                 variant="default"
@@ -701,6 +797,7 @@ export function ReviewPage() {
                 {t("review.showMore", { count: moreDups })}
               </Button>
             )}
+            {fineGroup}
           </Stack>
         </Card>
       )}

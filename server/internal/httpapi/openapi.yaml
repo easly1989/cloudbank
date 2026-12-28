@@ -3657,6 +3657,22 @@ paths:
                 properties:
                   dismissed: { type: integer }
                 required: [dismissed]
+  /api/v1/wallets/{walletId}/transactions/duplicates/dismiss-probably-fine:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      operationId: dismissAllProbablyFinePairs
+      summary: Mark every pair of the review's probablyFine as not a duplicate
+      responses:
+        "200":
+          description: Dismissed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dismissed: { type: integer }
+                required: [dismissed]
   /api/v1/wallets/{walletId}/transactions/merge:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -7106,6 +7122,17 @@ components:
         a: { $ref: "#/components/schemas/ReviewTxn" }
         b: { $ref: "#/components/schemas/ReviewTxn" }
       required: [a, b]
+    FinePair:
+      description: Two transactions that look alike for a known reason, so they are probably not the same movement.
+      allOf:
+        - $ref: "#/components/schemas/DuplicatePair"
+        - type: object
+          properties:
+            reason:
+              type: string
+              enum: [reconciled, schedule]
+              description: "reconciled: both are, and neither came from the bank sync; schedule: one schedule posted both, at least its interval less 2 days apart (5 days when it was deleted); closer ones are never fine."
+          required: [reason]
     UnconfirmedRow:
       description: A row read from a bank mail that the bank has not booked 5 days after its date, with up to 3 bank rows of its account within 7 days, nearest amount first, then nearest date.
       allOf:
@@ -7142,6 +7169,10 @@ components:
         duplicates:
           type: array
           items: { $ref: "#/components/schemas/DuplicatePair" }
+        probablyFine:
+          type: array
+          items: { $ref: "#/components/schemas/FinePair" }
+          description: Pairs left out of duplicates and of the counts. One the AI flagged as a double charge stays in duplicates.
         unconfirmed:
           type: array
           items: { $ref: "#/components/schemas/UnconfirmedRow" }
@@ -7152,7 +7183,7 @@ components:
           type: array
           items: { $ref: "#/components/schemas/SnoozedRow" }
           description: The unconfirmed rows and pairs snoozed past today, the soonest back first.
-      required: [needsCategory, duplicates, unconfirmed, reversals, snoozed]
+      required: [needsCategory, duplicates, probablyFine, unconfirmed, reversals, snoozed]
     BillsSummary:
       type: object
       description: "The Bills view: scheduled outflows classified over a date window."

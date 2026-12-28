@@ -143,6 +143,10 @@ With the list open, type part of a name to jump to the closest account, then pre
   - Double-click a row to edit it.
   - Right-click a row for more: **Edit**, **Duplicate**, **Mark cleared**,
     **Mark reconciled**, **Save as template** and **Delete**.
+  - On a transfer, the same menu has **Go to other side**: it opens the other
+    account on the matching entry, without filters. The browser's Back returns
+    to where you were. On a phone, press and hold the row for the menu. It is not
+    there while you reconcile, as leaving the account would drop your ticks.
   - When you edit a transaction, you can attach files to it, such as a receipt.
 - **Status.** Click a row's status to cycle it, or press **C** or **R** to mark
   it cleared or reconciled. While you reconcile, neither changes anything: use
@@ -726,6 +730,15 @@ you:
   one from the bank and one by hand.
   - **Keep this** merges the pair into the side you chose.
   - **Not a duplicate** keeps both and stops asking.
+  - **Probably fine**, closed at the foot, holds the pairs that look alike for a
+    known reason, and each says which. They are not counted as something to
+    review, and have their own **Mark all as not duplicates**.
+    - **Both reconciled**: you checked both against a statement. A pair with a
+      transaction from the bank sync stays in the list above, since the sync
+      reconciles by itself. So does a double charge the AI found.
+    - **Same schedule**: one schedule posted both, at least one of its
+      intervals apart, less 2 days for the weekend rule (5 days when the
+      schedule was deleted). Closer entries stay in the list above, reconciled or not.
   - A long list shows 50 pairs at a time; the button under them adds more.
 - **Not confirmed by the bank.** Transactions read from a
   [bank mail](bank-mails.md) that the bank has not booked five days on. Often

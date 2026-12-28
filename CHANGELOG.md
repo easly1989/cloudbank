@@ -6,6 +6,11 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Go to other side** in a transfer's row menu: the register opens the other
+  account on the matching entry, and the browser's Back returns.
+
 ### Changed
 
 - **Reconcile** shows only the transactions that are not reconciled yet. They stay
@@ -31,6 +36,10 @@ All notable changes to CloudBank are documented here. The format is based on
   before. `POST /wallets/{id}/transactions/reconciled` counts them without
   changing anything.
 - Deleting several transactions at once is all or nothing.
+- Review keeps pairs that look alike for a known reason apart, in a closed group
+  under the possible duplicates, **Probably fine**: two reconciled transactions,
+  unless one came from the bank sync (#996), and two entries one schedule posted
+  about an interval apart (#995). They no longer count as something to review.
 
 ### Fixed
 
@@ -51,6 +60,8 @@ All notable changes to CloudBank are documented here. The format is based on
   long list scrolls, so its last accounts can be reached. Closed accounts are
   left out of it until you tick **Show closed accounts**. Typing part of a name
   jumps to the closest account (#1022).
+- A link to another account opened while the register is showing now switches to
+  it, and choosing an account from the title keeps it when the page reloads.
 - **Shift+Enter** in a new transaction saves it and starts the next one from
   **Account**, **Status** and **Payment** too. It used to open their list (#1021).
 
