@@ -10,6 +10,13 @@ All notable changes to CloudBank are documented here. The format is based on
 
 - **Bank sync** shows the IBAN of each account under its name, and the last four
   digits of a card, so accounts with the same name can be told apart (#1064).
+- **Move to account…** in a register row's menu and in the bar under selected
+  rows puts a transaction on another account of the same currency, and shows both
+  balances first. Of a transfer only that side moves. A reconciled one is first
+  taken out of reconciled, and another of the same amount can be reconciled in
+  its place. Several go one at a time. The bank does not bring a moved row back.
+- API: `PATCH /wallets/{id}/transactions/{id}/account` moves a transaction, and
+  `PATCH …/status` takes a `replacementId` to reconcile in its place.
 
 ## [3.23.0] — 2026-12-30
 

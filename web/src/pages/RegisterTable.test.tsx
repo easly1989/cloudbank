@@ -107,6 +107,7 @@ describe("a row's status", () => {
             onDelete={() => {}}
             onToggleStatus={calls.status}
             onSaveTemplate={() => {}}
+            onMove={() => {}}
             panels={{ filters: false, columns: false }}
             onTogglePanel={() => {}}
             filtersPanel={null}

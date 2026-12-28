@@ -354,17 +354,23 @@ export const searchTransactions = (walletId: number, q: string, opts: SearchOpti
   );
 };
 
+/** `replacementId` is reconciled in place of a transaction taken out of reconciled. */
 export const setTransactionStatus = (
   walletId: number,
   id: number,
   status: number,
   known?: number,
+  replacementId?: number,
 ) =>
   api.patch<void>(
     `/api/v1/wallets/${walletId}/transactions/${id}/status`,
-    { status },
+    { status, replacementId },
     reconciledLimit(known),
   );
+
+/** Puts a transaction on another account; of a transfer, only this side. */
+export const moveTransaction = (walletId: number, id: number, accountId: number) =>
+  api.patch<void>(`/api/v1/wallets/${walletId}/transactions/${id}/account`, { accountId });
 
 export type BulkField = "status" | "category" | "payee" | "paymentMode";
 

@@ -59,6 +59,7 @@ const common = {
   onDelete: () => {},
   onToggleStatus: () => {},
   onSaveTemplate: () => {},
+  onMove: () => {},
 };
 const aboveRef = createRef<HTMLDivElement>();
 const lists = {

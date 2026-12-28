@@ -171,8 +171,10 @@ export interface RegisterTableProps {
       the badge is a click on the row. The row's menu still changes it. */
   reconciling?: boolean;
   onSaveTemplate: (row: RegisterRow) => void;
+  onMove: (row: RegisterRow) => void;
   /** Merge the two selected rows (#786); only when they can be (#886). */
   onBulkMerge?: () => void;
+  onBulkMove?: () => void;
   // Bulk actions on the current multi-selection (also on the selection bar);
   // shown in the right-click menu when more than one row is selected.
   onBulkEdit?: () => void;
@@ -226,7 +228,9 @@ export function RegisterTable({
   onToggleStatus,
   reconciling,
   onSaveTemplate,
+  onMove,
   onBulkMerge,
+  onBulkMove,
   onBulkEdit,
   onBulkDelete,
   fillRef,
@@ -1598,7 +1602,9 @@ export function RegisterTable({
             onDelete={onDelete}
             onToggleStatus={onToggleStatus}
             onSaveTemplate={onSaveTemplate}
+            onMove={onMove}
             onBulkMerge={onBulkMerge}
+            onBulkMove={onBulkMove}
             onBulkEdit={onBulkEdit}
             onBulkDelete={onBulkDelete}
           />

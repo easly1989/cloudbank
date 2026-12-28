@@ -33,7 +33,9 @@ export function RegisterRowMenu({
   onDelete,
   onToggleStatus,
   onSaveTemplate,
+  onMove,
   onBulkMerge,
+  onBulkMove,
   onBulkEdit,
   onBulkDelete,
 }: {
@@ -48,7 +50,9 @@ export function RegisterRowMenu({
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
   onSaveTemplate: (row: RegisterRow) => void;
+  onMove: (row: RegisterRow) => void;
   onBulkMerge?: () => void;
+  onBulkMove?: () => void;
   onBulkEdit?: () => void;
   onBulkDelete?: () => void;
 }) {
@@ -84,12 +88,20 @@ export function RegisterRowMenu({
             };
             return (
               <>
-                {selected.size > 1 && (onBulkEdit || onBulkDelete || onBulkMerge) && (
+                {selected.size > 1 && (onBulkEdit || onBulkDelete || onBulkMerge || onBulkMove) && (
                   <>
                     <Menu.Label>{t("bulk.title", { count: selected.size })}</Menu.Label>
                     {onBulkEdit && (
                       <Menu.Item leftSection={<IconPencil size={15} />} onClick={run(onBulkEdit)}>
                         {t("bulk.edit")}
+                      </Menu.Item>
+                    )}
+                    {onBulkMove && (
+                      <Menu.Item
+                        leftSection={<IconArrowsExchange size={15} />}
+                        onClick={run(onBulkMove)}
+                      >
+                        {t("move.action")}
                       </Menu.Item>
                     )}
                     {/* Only on one of the two: the items under it act on the row
@@ -129,6 +141,12 @@ export function RegisterRowMenu({
                     {t("transfers.otherSide")}
                   </Menu.Item>
                 )}
+                <Menu.Item
+                  leftSection={<IconArrowsExchange size={15} />}
+                  onClick={run(() => onMove(r))}
+                >
+                  {t("move.action")}
+                </Menu.Item>
                 <Menu.Item
                   leftSection={<IconCircleCheck size={15} />}
                   onClick={run(() => onToggleStatus(r, r.status === 1 ? 0 : 1))}

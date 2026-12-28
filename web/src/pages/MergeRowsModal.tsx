@@ -136,7 +136,7 @@ export function MergeRowsModal(props: MergeProps) {
 const PAD = "var(--mb-padding, var(--mantine-spacing-md))";
 
 /** The dialog's buttons, always in view at its foot. */
-function Foot({ children }: { children: ReactNode }) {
+export function Foot({ children }: { children: ReactNode }) {
   return (
     <Group
       justify="flex-end"
