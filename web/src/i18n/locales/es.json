@@ -4499,6 +4499,46 @@
     "version": "Versión",
     "versionHint": "El CloudBank que contiene esta app.",
     "licenceHint": "AGPL-3.0: puedes leer el código, cambiarlo y compartirlo en las mismas condiciones.",
-    "sourceHint": "El código de CloudBank, en GitHub."
+    "sourceHint": "El código de CloudBank, en GitHub.",
+    "backups": {
+      "autoBackup": "Copia de seguridad automática",
+      "autoBackupHint": "Un archivo al día, en una carpeta del teléfono.",
+      "everyDay": "Cada día, en la carpeta {{folder}}",
+      "lastBackup": "Última: {{when}}. Quedan las 7 más recientes.",
+      "lastGood": "Última correcta: {{when}}",
+      "todayAt": "hoy a las {{time}}",
+      "firstBackup": "Aún ninguna. La primera se hace cuando sales de la app.",
+      "noBackup": "Aún ninguna.",
+      "backupOff": "Desactivada.",
+      "backingUp": "Haciendo la copia…",
+      "missing_one": "Falta {{count}} adjunto: ya no está en el teléfono.",
+      "missing_other": "Faltan {{count}} adjuntos: ya no están en el teléfono.",
+      "trouble": {
+        "full": "No se pudo: el teléfono está lleno.",
+        "gone": "La carpeta ya no está.",
+        "access": "CloudBank ya no puede usar la carpeta.",
+        "card": "La tarjeta de memoria no está.",
+        "folderFull": "No se pudo: la carpeta está llena.",
+        "busy": "No se pudo: los adjuntos estaban cambiando.",
+        "failed": "No se pudo."
+      },
+      "backUp": "Hacer una copia",
+      "again": "Reintentar",
+      "changeFolder": "Cambiar carpeta",
+      "chooseFolder": "Elegir carpeta",
+      "useUsual": "Usar CloudBank",
+      "ifLost": "Si pierdes el teléfono",
+      "sentCopy": "Copia enviada por ti",
+      "sentCopyHint": "Una copia para guardar fuera del teléfono.",
+      "sentNever": "Nunca",
+      "sentToday": "Última: hoy",
+      "sentDays_one": "Última: hace {{count}} día",
+      "sentDays_other": "Última: hace {{count}} días",
+      "sentLongAgo_one": "Es hora de enviar una: la última es de hace {{count}} día.",
+      "sentLongAgo_other": "Es hora de enviar una: la última es de hace {{count}} días.",
+      "nobodyTakes": "Ninguna app de este teléfono acepta el archivo.",
+      "sendCopy": "Enviar una copia",
+      "whoHasFile": "Quien tenga el archivo puede leer tus cuentas: guárdalo en un lugar seguro."
+    }
   }
 }

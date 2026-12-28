@@ -30,6 +30,16 @@
                 <data android:mimeType="application/x-cloudbank-test" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".FakeMail"
+            android:exported="true"
+            android:label="A box for tests">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+            </intent-filter>
+        </activity>
     </application>
     <instrumentation
         android:name="androidx.test.runner.AndroidJUnitRunner"

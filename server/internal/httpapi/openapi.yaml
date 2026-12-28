@@ -190,8 +190,11 @@ paths:
         has lost is taken from the earlier backup when that has it, so a new
         backup never has less than the one it replaces.
       security: []
+      parameters:
+        - { name: unless, in: query, schema: { type: string }, description: "The state of an earlier backup: while the data is still the same, nothing is made." }
       responses:
         "200": { description: The backup is made., content: { application/json: { schema: { $ref: "#/components/schemas/AppBackup" } } } }
+        "204": { description: "The data is still as in unless, so there is no new backup." }
         "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "busy: attachments were deleted during each of three tries. The earlier file stays; try again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: "damaged: the database itself is; no_accounts: nobody has used the app yet; too_large: a restore would refuse it.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -5605,6 +5608,7 @@ components:
             memo: { type: string }
           required: [date, payee, memo]
         retype: { $ref: "#/components/schemas/AppRetype" }
+        state: { type: string, description: "Names the data in a new backup, for unless. What comes before the first - is another after each restore. Not in the answer about a file to restore." }
       required: [createdAt, version, size, attachments, missingAttachments, wallets, lastTransaction, retype]
     AppRetype:
       type: array

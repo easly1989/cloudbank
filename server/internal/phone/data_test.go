@@ -383,6 +383,86 @@ func names(t testing.TB, dir string) []string {
 	return out
 }
 
+// A restore winds the revisions back, and other changes bring them to the same
+// numbers again. That is not the data of the backup from before.
+func TestTheStateIsAnotherAfterEachRestore(t *testing.T) {
+	dir := t.TempDir()
+	phoneData(t, dir, "one")
+	file := backedUp(t, dir)
+	d, st := mustBegin(t, dir)
+	seen := map[string]string{} // by how the state begins
+	backup := func(change string) string {
+		t.Helper()
+		exec(t, st.Write(), `UPDATE wallets SET owner_name = '`+change+`'`)
+		made, err := d.Backup(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if now, err := d.state(t.Context(), st.Read()); err != nil || now != made.State {
+			t.Errorf("the state is %s, %v; the backup has %s", now, err, made.State)
+		}
+		return made.State
+	}
+	start, counters, _ := strings.Cut(backup("before"), "-")
+	seen[start] = "before"
+	for i, killed := range []bool{false, true, false} {
+		if _, err := d.Stage(t.Context(), bytes.NewReader(file)); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.Apply(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Backup(t.Context()); code(err) != "restarting" {
+			t.Errorf("a backup while the restore waits = %v", err)
+		}
+		if err := st.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if killed { // after the data is in its place, before Confirm
+			if err := NewData(dir).Recover(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		d, st = mustBegin(t, dir)
+		start, now, _ := strings.Cut(backup(fmt.Sprint("after ", i)), "-")
+		if now != counters {
+			t.Fatalf("the revisions are %s, not %s: this test shows nothing", now, counters)
+		}
+		if was, ok := seen[start]; ok {
+			t.Errorf("restore %d: the state begins with %q, as %s", i+1, start, was)
+		}
+		seen[start] = fmt.Sprint("restore ", i+1)
+	}
+	if left, err := d.restores(); len(left) != 1 {
+		t.Errorf("names of restores: %v, %v", left, err)
+	}
+}
+
+// The first copy of the database takes as much space as the database with its WAL.
+func TestAFullPhoneIsSeenBeforeAnythingIsWritten(t *testing.T) {
+	dir := t.TempDir()
+	phoneData(t, dir, "one")
+	d, st := mustBegin(t, dir)
+	exec(t, st.Write(), `UPDATE wallets SET owner_name = 'in the WAL'`)
+	least := int64(0)
+	for _, name := range []string{dbName, dbName + "-wal"} {
+		info, err := os.Stat(d.path(name))
+		if err != nil || info.Size() == 0 {
+			t.Fatalf("%s: %v", name, err)
+		}
+		least += info.Size()
+	}
+	d.room = func(work string, size int64) error {
+		if left := names(t, work); len(left) > 0 || size < least {
+			t.Errorf("asked for %d bytes, want %d, with %v there", size, least, left)
+		}
+		return syscall.ENOSPC
+	}
+	if _, err := d.Backup(t.Context()); code(err) != "disk_full" {
+		t.Errorf("backup = %v", err)
+	}
+}
+
 func TestApplyNeedsACheckedBackup(t *testing.T) {
 	d, _ := mustBegin(t, t.TempDir())
 	if err := d.Apply(); code(err) != "nothing_checked" {

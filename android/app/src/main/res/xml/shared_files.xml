@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="open" path="files/open/" />
     <cache-path name="photo" path="files/photo/" />
+    <files-path name="backup" path="cloudbank/backup/" />
 </paths>

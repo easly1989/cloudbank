@@ -243,6 +243,9 @@ func (d *Data) Apply() error {
 			return err
 		}
 	}
+	if err := d.nameRestore(); err != nil {
+		return err
+	}
 	if err := d.step("leave the mark"); err != nil {
 		return err
 	}
@@ -456,7 +459,12 @@ func codeOf(err error) (int, string) {
 	return http.StatusInternalServerError, "internal"
 }
 
-func (d *Data) postBackup(ctx context.Context, _ http.ResponseWriter, _ *http.Request) (any, error) {
+func (d *Data) postBackup(ctx context.Context, _ http.ResponseWriter, r *http.Request) (any, error) {
+	if have := r.URL.Query().Get("unless"); have != "" {
+		if now, err := d.state(ctx, d.Store.Read()); err != nil || now == have {
+			return nil, err
+		}
+	}
 	return d.Backup(ctx)
 }
 

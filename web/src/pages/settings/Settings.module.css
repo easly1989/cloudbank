@@ -633,6 +633,7 @@ a.row:hover,
   height: 22px;
 }
 .appPage .title {
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 600;
   line-height: normal;
@@ -642,8 +643,73 @@ a.row:hover,
   font-size: 13.5px;
   line-height: 1.45;
 }
+/* Its backups (#975, drawing 4A): the buttons stand in the row's own card. */
+.appPage .desc {
+  max-width: none;
+}
+.appPage .desc [data-tone] {
+  font-weight: 600;
+}
+.appPage .desc [data-tone="error"] {
+  color: var(--cb-error);
+}
+.appPage .desc [data-tone="warn"] {
+  color: var(--cb-attention);
+}
+.appPage .desc div + div {
+  margin-top: 2px;
+}
+.appPage .row[data-open] {
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  padding-bottom: 12px;
+}
+.appPage .sub {
+  border-radius: 0 0 8px 8px;
+  padding: 0 16px 16px;
+}
+.appPage .sub :global(.mantine-Button-root) {
+  align-self: stretch;
+  height: auto;
+  min-height: 48px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+:global([data-mantine-color-scheme="dark"]) .appPage .sub [data-variant="filled"]:not(:disabled) {
+  background: var(--mantine-primary-color-7);
+}
+.appPage .sub :global(.mantine-Button-label) {
+  white-space: normal;
+}
+.appPage .sub [data-variant="outline"]:not(:disabled) {
+  border-color: var(--cb-support-border);
+  color: var(--cb-support-fg);
+}
+.appPage :global(.mantine-Switch-root) {
+  --switch-width-md: 42px;
+}
+.two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.two > * {
+  flex: 1 1 130px;
+}
+.note {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--mantine-color-dimmed);
+}
 @media (max-width: 47.99em) {
   .appPage .row {
     gap: 0;
+  }
+  .appPage .control > :global(.mantine-Switch-root) {
+    align-self: start;
+    margin: 0 0 0 14px;
   }
 }

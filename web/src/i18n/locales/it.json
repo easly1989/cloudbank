@@ -4499,6 +4499,46 @@
     "version": "Versione",
     "versionHint": "Il CloudBank contenuto in questa app.",
     "licenceHint": "AGPL-3.0: puoi leggere il codice, modificarlo e ridistribuirlo alle stesse condizioni.",
-    "sourceHint": "Il codice di CloudBank, su GitHub."
+    "sourceHint": "Il codice di CloudBank, su GitHub.",
+    "backups": {
+      "autoBackup": "Backup automatico",
+      "autoBackupHint": "Un file al giorno, in una cartella del telefono.",
+      "everyDay": "Ogni giorno, nella cartella {{folder}}",
+      "lastBackup": "Ultimo: {{when}}. Restano i 7 più recenti.",
+      "lastGood": "Ultimo riuscito: {{when}}",
+      "todayAt": "oggi alle {{time}}",
+      "firstBackup": "Ancora nessuno. Il primo parte quando esci dall’app.",
+      "noBackup": "Ancora nessuno.",
+      "backupOff": "Spento.",
+      "backingUp": "Backup in corso…",
+      "missing_one": "Manca {{count}} allegato: sul telefono non c’è più.",
+      "missing_other": "Mancano {{count}} allegati: sul telefono non ci sono più.",
+      "trouble": {
+        "full": "Non riuscito: telefono pieno.",
+        "gone": "La cartella non c’è più.",
+        "access": "CloudBank non può più usare la cartella.",
+        "card": "La scheda di memoria non c’è.",
+        "folderFull": "Non riuscito: cartella piena.",
+        "busy": "Non riuscito: gli allegati stavano cambiando.",
+        "failed": "Non riuscito."
+      },
+      "backUp": "Fai un backup",
+      "again": "Riprova",
+      "changeFolder": "Cambia cartella",
+      "chooseFolder": "Scegli cartella",
+      "useUsual": "Usa CloudBank",
+      "ifLost": "Se perdi il telefono",
+      "sentCopy": "Copia inviata da te",
+      "sentCopyHint": "Un backup da tenere fuori dal telefono.",
+      "sentNever": "Mai",
+      "sentToday": "Ultima: oggi",
+      "sentDays_one": "Ultima: {{count}} giorno fa",
+      "sentDays_other": "Ultima: {{count}} giorni fa",
+      "sentLongAgo_one": "È ora di mandarne una: l’ultima è di {{count}} giorno fa.",
+      "sentLongAgo_other": "È ora di mandarne una: l’ultima è di {{count}} giorni fa.",
+      "nobodyTakes": "Nessuna app di questo telefono accetta il file.",
+      "sendCopy": "Invia una copia",
+      "whoHasFile": "Chi ha il file può leggere i tuoi conti: tienilo in un posto sicuro."
+    }
   }
 }
