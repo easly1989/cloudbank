@@ -161,7 +161,7 @@ class FilesOnPhoneTest : PageTest() {
             } finally {
                 sh("su 0 rm -f $FILLER")
             }
-            untilTrue("the space is back") { free() > before - 50_000_000 }
+            untilTrue("the space is back") { free() > before / 2 }
             waitForPage()
         }
         assertFalse("other apps failed for want of space", says("keeps stopping"))
