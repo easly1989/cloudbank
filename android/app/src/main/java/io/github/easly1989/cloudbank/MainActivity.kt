@@ -141,9 +141,11 @@ class MainActivity : Activity() {
         super.onStop()
         onScreen = false
         files.offScreen()
-        backup.onScreen = false
         root.removeCallbacks(tooLate) // behind another app the page may get no time
-        if (server.onChange === onChange) server.onChange = null
+        if (server.onChange === onChange) { // else a new screen is there already
+            server.onChange = null
+            backup.onScreen = false
+        }
         // It refreshes itself when it goes on, which has to wait for the next check.
         page?.onPause()
         // Without a page nothing can have changed, and a server that was given up on stays so.

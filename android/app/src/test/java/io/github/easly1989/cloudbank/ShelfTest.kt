@@ -91,6 +91,8 @@ class ShelfTest {
             step()
         }
 
+        override fun trouble(): String? = null
+
         private fun free(name: String) = generateSequence(0) { it + 1 }
             .map { File(folder, if (it == 0) name else name.replace(".zip", " ($it).zip")) }.first { !it.exists() }
     }
@@ -210,6 +212,65 @@ class ShelfTest {
         assertEquals(seen, files())
         assertEquals(noted, lines)
         assertEquals((12..16).map { "$it" } + listOf("new 17", "new 18"), files().values.toList())
+    }
+
+    @Test fun `a late answer leaves the file of the same folder chosen again`() {
+        ids = null
+        val line = Line("stuck")
+        val (stuck, answers, over) = List(3) { CountDownLatch(1) }
+        val slow = object : Folder() {
+            override fun write(file: String, from: File) = super.write(file, from).also {
+                stuck.countDown()
+                answers.await()
+            }
+        }
+        zip.writeText("late")
+        val shelf = Shelf(slow, emptyList(), null) { kept, now ->
+            line.note {
+                lines = kept.joinToString("\n")
+                half = now
+            }
+        }
+        line.run({ shelf.add(zip, "2026-12-18", "") }, over::countDown)
+        stuck.await()
+        line.leave()
+        add("2026-12-18", "new", object : Folder() {
+            override fun write(file: String, from: File) = super.write(file, from).also {
+                answers.countDown()
+                assertTrue("the end of the task was not told", over.await(5, TimeUnit.SECONDS))
+            }
+        })
+        assertEquals(mapOf("CloudBank-2026-12-18.zip" to "new"), files())
+    }
+
+    @Test fun `a card that is pulled out leaves nothing behind when it is back`() {
+        for (day in 10..16) add("2026-12-$day", "$day")
+        // Out while the file is written, on its way to its name, and when the older ones have their turn. Or the app is killed too.
+        for ((day, at) in listOf(17 to "write", 18 to "show", 19 to "shown", 20 to "killed")) {
+            val card = object : Folder() {
+                var out = false
+                private fun <T> pull(now: String, then: () -> T): T {
+                    if (now == at) out = true
+                    return if (out) throw FileNotFoundException() else then()
+                }
+                override fun write(file: String, from: File) = super.write(file, from).also { pull("write") {} }
+                override fun read(file: String) = pull("") { super.read(file) }
+                override fun show(file: String, name: String): String {
+                    if (at == "killed" && !out) throw Error().also { out = true }
+                    return pull("show") { super.show(file, name) }.also { if (at == "shown") out = true }
+                }
+                override fun rename(file: String, name: String) = pull("") { super.rename(file, name) }
+                override fun name(file: String) = if (out) null else super.name(file)
+                override fun delete(file: String) = pull("") { super.delete(file) }
+                override fun trouble() = if (out) "card" else null
+            }
+            runCatching { add("2026-12-$day", "$day", card) }
+            assertTrue(card.out)
+            shelf(card).repair() // the next check, with the card still out
+            assertFalse(shelf(card).hasNewest())
+            add("2026-12-$day", "$day again")
+            assertEquals((day - 6..day).associate { "CloudBank-2026-12-$it.zip" to if (it > 16) "$it again" else "$it" }, files())
+        }
     }
 
     @Test fun `files from before a reinstall are not counted`() {

@@ -27,6 +27,9 @@ internal interface Place {
     fun name(file: String): String?
 
     fun delete(file: String)
+
+    /** Why nothing can be written there. Null when it can. */
+    fun trouble(): String?
 }
 
 /**
@@ -81,6 +84,7 @@ internal class Shelf(
         val sum = try {
             place.write(file, zip).also { if (sum(place.read(file)) != it) throw IOException("The copy is not what was written") }
         } catch (e: Exception) {
+            note() // a line that was left stops here: by now the address can be the next one's file
             dropHalf()
             throw e
         }
@@ -96,7 +100,7 @@ internal class Shelf(
             if (there(it.file)) try {
                 show(it)
             } catch (_: Exception) { // there is another one in a moment
-            } else note(kept - it)
+            } else if (place.trouble() == null) note(kept - it)
         }
     }
 
@@ -105,7 +109,7 @@ internal class Shelf(
             place.delete(it)
         } catch (_: Exception) { // gone already, or another time
         }
-        if (!there(it)) note(half = null)
+        if (gone(it)) note(half = null)
     }
 
     private fun show(new: Kept) {
@@ -121,7 +125,7 @@ internal class Shelf(
 
     private fun tidy() {
         val new = kept.last()
-        note(kept.filter { old -> old == new || there(old.file) && named(old.file).let { it == null || it == old.name } })
+        note(kept.filter { old -> old == new || !gone(old.file) && named(old.file).let { it == null || it == old.name } })
         val sameDay = kept.filter { it != new && it.day == new.day && it.origin == new.origin }
         // Beside the older one it has got another name. Now it takes over that one's.
         val name = sameDay.filter(::remove).firstOrNull()?.name
@@ -140,6 +144,7 @@ internal class Shelf(
             val name = named(old.file) ?: return false // another time
             (same && name == old.name).also { if (it) place.delete(old.file) }
         } catch (_: FileNotFoundException) {
+            if (place.trouble() != null) return false
             false
         } catch (_: Exception) { // another time
             return false
@@ -149,6 +154,9 @@ internal class Shelf(
     }
 
     private fun named(file: String) = place.name(file)?.let(::oneLine)
+
+    /** A card that is out takes its files along, and brings them back. */
+    private fun gone(file: String) = !there(file) && place.trouble() == null
 
     private fun there(file: String) = try {
         place.read(file).close()

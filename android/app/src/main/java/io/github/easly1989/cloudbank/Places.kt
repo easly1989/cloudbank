@@ -23,9 +23,6 @@ internal abstract class SharedPlace(protected val resolver: ContentResolver) : P
     /** Whether a full folder means a full phone. */
     abstract val onPhone: Boolean
 
-    /** Why nothing can be written there. Null when it can. */
-    abstract fun trouble(): String?
-
     override fun write(file: String, from: File): String {
         val to = resolver.openFileDescriptor(Uri.parse(file), "w") ?: throw IOException("Nowhere to write")
         return ParcelFileDescriptor.AutoCloseOutputStream(to).use {
