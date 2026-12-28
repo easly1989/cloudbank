@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -798,4 +799,69 @@ func TestRegisterPositionEndpoint(t *testing.T) {
 	if code, _ := pos(bob, acc, ids[1], ""); code != http.StatusNotFound {
 		t.Fatalf("bob = %d, want 404", code)
 	}
+}
+
+// Merging a pair of Review: a row reconciled after the page read it is refused
+// with a code of its own, so the page can say why (#999), and the merge that is
+// made can be undone. Without take, which older pages and transfers use, the same
+// row is not deleted. Another wallet's rows are not there.
+func TestReviewMergeAndAReconciledRow(t *testing.T) {
+	c := newTestAPI(t)
+	wid, acc := makeAccount(t, c)
+	base := "/api/v1/wallets/" + strconv.FormatInt(wid, 10)
+	create := func(date string) int64 {
+		t.Helper()
+		return int64(decodeTxn(t, c.do(http.MethodPost, base+"/transactions", map[string]any{
+			"accountId": acc, "date": date, "amount": -4000, "memo": date,
+		}, true))["id"].(float64))
+	}
+	bank, hand := create("2026-05-01"), create("2026-05-03")
+	merge := func(base string, body map[string]any, limit string, want int, code string) string {
+		t.Helper()
+		status, raw := c.limited(http.MethodPost, base+"/transactions/merge", body, limit)
+		var got struct {
+			Token string
+			Error struct{ Code string }
+		}
+		if len(raw) > 0 {
+			if err := json.Unmarshal(raw, &got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if status != want || got.Error.Code != code {
+			t.Fatalf("merge %v = %d %q, want %d %q", body, status, got.Error.Code, want, code)
+		}
+		return got.Token
+	}
+	body := func(keep, drop int64, take ...string) map[string]any {
+		return map[string]any{"keepId": keep, "dropId": drop, "take": append([]string{}, take...)}
+	}
+
+	// The page read both as not reconciled; the one by hand is now.
+	c.do(http.MethodPatch, fmt.Sprintf("%s/transactions/%d/status", base, hand), map[string]any{"status": 2}, true).Body.Close()
+	before := c.ledger()
+	merge(base, body(bank, hand, "memo"), "0", http.StatusConflict, "reconciled_fields")
+	merge(base, body(bank, hand, "memo"), "", http.StatusConflict, "reconciled_fields")
+	merge(base, body(bank, hand, "date", "status"), "0", http.StatusConflict, "touches_reconciled")
+	merge(base, map[string]any{"keepId": bank, "dropId": hand}, "", http.StatusConflict, "reconciled_transaction")
+	other := fmt.Sprintf("/api/v1/wallets/%d", createWalletWithBase(t, c, "EUR"))
+	merge(other, body(bank, hand, "date", "status"), "", http.StatusNotFound, "not_found")
+	merge(other, map[string]any{"keepId": hand, "dropId": bank}, "", http.StatusNotFound, "not_found")
+	if after := c.ledger(); after != before {
+		t.Fatalf("a refused merge changed something:\n%s\nwas\n%s", after, before)
+	}
+
+	token := merge(base, body(bank, hand, "date", "status"), "1", http.StatusOK, "")
+	got := decodeTxn(t, c.do(http.MethodGet, fmt.Sprintf("%s/transactions/%d", base, bank), nil, false))
+	if got["date"] != "2026-05-03" || got["status"].(float64) != 2 || got["memo"] != "2026-05-01" {
+		t.Errorf("merged = %+v, want the reconciled one's date and status", got)
+	}
+	if r := c.do(http.MethodDelete, base+"/transactions/merge?token="+token, nil, true); r.StatusCode != http.StatusNoContent {
+		t.Fatalf("undo = %d, want 204", r.StatusCode)
+	}
+	if after := c.ledger(); after != before {
+		t.Errorf("after the undo:\n%s\nwas\n%s", after, before)
+	}
+	// The other way round, only the ordinary one goes.
+	merge(base, map[string]any{"keepId": hand, "dropId": bank}, "", http.StatusNoContent, "")
 }

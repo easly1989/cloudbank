@@ -132,7 +132,7 @@ func TestReconciledLimit(t *testing.T) {
 			return request{"POST", "/transactions/bulk-delete", map[string]any{"ids": []int64{txn(0, nil), txn(2, nil), side}}, map[int64]int{here: 1, there: 1}}
 		},
 		"merge": func() request {
-			return request{"POST", "/transactions/merge", map[string]any{"keepId": txn(0, nil), "dropId": txn(2, nil), "take": []string{}}, one}
+			return request{"POST", "/transactions/merge", map[string]any{"keepId": txn(0, nil), "dropId": txn(2, nil), "take": []string{"status"}}, one}
 		},
 		"edit a transfer": func() request {
 			id, _ := transfer()

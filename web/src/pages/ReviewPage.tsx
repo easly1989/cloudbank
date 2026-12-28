@@ -29,7 +29,7 @@ import {
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { useConfirm } from "../components/confirmContext";
 
@@ -39,10 +39,8 @@ import {
   type FinePair,
   type ReviewTxn,
   type Transaction,
-  deleteTransaction,
   dismissAllDuplicatePairs,
   dismissDuplicatePair,
-  getTransaction,
   getTransactionReview,
   listAccounts,
   listCategories,
@@ -62,6 +60,9 @@ import { PhoneChoiceSheet } from "../components/PhoneChoiceSheet";
 import { amountColor, errorColor } from "../amountTone";
 import { compareRows, type CompareField, type CompareRow, type Described } from "./reviewCompare";
 import { notifyError } from "../notifyError";
+import { MergeRowsModal } from "./MergeRowsModal";
+import { hideMergedMessage, useMergedMessage } from "./useMergedMessage";
+import { RECONCILED, useReconciledRows } from "./useReconciledRows";
 import { ReviewUnconfirmed } from "./ReviewUnconfirmed";
 import { ReviewNeedsCategory } from "./ReviewNeedsCategory";
 import { useCategoryProposals } from "./reviewProposals";
@@ -228,6 +229,7 @@ export function ReviewPage() {
       return parent ? `${parent.name} › ${c.name}` : c.name;
     };
   }, [categoriesQuery.data]);
+  const accountName = (id?: number | null) => (id && accountById.get(id)?.name) || "?";
   // Side by side on a desktop; on a phone the two stack.
   const phone = useMediaQuery("(max-width: 47.99em)", false, { getInitialValueInEffect: false });
   // Propose categories: the needs-category card's, and on a phone the bar's
@@ -236,7 +238,13 @@ export function ReviewPage() {
   // A phone's Account filter, from the bar's Filters slot (#923).
   const [accountOpen, setAccountOpen] = useState(false);
 
-  const [editTx, setEditTx] = useState<{ tx: Transaction; account: Account } | null>(null);
+  const [editTx, setEditTx] = useState<{
+    account: Account;
+    tx: Transaction | null;
+    transferId: number | null;
+  } | null>(null);
+  // The pair in the merge window, the row to keep first.
+  const [merging, setMerging] = useState<[ReviewTxn, ReviewTxn] | null>(null);
   const [formOpen, form] = useDisclosure(false);
 
   const onError = (err: unknown) => notifyError(err);
@@ -248,15 +256,47 @@ export function ReviewPage() {
     void qc.invalidateQueries({ queryKey: aiUnusualKey(walletId) });
   };
 
+  const showMerged = useMergedMessage(walletId, refresh);
+  const { openEdit, sendEdit, deleteRow } = useReconciledRows(walletId, refresh);
+  // A transfer or a split: the other row goes, and nothing puts it back.
   const merge = useMutation({
     mutationFn: (v: { keepId: number; dropId: number }) =>
       mergeTransactions(walletId, v.keepId, v.dropId),
     onSuccess: () => {
-      refresh();
+      // The last merge can no longer be undone either.
+      hideMergedMessage();
       notifications.show({ color: "green", message: t("review.merged"), autoClose: 1600 });
     },
     onError,
+    // Refused too: the page had the rows wrong.
+    onSettled: refresh,
   });
+  const unmergeable = (tx: ReviewTxn) => tx.isSplit || tx.transferId != null;
+  const keepThis = async (tx: ReviewTxn, other: ReviewTxn) => {
+    if (!unmergeable(tx) && !unmergeable(other)) return setMerging([tx, other]);
+    const what = other.transferId != null ? "Transfer" : other.isSplit ? "Split" : "Plain";
+    const ok = await confirm({
+      title: t("review.keepAskTitle"),
+      body: (
+        <>
+          <Trans
+            i18nKey={`review.keepAsk${what}`}
+            values={{
+              date: fmtDate(other.date),
+              amount: formatMinor(Math.abs(other.amount), fmtFor(accountById.get(other.accountId))),
+              account: accountName(other.transferAccountId),
+            }}
+            components={{ amt: <span data-cb-sensitive style={{ whiteSpace: "nowrap" }} /> }}
+          />
+          {"\n\n"}
+          {t("review.keepAskFinal")}
+        </>
+      ),
+      confirmLabel: t("review.keepAskAction"),
+      danger: true,
+    });
+    if (ok) merge.mutate({ keepId: tx.id, dropId: other.id });
+  };
   const dismiss = useMutation({
     mutationFn: (v: { aId: number; bId: number }) => dismissDuplicatePair(walletId, v.aId, v.bId),
     onSuccess: refresh,
@@ -293,34 +333,30 @@ export function ReviewPage() {
     });
     if (ok) dismissAll.mutate(group);
   };
-  const remove = useMutation({
-    mutationFn: (id: number) => deleteTransaction(walletId, id),
-    onSuccess: refresh,
-    onError,
-  });
-
-  const openEdit = async (id: number, accountId: number) => {
-    const account = accountById.get(accountId);
-    if (!account) return;
-    try {
-      const tx = await getTransaction(walletId, id);
-      setEditTx({ tx, account });
-      form.open();
-    } catch (err) {
-      onError(err);
-    }
+  const editRow = async (row: ReviewTxn) => {
+    const account = accountById.get(row.accountId);
+    const opens = account && (await openEdit(row));
+    if (!opens) return;
+    setEditTx({ account, tx: opens.whole, transferId: opens.transferId });
+    form.open();
   };
 
   if (!currentWallet) return null;
 
+  // The merge window reads the rows itself; their names are the page's.
+  const named = (tx: ReviewTxn) => ({
+    id: tx.id,
+    payeeName: (tx.payeeId && payeeById.get(tx.payeeId)) || "",
+    categoryName: categoryName(tx.categoryId),
+  });
+
   // A transaction's compared fields, as the reader sees them.
   const describe = (tx: ReviewTxn): Described => {
     const acc = accountById.get(tx.accountId);
-    const other = tx.transferAccountId ? accountById.get(tx.transferAccountId) : undefined;
     return {
       amount: formatMinor(tx.amount, fmtFor(acc)),
       account: acc?.name ?? "",
-      transfer: tx.transferAccountId ? (other?.name ?? "?") : "",
+      transfer: tx.transferAccountId ? accountName(tx.transferAccountId) : "",
       payee: tx.payeeId ? (payeeById.get(tx.payeeId) ?? "") : "",
       category: tx.isSplit ? t("transactions.split") : categoryName(tx.categoryId),
       memo: tx.memo,
@@ -377,6 +413,16 @@ export function ReviewPage() {
     </Text>
   );
 
+  // The reconciled row that keeping tx would delete: the other one, or the other
+  // side of its transfer. Two ordinary rows become one, and nothing is lost.
+  const wouldLose = (tx: ReviewTxn, other: ReviewTxn) => {
+    if (!unmergeable(tx) && !unmergeable(other)) return null;
+    if (other.status === RECONCILED) return { id: other.id, accountId: other.accountId };
+    if (other.transferReconciledId && other.transferAccountId)
+      return { id: other.transferReconciledId, accountId: other.transferAccountId };
+    return null;
+  };
+
   // The date and where the row came from, above its column.
   const heading = (tx: ReviewTxn) => (
     <Group gap={8} wrap="nowrap">
@@ -399,48 +445,94 @@ export function ReviewPage() {
     </Group>
   );
 
-  const actions = (tx: ReviewTxn, other: ReviewTxn) => (
-    <Group gap={4} wrap="nowrap">
-      <Button
-        size="xs"
-        variant="light"
-        leftSection={<IconGitMerge size={14} />}
-        onClick={() => merge.mutate({ keepId: tx.id, dropId: other.id })}
-        loading={merge.isPending}
-      >
-        {t("review.keepThis")}
-      </Button>
-      <Tooltip label={t("review.edit")} withArrow>
-        <ActionIcon
-          variant="subtle"
-          size="sm"
-          aria-label={t("review.edit")}
-          onClick={() => void openEdit(tx.id, tx.accountId)}
-        >
-          <IconPencil size={15} />
-        </ActionIcon>
-      </Tooltip>
-      <Tooltip label={t("review.delete")} withArrow>
-        <ActionIcon
-          variant="subtle"
-          size="sm"
-          color="red"
-          aria-label={t("review.delete")}
-          onClick={async () => {
-            const ok = await confirm({
-              title: t("transactions.confirmDeleteTitle"),
-              body: t("transactions.confirmDeleteBody"),
-              confirmLabel: t("transactions.confirmDeleteAction"),
-              danger: true,
-            });
-            if (ok) remove.mutate(tx.id);
-          }}
-        >
-          <IconTrash size={15} />
-        </ActionIcon>
-      </Tooltip>
-    </Group>
-  );
+  const actions = (tx: ReviewTxn, other: ReviewTxn) => {
+    const lost = wouldLose(tx, other);
+    const noticeId = `keep-off-${tx.id}-${other.id}`;
+    return (
+      <>
+        <Group gap={4} wrap="nowrap">
+          <Button
+            size="xs"
+            variant="light"
+            leftSection={<IconGitMerge size={14} />}
+            onClick={lost ? undefined : () => void keepThis(tx, other)}
+            loading={merge.isPending}
+            // Off, it stays focusable, so the notice under it is read out.
+            data-disabled={lost ? true : undefined}
+            aria-disabled={lost ? true : undefined}
+            aria-describedby={lost ? noticeId : undefined}
+          >
+            {t("review.keepThis")}
+          </Button>
+          <Tooltip label={t("review.edit")} withArrow>
+            <ActionIcon
+              variant="subtle"
+              size="sm"
+              aria-label={t("review.edit")}
+              onClick={() => void editRow(tx)}
+            >
+              <IconPencil size={15} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label={t("review.delete")} withArrow>
+            <ActionIcon
+              variant="subtle"
+              size="sm"
+              color="red"
+              aria-label={t("review.delete")}
+              onClick={() => void deleteRow(tx)}
+            >
+              <IconTrash size={15} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+        {lost && (
+          <Group
+            id={noticeId}
+            role="note"
+            gap={10}
+            mt="sm"
+            px={12}
+            py={10}
+            wrap="nowrap"
+            align="flex-start"
+            style={{
+              background: "var(--cb-attention-bg)",
+              border: "1px solid var(--cb-attention-border)",
+              borderRadius: "var(--mantine-radius-sm)",
+            }}
+          >
+            <IconLock
+              size={16}
+              color="var(--cb-attention)"
+              style={{ flexShrink: 0, marginTop: 3 }}
+              aria-hidden
+            />
+            <Text size="sm">
+              {lost.id === other.id
+                ? t("review.keepOff")
+                : t("review.keepOffSide", { account: accountName(lost.accountId) })}
+              <br />
+              <Text
+                component={Link}
+                to={`/transactions?account=${lost.accountId}&txn=${lost.id}`}
+                inherit
+                c="var(--cb-accent-text)"
+                td="underline"
+                style={
+                  phone
+                    ? { display: "inline-flex", alignItems: "center", minHeight: 44 }
+                    : undefined
+                }
+              >
+                {t("review.keepOffOpen")}
+              </Text>
+            </Text>
+          </Group>
+        )}
+      </>
+    );
+  };
 
   // A pair, field by field (#484): one row per field with the two side by side,
   // so a row is as tall as its longer value and the columns stay aligned.
@@ -822,8 +914,25 @@ export function ReviewPage() {
         />
       )}
 
+      {merging && (
+        <MergeRowsModal
+          walletId={walletId}
+          rows={[named(merging[0]), named(merging[1])]}
+          keepId={merging[0].id}
+          fmt={fmtFor(accountById.get(merging[0].accountId))}
+          accountName={accountName(merging[0].accountId)}
+          onClose={() => setMerging(null)}
+          onMerged={(token, _, kept) => {
+            setMerging(null);
+            refresh();
+            showMerged(token, kept);
+          }}
+        />
+      )}
+
       {editTx && (
         <TransactionForm
+          sendEdit={sendEdit}
           opened={formOpen}
           onClose={() => {
             form.close();
@@ -832,6 +941,7 @@ export function ReviewPage() {
           walletId={walletId}
           account={editTx.account}
           editing={editTx.tx}
+          editingTransferId={editTx.transferId}
           onSaved={refresh}
           templates={(templatesQuery.data ?? []).filter((tpl) => !tpl.isTransfer)}
           onTemplateSaved={() => void qc.invalidateQueries({ queryKey: ["templates", walletId] })}

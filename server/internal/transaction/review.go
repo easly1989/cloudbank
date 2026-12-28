@@ -25,23 +25,26 @@ const duplicateIDChunk = 500
 // ReviewTxn is the transaction shape the review surfaces: enough to judge a
 // duplicate or complete a category, including the import ref so the
 // bank-sourced row is distinguishable. A duplicate pair also carries the tags
-// and the transfer's other account, so the two can be compared field by field
-// (#484); the uncategorised list, which can be long, does without.
+// and the transfer with its other account, so the two can be compared field by
+// field (#484), and that other leg's id when it is reconciled, as deleting one leg
+// deletes both (#999); the uncategorised list, which can be long, does without.
 type ReviewTxn struct {
-	ID                int64    `json:"id"`
-	AccountID         int64    `json:"accountId"`
-	Date              string   `json:"date"`
-	Amount            int64    `json:"amount"`
-	Memo              string   `json:"memo"`
-	Info              string   `json:"info"`
-	PaymentMode       int      `json:"paymentMode"`
-	PayeeID           *int64   `json:"payeeId,omitempty"`
-	CategoryID        *int64   `json:"categoryId,omitempty"`
-	IsSplit           bool     `json:"isSplit"`
-	Status            int      `json:"status"`
-	ImportRef         string   `json:"importRef,omitempty"`
-	Tags              []string `json:"tags,omitempty"`
-	TransferAccountID *int64   `json:"transferAccountId,omitempty"`
+	ID                   int64    `json:"id"`
+	AccountID            int64    `json:"accountId"`
+	Date                 string   `json:"date"`
+	Amount               int64    `json:"amount"`
+	Memo                 string   `json:"memo"`
+	Info                 string   `json:"info"`
+	PaymentMode          int      `json:"paymentMode"`
+	PayeeID              *int64   `json:"payeeId,omitempty"`
+	CategoryID           *int64   `json:"categoryId,omitempty"`
+	IsSplit              bool     `json:"isSplit"`
+	Status               int      `json:"status"`
+	ImportRef            string   `json:"importRef,omitempty"`
+	Tags                 []string `json:"tags,omitempty"`
+	TransferID           *int64   `json:"transferId,omitempty"`
+	TransferAccountID    *int64   `json:"transferAccountId,omitempty"`
+	TransferReconciledID *int64   `json:"transferReconciledId,omitempty"`
 }
 
 // DuplicatePair is two transactions that look like the same movement.
@@ -88,7 +91,7 @@ func reviewTxn(r db.Transaction) ReviewTxn {
 }
 
 // pairTxn is reviewTxn plus what a side-by-side comparison needs: the tags and,
-// for a transfer leg, the other leg's account. seen caches rows that appear in
+// for a transfer leg, what the other leg is. seen caches rows that appear in
 // several pairs.
 func (s *Service) pairTxn(ctx context.Context, r db.Transaction, seen map[int64]ReviewTxn) (ReviewTxn, error) {
 	if t, ok := seen[r.ID]; ok {
@@ -100,8 +103,15 @@ func (s *Service) pairTxn(ctx context.Context, r db.Transaction, seen map[int64]
 		return ReviewTxn{}, err
 	}
 	t.Tags = tags
-	if _, t.TransferAccountID, err = s.transferInfo(ctx, r.ID); err != nil {
+	id, leg, err := s.otherLeg(ctx, r.ID)
+	if err != nil {
 		return ReviewTxn{}, err
+	}
+	if id != nil {
+		t.TransferID, t.TransferAccountID = id, &leg.AccountID
+		if leg.Status == StatusReconciled {
+			t.TransferReconciledID = &leg.ID
+		}
 	}
 	seen[r.ID] = t
 	return t, nil
@@ -484,24 +494,12 @@ func (s *Service) DismissDuplicate(ctx context.Context, walletID, aID, bID int64
 // Merge folds one transaction of a duplicate pair into the other: the kept row
 // inherits the dropped row's import ref when it has none (so a future sync
 // recognises it and does not re-create the duplicate), then the dropped row is
-// deleted. Both must belong to the wallet.
+// deleted, with its other leg when it is a transfer: ErrMergeReconciled when
+// either is reconciled (#999). Both must belong to the wallet. Review uses it for
+// transfers and splits, which MergeRows does not take.
 func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) error {
 	if keepID == dropID {
 		return ErrNotFound
-	}
-	keep, err := s.rq.GetTransaction(ctx, keepID)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && keep.WalletID != walletID) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	drop, err := s.rq.GetTransaction(ctx, dropID)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && drop.WalletID != walletID) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -509,9 +507,23 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 	}
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
-	// As Delete asks below, before anything is written.
-	if err := reconciled.Check(ctx, tx, []int64{dropID}, true); err != nil {
+	if err := inWallet(ctx, qtx, walletID, []int64{keepID, dropID}); err != nil {
 		return err
+	}
+	keep, err := qtx.GetTransaction(ctx, keepID)
+	if err != nil {
+		return err
+	}
+	drop, err := qtx.GetTransaction(ctx, dropID)
+	if err != nil {
+		return err
+	}
+	found, err := reconciled.Count(ctx, tx, walletID, []int64{dropID}, true)
+	if err != nil {
+		return err
+	}
+	if found.Count > 0 {
+		return ErrMergeReconciled
 	}
 	if keep.ImportRef == "" && drop.ImportRef != "" {
 		if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: dropID, Date: keep.Date}); err != nil {
@@ -543,8 +555,13 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 	if err := qtx.DeleteTransactionMerge(ctx, walletID); err != nil {
 		return err
 	}
+	files, err := deleteRows(ctx, qtx, []int64{dropID})
+	if err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	return s.Delete(ctx, dropID)
+	s.purge(files)
+	return nil
 }

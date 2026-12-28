@@ -20,8 +20,8 @@ All notable changes to CloudBank are documented here. The format is based on
   bulk edit that includes reconciled ones. The bulk delete question says how many
   are reconciled.
 - CloudBank also asks before it edits or deletes a transfer whose side in another
-  account is reconciled, and names that account; before it merges a reconciled
-  transaction in the register; and before the integrity check changes reconciled
+  account is reconciled, and names that account; before it merges two reconciled
+  transactions; and before the integrity check changes reconciled
   ones, saying how many. It asks as well when a transaction was reconciled
   somewhere else after the page showed it. Deleting a reconciled transaction asks
   once, no longer twice.
@@ -35,6 +35,15 @@ All notable changes to CloudBank are documented here. The format is based on
   under the possible duplicates, **Probably fine**: two reconciled transactions,
   unless one came from the bank sync (#996), and two entries one schedule posted
   about an interval apart (#995). They no longer count as something to review.
+- **Keep this** on a possible duplicate in Review opens the register's merge
+  window with that side chosen, and the merge can be undone. For a transfer or a
+  split it asks before it deletes the other one, and it is off when that would
+  delete a reconciled transaction. The pencil and the bin ask about reconciled
+  ones too (#999).
+- Merging a reconciled transaction with one that is not keeps its date, status and
+  amount, in the register and in Review. API: a merge that would change them is
+  refused with 409 `reconciled_fields`, and one that would delete a reconciled
+  transaction with 409 `reconciled_transaction` (#999).
 
 ### Fixed
 

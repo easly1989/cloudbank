@@ -1,7 +1,8 @@
-// Merging two register rows into one, field by field (#786). Column 1 is the
-// bank's row, the one that stays and keeps its import ref; for each field the
-// reader picks which row it comes from.
+// Merging two rows into one, field by field, in the register (#786) and on Review
+// (#999). Column 1 is the bank's row, the one that stays and keeps its import ref;
+// for each field the reader picks which row it comes from.
 import type { RegisterRow, Transaction } from "../api/client";
+import { RECONCILED } from "./useReconciledRows";
 
 /** The fields that can come from either row, in the order they are shown. */
 export const MERGE_FIELDS = [
@@ -53,6 +54,19 @@ export function fieldKey(t: Transaction, f: MergeField): string {
 export const sameField = (rows: [Transaction, Transaction], f: MergeField) =>
   fieldKey(rows[0], f) === fieldKey(rows[1], f);
 
+// What a reconciliation checked, and so what a reconciled row keeps.
+const CHECKED: readonly MergeField[] = ["date", "status", "amount"];
+
+/** The only reconciled row of the two; null when neither is, or both are. */
+export const reconciledSide = (rows: [Transaction, Transaction]): Side | null => {
+  const [a, b] = rows.map((r) => r.status === RECONCILED);
+  return a === b ? null : a ? 0 : 1;
+};
+
+/** A field that is not a choice: the reconciled row keeps its own (#999). */
+export const lockedField = (rows: [Transaction, Transaction], f: MergeField) =>
+  reconciledSide(rows) !== null && CHECKED.includes(f) && !sameField(rows, f);
+
 // The words of a row: what a person may have filled in.
 const WORDS = ["payee", "category", "memo", "tags"] as const;
 const filled = (t: Transaction, f: MergeField) => fieldKey(t, f) !== "";
@@ -62,17 +76,38 @@ const filled = (t: Transaction, f: MergeField) => fieldKey(t, f) !== "";
  * row's: it says when and how much the bank moved. Payee, category, memo and
  * tags come from the more complete row, the one with more of the four filled
  * in; on a tie, from the other row, as what a person typed reads better than
- * the bank's text. A field the chosen row leaves empty comes from the row
- * that has it.
+ * the bank's text. With `keep`, the side to keep on Review, every field is that
+ * row's. A word the chosen row leaves empty comes from the row that has it.
  */
-export function defaultPicks(rows: [Transaction, Transaction]): Picks {
+export function defaultPicks(rows: [Transaction, Transaction], keep?: Side): Picks {
   const count = (t: Transaction) => WORDS.filter((f) => filled(t, f)).length;
-  const words: Side = count(rows[0]) > count(rows[1]) ? 0 : 1;
-  const picks: Picks = { date: 0, amount: 0, status: 0, payee: 0, category: 0, memo: 0, tags: 0 };
+  const words: Side = keep ?? (count(rows[0]) > count(rows[1]) ? 0 : 1);
+  const all: Side = keep ?? 0;
+  const picks: Picks = {
+    date: all,
+    amount: all,
+    status: all,
+    payee: 0,
+    category: 0,
+    memo: 0,
+    tags: 0,
+  };
   for (const f of WORDS) {
     const other: Side = words === 0 ? 1 : 0;
     picks[f] = filled(rows[words], f) || !filled(rows[other], f) ? words : other;
   }
+  return picks;
+}
+
+/** The picks as they stand: the reader's over the first ones, the locked over both. */
+export function currentPicks(
+  rows: [Transaction, Transaction],
+  chosen: Partial<Picks>,
+  keep?: Side,
+): Picks {
+  const picks = { ...defaultPicks(rows, keep), ...chosen };
+  const side = reconciledSide(rows);
+  if (side !== null) for (const f of CHECKED) picks[f] = side;
   return picks;
 }
 

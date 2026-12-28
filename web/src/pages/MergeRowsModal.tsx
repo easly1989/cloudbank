@@ -14,7 +14,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { IconLock } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useContext, useState, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, getTransaction, mergeRows } from "../api/client";
 import { amountColor } from "../amountTone";
@@ -28,8 +28,10 @@ import { BAND_INSET, ROW_COLUMNS, ROW_GAP, ROW_TYPE, STATUS_COLORS } from "./reg
 import {
   MERGE_FIELDS,
   bankFirst,
-  defaultPicks,
+  currentPicks,
+  lockedField,
   mergedRow,
+  reconciledSide,
   sameField,
   takeFromOther,
   type MergeField,
@@ -43,6 +45,7 @@ const MERGE_REFUSED: Record<string, string> = {
   different_accounts: "merge.why.accounts",
   not_mergeable: "merge.why.kind",
   not_found: "merge.gone",
+  reconciled_fields: "merge.nowReconciled",
 };
 
 // Inside the dialog: the modal's radius less its padding is below zero, so the
@@ -72,48 +75,52 @@ const FIELD_LABEL: Record<MergeField, string> = {
   amount: "transactions.amount",
 };
 
-/**
- * Merges two register rows into one, field by field (#786). It opens from two
- * selected rows only (#886).
- */
-export function MergeRowsModal({
-  walletId,
-  rows,
-  fmt,
-  accountName,
-  onClose,
-  onMerged,
-}: {
+/** A row to merge: which one, and the names of its payee and category. */
+type NamedRow = Pick<MergeRow, "id" | "payeeName" | "categoryName">;
+
+interface MergeProps {
   walletId: number;
-  rows: [MergeRow, MergeRow];
+  rows: [NamedRow, NamedRow];
+  /** The row whose fields are chosen when it opens: Review's Keep this. */
+  keepId?: number;
   fmt: MoneyFormat;
   accountName: string;
   onClose: () => void;
   /** The merge's undo token, the row that stayed and a line naming it. */
   onMerged: (token: string, keptId: number, kept: string) => void;
-}) {
+}
+
+/**
+ * Merges two rows of an account into one, field by field (#786). It opens from two
+ * selected rows of the register (#886), or a pair of Review (#999).
+ */
+export function MergeRowsModal(props: MergeProps) {
   const { t } = useTranslation();
+  // It is mounted open and unmounted to close, so Mantine never gives the focus
+  // back to what opened it.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(
+    () => () => {
+      setTimeout(() => {
+        if (document.activeElement === document.body && opener instanceof HTMLElement)
+          opener.focus({ preventScroll: true });
+      });
+    },
+    [opener],
+  );
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   // Merge may ask first: the Escape that answers it must not close the choices.
   const asking = useContext(ConfirmingContext);
   return (
     <Modal
       opened
-      onClose={onClose}
+      onClose={props.onClose}
       closeOnEscape={!asking}
       size={760}
       fullScreen={phone}
       title={t("merge.title")}
     >
-      <MergeChoices
-        walletId={walletId}
-        rows={rows}
-        fmt={fmt}
-        accountName={accountName}
-        phone={phone}
-        onClose={onClose}
-        onMerged={onMerged}
-      />
+      <MergeChoices {...props} phone={phone} />
     </Modal>
   );
 }
@@ -149,49 +156,40 @@ function Foot({ phone, children }: { phone: boolean; children: ReactNode }) {
 function MergeChoices({
   walletId,
   rows,
+  keepId,
   fmt,
   accountName,
   phone,
   onClose,
   onMerged,
-}: {
-  walletId: number;
-  rows: [MergeRow, MergeRow];
-  fmt: MoneyFormat;
-  accountName: string;
-  phone: boolean;
-  onClose: () => void;
-  /** The merge's undo token, the row that stayed and a line naming it. */
-  onMerged: (token: string, keptId: number, kept: string) => void;
-}) {
+}: MergeProps & { phone: boolean }) {
   const { t } = useTranslation();
   const confirm = useConfirm();
   const fmtDate = useDateFormat();
   const qc = useQueryClient();
-  // The register leaves out tags and the import ref: each row is read whole,
-  // keeping the register's names for its payee and category.
+  // The lists leave out tags or the date a row was added: each row is read whole,
+  // keeping the page's names for its payee and category.
   const whole = useQuery({
     // Shows its own error, so a failure does not replace the page (queryClient.ts).
     throwOnError: false,
     queryKey: ["merge-rows", walletId, rows[0].id, rows[1].id],
-    queryFn: async () => {
-      const [a, b] = await Promise.all(rows.map((r) => getTransaction(walletId, r.id)));
-      const named = (full: typeof a, r: MergeRow): MergeRow => ({
-        ...full,
-        payeeName: r.payeeName,
-        categoryName: r.categoryName,
-      });
-      return bankFirst(named(a, rows[0]), named(b, rows[1]));
-    },
+    queryFn: () => Promise.all(rows.map((r) => getTransaction(walletId, r.id))),
     gcTime: 0,
   });
   const [chosen, setChosen] = useState<Partial<Picks>>({});
-  const pair = whole.data;
-  const picks: Picks | null = pair ? { ...defaultPicks(pair), ...chosen } : null;
+  const named = (i: Side): MergeRow => ({
+    ...whole.data![i],
+    payeeName: rows[i].payeeName,
+    categoryName: rows[i].categoryName,
+  });
+  const pair = whole.data && bankFirst(named(0), named(1));
+  const keep = pair && keepId !== undefined ? (pair[0].id === keepId ? 0 : 1) : undefined;
+  const picks = pair && currentPicks(pair, chosen, keep);
 
   // Something changed under the dialog: show the rows as they are now.
   const reread = () => {
-    void qc.invalidateQueries({ queryKey: ["register", walletId] });
+    for (const key of ["register", "review"])
+      void qc.invalidateQueries({ queryKey: [key, walletId] });
     void whole.refetch();
   };
   const merge = useMutation({
@@ -199,13 +197,20 @@ function MergeChoices({
       askReconciled(
         (known) =>
           mergeRows(walletId, pair![0].id, pair![1].id, takeFromOther(pair!, picks!), known),
-        ({ count }) =>
-          confirm({
-            title: t("reconcile.lockedMergeTitle"),
-            body: t(count > 1 ? "reconcile.lockedMergeBoth" : "reconcile.lockedMerge"),
-            confirmLabel: t("reconcile.lockedMergeAction"),
-            careful: true,
-          }),
+        ({ count }) => {
+          // Both: one reconciled row goes. With one the window shows what it
+          // keeps, once it knows of it: there is nothing more to ask.
+          if (count > 1)
+            return confirm({
+              title: t("reconcile.lockedMergeTitle"),
+              body: t("reconcile.lockedMergeBoth"),
+              confirmLabel: t("reconcile.lockedMergeAction"),
+              careful: true,
+            });
+          notifications.show({ color: "red", message: t("merge.nowReconciled") });
+          return Promise.resolve(false);
+        },
+        reconciledSide(pair!) === null ? 0 : 1,
       ),
     onSuccess: (res) => {
       if (!res) return reread();
@@ -321,6 +326,7 @@ function MergeChoices({
         ))}
         {MERGE_FIELDS.map((f) => {
           const same = sameField(pair, f);
+          const locked = lockedField(pair, f);
           const label = t(FIELD_LABEL[f]);
           const value = (r: MergeRow, dim = false) => (
             <Text
@@ -351,6 +357,14 @@ function MergeChoices({
                   {value(pair[0], true)}
                   <Text fz={13} c="dimmed">
                     · {t("merge.same")}
+                  </Text>
+                </Group>
+              ) : locked ? (
+                <Group gap={8} px={12} py={8} style={{ gridColumn: "span 2" }}>
+                  <IconLock size={14} color="var(--mantine-color-dimmed)" aria-hidden />
+                  {value(pair[picks[f]])}
+                  <Text fz={13} c="dimmed">
+                    · {t(f === "status" ? "merge.lockedStatus" : "merge.lockedRow")}
                   </Text>
                 </Group>
               ) : (

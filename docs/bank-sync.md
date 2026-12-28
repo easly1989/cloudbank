@@ -282,9 +282,9 @@ widens it again).
   account and amount, close dates) that reconciliation didn't catch — for example a
   manual entry whose date was well off. The two are compared field by field —
   payee, category, the whole memo, info, payment, status, tags — with what they
-  share dimmed, so the differences stand out. For each pair you can **merge** (keep one,
-  carrying the bank reference over), **edit** or **delete** a row, or mark it **"not
-  a duplicate"** so it is never shown again. Pairs that look alike for a known
+  share dimmed, so the differences stand out. For each pair you can **merge** them field
+  by field (the bank reference is carried over), **edit** or **delete** a row, or mark it
+  **"not a duplicate"** so it is never shown again. Pairs that look alike for a known
   reason wait apart, under [Probably fine](pages.md#review).
 - **Not confirmed by the bank** lists transactions read from [bank mails](bank-mails.md)
   that the bank has not booked five days on, to merge into the bank's row or delete,

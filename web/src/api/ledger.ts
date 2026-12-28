@@ -427,8 +427,11 @@ export interface ReviewTxn {
   importRef?: string;
   /** Duplicate pairs only. */
   tags?: string[];
-  /** Duplicate pairs only: the other leg's account, for a transfer. */
+  /** Duplicate pairs only: the transfer, and the other leg's account. */
+  transferId?: number | null;
   transferAccountId?: number | null;
+  /** Duplicate pairs only: the other leg, when it is reconciled. */
+  transferReconciledId?: number | null;
 }
 export interface DuplicatePair {
   a: ReviewTxn;
@@ -485,13 +488,17 @@ export const dismissAllDuplicatePairs = (walletId: number, probablyFine = false)
     {},
   );
 
-/** The Review's merge: the kept row keeps its fields. */
+/**
+ * Review's Keep this for a transfer or a split, which mergeRows does not take: the
+ * dropped row is deleted, with its transfer's other leg. Refused when either is
+ * reconciled.
+ */
 export const mergeTransactions = (walletId: number, keepId: number, dropId: number) =>
   api.post<void>(`/api/v1/wallets/${walletId}/transactions/merge`, { keepId, dropId });
 
 /**
- * The register's merge (#786): the kept row takes the `take` fields from the
- * dropped one. The token undoes it while it is the wallet's last.
+ * The merge of the register (#786) and of Review: the kept row takes the `take`
+ * fields from the dropped one. The token undoes it while it is the wallet's last.
  */
 export const mergeRows = (
   walletId: number,

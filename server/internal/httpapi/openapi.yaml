@@ -3683,8 +3683,10 @@ paths:
         mails; then the dropped row is deleted. Without `take` (Review), the attachments and mails
         move too, and the register's last merge can no longer be undone. A ref no row keeps (both rows came from the bank)
         still counts as imported, so sync does not bring the dropped row back. Both rows must be on
-        one account, and neither a transfer leg nor a split. The merge replaces the wallet's last
-        one, which DELETE undoes.
+        one account, and neither a transfer leg nor a split. When exactly one of them is reconciled,
+        the kept row has to end up with its date, amount and status. The merge replaces the wallet's last
+        one, which DELETE undoes. Without `take`, a dropped transfer leg goes with its other leg, and a
+        dropped row that is reconciled, or whose other leg is, refuses the merge.
       parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
@@ -3715,7 +3717,16 @@ paths:
           description: "`different_accounts`, `not_mergeable` (a transfer leg or a split), `invalid_field`, or invalid ids."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/TouchesReconciled" }
+        "409":
+          description: >-
+            Nothing was changed. With `take`: `reconciled_fields`, the merge would not keep the date,
+            amount and status of the only reconciled row, or `touches_reconciled`, it touches more
+            reconciled transactions than X-Reconciled-Limit (only for a request with that header).
+            Without `take`: `reconciled_transaction`, the dropped row, or its other leg when it is a
+            transfer, is reconciled (#999).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReconciledRefusal" }
     delete:
       operationId: undoTransactionMerge
       summary: Undo the wallet's last register merge
@@ -7105,11 +7116,21 @@ components:
           type: array
           items: { type: string }
           description: "the transaction's tags; filled in for duplicate pairs only"
+        transferId:
+          type: integer
+          format: int64
+          nullable: true
+          description: "the transfer this is one leg of; duplicate pairs only"
         transferAccountId:
           type: integer
           format: int64
           nullable: true
           description: "the other leg's account, when this is one leg of a transfer; duplicate pairs only"
+        transferReconciledId:
+          type: integer
+          format: int64
+          nullable: true
+          description: "the other leg's transaction, only when it is reconciled; duplicate pairs only"
       required: [id, accountId, date, amount, memo, info, paymentMode, isSplit, status]
     DuplicatePair:
       type: object

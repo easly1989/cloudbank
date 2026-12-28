@@ -524,6 +524,10 @@ func (h *transactionHandlers) mergeTransactions(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusBadRequest, "not_mergeable", "a transfer or a split cannot be merged")
 	case errors.Is(err, transaction.ErrMergeField):
 		writeError(w, http.StatusBadRequest, "invalid_field", "unknown merge field")
+	case errors.Is(err, transaction.ErrMergeLocked):
+		writeError(w, http.StatusConflict, "reconciled_fields", "one of the two is reconciled: take its date, amount and status")
+	case errors.Is(err, transaction.ErrMergeReconciled):
+		writeError(w, http.StatusConflict, "reconciled_transaction", "the merge would delete a reconciled transaction")
 	case refusedReconciled(w, err):
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", "could not merge")

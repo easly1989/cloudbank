@@ -24,8 +24,14 @@ import (
 var (
 	ErrMergeAccounts = errors.New("transaction: the rows are on different accounts")
 	// ErrMergeKind means one of the rows is a transfer leg or a split.
-	ErrMergeKind   = errors.New("transaction: a transfer or a split cannot be merged")
-	ErrMergeField  = errors.New("transaction: unknown merge field")
+	ErrMergeKind  = errors.New("transaction: a transfer or a split cannot be merged")
+	ErrMergeField = errors.New("transaction: unknown merge field")
+	// ErrMergeLocked means the merge would not keep the date, amount and status of
+	// the only reconciled row of the two.
+	ErrMergeLocked = errors.New("transaction: the merge changes what is reconciled")
+	// ErrMergeReconciled means Review's merge would delete a reconciled row.
+	ErrMergeReconciled = errors.New("transaction: a reconciled transaction cannot be merged away")
+
 	ErrNoMerge     = errors.New("transaction: no merge to undo")
 	ErrUndoChanged = errors.New("transaction: the merged rows changed since")
 	// ErrUndoStale means the merge asked about is no longer the wallet's last.
@@ -70,7 +76,9 @@ type mergedRow struct {
 // take from the dropped one and keeps its own others; it keeps its import ref,
 // or inherits the dropped row's when it has none or only a mail's, so sync
 // does not import the movement again. Both rows must be the wallet's, on one
-// account, and neither a transfer leg nor a split.
+// account, and neither a transfer leg nor a split. When one of them is reconciled
+// and the other is not, the kept row has to end up with that one's date, amount
+// and status (ErrMergeLocked).
 // It returns the token that undoes it.
 func (s *Service) MergeRows(ctx context.Context, walletID, keepID, dropID int64, take []string) (string, error) {
 	b := make([]byte, 12)
@@ -127,6 +135,27 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	if keep.Row.AccountID != drop.Row.AccountID {
 		return ErrMergeAccounts
 	}
+	res, k, d := keep.Row, keep.Row, drop.Row
+	if from["date"] {
+		res.Date = d.Date
+	}
+	if from["amount"] {
+		res.Amount = d.Amount
+	}
+	if from["status"] {
+		res.Status = d.Status
+	}
+	// The values, not the fields named: the merge window leaves out one equal in
+	// both. Before the limit, which asks about a merge that can be made.
+	if (k.Status == StatusReconciled) != (d.Status == StatusReconciled) {
+		one := k
+		if d.Status == StatusReconciled {
+			one = d
+		}
+		if res.Date != one.Date || res.Amount != one.Amount || res.Status != one.Status {
+			return ErrMergeLocked
+		}
+	}
 	if err := reconciled.Check(ctx, tx, []int64{keepID, dropID}, false); err != nil {
 		return err
 	}
@@ -153,16 +182,6 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 		return err
 	}
 
-	res, k, d := keep.Row, keep.Row, drop.Row
-	if from["date"] {
-		res.Date = d.Date
-	}
-	if from["amount"] {
-		res.Amount = d.Amount
-	}
-	if from["status"] {
-		res.Status = d.Status
-	}
 	if from["payee"] {
 		res.PayeeID = d.PayeeID
 	}

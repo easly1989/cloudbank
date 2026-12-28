@@ -147,8 +147,8 @@ With the list open, type part of a name to jump to the closest account, then pre
 - **Status.** Click a row's status to cycle it, or press **C** or **R** to mark
   it cleared or reconciled. While you reconcile, neither changes anything: use
   the row's menu.
-- **Reconciled rows.** CloudBank asks before you edit, delete or merge one, take
-  it out of reconciled, or change several rows that include one. Editing or
+- **Reconciled rows.** CloudBank asks before you edit or delete one, merge two of
+  them, take one out of reconciled, or change several rows that include one. Editing or
   deleting a transfer changes both of its sides, so it also asks when only the
   side in the other account is reconciled, and names that account. A row that was
   reconciled after the page showed it, on another device say, asks too.
@@ -161,7 +161,9 @@ With the list open, type part of a name to jump to the closest account, then pre
   by side and you pick each field (date, payee, category, memo, tags, status,
   amount) from one or the other. The row that stays is the bank's (else the
   older one); it keeps the bank's reference, so a sync does not import the
-  movement again, and the other row's attachments move to it. **Undo merge**
+  movement again, and the other row's attachments move to it. When only one of
+  the two is reconciled, its date, status and amount stay: the dialog shows them
+  with a lock instead of a choice, and does not ask anything else. **Undo merge**
   in the message that follows puts both rows back, for the wallet's last merge
   only, and only while the merged row has not changed.
 - **Filters.**
@@ -724,7 +726,15 @@ you:
   rows ticked, and nothing is saved before.
 - **Possible duplicates.** Pairs that look like the same movement entered twice,
   one from the bank and one by hand.
-  - **Keep this** merges the pair into the side you chose.
+  - **Keep this** opens the register's merge dialog with that side chosen for
+    every field; you can still change each one. What that side leaves empty comes
+    from the other. Nothing is written before **Merge**, and **Undo merge** in the
+    message that follows puts both rows back.
+  - A transfer or a split cannot be merged. **Keep this** then asks before it
+    deletes the other one, with the other side of a transfer, and that cannot be
+    undone. It is off when a reconciled row would go, and links to that row.
+  - The pencil and the bin ask before they touch a reconciled row, as the
+    register does.
   - **Not a duplicate** keeps both and stops asking.
   - **Probably fine**, closed at the foot, holds the pairs that look alike for a
     known reason, and each says which. They are not counted as something to

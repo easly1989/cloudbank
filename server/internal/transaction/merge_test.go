@@ -279,15 +279,114 @@ func TestMergingTwoBankRowsKeepsTheDroppedRefImported(t *testing.T) {
 	}
 }
 
-// A merge on Review that the limit refuses changes nothing.
-func TestMergeRefusedByTheReconciledLimit(t *testing.T) {
+// When one of the two is reconciled, the merge ends with its date, amount and
+// status, whichever of the rows is kept, or it is refused and changes nothing.
+func TestMergeKeepsWhatIsReconciled(t *testing.T) {
+	const kept, dropped = 0, 1
+	for _, tc := range []struct {
+		name       string
+		reconciled []int // which of the two rows
+		take       []string
+		want       error
+	}{
+		{"the kept one", []int{kept}, nil, nil},
+		{"the kept one, with words of the other", []int{kept}, []string{"memo", "tags", "payee", "category"}, nil},
+		{"the kept one, with the other's date", []int{kept}, []string{"date"}, ErrMergeLocked},
+		{"the kept one, with the other's amount", []int{kept}, []string{"amount"}, ErrMergeLocked},
+		{"the kept one, with the other's status", []int{kept}, []string{"status"}, ErrMergeLocked},
+		{"the dropped one", []int{dropped}, []string{"date", "amount", "status"}, nil},
+		{"the dropped one, with words of the kept", []int{dropped}, nil, ErrMergeLocked},
+		{"the dropped one, without its date", []int{dropped}, []string{"amount", "status"}, ErrMergeLocked},
+		{"the dropped one, without its amount", []int{dropped}, []string{"date", "status"}, ErrMergeLocked},
+		{"the dropped one, without its status", []int{dropped}, []string{"date", "amount"}, ErrMergeLocked},
+		{"both", []int{kept, dropped}, []string{"date"}, nil},
+		{"neither", nil, []string{"date"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, q, _, wid, _, bank, hand := mergePair(t)
+			ctx := context.Background()
+			ids := []int64{bank, hand}
+			var was [2]db.Transaction
+			for _, i := range tc.reconciled {
+				if err := s.SetStatus(ctx, ids[i], StatusReconciled); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for i, id := range ids {
+				was[i], _ = q.GetTransaction(ctx, id)
+			}
+			if _, err := s.MergeRows(ctx, wid, bank, hand, tc.take); !errors.Is(err, tc.want) {
+				t.Fatalf("merge = %v, want %v", err, tc.want)
+			}
+			got, err := q.GetTransaction(ctx, bank)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want != nil {
+				if other, err := q.GetTransaction(ctx, hand); err != nil || other != was[dropped] || got != was[kept] {
+					t.Errorf("a refused merge left %+v and %+v (%v)", got, other, err)
+				}
+				return
+			}
+			if len(tc.reconciled) == 1 {
+				one := was[tc.reconciled[0]]
+				if got.Date != one.Date || got.Amount != one.Amount || got.Status != StatusReconciled {
+					t.Errorf("merged = %+v, want the date, amount and status of %+v", got, one)
+				}
+			}
+			if len(tc.reconciled) == 2 && got.Status != StatusReconciled {
+				t.Errorf("status = %d, want reconciled", got.Status)
+			}
+		})
+	}
+}
+
+// The merge window leaves out a field equal in both: the values count, not the
+// fields named.
+func TestMergeLockGoesByTheValues(t *testing.T) {
+	s, _, wid, acc := newTestService(t)
+	ctx := context.Background()
+	keep, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299})
+	drop, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299, Status: StatusReconciled})
+	if _, err := s.MergeRows(ctx, wid, keep.ID, drop.ID, []string{"status"}); err != nil {
+		t.Errorf("merge = %v, want it made", err)
+	}
+}
+
+// A merge on Review that is refused, or that fails at its last step, changes
+// nothing.
+func TestReviewMergeAllOrNothing(t *testing.T) {
+	s, q, raw, wid, acc, _, hand := mergePair(t)
+	ctx := context.Background()
+	keep, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-29", Amount: -1349})
+	if err := q.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{ImportRef: "eb:x", ID: hand, WalletID: wid}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `CREATE TRIGGER stuck BEFORE DELETE ON transactions BEGIN SELECT RAISE(ABORT, 'stuck'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Merge(ctx, wid, keep.ID, hand); err == nil {
+		t.Fatal("the merge was made")
+	}
+	if r, err := q.GetTransaction(ctx, keep.ID); err != nil || r.ImportRef != "" {
+		t.Errorf("the failed merge gave the kept row %q (%v)", r.ImportRef, err)
+	}
+	if att, mail := links(t, raw); att != hand || mail != hand {
+		t.Errorf("receipt on %d, mail on %d, want both still on %d", att, mail, hand)
+	}
+}
+
+// A merge on Review that would delete a reconciled row changes nothing, whatever
+// the limit.
+func TestReviewMergeRefusedForAReconciledRow(t *testing.T) {
 	s, q, wid, acc := newTestService(t)
 	ctx := context.Background()
 	hand, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299, Status: StatusReconciled})
 	bank, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-27", Amount: -1299, Status: StatusReconciled, ImportRef: "eb:a"})
-	var refused *reconciled.Refused
-	if err := s.Merge(reconciled.WithLimit(ctx, wid, 0), wid, hand.ID, bank.ID); !errors.As(err, &refused) {
-		t.Fatalf("Merge = %v, want refused", err)
+	for _, ctx := range []context.Context{ctx, reconciled.WithLimit(ctx, wid, 0), reconciled.WithLimit(ctx, wid, 9)} {
+		if err := s.Merge(ctx, wid, hand.ID, bank.ID); !errors.Is(err, ErrMergeReconciled) {
+			t.Fatalf("Merge = %v, want ErrMergeReconciled", err)
+		}
 	}
 	if r, err := q.GetTransaction(ctx, hand.ID); err != nil || r.ImportRef != "" {
 		t.Errorf("the refused merge gave the kept row %q (%v)", r.ImportRef, err)
