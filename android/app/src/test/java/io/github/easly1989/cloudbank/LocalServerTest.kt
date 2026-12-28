@@ -52,6 +52,13 @@ class LocalServerTest {
     }
 
     /** The secret, the address and the time zone that each start was given. */
+    /** The server's log comes from another thread, a little after the server has ended. */
+    private fun assertLogged(words: String) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (server.lastLines().none { words in it } && System.nanoTime() < end) Thread.sleep(20)
+        assertTrue(server.lastLines().toString(), server.lastLines().any { words in it })
+    }
+
     private fun starts() = starts.readLines().map { it.split(" ") }
 
     private fun get(running: Running, path: String, secret: String = running.secret): Int? = try {
@@ -218,7 +225,7 @@ class LocalServerTest {
         Thread.sleep(500)
         assertEquals(200, get(second, "/"))
         assertEquals(2, starts().size)
-        assertTrue(server.lastLines().toString(), "The server stopped (0)" in server.lastLines())
+        assertLogged("The server stopped (0)")
     }
 
     @Test fun `a server that lives but fails its check is replaced`() {
@@ -314,9 +321,8 @@ class LocalServerTest {
 
     @Test fun `keeps the log without the secret`() {
         assertThrows(IOException::class.java) { server("exit 2").start("test") }
-        val log = server.lastLines().joinToString("\n")
-        assertTrue(log, "starting with [secret]" in log)
-        assertFalse(starts()[0][0] in log)
+        assertLogged("starting with [secret]")
+        assertFalse(starts()[0][0] in server.lastLines().joinToString("\n"))
     }
 
     @Test fun `stops only when nobody uses it any more`() {
@@ -326,7 +332,7 @@ class LocalServerTest {
         assertEquals(200, get(running, "/"))
         server.stop("test")
         assertEquals(null, get(running, "/"))
-        assertTrue(server.lastLines().toString(), server.lastLines().any { it == "The server stopped (0)" })
+        assertLogged("The server stopped (0)")
     }
 
     @Test fun `stops a server that does not listen`() {

@@ -4484,6 +4484,46 @@
     "version": "Version",
     "versionHint": "Le CloudBank que contient cette application.",
     "licenceHint": "AGPL-3.0 : vous pouvez lire le code, le modifier et le partager aux mêmes conditions.",
-    "sourceHint": "Le code de CloudBank, sur GitHub."
+    "sourceHint": "Le code de CloudBank, sur GitHub.",
+    "backups": {
+      "autoBackup": "Sauvegarde automatique",
+      "autoBackupHint": "Un fichier par jour, dans un dossier du téléphone.",
+      "everyDay": "Chaque jour, dans le dossier {{folder}}",
+      "lastBackup": "Dernière : {{when}}. Les 7 plus récentes restent.",
+      "lastGood": "Dernière réussie : {{when}}",
+      "todayAt": "aujourd’hui à {{time}}",
+      "firstBackup": "Aucune pour l’instant. La première se fait quand vous quittez l’app.",
+      "noBackup": "Aucune pour l’instant.",
+      "backupOff": "Désactivée.",
+      "backingUp": "Sauvegarde en cours…",
+      "missing_one": "Il manque {{count}} pièce jointe : elle n’est plus sur le téléphone.",
+      "missing_other": "Il manque {{count}} pièces jointes : elles ne sont plus sur le téléphone.",
+      "trouble": {
+        "full": "Échec : le téléphone est plein.",
+        "gone": "Le dossier n’existe plus.",
+        "access": "CloudBank ne peut plus utiliser le dossier.",
+        "card": "La carte mémoire n’est pas là.",
+        "folderFull": "Échec : le dossier est plein.",
+        "busy": "Échec : des pièces jointes étaient en cours de modification.",
+        "failed": "Échec."
+      },
+      "backUp": "Sauvegarder",
+      "again": "Réessayer",
+      "changeFolder": "Changer de dossier",
+      "chooseFolder": "Choisir un dossier",
+      "useUsual": "Utiliser CloudBank",
+      "ifLost": "Si vous perdez le téléphone",
+      "sentCopy": "Copie envoyée par vous",
+      "sentCopyHint": "Une sauvegarde à garder hors du téléphone.",
+      "sentNever": "Jamais",
+      "sentToday": "Dernière : aujourd’hui",
+      "sentDays_one": "Dernière : il y a {{count}} jour",
+      "sentDays_other": "Dernière : il y a {{count}} jours",
+      "sentLongAgo_one": "Il est temps d’en envoyer une : la dernière date d’il y a {{count}} jour.",
+      "sentLongAgo_other": "Il est temps d’en envoyer une : la dernière date d’il y a {{count}} jours.",
+      "nobodyTakes": "Aucune app de ce téléphone n’accepte le fichier.",
+      "sendCopy": "Envoyer une copie",
+      "whoHasFile": "Qui a le fichier peut lire vos comptes : gardez-le en lieu sûr."
+    }
   }
 }

@@ -46,6 +46,7 @@ import {
   IconRefresh,
   IconScale,
   IconServer,
+  IconShare,
   IconShieldCheck,
   IconShieldLock,
   IconSparkles,
@@ -210,6 +211,14 @@ const row = (
 export const SETTING_ROWS: readonly SettingRowDef[] = [
   // The Android app itself. A row comes here with what it is about, not before.
   row("app", "accounts-place", IconDeviceMobile, "inApp.where", "inApp.onThisPhone"),
+  row(
+    "app",
+    "auto-backup",
+    IconDownload,
+    "inApp.backups.autoBackup",
+    "inApp.backups.autoBackupHint",
+  ),
+  row("app", "sent-copy", IconShare, "inApp.backups.sentCopy", "inApp.backups.sentCopyHint"),
   row("app", "app-version", IconInfoCircle, "inApp.version", "inApp.versionHint"),
   row("app", "app-licence", IconLicense, "settings.home.licence", "inApp.licenceHint"),
   row("app", "app-source", IconBrandGithub, "about.source", "inApp.sourceHint"),

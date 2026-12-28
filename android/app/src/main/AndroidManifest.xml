@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
+    <queries>
+        <!-- Whether any app takes a copy of the backup. -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="application/zip" />
+        </intent>
+    </queries>
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -25,6 +32,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".BackupJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".CopySent"
+            android:exported="false" />
         <!-- Lets the phone's camera and viewers reach single files, each when the app says so. -->
         <provider
             android:name="androidx.core.content.FileProvider"

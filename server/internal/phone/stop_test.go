@@ -215,6 +215,9 @@ func TestRestoreStoppedAtEachStep(t *testing.T) {
 			if got := which(t, dir, old, fresh); got != want {
 				t.Errorf("the %s data, want the %s", got, want)
 			}
+			if names, err := NewData(dir).restores(); want == "new" && len(names) == 0 {
+				t.Errorf("the state does not tell of the restore: %v", err)
+			}
 		})
 		t.Run(fmt.Sprintf("%d disk full at %s", i+1, filepath.Base(name)), func(t *testing.T) {
 			t.Parallel()

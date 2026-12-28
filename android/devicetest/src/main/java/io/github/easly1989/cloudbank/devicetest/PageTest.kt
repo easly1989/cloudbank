@@ -1,14 +1,18 @@
 package io.github.easly1989.cloudbank.devicetest
 
 import android.app.UiAutomation
+import android.content.ContentValues
+import android.content.Context
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.util.Base64
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.InputStream
 import java.security.MessageDigest
+import kotlin.random.Random
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.After
@@ -23,6 +27,7 @@ internal const val DOWNLOADS = "/data/media/0/Download"
 /** What the tests of the pages share: a script does what is typed and pressed in them. */
 abstract class PageTest : PhoneTest() {
     protected val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    protected val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
     /** Files of the tests in Download, which go away afterwards. */
     protected val saved = mutableListOf<String>()
@@ -142,6 +147,57 @@ abstract class PageTest : PhoneTest() {
         call.disconnect()
     }
 
+    /** Presses a button of the page by its words. */
+    protected fun click(label: String) = page("the button '$label'", "(b=>!!b&&(b.click(),true))" +
+        "([...document.querySelectorAll('button,[role=menuitem]')].find(b=>(b.ariaLabel||b.textContent).trim()=='$label'&&!b.disabled&&!b.dataset.disabled))")
+
+    /** Attachments that make the wallet's backup a little larger than 100 MB. */
+    protected fun fill(account: Account, server: Server) {
+        ask("off") // or each look at the phone's files would make a backup of all this meanwhile
+        account.save(server, "with files")
+        repeat(PARTS) { attach(account, server, "part-$it.bin", "application/octet-stream", Random.nextBytes(9_000_000)) }
+    }
+
+    /** Puts a file in Download, as a browser does. */
+    protected fun put(name: String, bytes: ByteArray, folder: String = "Download") {
+        val place = context.contentResolver.insert(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.RELATIVE_PATH, folder)
+            },
+        )
+        context.contentResolver.openOutputStream(place!!)!!.use { it.write(bytes) }
+        saved += name
+    }
+
+    protected fun title(name: String) = find { it.viewIdResourceName == "android:id/title" && "${it.text}" == name }
+
+    protected fun pick(name: String) = press(until(name) { title(name) })
+
+    protected fun centre(node: AccessibilityNodeInfo) = Rect().apply(node::getBoundsInScreen).run { centerX() to centerY() }
+
+    protected fun press(node: AccessibilityNodeInfo) = centre(node).let { (x, y) -> sh("input tap $x $y") }
+
+    /** Has the app do something about its backups, as the page of its settings does. */
+    protected fun ask(what: String) = js("""cloudbankApp.postMessage('{"do":"backup","what":"$what"}')""")
+
+    /** Puts a backup in the place of the data. Returns the server with it, and what the one before saw in the file. */
+    protected fun restore(server: Server, zip: ByteArray): Pair<Server, JSONObject> {
+        val put = connect(server, "PUT", "/api/v1/app/restore", 60_000)
+        put.setRequestProperty("Content-Type", "application/zip")
+        put.doOutput = true
+        put.setFixedLengthStreamingMode(zip.size)
+        put.outputStream.use { it.write(zip) }
+        val status = put.responseCode
+        val seen = (if (status == 200) put.inputStream else put.errorStream).use { it.readBytes().decodeToString() }
+        assertEquals(seen, 200, status)
+        call(server, "POST", "/api/v1/app/restore/apply")
+        val next = until("the server with the copy") { running().takeIf { it.pid != server.pid } }
+        assertEquals("done", call(next, "GET", "/api/v1/app/restore").getString("outcome"))
+        return next to JSONObject(seen)
+    }
+
     /** The name in the phone's "Save as". */
     protected fun saveField() = until("the phone's Save as") { find { it.viewIdResourceName == "android:id/title" && it.isEditable } }
 
@@ -238,4 +294,9 @@ abstract class PageTest : PhoneTest() {
     protected fun chrome() = Regex("Current WebView package[^(]*\\(name, version\\): \\([^,]+, (\\d+)")
         .find(sh("dumpsys webviewupdate"))?.groupValues?.get(1)?.toInt()
         ?: throw AssertionError("no WebView in: ${sh("dumpsys webviewupdate")}")
+
+    protected companion object {
+        const val FILLER = "/data/local/tmp/filler"
+        const val PARTS = 9
+    }
 }

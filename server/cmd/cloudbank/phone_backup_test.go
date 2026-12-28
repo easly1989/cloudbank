@@ -12,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -89,7 +90,8 @@ func (p *phoneClient) settle(title string) (wallet, photo string) {
 func TestPhoneBackupAndRestore(t *testing.T) {
 	from, to := t.TempDir(), t.TempDir()
 	const firstKey, nextKey = "CB_SECRET_KEY=the-first-phone's", "CB_SECRET_KEY=the-next-phone's"
-	a := running(t, from, firstKey)
+	const quiet = "CB_MONEY_INTERVAL=0" // it notes in the data how far it has looked
+	a := running(t, from, firstKey, quiet)
 	wallet, photo := a.settle("Casa")
 	receipt := a.ask("GET", photo, "", nil, 200)
 	made := a.json("POST", "/app/backup", "", 200)
@@ -115,6 +117,22 @@ func TestPhoneBackupAndRestore(t *testing.T) {
 				t.Errorf("%s in the backup has %s", f.Name, secret)
 			}
 		}
+	}
+
+	// Nothing new while the data stays as it is, also for the next run of the server.
+	unless := "/app/backup?unless=" + url.QueryEscape(made["state"].(string))
+	a.ask("GET", photo, "", nil, 200)
+	a.json("POST", unless, "", 204)
+	_ = a.stdin.Close()
+	a.code(t)
+	a = running(t, from, firstKey, quiet)
+	a.json("POST", unless, "", 204)
+	if again, err := os.ReadFile(filepath.Join(from, "backup", "cloudbank.zip")); err != nil || !bytes.Equal(again, file) {
+		t.Errorf("another backup was made of the same data: %v", err)
+	}
+	a.json("PATCH", "/auth/me", `{"theme":"dark"}`, 200)
+	if again := a.json("POST", unless, "", 200); again["state"] == made["state"] {
+		t.Errorf("the state is still %v", again["state"])
 	}
 
 	b := running(t, to, nextKey)
