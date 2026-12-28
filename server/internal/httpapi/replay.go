@@ -102,7 +102,7 @@ func NewReplay(write *sql.DB, files string, logger *slog.Logger) *Replay {
 	txns, transfers := transaction.NewService(d), transfer.NewService(d)
 	attachments := attachment.NewService(d, files)
 	attachments.SetOps(ops)
-	txns.SetAttachmentPurger(attachments.PurgeTransactions)
+	txns.SetAttachmentPurger(attachments.RemoveFiles)
 	p := &Replay{ops: ops, auth: auth.NewService(db.New(d)), time: 20 * time.Second,
 		large: make(chan struct{}, 2), arrive: 5 * time.Minute, idle: 30 * time.Second, answer: 2 * time.Minute}
 	r := chi.NewRouter()

@@ -1,12 +1,19 @@
 package httpapi
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -55,25 +62,61 @@ func (h *backupHandlers) exportXHB(w http.ResponseWriter, r *http.Request) {
 
 func (h *backupHandlers) export(w http.ResponseWriter, r *http.Request) {
 	wl, _ := walletFromContext(r.Context())
-	doc, err := h.svc.Export(r.Context(), wl.ID)
+	write, err := h.svc.ExportTo(r.Context(), wl.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not export the wallet")
 		return
+	}
+	// Half a backup must not arrive as a whole one. HTTP/1.0, which nginx speaks
+	// unless told otherwise, has no chunks: a cut answer looks whole without its
+	// length, so the backup is made in memory first.
+	var whole bytes.Buffer
+	if !r.ProtoAtLeast(1, 1) {
+		if err := write(&whole); err != nil {
+			slog.Error("wallet backup failed", "wallet", wl.ID, "error", err)
+			writeError(w, http.StatusInternalServerError, "internal", "could not export the wallet")
+			return
+		}
+		w.Header().Set("Content-Length", strconv.Itoa(whole.Len()))
+		w.Header().Set("Content-Encoding", "identity") // gzip would drop the length
+		write = func(w io.Writer) error {
+			_, err := whole.WriteTo(w)
+			return err
+		}
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Disposition",
 		fmt.Sprintf("attachment; filename=\"wallet-%d-backup.json\"", wl.ID))
 	w.WriteHeader(http.StatusOK)
-	_ = json.NewEncoder(w).Encode(doc)
+	if err := write(w); err != nil {
+		// Without the addresses: one can be the person's own.
+		if op := (*net.OpError)(nil); errors.As(err, &op) {
+			err = op.Err
+		}
+		slog.Warn("wallet backup cut short", "wallet", wl.ID, "error", err)
+		panic(http.ErrAbortHandler) // cuts the connection
+	}
 }
 
 // restore reads a backup document and restores it into a new wallet owned by the
 // current user. Mounted in the authenticated group (not under walletContext).
 func (h *backupHandlers) restore(w http.ResponseWriter, r *http.Request) {
 	user := userFromContext(r.Context())
-	body := http.MaxBytesReader(w, r.Body, backup.MaxRestoreBytes)
+	body := bufio.NewReader(http.MaxBytesReader(w, r.Body, backup.MaxRestoreBytes))
+	// The file comes as it is on the disk: an editor may have put a byte order mark before it.
+	if mark, _ := body.Peek(3); string(mark) == "\xef\xbb\xbf" {
+		_, _ = body.Discard(3)
+	}
 	var doc backup.Document
-	if err := json.NewDecoder(body).Decode(&doc); err != nil {
+	dec := json.NewDecoder(body)
+	err := dec.Decode(&doc)
+	if err == nil {
+		// Decode stops after the document; more text means that the file is damaged.
+		if _, end := dec.Token(); !errors.Is(end, io.EOF) {
+			err = errors.New("text after the backup")
+		}
+	}
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_file", "could not parse the backup file")
 		return
 	}

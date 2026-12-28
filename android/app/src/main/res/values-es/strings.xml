@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starting">Abriendo tus cuentas…</string>
+    <string name="failed">CloudBank no se ha abierto</string>
+    <string name="data_is_here">Tus datos siguen en este teléfono.</string>
+    <string name="try_again_helps">Normalmente basta con volver a intentarlo.</string>
+    <string name="slow">Está tardando más de lo normal. Después de una actualización puede necesitar unos minutos: deja CloudBank abierto.</string>
+    <string name="data_damaged">Los datos de este teléfono parecen dañados. Guarda una copia antes de pedir ayuda.</string>
+    <string name="try_again">Reintentar</string>
+    <string name="save_copy">Guardar una copia de los datos</string>
+    <string name="save_copy_hint">Un archivo para guardar en un lugar seguro.</string>
+    <string name="report">Informar del problema</string>
+    <string name="report_hint">Antes de enviar, ves qué sale.</string>
+    <string name="copying">Preparando la copia…</string>
+    <string name="report_title">Esto es lo que sale</string>
+    <string name="share">Compartir…</string>
+    <string name="phone_full">No queda espacio en el teléfono.</string>
+    <string name="free_space">Liberar espacio</string>
+    <string name="old_webview">Android System WebView falta o es demasiado antiguo.</string>
+    <string name="update_webview">Actualizar WebView</string>
+    <string name="not_saved">El archivo no se ha guardado</string>
+    <string name="no_space">El archivo no se ha guardado: no queda espacio</string>
+    <string name="half_saved">Solo se ha guardado una parte del archivo: elimínalo</string>
+    <string name="chosen_lost">El archivo elegido se ha perdido o está incompleto: guárdalo de nuevo</string>
+    <string name="choose_again">CloudBank se cerró mientras tanto: elige el archivo otra vez</string>
+    <string name="not_opened">No se ha podido abrir el archivo</string>
+    <string name="no_viewer">Ninguna aplicación de este teléfono abre este archivo</string>
+</resources>

@@ -125,14 +125,16 @@ func TestWalletIsolationAndPurge(t *testing.T) {
 	if _, err := f.s.Create(ctx, otherWallet, f.txn, "x", "text/plain", strings.NewReader("x")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-wallet Create = %v", err)
 	}
-	// PurgeTransactions removes the on-disk file (rows cascade separately).
+	// RemoveFiles removes the on-disk file (rows cascade separately).
 	path := f.s.path(f.wid, mustStorageKey(t, f))
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("file missing before purge: %v", err)
 	}
-	if err := f.s.PurgeTransactions(ctx, []int64{f.txn}); err != nil {
-		t.Fatalf("PurgeTransactions: %v", err)
+	rows, err := f.s.q.ListAttachmentsForTransaction(ctx, f.txn)
+	if err != nil {
+		t.Fatal(err)
 	}
+	f.s.RemoveFiles(rows)
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("file still present after purge")
 	}
@@ -180,7 +182,11 @@ func TestFilesFollowTheOp(t *testing.T) {
 	id := upload(nil)
 	for name, del := range map[string]func(context.Context) error{
 		"delete": func(ctx context.Context) error { return s.Delete(ctx, f.wid, id) },
-		"purge":  func(ctx context.Context) error { return s.PurgeTransactions(ctx, []int64{f.txn}) },
+		"purge": func(ctx context.Context) error {
+			rows, err := s.q.ListAttachmentsForTransaction(ctx, f.txn)
+			s.RemoveFiles(rows)
+			return err
+		},
 	} {
 		if err := ops.Do(t.Context(), func(ctx context.Context) error { return errors.Join(del(ctx), failed) }); !errors.Is(err, failed) {
 			t.Fatal(err)

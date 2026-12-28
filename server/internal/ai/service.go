@@ -135,11 +135,18 @@ type Service struct {
 	now func() time.Time
 	// anyLocal lets everyone use a provider on the local network.
 	anyLocal bool
+	// readable asks for a key that this server can decrypt.
+	readable bool
 }
 
 // AllowLocal lets everyone use a provider on the local network, not only an
 // administrator: inside the Android app the network is the person's own (#1003).
 func (s *Service) AllowLocal() { s.anyLocal = true }
+
+// SkipUnreadableKey takes a key that was saved under another CB_SECRET_KEY for no
+// key, and never sends it to the provider: inside the Android app that is what a
+// backup restored on another phone has, and the person types it again (#1013).
+func (s *Service) SkipUnreadableKey() { s.readable = true }
 
 // NewService builds an AI Service. read/write are the store's connection pools.
 func NewService(read, write *sql.DB) *Service {
@@ -159,8 +166,12 @@ func (s *Service) load(ctx context.Context, userID int64) (db.GetAISettingsRow, 
 	return row, nil
 }
 
-func ready(cfg db.GetAISettingsRow) bool {
-	return cfg.Enabled != 0 && cfg.ApiKey != "" && cfg.BaseUrl != "" && cfg.Model != ""
+func (s *Service) hasKey(cfg db.GetAISettingsRow) bool {
+	return cfg.ApiKey != "" && (!s.readable || !secrets.Sealed(cfg.ApiKey))
+}
+
+func (s *Service) ready(cfg db.GetAISettingsRow) bool {
+	return cfg.Enabled != 0 && s.hasKey(cfg) && cfg.BaseUrl != "" && cfg.Model != ""
 }
 
 // monthStart is the first instant of the current calendar month (UTC), in the
@@ -189,7 +200,7 @@ func (s *Service) Settings(ctx context.Context, userID int64) (Settings, error) 
 		local = errors.Is(netguard.CheckURL(ctx, row.BaseUrl, false), netguard.ErrNotPublic)
 	}
 	return Settings{
-		Enabled: row.Enabled != 0, BaseURL: row.BaseUrl, Model: row.Model, HasKey: row.ApiKey != "",
+		Enabled: row.Enabled != 0, BaseURL: row.BaseUrl, Model: row.Model, HasKey: s.hasKey(row),
 		Features: Features{
 			Suggest: row.SuggestOn != 0, Entry: row.EntryOn != 0, Mail: row.MailOn != 0, Reports: row.ReportsOn != 0,
 			Budgets: row.BudgetsOn != 0, Subscriptions: row.SubscriptionsOn != 0, Savings: row.SavingsOn != 0,

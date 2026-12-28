@@ -399,6 +399,12 @@ type GoalRepeat struct {
 	EndDate      sql.NullString
 }
 
+type ImportRefDay struct {
+	AccountID int64
+	ImportRef string
+	Day       string
+}
+
 type InstanceSetting struct {
 	Key   string
 	Value string

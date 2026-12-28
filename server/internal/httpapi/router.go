@@ -362,11 +362,12 @@ func New(opts Options) http.Handler {
 }
 
 // timeout ends a request after a minute, but for a replay: that one bounds
-// itself, and a phone on a slow line can take longer to send it.
+// itself, and a phone on a slow line can take longer to send it. Nor does it end
+// what the Android app asks of its own server, such as a large backup.
 func timeout(next http.Handler) http.Handler {
 	limited := middleware.Timeout(60 * time.Second)(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == replayPath {
+		if r.URL.Path == replayPath || strings.HasPrefix(r.URL.Path, "/api/v1/app/") {
 			next.ServeHTTP(w, r)
 			return
 		}

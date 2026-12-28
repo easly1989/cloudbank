@@ -8,6 +8,29 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Changed
 
+- **Reconcile** shows only the transactions that are not reconciled yet. They stay
+  on screen until you finish or cancel, and then the full register is back.
+  **Show reconciled too** in the panel shows the others without losing your ticks
+  (#1001).
+- If **Finish** in the reconcile panel fails, the reconcile stays open with your
+  ticks (#1001).
+- While you reconcile, clicking a row's status or pressing **C** or **R** no
+  longer changes it. The row's menu still does.
+- CloudBank asks before it takes a transaction out of reconciled, and before a
+  bulk edit that includes reconciled ones. The bulk delete question says how many
+  are reconciled.
+- CloudBank also asks before it edits or deletes a transfer whose side in another
+  account is reconciled, and names that account; before it merges a reconciled
+  transaction in the register; and before the integrity check changes reconciled
+  ones, saying how many. It asks as well when a transaction was reconciled
+  somewhere else after the page showed it. Deleting a reconciled transaction asks
+  once, no longer twice.
+- API: with the new header `X-Reconciled-Limit`, a change that touches more
+  reconciled transactions than the number given is refused with 409
+  `touches_reconciled`, and nothing is written. Requests without it work as
+  before. `POST /wallets/{id}/transactions/reconciled` counts them without
+  changing anything.
+- Deleting several transactions at once is all or nothing.
 - Review keeps pairs that look alike for a known reason apart, in a closed group
   under the possible duplicates, **Probably fine**: two reconciled transactions,
   unless one came from the bank sync (#996), and two entries one schedule posted
@@ -15,6 +38,9 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Fixed
 
+- Bank sync and file imports no longer change a transaction you have reconciled.
+  A matching bank row used to replace its date, memo and info, and a pending one
+  took it out of reconciled. Now only the bank reference is added (#1030).
 - Review opens on a wallet with thousands of possible duplicates: it shows 50
   pairs at a time, with a button for more. It used to draw them all, and the
   browser froze (#993).
@@ -25,6 +51,10 @@ All notable changes to CloudBank are documented here. The format is based on
 - "Post now", "Register" and "Skip" act only on the occurrence you see. When it was
   already posted or skipped, on another device or by a second tap, nothing
   is done, and CloudBank says so and shows the schedule as it is (#1003).
+- The account menu at the top of the register is never taller than the window: a
+  long list scrolls, so its last accounts can be reached. Closed accounts are
+  left out of it until you tick **Show closed accounts**. Typing part of a name
+  jumps to the closest account (#1022).
 
 ## [3.22.0] — 2026-12-25
 

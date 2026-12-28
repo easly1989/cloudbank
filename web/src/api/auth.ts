@@ -1,4 +1,4 @@
-import { api, downloadFile } from "./core";
+import { api, downloadFile, reconciledLimit } from "./core";
 
 // --- Auth, setup and admin ---
 
@@ -379,8 +379,12 @@ export type IntegrityAction = "flip" | "ignore" | "unignore";
 export const checkIntegrity = (walletId: number) =>
   api.get<{ issues: IntegrityIssue[] }>(`/api/v1/wallets/${walletId}/integrity`);
 
-export const fixIntegrity = (walletId: number, type: string) =>
-  api.post<{ fixed: number }>(`/api/v1/wallets/${walletId}/integrity/fix`, { type });
+export const fixIntegrity = (walletId: number, type: string, known?: number) =>
+  api.post<{ fixed: number }>(
+    `/api/v1/wallets/${walletId}/integrity/fix`,
+    { type },
+    reconciledLimit(known),
+  );
 
 /** Acts on some of one issue's rows (#958): invert their sign, set them aside, or bring them back. */
 export const resolveIntegrity = (
@@ -388,15 +392,16 @@ export const resolveIntegrity = (
   type: string,
   action: IntegrityAction,
   ids: number[],
+  known?: number,
 ) =>
-  api.post<{ changed: number }>(`/api/v1/wallets/${walletId}/integrity/resolve`, {
-    type,
-    action,
-    ids,
-  });
+  api.post<{ changed: number }>(
+    `/api/v1/wallets/${walletId}/integrity/resolve`,
+    { type, action, ids },
+    reconciledLimit(known),
+  );
 
-export const restoreBackup = (doc: unknown) =>
-  api.post<{ walletId: number }>("/api/v1/backup/restore", doc);
+export const restoreBackup = (file: File) =>
+  api.postFile<{ walletId: number }>("/api/v1/backup/restore", file);
 
 export const downloadWalletBackup = (walletId: number) =>
   downloadFile(`/api/v1/wallets/${walletId}/backup`, `wallet-${walletId}-backup.json`);

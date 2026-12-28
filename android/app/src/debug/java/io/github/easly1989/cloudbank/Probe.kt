@@ -8,7 +8,16 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.webkit.CookieManager
+import android.webkit.WebView
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -18,6 +27,47 @@ class ProbeReceiver : BroadcastReceiver() {
         val job = JobInfo.Builder(1, ComponentName(context, ProbeJob::class.java))
         context.getSystemService(JobScheduler::class.java)
             .schedule(job.setMinimumLatency(TimeUnit.DAYS.toMillis(1)).build())
+    }
+}
+
+/**
+ * Test builds only: runs the script "js" in the open page and answers with what
+ * it gives, as JSON. With "html" it shows that instead, as a page of the server
+ * without the server's Content-Security-Policy. With "cookies" it answers the
+ * SHA-256 of each cookie that the WebView sends to that address: Android writes answers in
+ * its log. All are Base64: adb has no quotes.
+ */
+class PageProbe : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        text(intent, "cookies")?.let {
+            resultData = CookieManager.getInstance().getCookie(it).orEmpty().split("; ").joinToString(" ") { cookie ->
+                MessageDigest.getInstance("SHA-256").digest(cookie.toByteArray()).joinToString("") { "%02x".format(it) }
+            }
+            return
+        }
+        val page = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull(::webView) ?: return
+        text(intent, "html")?.let { page.loadDataWithBaseURL(text(intent, "base") ?: page.url, it, "text/html", null, null) }
+        val script = text(intent, "js") ?: return
+        val answer = goAsync()
+        var open = true
+        fun finish(data: String?) {
+            if (!open) return
+            open = false
+            answer.resultData = data
+            answer.finish()
+        }
+        page.evaluateJavascript(script) { finish(it) }
+        // A page that closes meanwhile never answers. After ten seconds Android would blame the app for it.
+        Handler(Looper.getMainLooper()).postDelayed({ finish(null) }, 5_000)
+    }
+
+    private fun text(intent: Intent, name: String) =
+        intent.getStringExtra(name)?.let { String(Base64.decode(it, Base64.DEFAULT)) }
+
+    private fun webView(view: View): WebView? = when (view) {
+        is WebView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { webView(view.getChildAt(it)) }
+        else -> null
     }
 }
 

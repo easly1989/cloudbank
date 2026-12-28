@@ -75,7 +75,7 @@ func hideNumbers(s string) string {
 // to read bank mails.
 func (s *Service) Configured(ctx context.Context, userID int64) bool {
 	cfg, err := s.load(ctx, userID)
-	return err == nil && ready(cfg) && cfg.MailOn != 0
+	return err == nil && s.ready(cfg) && cfg.MailOn != 0
 }
 
 // ReadBankMail asks the user's model what payment a bank's mail reports.

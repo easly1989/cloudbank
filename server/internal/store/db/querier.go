@@ -91,6 +91,10 @@ type Querier interface {
 	// Every payee's transactions in a wallet, all dates: what a cleanup moves.
 	CountTransactionsByPayee(ctx context.Context, walletID int64) ([]CountTransactionsByPayeeRow, error)
 	CountTransactionsForAccount(ctx context.Context, accountID int64) (int64, error)
+	// Transactions of this amount whose bank's day, kept because it is not their own
+	// date, is the given one: for the duplicate mark of a file import. It runs for
+	// every row of a file, so the few days are read first (CROSS JOIN).
+	CountTransactionsOnBankDay(ctx context.Context, arg CountTransactionsOnBankDayParams) (int64, error)
 	CountTransactionsWithCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
 	CountTransactionsWithPayee(ctx context.Context, payeeID sql.NullInt64) (int64, error)
 	CountUnreadNotifications(ctx context.Context, userID int64) (int64, error)
@@ -128,6 +132,8 @@ type Querier interface {
 	DeleteGoal(ctx context.Context, id int64) error
 	DeleteGoalRepeat(ctx context.Context, id int64) error
 	DeleteHeldNotification(ctx context.Context, id int64) error
+	// The day of a ref that a transaction still carries stays.
+	DeleteImportRefDay(ctx context.Context, arg DeleteImportRefDayParams) error
 	DeleteMailPattern(ctx context.Context, arg DeleteMailPatternParams) (int64, error)
 	DeleteMailSource(ctx context.Context, arg DeleteMailSourceParams) (int64, error)
 	DeleteMailbox(ctx context.Context, arg DeleteMailboxParams) (int64, error)
@@ -181,7 +187,10 @@ type Querier interface {
 	FindDuplicateTransactions(ctx context.Context, arg FindDuplicateTransactionsParams) ([]Transaction, error)
 	// Enable Banking rows of an account that a booked transaction coming back
 	// under a new entry_reference may be (#916): the same signed amount, dated on
-	// its booking or value date, no earlier than the fetched window.
+	// its booking or value date, no earlier than the fetched window. The day is the
+	// bank's where one is kept, the row's date otherwise: two halves, so that each
+	// has an index. The + and CROSS JOIN keep SQLite on it: it would rather walk the
+	// whole wallet.
 	FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error)
 	FindMailboxByAddress(ctx context.Context, arg FindMailboxByAddressParams) (Mailbox, error)
 	FindNotificationCode(ctx context.Context, arg FindNotificationCodeParams) (FindNotificationCodeRow, error)
@@ -391,6 +400,9 @@ type Querier interface {
 	ListGoalsForWallet(ctx context.Context, walletID int64) ([]ListGoalsForWalletRow, error)
 	ListHeldNotifications(ctx context.Context, userID int64) ([]NotificationHeld, error)
 	ListHeldUsers(ctx context.Context) ([]int64, error)
+	// The days kept for an account's refs, with the amount of the transaction that
+	// has the ref now: none when it was deleted.
+	ListImportRefDays(ctx context.Context, accountID int64) ([]ListImportRefDaysRow, error)
 	ListImportRefMetaForAccount(ctx context.Context, accountID int64) ([]ListImportRefMetaForAccountRow, error)
 	ListImportRefsForAccount(ctx context.Context, accountID int64) ([]string, error)
 	// Bank-imported transactions (they carry an import ref) that still have no
@@ -751,6 +763,7 @@ type Querier interface {
 	UpsertCalendarFeed(ctx context.Context, arg UpsertCalendarFeedParams) (int64, error)
 	UpsertEBankingConfig(ctx context.Context, arg UpsertEBankingConfigParams) error
 	UpsertExchangeRate(ctx context.Context, arg UpsertExchangeRateParams) error
+	UpsertImportRefDay(ctx context.Context, arg UpsertImportRefDayParams) error
 	UpsertNotificationChannel(ctx context.Context, arg UpsertNotificationChannelParams) error
 	UpsertNotificationSettings(ctx context.Context, arg UpsertNotificationSettingsParams) error
 	UpsertOIDCSettings(ctx context.Context, arg UpsertOIDCSettingsParams) error

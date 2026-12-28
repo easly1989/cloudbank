@@ -178,7 +178,7 @@ func (s *Service) allowed(ctx context.Context, userID, walletID int64, feature s
 	if err != nil {
 		return cfg, err
 	}
-	if !ready(cfg) {
+	if !s.ready(cfg) {
 		return cfg, ErrNotConfigured
 	}
 	if !featureOn(cfg, feature) {

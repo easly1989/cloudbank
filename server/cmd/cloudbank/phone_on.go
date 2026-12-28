@@ -34,6 +34,7 @@ type phoneServer struct {
 	secret string
 	close  func()
 	gate   func(http.Handler) http.Handler
+	data   *phone.Data
 }
 
 // startPhone comes before anything touches the data folder.
@@ -52,8 +53,14 @@ func startPhone(cfg *config.Config) (*phoneServer, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Before the database is open: a restore may put another in its place.
+	data := phone.NewData(cfg.DataDir)
+	if err := data.Recover(); err != nil {
+		release()
+		return nil, err
+	}
 	cfg.SecureCookies = false // plain HTTP, on this device only
-	return &phoneServer{secret: secret, close: release}, nil
+	return &phoneServer{secret: secret, close: release, data: data}, nil
 }
 
 // apply leaves out what a phone has no use for, and lets its person in.
@@ -71,22 +78,29 @@ func (p *phoneServer) apply(ctx context.Context, st *store.Store, opts *httpapi.
 	opts.KeptBackups = nil
 	opts.Updates = nil
 	opts.AI.AllowLocal()
+	opts.AI.SkipUnreadableKey()
 
+	p.data.Store, p.data.Version = st, opts.Version
 	app := &phone.App{
 		Secret: p.secret, Auth: opts.Auth, Queries: db.New(st.Write()),
-		Schedules: opts.Schedules, Goals: opts.Goals, Notify: opts.Notifications,
+		Schedules: opts.Schedules, Goals: opts.Goals, Notify: opts.Notifications, Data: p.data,
 	}
 	opts.Phone, p.gate = app.Routes, app.Gate
-	return app.SignIn(ctx)
+	if err := app.SignIn(ctx); err != nil {
+		return err
+	}
+	return p.data.Confirm()
 }
 
 func (*phoneServer) listen(addr string) (net.Listener, error) { return phone.Listen(addr) }
 
-func (*phoneServer) ready(ln net.Listener, stop func()) {
+func (p *phoneServer) ready(ln net.Listener, stop func()) {
 	if err := phone.Ready(os.Stdout, ln); err != nil {
 		slog.Error("ready line", "error", err)
 	}
 	go phone.AtEnd(os.Stdin, stop)
+	// The app starts it again, and that start finishes the restore.
+	go func() { <-p.data.Restart; stop() }()
 }
 
 func exitCode(err error) int { return phone.ExitCode(err) }

@@ -35,6 +35,7 @@ import { useBankConnections, useMailStatus } from "./statusHooks";
 // hosted as it is, under a row or on a page of its own.
 
 export { HomeSection } from "./HomeSection";
+export { AppSection } from "./AppPage";
 // Backups and checks in one place (#959).
 export { MaintenanceSection } from "./MaintenancePage";
 export {

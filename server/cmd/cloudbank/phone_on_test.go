@@ -180,6 +180,41 @@ func TestPhoneStopsInTimeForTheNext(t *testing.T) {
 	next.address(t)
 }
 
+// A browser whose connection breaks sends its request again by itself, also a
+// change that the server has already made. The next server must not repeat it.
+func TestPhoneDoesNotRepeatWhatTheLastServerDid(t *testing.T) {
+	dir := t.TempDir()
+	c := startApp(t, dir)
+	url := c.address(t)
+	if code, body := call(t, "POST", url+"/api/v1/app/start", testSecret, "{}"); code != http.StatusNoContent {
+		t.Fatalf("start = %d %s", code, body)
+	}
+	body := `{"title":"Mine","baseCurrency":"EUR"}`
+	request := fmt.Sprintf("POST /api/v1/wallets HTTP/1.1\r\nHost: x\r\nCookie: cb_app=%s\r\nX-Requested-With: x\r\n"+
+		"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n%s", testSecret, len(body), body)
+	send := func(url string) string {
+		conn := c.send(t, url, request)
+		_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+		answer := make([]byte, 12)
+		n, _ := io.ReadFull(conn, answer)
+		return string(answer[:n])
+	}
+	if got := send(url); got != "HTTP/1.1 201" {
+		t.Fatalf("answer = %q", got)
+	}
+	_ = c.Process.Kill()
+	_ = c.Wait()
+
+	next := strings.ToUpper(testSecret)
+	url = startApp(t, dir, "CB_APP_SECRET="+next).address(t)
+	if got := send(url); got != "" {
+		t.Errorf("the next server answers %q, want a closed connection", got)
+	}
+	if _, wallets := call(t, "GET", url+"/api/v1/wallets", next, ""); strings.Count(wallets, `"title":"Mine"`) != 1 {
+		t.Errorf("wallets = %s, want one", wallets)
+	}
+}
+
 func TestPhoneTakesAnotherPortWhenItsOwnIsBusy(t *testing.T) {
 	busy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -224,7 +259,7 @@ func phoneRouter(t *testing.T) (chi.Routes, http.Handler) {
 			f.Set(reflect.New(f.Type().Elem()))
 		}
 	}
-	p := &phoneServer{secret: testSecret}
+	p := &phoneServer{secret: testSecret, data: phone.NewData(t.TempDir())}
 	if err := p.apply(context.Background(), st, &opts); err != nil {
 		t.Fatal(err)
 	}
@@ -259,8 +294,19 @@ func TestPhoneAnswersNothingWithoutTheSecret(t *testing.T) {
 	for _, path := range []string{"/", "/setup", "/sw.js", "/assets/x.js", "/healthz", "/ical/1/x.ics", "/api/docs", "/api/v1/none", "//healthz", "*", ""} {
 		refused("GET", path)
 	}
-	for _, c := range []string{"cb_app=", "cb_app=" + testSecret[1:], "cb_app=" + testSecret + "x", "cb_app=" + strings.ToLower(testSecret), "cb_session=x"} {
-		refused("GET", "/healthz", c)
+	refused("GET", "/healthz", "cb_session=x")
+	for _, c := range []string{"", testSecret[1:], testSecret + "x", strings.ToLower(testSecret)} {
+		func() {
+			defer func() {
+				if got := recover(); got != http.ErrAbortHandler {
+					t.Errorf("another secret, %q: %v", c, got)
+				}
+			}()
+			req := httptest.NewRequest("GET", "/healthz", nil)
+			req.Header.Set("Cookie", "cb_app="+c)
+			gated.ServeHTTP(httptest.NewRecorder(), req)
+			t.Errorf("another secret, %q, got an answer", c)
+		}()
 	}
 
 	req := httptest.NewRequest("GET", "/healthz", nil)
@@ -354,9 +400,6 @@ func TestPhoneHasOnePerson(t *testing.T) {
 	next := strings.ToUpper(testSecret)
 	c = startApp(t, dir, "CB_APP_SECRET="+next)
 	url = c.address(t)
-	if code, _ := call(t, "GET", url+"/healthz", testSecret, ""); code != http.StatusForbidden {
-		t.Errorf("the old secret = %d", code)
-	}
 	if code, body := call(t, "GET", url+"/api/v1/auth/me", next, ""); code != 200 || !strings.Contains(body, `"username":"phone"`) {
 		t.Errorf("me = %d %s", code, body)
 	}

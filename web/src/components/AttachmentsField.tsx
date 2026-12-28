@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { attachmentUrl, deleteAttachment, listAttachments, uploadAttachment } from "../api/client";
 import { notifyError } from "../notifyError";
+import { openInPhone } from "../saveFile";
 
 // formatBytes renders a compact human-readable file size (e.g. "12.3 KB").
 function formatBytes(n: number): string {
@@ -99,6 +100,9 @@ export function AttachmentsField({
               href={attachmentUrl(walletId, a.id)}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => {
+                if (openInPhone(attachmentUrl(walletId, a.id), a.filename)) e.preventDefault();
+              }}
               size="sm"
               style={{ overflow: "hidden" }}
             >

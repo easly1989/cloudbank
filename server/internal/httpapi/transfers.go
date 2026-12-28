@@ -92,6 +92,9 @@ func (h *transferHandlers) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.svc.Delete(r.Context(), wl.ID, id)
+	if refusedReconciled(w, err) {
+		return
+	}
 	if errors.Is(err, transfer.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "not_found", "transfer not found")
 		return

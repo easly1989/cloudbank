@@ -835,7 +835,7 @@ func TestReplayOldCursor(t *testing.T) {
 
 func TestReplayHasNoMinute(t *testing.T) {
 	t.Parallel()
-	for path, want := range map[string]bool{replayPath: false, "/api/v1/wallets": true, replayPath + "/x": true} {
+	for path, want := range map[string]bool{replayPath: false, "/api/v1/app/backup": false, "/api/v1/wallets": true, replayPath + "/x": true} {
 		timeout(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 			if _, got := r.Context().Deadline(); got != want {
 				t.Errorf("%s has a deadline: %v", path, got)

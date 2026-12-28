@@ -106,6 +106,14 @@ describe("settings map", () => {
     expect(ids(phone)).not.toContain("admin");
   });
 
+  it("has the App page only in the app, where the search finds its rows", () => {
+    const words = (r: { id: string }) => (r.id === "app-version" ? "Version" : "");
+    expect(ids({ ...user, app: true })).toContain("app");
+    expect(searchRows("version", { ...user, app: true }, words)).toHaveLength(1);
+    expect(ids({ ...user, isAdmin: true })).not.toContain("app");
+    expect(searchRows("version", { ...user, isAdmin: true }, words)).toEqual([]);
+  });
+
   it("lands old addresses where their content went, query and row kept", () => {
     expect(legacyTarget("general", "", "#entry-fields")).toEqual({
       pathname: "/settings/personalization",

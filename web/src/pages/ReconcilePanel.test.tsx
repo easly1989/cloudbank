@@ -27,7 +27,10 @@ function setup(statement: string) {
       <ConfirmProvider>
         <ReconcilePanel
           account={account}
-          selected={new Set([1, 2])}
+          count={2}
+          showReconciled={false}
+          onShowReconciled={() => {}}
+          busy={false}
           cleared={10000}
           fmt={fmt}
           onFinish={onFinish}

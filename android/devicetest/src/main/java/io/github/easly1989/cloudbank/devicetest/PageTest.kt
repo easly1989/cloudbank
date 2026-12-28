@@ -1,0 +1,241 @@
+package io.github.easly1989.cloudbank.devicetest
+
+import android.app.UiAutomation
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.util.Base64
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.InputStream
+import java.security.MessageDigest
+import org.json.JSONObject
+import org.json.JSONTokener
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assume.assumeTrue
+
+/** The oldest Chrome that the pages are built for; the app has the same number. */
+internal const val OLDEST_CHROME = 111
+internal const val DOWNLOADS = "/data/media/0/Download"
+
+/** What the tests of the pages share: a script does what is typed and pressed in them. */
+abstract class PageTest : PhoneTest() {
+    protected val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    /** Files of the tests in Download, which go away afterwards. */
+    protected val saved = mutableListOf<String>()
+
+    @After fun tidy() {
+        for (name in saved) sh("rm -f /sdcard/Download/$name")
+    }
+
+    /** Opens the app on a wallet with one account. Skips the test where the WebView is too old. */
+    protected fun openPages(): Account {
+        assumeTrue("this phone's WebView is too old for the pages", chrome() >= OLDEST_CHROME)
+        open()
+        waitForPage()
+        val server = running()
+        val account = Account(server)
+        val quiet = JSONObject().put("tutorialSeen", true).put("tourOffers", false)
+        call(server, "PATCH", "/api/v1/auth/me", JSONObject().put("preferences", quiet))
+        goTo("/accounts")
+        page("the account", "document.body.innerText.includes('Bank')")
+        return account
+    }
+
+    protected fun openAgain() {
+        open()
+        waitForPage()
+    }
+
+    /** While the app checks the server, the page is there but not yet visible. It does not know when a text hides it. */
+    protected fun waitForPage() {
+        page("the page", "document.visibilityState=='visible'&&!!document.querySelector('#root')?.firstElementChild")
+        pageBounds()
+    }
+
+    /** Loads another page in place of this one, so that Back does not lead to it. */
+    protected fun goTo(path: String) {
+        js("window.leaving=true;location.replace('$path')")
+        page(path, "!window.leaving&&location.pathname=='${path.substringBefore('?')}'")
+        waitForPage()
+    }
+
+    /** Waits until the script gives something other than false and null. */
+    protected fun page(what: String, script: String) {
+        try {
+            until(what) { js(script).takeIf { it != false } }
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}. The page: ${js("location.href")}", e)
+        }
+    }
+
+    /** What a script gives in the open page. Null while there is no page. */
+    protected fun js(script: String): Any? {
+        val out = sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es js ${word(script)}")
+        val json = out.substringAfter("data=\"", "").substringBeforeLast('"')
+        return if (json.isEmpty()) null else JSONTokener(json).nextValue().takeIf { it != JSONObject.NULL }
+    }
+
+    protected fun word(text: String) = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
+
+    /** Puts a link over the whole page, set up by a script that calls it a, and touches it. */
+    protected fun touch(link: String) {
+        js("var a=document.createElement('a');a.id='way';a.style='position:fixed;inset:0;z-index:99999';$link;document.body.append(a)")
+        val page = pageBounds()
+        tap(page.width() / 2, page.height() / 2)
+        Thread.sleep(1_000)
+        js("document.getElementById('way')?.remove()")
+    }
+
+    /**
+     * At a place in the page, in pixels. After a return, Android shows a picture of the
+     * app over it for a moment, and drops what is touched through that. Such a picture of
+     * an app behind this one can stay, unseen. What Android says of its last hang is old.
+     */
+    protected fun tap(x: Int, y: Int) {
+        val page = pageBounds()
+        var over = emptyList<String>()
+        try {
+            untilTrue("nothing covers the page") {
+                over = sh("dumpsys input").substringBefore("at time of last ANR").lines().filter {
+                    ("SnapshotStartingWindow" in it || "Splash Screen" in it) && "frame=[" in it &&
+                        "NOT_VISIBLE" !in it && "visible=false" !in it
+                }
+                over.isEmpty()
+            }
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}. Over the page: $over", e)
+        }
+        sh("input tap ${page.left + x} ${page.top + y}")
+    }
+
+    protected fun back() {
+        Thread.sleep(1_000) // Android has to know who takes it
+        sh("input keyevent KEYCODE_BACK")
+    }
+
+    protected fun pageBounds() = until("the page on the screen") {
+        find { it.packageName == APP && it.className == "android.webkit.WebView" }?.let { Rect().apply(it::getBoundsInScreen) }
+    }
+
+    protected fun find(good: (AccessibilityNodeInfo) -> Boolean) =
+        windows().firstNotNullOfOrNull { window -> window.root?.let { find(it, good) } }
+
+    protected fun find(node: AccessibilityNodeInfo, good: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
+        if (good(node)) node
+        else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, good) } }
+
+    protected fun attach(account: Account, server: Server, name: String, type: String, bytes: ByteArray) {
+        val call = connect(server, "POST", "/api/v1/wallets/${account.wallet}/attachments", 60_000)
+        call.setRequestProperty("Content-Type", "multipart/form-data; boundary=edge")
+        call.doOutput = true
+        call.outputStream.use {
+            it.write("--edge\r\nContent-Disposition: form-data; name=\"transactionId\"\r\n\r\n1\r\n".toByteArray())
+            it.write("--edge\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
+            it.write(bytes)
+            it.write("\r\n--edge--\r\n".toByteArray())
+        }
+        assertEquals(201, call.responseCode)
+        call.disconnect()
+    }
+
+    /** The name in the phone's "Save as". */
+    protected fun saveField() = until("the phone's Save as") { find { it.viewIdResourceName == "android:id/title" && it.isEditable } }
+
+    /** Saves under a name of its own, in Download. Returns it. */
+    protected fun saveAs(offered: String): String {
+        val field = saveField()
+        assertEquals("the name that is offered", offered, "${field.text}")
+        val name = "${System.currentTimeMillis()}-$offered"
+        saved += name
+        field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name) },
+        )
+        untilTrue("the button Save") {
+            find { it.viewIdResourceName == "android:id/button1" && it.isEnabled }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+        return name
+    }
+
+    /** The space left on the phone, in bytes. */
+    protected fun free() = sh("df -k /data").lines().last().split(Regex("\\s+"))[3].toLong() * 1024
+
+    protected fun size(file: String) = sh("su 0 stat -c %s $file").toLongOrNull() ?: 0
+
+    /** What a command writes, however much that is. */
+    protected fun raw(command: String): InputStream = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+
+    /** SHA-256 of a file in Download. Empty when it is not there. */
+    protected fun sum(name: String) = sh("su 0 sha256sum $DOWNLOADS/$name").substringBefore(' ')
+
+    protected fun sum(stream: InputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val part = ByteArray(1 shl 16)
+        stream.use { while (true) digest.update(part, 0, it.read(part).also { size -> if (size < 0) return hex(digest) }) }
+    }
+
+    protected fun hex(digest: MessageDigest) = digest.digest().joinToString("") { "%02x".format(it) }
+
+    /** Opens the app with a server that hangs before it is ready. Returns the server's process. */
+    protected fun openHung(): String {
+        open()
+        running() // the first start of all takes longest
+        return until("a server that hangs before it is ready", 50_000) {
+            sh("am force-stop $APP")
+            untilTrue("no server") { servers().isEmpty() }
+            Thread.sleep(1_000)
+            start()
+            var pid: String? = null
+            for (i in 1..200) {
+                pid = servers().singleOrNull() ?: continue
+                break
+            }
+            sh("su 0 kill -STOP $pid")
+            Thread.sleep(8_000) // one that was ready would be replaced by now
+            pid?.takeIf { servers() == listOf(it) && says("Opening your accounts") }
+        }
+    }
+
+    /**
+     * Turns the phone's WebView off, opens the app until it says so in these words, and runs [use].
+     * Skips the test where Android turns the WebView on again each time.
+     */
+    protected fun withoutWebView(words: String, use: () -> Unit) {
+        val name = Regex("Current WebView package[^(]*\\(name, version\\): \\(([^,]+),").find(sh("dumpsys webviewupdate"))!!.groupValues[1]
+        try {
+            val off = (1..4).any { // Android 16 turns it on again the first time
+                sh("am force-stop $APP")
+                sh("su 0 pm disable $name")
+                start()
+                try {
+                    untilTrue("the reason", 15_000) { says(words) }
+                    true
+                } catch (_: AssertionError) {
+                    false
+                }
+            }
+            assertFalse("the app crashed", "Process: $APP," in sh("logcat -d -b crash -T $began"))
+            if (!off) answer("The WebView cannot be turned off: Android turns it on again each time")
+            assumeTrue("the WebView cannot be turned off", off)
+            use()
+        } finally {
+            sh("su 0 pm enable $name")
+            untilTrue("the WebView is back") { try { chrome() > 0 } catch (_: AssertionError) { false } }
+        }
+    }
+
+    /** Presses a button of the app's own screens, or of a message over them. */
+    protected fun press(words: String) = untilTrue("the button '$words'") {
+        find { "${it.text}".equals(words, ignoreCase = true) && it.isClickable }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
+    protected fun says(text: String) = find { it.text?.contains(text) == true } != null
+
+    protected fun chrome() = Regex("Current WebView package[^(]*\\(name, version\\): \\([^,]+, (\\d+)")
+        .find(sh("dumpsys webviewupdate"))?.groupValues?.get(1)?.toInt()
+        ?: throw AssertionError("no WebView in: ${sh("dumpsys webviewupdate")}")
+}
