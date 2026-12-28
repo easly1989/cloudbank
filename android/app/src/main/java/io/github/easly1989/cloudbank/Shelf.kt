@@ -23,22 +23,29 @@ internal interface Place {
 
     fun rename(file: String, name: String): String
 
-    /** The name that the file has got. Null when nobody says. */
+    /** The name that the file has in this folder, or its new place when somebody has moved it. Null when nobody says. */
     fun name(file: String): String?
 
     fun delete(file: String)
 }
 
-/** A backup that CloudBank has put in a folder: its address, its name there, its day, and the [sum] of what is in it. */
-internal data class Kept(val file: String, val name: String, val day: String, val sum: String, val hidden: Boolean = false) {
-    override fun toString() = listOf(day, sum, hidden, name.replace(Regex("\\s"), " "), file).joinToString("\t")
+/**
+ * A backup that CloudBank has put in a folder: its address, its name there, its day, and the [sum] of what is
+ * in it. [origin] is another one after each restore.
+ */
+internal data class Kept(
+    val file: String, val name: String, val day: String, val sum: String, val origin: String, val hidden: Boolean = false,
+) {
+    override fun toString() = listOf(day, sum, origin, hidden, oneLine(name), file).joinToString("\t")
 
     companion object {
-        fun of(line: String) = line.split('\t', limit = 5).takeIf { it.size == 5 }?.let { (day, sum, hidden, name, file) ->
-            Kept(file, name, day, sum, hidden == "true")
+        fun of(line: String) = line.split('\t', limit = 6).takeIf { it.size == 6 }?.let {
+            Kept(file = it[5], name = it[4], day = it[0], sum = it[1], origin = it[2], hidden = it[3] == "true")
         }
     }
 }
+
+private fun oneLine(name: String) = name.replace(Regex("\\s"), " ")
 
 internal fun backupName(day: String) = "CloudBank-$day.zip"
 
@@ -47,7 +54,7 @@ internal fun backupName(day: String) = "CloudBank-$day.zip"
  * [half] is the file that it was writing when it was killed. Each change goes to [save] before the
  * next step, so a killed app knows what is its own. The names say nothing about that: a person can
  * have a file with such a name too. So only a file from the list goes, and only while it still
- * has what CloudBank wrote.
+ * has what CloudBank wrote, under the name it gave: who gives another one wants to keep the file.
  */
 internal class Shelf(
     private val place: Place,
@@ -63,9 +70,10 @@ internal class Shelf(
 
     /**
      * Adds [zip] as the backup of [day]. Another of that day goes only when this one is whole,
-     * read back and on show. Then the newest seven stay.
+     * read back and on show, and not when a restore came between the two: it is all that is left
+     * of the data from before. Then the newest seven stay.
      */
-    fun add(zip: File, day: String) {
+    fun add(zip: File, day: String, origin: String) {
         repair()
         val name = backupName(day)
         val file = place.create(name)
@@ -76,13 +84,13 @@ internal class Shelf(
             dropHalf()
             throw e
         }
-        note(kept + Kept(file, name, day, sum, hidden = true), null)
+        note(kept + Kept(file, name, day, sum, origin, hidden = true), null)
         show(kept.last())
         tidy()
     }
 
     /** Ends what a killed app has begun. */
-    private fun repair() {
+    fun repair() {
         dropHalf()
         kept.lastOrNull()?.takeIf { it.hidden }?.let {
             if (there(it.file)) try {
@@ -108,18 +116,18 @@ internal class Shelf(
             dropHalf()
             throw e
         }
-        note(kept.dropLast(1) + new.copy(file = file, name = place.name(file) ?: new.name, hidden = false))
+        note(kept.dropLast(1) + new.copy(file = file, name = named(file) ?: new.name, hidden = false))
     }
 
     private fun tidy() {
         val new = kept.last()
-        note(kept.filter { it == new || there(it.file) })
-        val sameDay = kept.filter { it != new && it.day == new.day }
+        note(kept.filter { old -> old == new || there(old.file) && named(old.file).let { it == null || it == old.name } })
+        val sameDay = kept.filter { it != new && it.day == new.day && it.origin == new.origin }
         // Beside the older one it has got another name. Now it takes over that one's.
         val name = sameDay.filter(::remove).firstOrNull()?.name
         if (name != null) try {
             val file = place.rename(new.file, name)
-            note(kept.map { if (it == new) new.copy(file = file, name = place.name(file) ?: name) else it })
+            note(kept.map { if (it == new) new.copy(file = file, name = named(file) ?: name) else it })
         } catch (_: Exception) { // it is as good under the name that it has
         }
         kept.dropLast(KEEP).forEach(::remove)
@@ -128,7 +136,9 @@ internal class Shelf(
     /** Returns whether the file is gone. One that is not ours any more stays, and is forgotten. */
     private fun remove(old: Kept): Boolean {
         val gone = try {
-            (sum(place.read(old.file)) == old.sum).also { if (it) place.delete(old.file) }
+            val same = sum(place.read(old.file)) == old.sum
+            val name = named(old.file) ?: return false // another time
+            (same && name == old.name).also { if (it) place.delete(old.file) }
         } catch (_: FileNotFoundException) {
             false
         } catch (_: Exception) { // another time
@@ -137,6 +147,8 @@ internal class Shelf(
         note(kept - old)
         return gone
     }
+
+    private fun named(file: String) = place.name(file)?.let(::oneLine)
 
     private fun there(file: String) = try {
         place.read(file).close()

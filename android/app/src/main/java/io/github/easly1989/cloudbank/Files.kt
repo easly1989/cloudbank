@@ -133,6 +133,10 @@ internal class Files(
         activity.runOnUiThread { watching?.let { tell(it, JSONObject().put("backup", backup.state())) } }
     }
 
+    /** Whether the app is on the screen, and whether a copy to send waits for that: from behind another app no screen opens. */
+    private var visible = false
+    private var sending = false
+
     /** Why a copy failed, until the app is on the screen: Android can drop what an app says from behind another. */
     private var failed: Int? = null
 
@@ -200,7 +204,7 @@ internal class Files(
             "folder" -> if (!ask(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)) say(R.string.not_opened)
             "send" -> {
                 backup.nobody = false
-                backup.fresh { ready -> if (ready) activity.runOnUiThread(::send) }
+                backup.fresh { activity.runOnUiThread(::send) }
             }
             else -> tellBackup()
         }
@@ -212,6 +216,8 @@ internal class Files(
      */
     private fun send() {
         if (activity.isDestroyed) return
+        sending = !visible
+        if (sending) return
         val day = Instant.ofEpochMilli(backup.file.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate()
         val file = FileProvider.getUriForFile(activity, authority, backup.file, backupName("$day"))
         val give = Intent(Intent.ACTION_SEND).setType(ZIP).putExtra(Intent.EXTRA_STREAM, file)
@@ -288,14 +294,20 @@ internal class Files(
         }
     }
 
-    /** Opens "Save as" for a file that was ready while the app was not on the screen, or says why there is none. */
+    /** Opens what was ready while the app was not on the screen: a copy to send, "Save as", or why there is no file. */
     fun onScreen() {
+        visible = true
+        if (sending) send()
         failed?.let(::say)
         failed = null
         val wish = saving ?: return
         val name = wish.getString("name") ?: return
         wish.remove("name")
         askWhere(name, wish)
+    }
+
+    fun offScreen() {
+        visible = false
     }
 
     private fun askWhere(name: String, wish: Bundle) {

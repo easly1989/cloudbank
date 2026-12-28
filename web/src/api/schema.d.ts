@@ -5273,7 +5273,7 @@ export interface components {
                 memo: string;
             } | null;
             retype: components["schemas"]["AppRetype"];
-            /** @description Names the data in a new backup, for unless. Not in the answer about a file to restore. */
+            /** @description Names the data in a new backup, for unless. What comes before the first - is another after each restore. Not in the answer about a file to restore. */
             state?: string;
         };
         /** @description The saved credentials that this phone cannot decrypt, because they were saved under another key: the person types them again. ai: the key of the AI provider. */

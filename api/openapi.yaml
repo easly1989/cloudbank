@@ -5570,7 +5570,7 @@ components:
             memo: { type: string }
           required: [date, payee, memo]
         retype: { $ref: "#/components/schemas/AppRetype" }
-        state: { type: string, description: "Names the data in a new backup, for unless. Not in the answer about a file to restore." }
+        state: { type: string, description: "Names the data in a new backup, for unless. What comes before the first - is another after each restore. Not in the answer about a file to restore." }
       required: [createdAt, version, size, attachments, missingAttachments, wallets, lastTransaction, retype]
     AppRetype:
       type: array

@@ -124,8 +124,9 @@ every wallet, setting and attachment. **Settings → App** has it:
 
 The file has no password: whoever has it can read your accounts. Nothing leaves
 the phone unless you send it. CloudBank never deletes a file that it did not
-make. After the app was installed again it leaves the earlier files alone, and
-they do not count among the seven.
+make, nor one that you renamed or moved: that one is yours. After the app was
+installed again it leaves the earlier files alone, and they do not count among
+the seven.
 
 ## A routine that works
 

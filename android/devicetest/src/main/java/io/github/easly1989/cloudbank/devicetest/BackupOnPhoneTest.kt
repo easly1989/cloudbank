@@ -75,6 +75,37 @@ class BackupOnPhoneTest : PageTest() {
         val (next, seen) = restore(running(), raw("su 0 cat $USUAL/$today").use { it.readBytes() })
         assertEquals("$seen", listOf(1, 0), listOf("attachments", "missingAttachments").map(seen::getInt))
         assertEquals(listOf("first", "second"), account.saved(next).sorted())
+
+        val before = sumOf("$USUAL/$today")
+        open()
+        leave()
+        val beside = today.replace(".zip", " (1).zip")
+        untilTrue("the backup after the restore") { files() == listOf(beside, today).sorted() && whole(beside) }
+        assertEquals("the one from before the restore", before, sumOf("$USUAL/$today"))
+    }
+
+    @Test fun aFileThatThePersonRenamesOrMovesIsTheirs() {
+        val account = openPages()
+        val server = running()
+        val moved = "${System.currentTimeMillis()}-moved.zip"
+        saved += moved
+        val theirs = mutableMapOf<String, String>()
+        for (to in listOf("CloudBank/before-cleanup.zip", moved)) {
+            account.save(server, to)
+            ask("now")
+            untilTrue("a backup") { whole(today) }
+            theirs[to] = sumOf(MADE)
+            sh("mv /sdcard/Download/CloudBank/$today /sdcard/Download/$to")
+            assertEquals("the person's own file", theirs[to], sum(to))
+        }
+        for (i in 1..2) {
+            val before = sumOf(MADE)
+            account.save(server, "later $i")
+            ask("now")
+            untilTrue("backup $i") { sumOf(MADE) != before && whole(today) }
+        }
+        untilTrue("the day has one file of ours") { files() == listOf(today, "before-cleanup.zip").sorted() }
+        for ((name, was) in theirs) assertEquals(name, was, sum(name))
     }
 
     /** Android holds an app still ten seconds after it was left, from Android 14 on. */
@@ -123,6 +154,7 @@ class BackupOnPhoneTest : PageTest() {
         untilOnly(today)
         val old = sumOf("$USUAL/$today")
         fill(account, server)
+        ask("on") // the page says other things when it is off
         goTo("/settings/app")
         // Too little for the server's file, then enough for that but not for the copy of it.
         for ((left, button) in listOf(60_000_000 to "Back up now", 170_000_000 to "Try again")) {
@@ -132,6 +164,12 @@ class BackupOnPhoneTest : PageTest() {
                 click(button)
                 if (button == "Try again") untilTrue("the server's file", 120_000) { size(MADE) > PARTS * 9_000_000L }
                 untilSaid("It did not work: the phone is full.")
+                if (button == "Back up now") {
+                    click("Send a copy")
+                    Thread.sleep(5_000)
+                    assertEquals("an older copy is offered", null, find { "${it.text}" == BOX })
+                    page("no copy counts", "document.getElementById('sent-copy').innerText.includes('Never')")
+                }
                 assertEquals("the older backup", old, sumOf("$USUAL/$today"))
                 assertEquals("a part of the new one is left", listOf(today), files())
             } finally {
@@ -156,7 +194,16 @@ class BackupOnPhoneTest : PageTest() {
         until("a second file", 120_000) { files().takeIf { it.size > 1 } }
         kill(app)
         assumeTrue("this phone was too fast: the older one was replaced", sumOf("$USUAL/$today") == old)
-        open()
+        try {
+            sh("su 0 fallocate -l ${free() - 60_000_000} $FILLER") // too little for a new one
+            open()
+            untilTrue("the half file is gone") { files().none { it.startsWith(".pending") } }
+            assertEquals("the older backup", old, sumOf("$USUAL/$today"))
+        } finally {
+            sh("su 0 rm -f $FILLER")
+        }
+        openAgain()
+        ask("now")
         untilOnly(today)
     }
 
@@ -214,6 +261,28 @@ class BackupOnPhoneTest : PageTest() {
         assertEquals(sumOf(MADE), FakeMail.read)
         openAgain()
         page("the day of the copy", "document.getElementById('sent-copy').innerText.includes('Last: today')")
+    }
+
+    /** Android opens no screen for an app that is behind another. */
+    @Test fun aCopyThatIsReadyTooLateWaitsForTheAppToBeSeen() {
+        val account = openPages()
+        val server = running()
+        fill(account, server)
+        ask("send")
+        untilTrue("the server is at it") { files(WORK).isNotEmpty() || size(MADE) > 0 }
+        sh("su 0 kill -STOP ${server.pid}")
+        try {
+            assumeTrue("this phone was too fast", size(MADE) == 0L)
+            goHome()
+            Thread.sleep(15_000) // for as long as this an app that was just left may still open something
+        } finally {
+            sh("su 0 kill -CONT ${server.pid}")
+        }
+        untilOnly(today)
+        Thread.sleep(2_000)
+        assertEquals("it opens over another app", null, find { "${it.text}" == BOX })
+        start()
+        until("the app that takes it") { find { "${it.text}" == BOX } }
     }
 
     private companion object {

@@ -43,7 +43,7 @@ internal abstract class SharedPlace(protected val resolver: ContentResolver) : P
         null
     } ?: throw FileNotFoundException()
 
-    override fun name(file: String) = resolver.text(Uri.parse(file), Document.COLUMN_DISPLAY_NAME)
+    override fun name(file: String): String? = resolver.text(Uri.parse(file), Document.COLUMN_DISPLAY_NAME)
 }
 
 /** What the phone says of one file or folder. Null when it does not. */
@@ -67,10 +67,16 @@ internal class Downloads(resolver: ContentResolver) : SharedPlace(resolver) {
         ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.MIME_TYPE, ZIP)
-            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/CloudBank")
+            put(MediaStore.Downloads.RELATIVE_PATH, FOLDER)
             put(MediaStore.Downloads.IS_PENDING, 1)
         },
     )?.toString() ?: throw IOException("No new file")
+
+    // The address stays the same when somebody moves the file.
+    override fun name(file: String): String? {
+        val folder = resolver.text(Uri.parse(file), MediaStore.Downloads.RELATIVE_PATH)?.trimEnd('/') ?: return null
+        return super.name(file)?.let { if (folder == FOLDER) it else "$folder/$it" }
+    }
 
     // Without the name: Android takes the one of [create], or the next free one.
     override fun show(file: String, name: String) = change(file, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) })
@@ -84,6 +90,10 @@ internal class Downloads(resolver: ContentResolver) : SharedPlace(resolver) {
 
     override fun delete(file: String) {
         resolver.delete(Uri.parse(file), null, null)
+    }
+
+    private companion object {
+        val FOLDER = "${Environment.DIRECTORY_DOWNLOADS}/CloudBank"
     }
 }
 

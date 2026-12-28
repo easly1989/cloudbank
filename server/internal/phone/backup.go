@@ -5,6 +5,7 @@ package phone
 import (
 	"archive/zip"
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -128,11 +129,12 @@ type Data struct {
 	// step comes before each thing done to a file. Only tests set it, to stop or
 	// fail there.
 	step func(string) error
+	room func(dir string, size int64) error // see there. A test has its own phone
 }
 
 // NewData is for the data folder, which must be locked.
 func NewData(dir string) *Data {
-	return &Data{dir: dir, limits: defaultLimits, Restart: make(chan struct{}), step: func(string) error { return nil }}
+	return &Data{dir: dir, limits: defaultLimits, Restart: make(chan struct{}), step: func(string) error { return nil }, room: room}
 }
 
 func (d *Data) path(name string) string { return filepath.Join(d.dir, filepath.FromSlash(name)) }
@@ -151,6 +153,12 @@ func (d *Data) short(path string) string {
 func (d *Data) Backup(ctx context.Context) (Contents, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	// The state is that of the restore from now on, and the data is not yet.
+	if waiting, err := d.waiting(); err != nil {
+		return Contents{}, err
+	} else if waiting {
+		return Contents{}, errWaiting
+	}
 	work := d.path("backup/work")
 	defer func() { _ = os.RemoveAll(work) }()
 	var c Contents
@@ -190,6 +198,17 @@ func (d *Data) pack(ctx context.Context, work string) (c Contents, again bool, e
 	if err := d.step("copy the database"); err != nil {
 		return c, false, err
 	}
+	size, err := sizeOf(d.path(dbName))
+	if err != nil {
+		return c, false, err
+	}
+	wal, err := sizeOf(d.path(dbName + "-wal"))
+	if err != nil {
+		return c, false, err
+	}
+	if err := d.room(work, size+max(wal, 0)); err != nil {
+		return c, false, err
+	}
 	now := time.Now().UTC()
 	copied := filepath.Join(work, dbName)
 	if err := d.Store.Backup(ctx, copied); err != nil {
@@ -207,7 +226,7 @@ func (d *Data) pack(ctx context.Context, work string) (c Contents, again bool, e
 		if c, files, err = contents(ctx, q, now); err != nil {
 			return err
 		}
-		c.State, err = stateOf(ctx, q)
+		c.State, err = d.state(ctx, q)
 		return err
 	}); err != nil {
 		return c, false, judged(err)
@@ -223,7 +242,7 @@ func (d *Data) pack(ctx context.Context, work string) (c Contents, again bool, e
 	for _, a := range files {
 		need += a.size
 	}
-	if err := room(work, need); err != nil {
+	if err := d.room(work, need); err != nil {
 		return c, false, err
 	}
 
@@ -548,13 +567,62 @@ func contents(ctx context.Context, q *sql.DB, made time.Time) (Contents, []saved
 	return c, files, err
 }
 
-// stateOf is the same for as long as nothing that a person sees changes: the
+// state is the same for as long as nothing that a person sees changes: the
 // revisions of #830. A start of the server and a sign-in do not move them. The
 // money notifications do, once after new entries: that costs one more backup.
-func stateOf(ctx context.Context, q *sql.DB) (s string, err error) {
-	err = q.QueryRowContext(ctx, `SELECT (SELECT revision FROM data_revision) ||
+// A restore winds them back, so the name of the last one comes first.
+func (d *Data) state(ctx context.Context, q *sql.DB) (s string, err error) {
+	restores, err := d.restores()
+	if err != nil {
+		return "", err
+	}
+	err = q.QueryRowContext(ctx, `SELECT '-' || (SELECT revision FROM data_revision) ||
 		COALESCE((SELECT group_concat('-' || id || '.' || revision, '') FROM (SELECT id, revision FROM wallets ORDER BY id)), '')`).Scan(&s)
-	return s, err
+	return strings.Join(restores, "") + s, err
+}
+
+const restoreName = "restore."
+
+// restores has the random name of the last restore, in the name of an empty file.
+// It has two when a stop came before the older one was removed.
+func (d *Data) restores() (names []string, err error) {
+	entries, err := os.ReadDir(d.path("backup"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	for _, e := range entries {
+		if name, ok := strings.CutPrefix(e.Name(), restoreName); ok {
+			names = append(names, name)
+		}
+	}
+	return names, err
+}
+
+// nameRestore gives the next state another beginning. It comes before the mark of
+// a restore: afterwards a stop at any point could leave it out.
+func (d *Data) nameRestore() error {
+	old, err := d.restores()
+	if err != nil {
+		return err
+	}
+	if err := d.step("name the restore"); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(d.path("backup"), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(d.path("backup/"+restoreName+rand.Text()), nil, 0o600); err != nil {
+		return err
+	}
+	if err := d.sync(d.path("backup")); err != nil {
+		return err
+	}
+	for _, name := range old {
+		if err := os.Remove(d.path("backup/" + restoreName + name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // savedFile is an attachment that the database names, below attachments/.

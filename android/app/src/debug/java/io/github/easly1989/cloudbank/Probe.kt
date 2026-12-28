@@ -39,12 +39,14 @@ class ProbeReceiver : BroadcastReceiver() {
  * SHA-256 of each cookie that the WebView sends to that address: Android writes answers in
  * its log. All are Base64: adb has no quotes.
  *
- * With "day" the backups are of that day from now on. With "backup" they stand as
+ * With "check" the app does what its system job for the backup does. With "day" the
+ * backups are of that day from now on. With "backup" they stand as
  * that JSON says, which a page shows when it asks next.
  */
 class PageProbe : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val backup = (context.applicationContext as App).backup
+        if (intent.hasExtra("check")) return backup.check()
         intent.getStringExtra("day")?.let { day -> return backup.run { today = { LocalDate.parse(day) } } }
         text(intent, "backup")?.let {
             val state = JSONObject(it)

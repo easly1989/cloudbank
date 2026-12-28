@@ -106,7 +106,7 @@ export function AppBackups() {
             <Button
               size="md"
               variant={trouble || !last ? "filled" : "outline"}
-              disabled={running}
+              disabled={running && !noFolder}
               onClick={() => changeBackup(noFolder ? "folder" : "now")}
             >
               {noFolder
@@ -115,10 +115,10 @@ export function AppBackups() {
                   ? t("inApp.backups.again")
                   : t("inApp.backups.backUp")}
             </Button>
+            {/* Never disabled: the folder in use may be one that does not answer. */}
             <Button
               size="md"
               variant="outline"
-              disabled={running}
               onClick={() => changeBackup(noFolder ? "usual" : "folder")}
             >
               {noFolder ? t("inApp.backups.useUsual") : t("inApp.backups.changeFolder")}

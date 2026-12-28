@@ -26,8 +26,10 @@ phone, on an address that only the phone can reach. It shows that server's own p
   `Backup.kt` is the automatic backup. The server makes the file (`POST /api/v1/app/backup`), and says when nothing
   has changed since the last one. It runs in a system job that the app asks for when the person leaves it, and
   again when it opens, for a job that did not come. `Shelf.kt` decides which file comes and which goes. It deletes
-  only what is on its own list and still has the SHA-256 that it wrote, and only after the new file was written,
-  read back and shown. `Places.kt` has the two kinds of folder: Download/CloudBank, and one that the person chose.
+  only what is on its own list and still has the name and the SHA-256 that it wrote, and only after the new file was
+  written, read back and shown. `Places.kt` has the two kinds of folder: Download/CloudBank, and one that the person
+  chose. `Line.kt` runs the tasks. A folder that never answers blocks its line, so another choice of folder begins a
+  new one.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 

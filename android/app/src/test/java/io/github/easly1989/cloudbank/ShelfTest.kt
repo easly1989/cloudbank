@@ -3,6 +3,8 @@ package io.github.easly1989.cloudbank
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,33 +38,56 @@ class ShelfTest {
         zip = temp.newFile("cloudbank.zip")
     }
 
-    /** A folder that gives addresses by path and other names as Android does. */
+    /** Where the files with an id are: Android's own list, which knows each one under any name. Null for a folder whose addresses are paths. */
+    private var ids: MutableMap<String, File>? = mutableMapOf()
+
+    private fun at(file: String) = ids?.let { it[file] ?: File(folder, "gone") } ?: File(file)
+
+    /** What a person does in the phone's app for files. */
+    private fun move(from: String, to: File) {
+        val old = File(folder, from)
+        assertTrue(old.renameTo(to))
+        ids?.entries?.filter { it.value == old }?.forEach { it.setValue(to) }
+    }
+
+    /** Gives other names as Android does. */
     private open inner class Folder : Place {
-        override fun create(name: String) = free("$name.part").also { step(); it.createNewFile(); step() }.path
+        override fun create(name: String): String {
+            val file = free("$name.part")
+            step()
+            file.createNewFile()
+            val address = ids?.let { all -> "${all.size}".also { all[it] = file } } ?: file.path
+            step()
+            return address
+        }
 
         override fun write(file: String, from: File): String {
             val bytes = from.readBytes()
-            File(file).writeBytes(bytes.copyOf(bytes.size / 2))
+            at(file).writeBytes(bytes.copyOf(bytes.size / 2))
             step()
-            File(file).writeBytes(bytes)
+            at(file).writeBytes(bytes)
             step()
             return sum(from.inputStream())
         }
 
-        override fun read(file: String) = File(file).takeIf { it.exists() }?.inputStream() ?: throw FileNotFoundException()
+        override fun read(file: String) = at(file).takeIf { it.exists() }?.inputStream() ?: throw FileNotFoundException()
 
         override fun show(file: String, name: String) = rename(file, name)
 
         override fun rename(file: String, name: String): String {
             step()
-            return free(name).also { File(file).renameTo(it); step() }.path
+            val to = free(name)
+            at(file).renameTo(to)
+            ids?.set(file, to)
+            step()
+            return if (ids == null) to.path else file
         }
 
-        override fun name(file: String) = File(file).name
+        override fun name(file: String): String? = at(file).run { if (parentFile == folder) name else path }
 
         override fun delete(file: String) {
             step()
-            File(file).delete()
+            at(file).delete()
             step()
         }
 
@@ -76,9 +101,9 @@ class ShelfTest {
         half = now
     }
 
-    private fun add(day: String, what: String, place: Place = Folder()) {
+    private fun add(day: String, what: String, place: Place = Folder(), origin: String = "") {
         zip.writeText(what)
-        shelf(place).add(zip, day)
+        shelf(place).add(zip, day, origin)
     }
 
     private fun files() = folder.listFiles()!!.associate { it.name to it.readText() }.toSortedMap()
@@ -116,6 +141,77 @@ class ShelfTest {
         for ((name, text) in foreign) assertEquals(text, now[name])
     }
 
+    @Test fun `a file that the person renamed or moved is theirs, and not one of the seven`() {
+        for (byPath in listOf(false, true)) {
+            folder.listFiles()!!.forEach(File::delete)
+            lines = ""
+            ids = if (byPath) null else mutableMapOf()
+            val away = temp.newFolder()
+            for (day in 10..16) add("2026-12-$day", "$day")
+            move("CloudBank-2026-12-16.zip", File(folder, "before cleanup.zip"))
+            move("CloudBank-2026-12-12.zip", File(away, "CloudBank-2026-12-12.zip"))
+            add("2026-12-16", "second of 16")
+            assertEquals("16", files()["before cleanup.zip"])
+            assertEquals("the other five stay", setOf("10", "11", "13", "14", "15", "16", "second of 16"), files().values.toSet())
+            for (day in 17..25) add("2026-12-$day", "$day")
+            assertEquals("16", files()["before cleanup.zip"])
+            assertEquals("12", File(away, "CloudBank-2026-12-12.zip").readText())
+            assertEquals((19..25).map { "$it" } + "16", files().values.sortedBy { if (it == "16") "z" else it })
+        }
+    }
+
+    @Test fun `the file from before a restore stays beside the ones after it`() {
+        for (day in 11..16) add("2026-12-$day", "$day", origin = "A")
+        add("2026-12-17", "before", origin = "A")
+        add("2026-12-17", "after", origin = "B")
+        add("2026-12-17", "later", origin = "B")
+        assertEquals("before", files()["CloudBank-2026-12-17.zip"])
+        assertEquals("later", files()["CloudBank-2026-12-17 (1).zip"])
+        assertEquals("still seven", setOf("12", "13", "14", "15", "16", "before", "later"), files().values.toSet())
+        for (day in 18..23) add("2026-12-$day", "$day", origin = "B")
+        assertEquals((18..23).map { "$it" } + "later", files().values.toList().sorted())
+    }
+
+    @Test fun `half a file goes before anything new is written`() {
+        add("2026-12-17", "good")
+        dies = steps + 4 // while it writes
+        assertTrue(runCatching { add("2026-12-18", "new") }.exceptionOrNull() is Killed)
+        dies = Int.MAX_VALUE
+        assertEquals(2, files().size)
+        shelf().repair()
+        assertEquals(mapOf("CloudBank-2026-12-17.zip" to "good"), files())
+    }
+
+    /** The app of a folder answers after minutes, when the same folder was chosen once more and has newer files. */
+    @Test fun `a late answer changes nothing in what came after`() {
+        for (day in 10..16) add("2026-12-$day", "$day")
+        val line = Line("stuck")
+        val (stuck, answers, over) = List(3) { CountDownLatch(1) }
+        val slow = object : Folder() {
+            override fun write(file: String, from: File) = super.write(file, from).also {
+                stuck.countDown()
+                answers.await()
+            }
+        }
+        zip.writeText("late")
+        val shelf = Shelf(slow, lines.lines().mapNotNull(Kept::of), half) { kept, now ->
+            line.note {
+                lines = kept.joinToString("\n")
+                half = now
+            }
+        }
+        line.run({ shelf.add(zip, "2026-12-17", "") }, over::countDown)
+        stuck.await()
+        line.leave()
+        for (day in 17..18) add("2026-12-$day", "new $day")
+        val (seen, noted) = files() to lines
+        answers.countDown()
+        assertTrue("the end of the task was not told", over.await(5, TimeUnit.SECONDS))
+        assertEquals(seen, files())
+        assertEquals(noted, lines)
+        assertEquals((12..16).map { "$it" } + listOf("new 17", "new 18"), files().values.toList())
+    }
+
     @Test fun `files from before a reinstall are not counted`() {
         for (day in 10..16) add("2026-12-$day", "old")
         lines = ""
@@ -134,10 +230,11 @@ class ShelfTest {
 
     /** At every step at once, for a new day and for the same: some whole file is there, and the next backup puts all in order. */
     @Test fun `an app that is killed loses no file`() {
-        for (day in listOf("2026-12-17", "2026-12-18")) {
+        for ((day, byPath) in listOf("2026-12-17", "2026-12-18").flatMap { listOf(it to true, it to false) }) {
             var at = 1
             do {
                 folder.listFiles()!!.forEach(File::delete)
+                ids = if (byPath) null else mutableMapOf()
                 lines = ""
                 half = null
                 dies = Int.MAX_VALUE
@@ -173,7 +270,7 @@ class ShelfTest {
                 override fun write(file: String, from: File) = super.write(file, from).also { throw IOException("full") }
             },
             object : Folder() { // it says that all is written, and has something else
-                override fun write(file: String, from: File) = super.write(file, from).also { File(file).writeText("zeros") }
+                override fun write(file: String, from: File) = super.write(file, from).also { at(file).writeText("zeros") }
             },
             object : Folder() {
                 override fun show(file: String, name: String) = throw UnsupportedOperationException()
@@ -186,7 +283,7 @@ class ShelfTest {
     }
 
     @Test fun aBackupIsNotedOnOneLineWhateverItsNameAndAddress() {
-        val kept = Kept("content://a/b\tc", "CloudBank-2026-12-24\t(1).zip", "2026-12-24", "aa", hidden = true)
+        val kept = Kept("content://a/b\tc", "CloudBank-2026-12-24\t(1).zip", "2026-12-24", "aa", "B", hidden = true)
         val line = "$kept"
         assertEquals(1, line.lines().size)
         assertEquals(kept.copy(name = "CloudBank-2026-12-24 (1).zip"), Kept.of(line))

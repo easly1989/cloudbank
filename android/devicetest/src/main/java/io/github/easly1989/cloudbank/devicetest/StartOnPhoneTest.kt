@@ -20,6 +20,9 @@ class StartOnPhoneTest : PageTest() {
         val account = Account(before).apply { save(before, "still here") }
         killAllServers()
         untilTrue("the failure screen") { says(FAILED) }
+        sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es check now")
+        Thread.sleep(3_000)
+        assertEquals("the backup started the server again", emptyList<String>(), servers())
         assertTrue("the data is there, and the screen does not say so", says("Your data is still on this phone"))
         val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         for (button in listOf("Try again", COPY, REPORT)) {

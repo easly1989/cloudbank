@@ -40,7 +40,7 @@ jobs:
   emulator:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 58
+    timeout-minutes: 62
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +107,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test on the emulator
-        timeout-minutes: 50 # less than the job has left, or its logs would not be saved
+        timeout-minutes: 54 # less than the job has left, or its logs would not be saved
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           PAGE_SIZE: ${{ matrix.page }}

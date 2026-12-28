@@ -87,11 +87,14 @@ describe("the backups", () => {
     new Date(2026, 11, day, hour, minute).getTime();
   const words = (id: string) =>
     [...document.querySelectorAll(`#${id} [role=status] > div`)].map((d) => d.textContent);
-  /** The buttons of a card; the one to press first has a star. */
+  /** The buttons of a card; the one to press first has a star, one that does nothing now is off. */
   const buttons = (id: string) =>
     within(document.getElementById(id)!)
-      .getAllByRole("button")
-      .map((b) => b.textContent + (b.dataset.variant === "filled" ? "*" : ""));
+      .getAllByRole<HTMLButtonElement>("button")
+      .map(
+        (b) =>
+          b.textContent + (b.dataset.variant === "filled" ? "*" : "") + (b.disabled ? " off" : ""),
+      );
 
   it("come between where the accounts are and what the app is", () => {
     backups({ last: at(24, 8, 12), sent: at(21, 23, 0) });
@@ -134,7 +137,18 @@ describe("the backups", () => {
       ["CloudBank can no longer use the folder.", "None yet."],
       ["Choose folder*", "Use CloudBank"],
     ],
-    ["running", { running: true, missing: 2, trouble: "busy" }, ["Backing up…"], []],
+    [
+      "running",
+      { running: true, missing: 2, trouble: "busy" },
+      ["Backing up…"],
+      ["Try again* off", "Change folder"],
+    ],
+    [
+      "running with a folder that was not there",
+      { running: true, trouble: "gone" },
+      ["Backing up…"],
+      ["Choose folder*", "Use CloudBank"],
+    ],
     [
       "missing attachments",
       { last: at(24, 8, 12), missing: 2 },
@@ -149,8 +163,8 @@ describe("the backups", () => {
     lines.forEach((line, i) =>
       typeof line === "string" ? expect(said[i]).toBe(line) : expect(said[i]).toMatch(line),
     );
-    if (pressed.length > 0) expect(buttons("auto-backup")).toEqual(pressed);
-    else for (const b of screen.getAllByRole("button")) expect(b).toBeDisabled();
+    expect(buttons("auto-backup")).toEqual(pressed);
+    expect(buttons("sent-copy")).toEqual([state.running ? "Send a copy off" : "Send a copy"]);
   });
 
   it("ask for another copy after 30 days", () => {

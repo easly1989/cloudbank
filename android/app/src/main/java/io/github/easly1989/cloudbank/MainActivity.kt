@@ -132,6 +132,7 @@ class MainActivity : Activity() {
         tries.forget()
         if (cover == null && (page == null || broken)) starting(R.string.starting)
         files.onScreen()
+        backup.onScreen = true
         server.onChange = onChange
         check()
     }
@@ -139,6 +140,8 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         onScreen = false
+        files.offScreen()
+        backup.onScreen = false
         root.removeCallbacks(tooLate) // behind another app the page may get no time
         if (server.onChange === onChange) server.onChange = null
         // It refreshes itself when it goes on, which has to wait for the next check.

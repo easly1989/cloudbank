@@ -149,12 +149,14 @@ class ScreenshotsOnPhoneTest : PageTest() {
         // Android itself does badly on a full phone, so only while the app gives up. Its screen stays.
         val fillers = mutableListOf<String>()
         try {
-            while (free() > 900_000 && fillers.size < 5) {
-                fillers += "/data/local/tmp/filler${fillers.size}"
-                sh("su 0 fallocate -l ${free() - 400_000} ${fillers.last()}")
-            }
-            untilTrue("the reason") {
+            untilTrue("the reason", 150_000) {
+                // Android makes space by itself, and the app looks at it when the last server dies: fill it just before.
+                while (free() > 900_000 && fillers.size < 30) {
+                    fillers += "/data/local/tmp/filler${fillers.size}"
+                    sh("su 0 fallocate -l ${free() - 400_000} ${fillers.last()}")
+                }
                 servers().forEach(::kill)
+                if (says("Trying again is usually enough")) pressId("$APP:id/again")
                 says("no space left")
             }
         } finally {
