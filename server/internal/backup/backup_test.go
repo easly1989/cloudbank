@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -657,6 +658,70 @@ func TestBackupRestoreBankDay(t *testing.T) {
 	days, err := q.ListImportRefDays(ctx, accts[0].ID)
 	if err != nil || len(days) != 1 || days[0].ImportRef != "enablebanking:1" || days[0].Day != "2026-10-16" {
 		t.Fatalf("restored bank days = %+v, %v", days, err)
+	}
+}
+
+// What the bank had not booked is still so after a restore, whatever the status
+// says. A backup from before this was written goes by the status, as then.
+func TestBackupRestorePendingRefs(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	q := db.New(st.Write())
+	ctx := context.Background()
+	user, _ := q.CreateUser(ctx, db.CreateUserParams{Username: "u", PasswordHash: "x"})
+	w, _ := q.CreateWallet(ctx, db.CreateWalletParams{Title: "W"})
+	cur, _ := q.InsertCurrency(ctx, db.InsertCurrencyParams{WalletID: w.ID, IsoCode: "EUR", FracDigits: 2, IsBase: 1, Rate: 1})
+	acc, _ := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: w.ID, Name: "Checking", Type: "bank", CurrencyID: cur.ID, Position: 1})
+	for ref, status := range map[string]int64{
+		"enablebanking:booked": 1, "enablebanking:pending": 0, "enablebanking:pending-reconciled": 2, "enablebanking:reconciled": 2, "simplefin:1": 1, "": 1,
+	} {
+		if _, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+			WalletID: w.ID, AccountID: acc.ID, Date: "2026-10-13", Amount: -643, Status: status, ImportRef: ref,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, ref := range []string{"enablebanking:pending", "enablebanking:pending-reconciled"} {
+		if err := q.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: acc.ID, ImportRef: ref}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := NewService(st.Write())
+	doc, err := svc.Export(ctx, w.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(doc)
+	for _, tc := range []struct {
+		name string
+		old  bool
+		want []string
+	}{
+		{"now", false, []string{"enablebanking:pending", "enablebanking:pending-reconciled"}},
+		{"from before", true, []string{"enablebanking:booked", "enablebanking:pending"}},
+	} {
+		var again Document
+		if err := json.Unmarshal(raw, &again); err != nil {
+			t.Fatal(err)
+		}
+		for i := range again.Transactions {
+			if tc.old {
+				again.Transactions[i].BankPending = nil
+			}
+		}
+		newID, err := svc.Restore(ctx, user.ID, &again)
+		if err != nil {
+			t.Fatal(err)
+		}
+		accts, _ := q.ListAccountsForWallet(ctx, newID)
+		refs, err := q.ListPendingImportRefs(ctx, accts[0].ID)
+		slices.Sort(refs)
+		if err != nil || !slices.Equal(refs, tc.want) {
+			t.Errorf("%s: pending = %v (%v), want %v", tc.name, refs, err, tc.want)
+		}
 	}
 }
 

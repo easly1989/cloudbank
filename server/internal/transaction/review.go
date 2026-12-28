@@ -527,7 +527,7 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 		}); err != nil {
 			return err
 		}
-		if _, err := takeBankDay(ctx, qtx, keep, drop, false); err != nil {
+		if _, _, err := takeBankDay(ctx, qtx, keep, drop, false); err != nil {
 			return err
 		}
 	}

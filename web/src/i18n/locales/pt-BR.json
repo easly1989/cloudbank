@@ -1271,6 +1271,8 @@
     },
     "autoSync": "Sincronização automática",
     "autoSyncHint": "Manter esta conexão atualizada em segundo plano.",
+    "bookedAsCleared": "Importar como conferidos, não conciliados",
+    "bookedAsClearedHint": "Os lançamentos já contabilizados pelo banco chegam conferidos, e você os concilia. Vale a partir da próxima sincronização.",
     "schedule": {
       "time": "Horário da sincronização",
       "days": "Nos dias",
@@ -1304,6 +1306,7 @@
     },
     "section": {
       "autoSync": "Sincronização automática",
+      "imported": "Lançamentos importados",
       "accounts": "Contas"
     },
     "confirmRemoveTitle": "Remover “{{name}}”?",

@@ -10,6 +10,42 @@ import (
 	"database/sql"
 )
 
+const carryPendingImportRef = `-- name: CarryPendingImportRef :exec
+INSERT INTO pending_import_refs (account_id, import_ref)
+SELECT p.account_id, ?1 FROM transactions t
+JOIN pending_import_refs p ON p.account_id = t.account_id AND p.import_ref = t.import_ref
+WHERE t.id = ?2 AND t.status < 2
+ON CONFLICT DO NOTHING
+`
+
+type CarryPendingImportRefParams struct {
+	NewRef string
+	ID     int64
+}
+
+// Before a transaction gets a new ref: that one is as pending as its own. Not for
+// a reconciled one, whose new ref the bank has booked and no sync settles.
+func (q *Queries) CarryPendingImportRef(ctx context.Context, arg CarryPendingImportRefParams) error {
+	_, err := q.db.ExecContext(ctx, carryPendingImportRef, arg.NewRef, arg.ID)
+	return err
+}
+
+const countPendingImportRef = `-- name: CountPendingImportRef :one
+SELECT COUNT(*) FROM pending_import_refs WHERE account_id = ? AND import_ref = ?
+`
+
+type CountPendingImportRefParams struct {
+	AccountID int64
+	ImportRef string
+}
+
+func (q *Queries) CountPendingImportRef(ctx context.Context, arg CountPendingImportRefParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPendingImportRef, arg.AccountID, arg.ImportRef)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countTransactionsOnBankDay = `-- name: CountTransactionsOnBankDay :one
 SELECT COUNT(*) FROM import_ref_days d
 CROSS JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
@@ -67,6 +103,20 @@ type DeleteImportRefDayParams struct {
 // The day of a ref that a transaction still carries stays.
 func (q *Queries) DeleteImportRefDay(ctx context.Context, arg DeleteImportRefDayParams) error {
 	_, err := q.db.ExecContext(ctx, deleteImportRefDay, arg.AccountID, arg.ImportRef)
+	return err
+}
+
+const deletePendingImportRef = `-- name: DeletePendingImportRef :exec
+DELETE FROM pending_import_refs WHERE account_id = ? AND import_ref = ?
+`
+
+type DeletePendingImportRefParams struct {
+	AccountID int64
+	ImportRef string
+}
+
+func (q *Queries) DeletePendingImportRef(ctx context.Context, arg DeletePendingImportRefParams) error {
+	_, err := q.db.ExecContext(ctx, deletePendingImportRef, arg.AccountID, arg.ImportRef)
 	return err
 }
 
@@ -245,7 +295,7 @@ func (q *Queries) InsertEBankingAuth(ctx context.Context, arg InsertEBankingAuth
 const insertEBankingConnection = `-- name: InsertEBankingConnection :one
 INSERT INTO bank_connections (wallet_id, provider, access_url, name, aspsp_name, aspsp_country, valid_until, accounts_json)
 VALUES (?, 'enablebanking', ?, ?, ?, ?, ?, ?)
-RETURNING id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days
+RETURNING id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days, booked_as_cleared
 `
 
 type InsertEBankingConnectionParams struct {
@@ -288,14 +338,31 @@ func (q *Queries) InsertEBankingConnection(ctx context.Context, arg InsertEBanki
 		&i.SyncIntervalHours,
 		&i.SyncHour,
 		&i.SyncDays,
+		&i.BookedAsCleared,
 	)
 	return i, err
 }
 
+const insertPendingImportRef = `-- name: InsertPendingImportRef :exec
+INSERT INTO pending_import_refs (account_id, import_ref) VALUES (?, ?) ON CONFLICT DO NOTHING
+`
+
+type InsertPendingImportRefParams struct {
+	AccountID int64
+	ImportRef string
+}
+
+func (q *Queries) InsertPendingImportRef(ctx context.Context, arg InsertPendingImportRefParams) error {
+	_, err := q.db.ExecContext(ctx, insertPendingImportRef, arg.AccountID, arg.ImportRef)
+	return err
+}
+
 const keepImportRefDay = `-- name: KeepImportRefDay :exec
 INSERT INTO import_ref_days (account_id, import_ref, day, booked)
-SELECT account_id, import_ref, date, status = 2 FROM transactions
-WHERE id = ?1 AND import_ref <> '' AND date <> ?2
+SELECT t.account_id, t.import_ref, t.date, NOT EXISTS (
+  SELECT 1 FROM pending_import_refs p WHERE p.account_id = t.account_id AND p.import_ref = t.import_ref)
+FROM transactions t
+WHERE t.id = ?1 AND t.import_ref <> '' AND t.date <> ?2
 ON CONFLICT (account_id, import_ref) DO UPDATE SET booked = max(booked, excluded.booked)
 WHERE import_ref_days.day = excluded.day
 `
@@ -310,10 +377,7 @@ type KeepImportRefDayParams struct {
 // can change the date, and before a merge moves the ref. date is the one the ref
 // will be on. A day kept before stays, being the bank's. One that the date came
 // back to, or that an undone merge put back, says the same as none: only whether
-// it had booked is brought up to date. The sync reconciles what has
-// booked, so the status now says whether this one had. A person can change it:
-// a pending one they reconciled can then come in twice, and a booked one they
-// set back can be taken for a new payment on its date.
+// it had booked is brought up to date.
 func (q *Queries) KeepImportRefDay(ctx context.Context, arg KeepImportRefDayParams) error {
 	_, err := q.db.ExecContext(ctx, keepImportRefDay, arg.ID, arg.Date)
 	return err
@@ -401,11 +465,79 @@ func (q *Queries) ListOtherEBConsentsForAccount(ctx context.Context, arg ListOth
 	return items, nil
 }
 
+const listPendingImportRefs = `-- name: ListPendingImportRefs :many
+SELECT import_ref FROM pending_import_refs WHERE account_id = ?
+`
+
+func (q *Queries) ListPendingImportRefs(ctx context.Context, accountID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingImportRefs, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var import_ref string
+		if err := rows.Scan(&import_ref); err != nil {
+			return nil, err
+		}
+		items = append(items, import_ref)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingRefsOfReconciled = `-- name: ListPendingRefsOfReconciled :many
+SELECT p.import_ref, p.import_ref AS booked_as FROM pending_import_refs p
+JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
+WHERE p.account_id = ?1 AND t.status >= 2
+UNION
+SELECT p.import_ref, m.import_ref FROM pending_import_refs p
+JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
+JOIN merged_import_refs m ON m.account_id = p.account_id AND m.transaction_id = t.id
+WHERE p.account_id = ?1 AND t.status >= 2
+`
+
+type ListPendingRefsOfReconciledRow struct {
+	ImportRef string
+	BookedAs  string
+}
+
+// The pending refs of reconciled transactions, each with every ref that the bank
+// may book it under: its own, and those merged into it. No sync settles these.
+func (q *Queries) ListPendingRefsOfReconciled(ctx context.Context, accountID int64) ([]ListPendingRefsOfReconciledRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingRefsOfReconciled, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPendingRefsOfReconciledRow{}
+	for rows.Next() {
+		var i ListPendingRefsOfReconciledRow
+		if err := rows.Scan(&i.ImportRef, &i.BookedAs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const refreshEBankingConnectionSession = `-- name: RefreshEBankingConnectionSession :one
 UPDATE bank_connections
 SET access_url = ?, valid_until = ?, accounts_json = ?
 WHERE id = ? AND wallet_id = ? AND provider = 'enablebanking'
-RETURNING id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days
+RETURNING id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days, booked_as_cleared
 `
 
 type RefreshEBankingConnectionSessionParams struct {
@@ -444,6 +576,7 @@ func (q *Queries) RefreshEBankingConnectionSession(ctx context.Context, arg Refr
 		&i.SyncIntervalHours,
 		&i.SyncHour,
 		&i.SyncDays,
+		&i.BookedAsCleared,
 	)
 	return i, err
 }

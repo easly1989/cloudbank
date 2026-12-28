@@ -27,6 +27,7 @@ var unrevisioned = map[string]string{
 	"notification_digest_kinds": "what the digest gathers",
 	"backup_schedules":          "scheduled backups, read only by the always-live /backups answers",
 	"import_ref_days":           "the bank's days for its refs, read only by the bank sync, the import preview (a POST) and the always-live /backup",
+	"pending_import_refs":       "what the bank had not booked, read only by the bank sync and the always-live /backup",
 	"sync_state":                "what linked phones still have to fetch",
 	"sync_changes":              "what linked phones still have to fetch",
 	"sync_epochs":               "what linked phones still have to fetch",

@@ -1271,6 +1271,8 @@
     },
     "autoSync": "Automatischer Abruf",
     "autoSyncHint": "Diese Verbindung im Hintergrund aktuell halten.",
+    "bookedAsCleared": "Als bestätigt importieren, nicht als abgeglichen",
+    "bookedAsClearedHint": "Buchungen, die die Bank schon verbucht hat, kommen als bestätigt an, und du gleichst sie ab. Gilt ab dem nächsten Abruf.",
     "schedule": {
       "time": "Uhrzeit",
       "days": "An Tagen",
@@ -1304,6 +1306,7 @@
     },
     "section": {
       "autoSync": "Automatischer Abruf",
+      "imported": "Importierte Buchungen",
       "accounts": "Konten"
     },
     "confirmRemoveTitle": "„{{name}}“ entfernen?",

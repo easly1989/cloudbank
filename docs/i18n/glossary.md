@@ -15,9 +15,9 @@ Decided in issue #596. The research behind the choices, with its sources, is
 - **Register:** the list of an account's transactions.
 - **Cleared:** the bank shows it, even if it is not booked yet, or you ticked it
   yourself. It has not been checked against a statement. Bank sync saves
-  *pending* transactions as cleared.
-- **Reconciled:** checked against a statement. Bank sync saves *booked*
-  transactions as reconciled.
+  *booked* transactions as cleared, or, with Enable Banking, the *pending* ones.
+- **Reconciled:** checked against a statement. Enable Banking's *booked*
+  transactions are saved as reconciled, unless its connection says otherwise.
 - **Schedule:** a transaction that repeats, income or expense, with a fixed or a
   varying amount.
 - **Occurrence:** one date a schedule falls on.

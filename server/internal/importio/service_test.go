@@ -3,6 +3,7 @@ package importio
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -303,20 +304,40 @@ func TestAMergedAwayRefIsNotImportedAgain(t *testing.T) {
 // settles the row it was merged into, and the ref that row loses still counts
 // as imported.
 func TestABookedRowSettlesTheRowItsPendingFormWasMergedInto(t *testing.T) {
+	for _, bookedAs := range []int{transaction.StatusReconciled, transaction.StatusCleared} {
+		t.Run(fmt.Sprintf("booked as %d", bookedAs), func(t *testing.T) { checkABookedRowSettlesTheRowItsPendingFormWasMergedInto(t, bookedAs) })
+	}
+}
+
+func checkABookedRowSettlesTheRowItsPendingFormWasMergedInto(t *testing.T, bookedAs int) {
 	s, _, _, q, wid, acc := newTestService(t)
 	ctx := context.Background()
 	kept, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
-		WalletID: wid, AccountID: acc, Date: "2026-11-26", Amount: -1299, Status: 1, ImportRef: "eb:kept",
+		WalletID: wid, AccountID: acc, Date: "2026-11-26", Amount: -1299, Status: 1, ImportRef: "enablebanking:kept",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
-		AccountID: acc, ImportRef: "eb:pending", TransactionID: sql.NullInt64{Int64: kept.ID, Valid: true},
+		AccountID: acc, ImportRef: "enablebanking:pending", TransactionID: sql.NullInt64{Int64: kept.ID, Valid: true},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	booked := []Row{{Line: 1, Date: "2026-11-27", Amount: -12990000, Memo: "PP*HUMBLEBUNDL", FITID: "eb:pending", Status: 2}}
+	// The bank had the kept row's own ref as pending.
+	if err := q.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: acc, ImportRef: "enablebanking:kept"}); err != nil {
+		t.Fatal(err)
+	}
+	// Another provider's row merged into it says nothing of that.
+	if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
+		AccountID: acc, ImportRef: "simplefin:1", TransactionID: sql.NullInt64{Int64: kept.ID, Valid: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	other := []Row{{Line: 1, Date: "2026-11-27", Amount: -12990000, FITID: "simplefin:1", Status: 1}}
+	if pv, err := s.PreviewParsed(ctx, wid, acc, other, false, true); err != nil || pv.Rows[0].Match == "update" || !pv.Rows[0].Duplicate {
+		t.Fatalf("another provider's row = %+v (%v), want it dropped as imported", pv.Rows[0], err)
+	}
+	booked := []Row{{Line: 1, Date: "2026-11-27", Amount: -12990000, Memo: "PP*HUMBLEBUNDL", FITID: "enablebanking:pending", Status: bookedAs}}
 	pv, err := s.PreviewParsed(ctx, wid, acc, booked, false, true)
 	if err != nil {
 		t.Fatal(err)
@@ -330,12 +351,44 @@ func TestABookedRowSettlesTheRowItsPendingFormWasMergedInto(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := q.GetTransaction(ctx, kept.ID); got.Status != 2 {
-		t.Fatalf("kept row status = %d, want reconciled", got.Status)
+	if got, _ := q.GetTransaction(ctx, kept.ID); got.Status != int64(bookedAs) {
+		t.Fatalf("kept row status = %d, want %d", got.Status, bookedAs)
 	}
-	again := []Row{{Line: 1, Date: "2026-11-26", Amount: -12990000, FITID: "eb:kept", Status: 2}}
+	again := []Row{{Line: 1, Date: "2026-11-26", Amount: -12990000, FITID: "enablebanking:kept", Status: bookedAs}}
 	if pv, _ = s.PreviewParsed(ctx, wid, acc, again, false, true); !pv.Rows[0].Duplicate {
 		t.Fatalf("the kept row's own ref = %+v, want it still imported", pv.Rows[0])
+	}
+}
+
+// A row of another provider has no pending ref of its own: the merged one says it.
+func TestABookedRowSettlesAnotherProvidersRow(t *testing.T) {
+	s, _, _, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	kept, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+		WalletID: wid, AccountID: acc, Date: "2026-11-26", Amount: -1299, Status: 1, ImportRef: "simplefin:1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
+		AccountID: acc, ImportRef: "enablebanking:1", TransactionID: sql.NullInt64{Int64: kept.ID, Valid: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	booked := []Row{{Line: 1, Date: "2026-11-27", Amount: -12990000, FITID: "enablebanking:1", Status: 2}}
+	for _, pending := range []bool{false, true} {
+		if pending {
+			if err := q.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: acc, ImportRef: "enablebanking:1"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pv, err := s.PreviewParsed(ctx, wid, acc, booked, false, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r := pv.Rows[0]; (r.Match == "update" && r.MatchID == kept.ID) != pending {
+			t.Errorf("pending %v: booked row = %+v", pending, r)
+		}
 	}
 }
 
@@ -357,7 +410,7 @@ func syncRows(t *testing.T, s *Service, wid, acc int64, sync bool, rows []Row, b
 		if r.Duplicate {
 			continue
 		}
-		cr := CommitRow{Date: r.Date, Amount: r.Amount, PaymentMode: r.PaymentMode, Info: r.Info, Memo: r.Memo, Status: r.Status, ImportRef: r.ImportRef}
+		cr := CommitRow{Date: r.Date, Amount: r.Amount, PaymentMode: r.PaymentMode, Info: r.Info, Memo: r.Memo, Status: r.Status, ImportRef: r.ImportRef, Pending: r.Pending}
 		if r.Match == "update" {
 			cr.UpdateID = r.MatchID
 		}
@@ -378,7 +431,11 @@ func TestAReconciledRowKeepsItsFieldsWhenABankRowMatchesIt(t *testing.T) {
 	bank := func(date, ref string, status int) Row {
 		return Row{Line: 1, Date: date, Amount: -6430000, Memo: "POS SHOP", Info: "bank info", PaymentMode: 11, FITID: ref, Status: status}
 	}
-	pending, booked := bank("2026-10-16", "eb:1", 1), bank("2026-10-17", "eb:1", reconciled)
+	pending, booked := bank("2026-10-16", "enablebanking:1", 1), bank("2026-10-17", "enablebanking:1", reconciled)
+	pending.Pending = true
+	// The same two of a connection that imports what is booked as cleared.
+	pending0, booked1 := pending, booked
+	pending0.Status, booked1.Status = 0, 1
 	filePending := bank("2026-10-14", "intesa:pending:1", 1)
 	filePosted := bank("2026-10-17", "intesa:posted:1", 1)
 	filePosted.MatchDate = "2026-10-14"
@@ -401,6 +458,10 @@ func TestAReconciledRowKeepsItsFieldsWhenABankRowMatchesIt(t *testing.T) {
 		{"a file's pending row, posted", reconciled, filePending.FITID, true, []Row{filePosted}, -1, true},
 		{"not reconciled, booked", 1, "", false, []Row{booked}, -1, false},
 		{"not reconciled, pending then booked", 0, "", false, []Row{pending, booked}, -1, false},
+		{"by hand, booked as cleared", reconciled, "", false, []Row{booked1}, -1, true},
+		{"by hand, pending then booked as cleared", reconciled, "", false, []Row{pending0, booked1}, -1, true},
+		{"not reconciled, pending then booked as cleared", 0, "", false, []Row{pending0, booked1}, -1, false},
+		{"cleared, pending then booked as cleared", 1, "", false, []Row{pending0, booked1}, -1, false},
 		{"no longer reconciled at the commit", reconciled, "", false, []Row{booked}, 1, false},
 		{"a file's pending row, not reconciled, posted", 1, filePending.FITID, true, []Row{filePosted}, -1, false},
 	} {
@@ -511,6 +572,12 @@ func TestCommitLeavesAnotherWalletsRowAlone(t *testing.T) {
 // row it is merged into, back with the undo, and away once a row takes the
 // bank's date.
 func TestTheBankDayFollowsItsRef(t *testing.T) {
+	for _, bookedAs := range []int{transaction.StatusReconciled, transaction.StatusCleared} {
+		t.Run(fmt.Sprintf("booked as %d", bookedAs), func(t *testing.T) { checkTheBankDayFollowsItsRef(t, bookedAs) })
+	}
+}
+
+func checkTheBankDayFollowsItsRef(t *testing.T, bookedAs int) {
 	s, txn, _, q, wid, acc := newTestService(t)
 	ctx := context.Background()
 	insert := func(date string) int64 {
@@ -546,7 +613,7 @@ func TestTheBankDayFollowsItsRef(t *testing.T) {
 	}
 
 	row := insert("2026-10-13")
-	bank := Row{Line: 1, Date: "2026-10-16", Amount: -6430000, Memo: "POS SHOP", FITID: "enablebanking:1", Status: 1}
+	bank := Row{Line: 1, Date: "2026-10-16", Amount: -6430000, Memo: "POS SHOP", FITID: "enablebanking:1", Status: bookedAs - 1, Pending: true}
 	syncRows(t, s, wid, acc, true, []Row{bank}, nil)
 	check("matched", found("2026-10-16"), found("2026-10-13"), row)
 
@@ -565,7 +632,7 @@ func TestTheBankDayFollowsItsRef(t *testing.T) {
 	if err := txn.SetStatus(ctx, row, 1); err != nil {
 		t.Fatal(err)
 	}
-	bank.Date, bank.Status = "2026-10-17", transaction.StatusReconciled
+	bank.Date, bank.Status, bank.Pending = "2026-10-17", bookedAs, false
 	syncRows(t, s, wid, acc, true, []Row{bank}, nil)
 	check("settled", found("2026-10-17"), found("2026-10-16"), row)
 	if days, _ := q.ListImportRefDays(ctx, acc); len(days) != 0 {
@@ -574,6 +641,9 @@ func TestTheBankDayFollowsItsRef(t *testing.T) {
 
 	// Another ref takes the first one's place, and its day too. A file's posted
 	// row can have no ref: there is nothing to keep a day for.
+	if err := txn.SetStatus(ctx, row, transaction.StatusReconciled); err != nil {
+		t.Fatal(err)
+	}
 	for _, ref := range []string{"enablebanking:2", "enablebanking:3"} {
 		if _, err := s.Commit(ctx, wid, acc, []CommitRow{{Date: "2026-10-18", Amount: -643, ImportRef: ref, UpdateID: row}}); err != nil {
 			t.Fatal(err)

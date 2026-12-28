@@ -196,3 +196,44 @@ func TestPinsAndMappingsSurviveTheirRebuild(t *testing.T) {
 		t.Errorf("new rows = %v, want ids never used before", got)
 	}
 }
+
+// 0090 lists as pending what the status said so of until then: Enable Banking
+// rows not reconciled, refs merged into one, and days kept as not booked.
+func TestPendingRefsBackfill(t *testing.T) {
+	db, err := openPool(filepath.Join(t.TempDir(), "cloudbank.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := migrateUpTo(db, "0089_import_ref_days_booked.sql"); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO wallets (id, title) VALUES (1, 'W')`,
+		`INSERT INTO currencies (id, wallet_id, iso_code, name) VALUES (1, 1, 'EUR', 'Euro')`,
+		`INSERT INTO accounts (id, wallet_id, name, type, currency_id) VALUES (1, 1, 'Conto', 'bank', 1)`,
+		`INSERT INTO transactions (id, wallet_id, account_id, date, amount, status, import_ref) VALUES
+		   (1, 1, 1, '2026-12-01', -1, 1, 'enablebanking:cleared'),
+		   (2, 1, 1, '2026-12-01', -1, 0, 'enablebanking:none'),
+		   (3, 1, 1, '2026-12-01', -1, 2, 'enablebanking:booked'),
+		   (4, 1, 1, '2026-12-01', -1, 2, 'enablebanking:not-booked'),
+		   (5, 1, 1, '2026-12-01', -1, 4, 'enablebanking:void'),
+		   (6, 1, 1, '2026-12-01', -1, 1, 'simplefin:1'),
+		   (7, 1, 1, '2026-12-01', -1, 1, '')`,
+		`INSERT INTO import_ref_days (account_id, import_ref, day, booked) VALUES
+		   (1, 'enablebanking:booked', '2026-12-02', 1), (1, 'enablebanking:not-booked', '2026-12-02', 0)`,
+		`INSERT INTO merged_import_refs (account_id, import_ref, transaction_id) VALUES
+		   (1, 'enablebanking:merged', 6), (1, 'enablebanking:merged-booked', 3), (1, 'simplefin:2', 6), (1, 'enablebanking:gone', NULL)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"enablebanking:cleared", "enablebanking:merged", "enablebanking:none", "enablebanking:not-booked"}
+	if got := texts(t, db, `SELECT import_ref FROM pending_import_refs WHERE account_id = 1 ORDER BY 1`); !slices.Equal(got, want) {
+		t.Errorf("pending = %v, want %v", got, want)
+	}
+}

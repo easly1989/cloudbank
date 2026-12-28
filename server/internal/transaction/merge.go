@@ -52,6 +52,9 @@ type mergeUndo struct {
 	LostRefs []string `json:"lostRefs,omitempty"`
 	// BankDay is the kept row's from before, when the merge replaced it.
 	BankDay *db.GetImportRefDayRow `json:"bankDay,omitempty"`
+	// Pending means the kept row's ref was pending at the bank, and the merge
+	// with its booked form ended that.
+	Pending bool `json:"pending,omitempty"`
 	// What went with the dropped row: its snooze and waiting time on Review,
 	// the pairs marked "not a duplicate", and the integrity problems it is set
 	// aside for.
@@ -181,7 +184,7 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	if d.ImportRef != "" && (k.ImportRef == "" || (mail(k.ImportRef) && !mail(d.ImportRef))) {
 		ref, refRow = d.ImportRef, dropID
 	}
-	if undo.BankDay, err = takeBankDay(ctx, qtx, k, d, from["date"] && from["status"]); err != nil {
+	if undo.BankDay, undo.Pending, err = takeBankDay(ctx, qtx, k, d, from["date"] && from["status"]); err != nil {
 		return err
 	}
 	if undo.BankDay == nil {
@@ -241,37 +244,44 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	return tx.Commit()
 }
 
-// bankDay is the day the bank has for a row's import ref: the kept one, or the
-// row's date without one.
-func bankDay(ctx context.Context, qtx *db.Queries, r db.Transaction) (db.GetImportRefDayRow, error) {
-	day, err := qtx.GetImportRefDay(ctx, db.GetImportRefDayParams{AccountID: r.AccountID, ImportRef: r.ImportRef})
-	if errors.Is(err, sql.ErrNoRows) {
-		return db.GetImportRefDayRow{Day: r.Date, Booked: dbconv.B2i(r.Status == StatusReconciled)}, nil
+// bankDay is the day the bank has for a row's import ref, the kept one or the
+// row's date without one, and whether the bank still has the ref as pending.
+func bankDay(ctx context.Context, qtx *db.Queries, r db.Transaction) (day db.GetImportRefDayRow, pending bool, err error) {
+	n, err := qtx.CountPendingImportRef(ctx, db.CountPendingImportRefParams{AccountID: r.AccountID, ImportRef: r.ImportRef})
+	if err != nil {
+		return day, false, err
 	}
-	return day, err
+	day, err = qtx.GetImportRefDay(ctx, db.GetImportRefDayParams{AccountID: r.AccountID, ImportRef: r.ImportRef})
+	if errors.Is(err, sql.ErrNoRows) {
+		return db.GetImportRefDayRow{Day: r.Date, Booked: dbconv.B2i(n == 0)}, n > 0, nil
+	}
+	return day, n > 0, err
 }
 
 // takeBankDay gives k, before d merges into it, the bank day of d when only d had
-// booked: k was its pending form. It returns the day k had, nil when it stays.
-// The fields chosen do not matter for that: the merge window leaves out one equal
-// in both. But a kept day can count as booked and not be (a backup, or a pending
-// row reconciled by hand): settles, date and status both chosen from d, says so,
-// unless that day is the date chosen.
-func takeBankDay(ctx context.Context, qtx *db.Queries, k, d db.Transaction, settles bool) (*db.GetImportRefDayRow, error) {
+// booked: k was its pending form, and is no longer pending. It returns the day k
+// had, nil when it stays, and whether k was pending. The fields chosen do not
+// matter for that: the merge window leaves out one equal in both. But a pending
+// row can be unknown as such (a restored backup): settles, date and status both
+// chosen from d, says so, unless k's day is the date chosen.
+func takeBankDay(ctx context.Context, qtx *db.Queries, k, d db.Transaction, settles bool) (*db.GetImportRefDayRow, bool, error) {
 	for _, r := range []db.Transaction{k, d} {
-		if r.ImportRef == "" || strings.HasPrefix(r.ImportRef, MailRefPrefix) {
-			return nil, nil
+		if !strings.HasPrefix(r.ImportRef, EnableBankingRefPrefix) {
+			return nil, false, nil
 		}
 	}
-	was, err := bankDay(ctx, qtx, k)
+	was, pending, err := bankDay(ctx, qtx, k)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	day, err := bankDay(ctx, qtx, d)
-	if err != nil || day.Booked == 0 || (was.Booked == 1 && (!settles || was.Day == d.Date)) {
-		return nil, err
+	day, dPending, err := bankDay(ctx, qtx, d)
+	if err != nil || dPending || (!pending && (!settles || was.Day == d.Date)) {
+		return nil, false, err
 	}
-	return &was, setBankDay(ctx, qtx, k, day)
+	if err := qtx.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: k.AccountID, ImportRef: k.ImportRef}); err != nil {
+		return nil, false, err
+	}
+	return &was, pending, setBankDay(ctx, qtx, k, day)
 }
 
 func setBankDay(ctx context.Context, qtx *db.Queries, r db.Transaction, day db.GetImportRefDayRow) error {
@@ -372,6 +382,13 @@ func (s *Service) UndoMerge(ctx context.Context, walletID int64, token string) e
 	}
 	if undo.BankDay != nil {
 		if err := setBankDay(ctx, qtx, undo.Keep.Row, *undo.BankDay); err != nil {
+			return err
+		}
+	}
+	if undo.Pending {
+		if err := qtx.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{
+			AccountID: undo.Keep.Row.AccountID, ImportRef: undo.Keep.Row.ImportRef,
+		}); err != nil {
 			return err
 		}
 	}

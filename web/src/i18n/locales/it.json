@@ -1271,6 +1271,8 @@
     },
     "autoSync": "Sincronizzazione automatica",
     "autoSyncHint": "Mantieni questa connessione aggiornata in background.",
+    "bookedAsCleared": "Importa come verificati, non riconciliati",
+    "bookedAsClearedHint": "I movimenti già contabilizzati dalla banca arrivano verificati, e li riconcili tu. Vale dalla prossima sincronizzazione.",
     "schedule": {
       "time": "Ora del sync",
       "days": "Nei giorni",
@@ -1304,6 +1306,7 @@
     },
     "section": {
       "autoSync": "Sync automatico",
+      "imported": "Movimenti importati",
       "accounts": "Conti"
     },
     "confirmRemoveTitle": "Rimuovere «{{name}}»?",

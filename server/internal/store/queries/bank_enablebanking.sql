@@ -95,13 +95,12 @@ WHERE d.account_id = ? AND d.day = ? AND t.amount = ?;
 -- can change the date, and before a merge moves the ref. date is the one the ref
 -- will be on. A day kept before stays, being the bank's. One that the date came
 -- back to, or that an undone merge put back, says the same as none: only whether
--- it had booked is brought up to date. The sync reconciles what has
--- booked, so the status now says whether this one had. A person can change it:
--- a pending one they reconciled can then come in twice, and a booked one they
--- set back can be taken for a new payment on its date.
+-- it had booked is brought up to date.
 INSERT INTO import_ref_days (account_id, import_ref, day, booked)
-SELECT account_id, import_ref, date, status = 2 FROM transactions
-WHERE id = sqlc.arg(id) AND import_ref <> '' AND date <> sqlc.arg(date)
+SELECT t.account_id, t.import_ref, t.date, NOT EXISTS (
+  SELECT 1 FROM pending_import_refs p WHERE p.account_id = t.account_id AND p.import_ref = t.import_ref)
+FROM transactions t
+WHERE t.id = sqlc.arg(id) AND t.import_ref <> '' AND t.date <> sqlc.arg(date)
 ON CONFLICT (account_id, import_ref) DO UPDATE SET booked = max(booked, excluded.booked)
 WHERE import_ref_days.day = excluded.day;
 
@@ -117,6 +116,39 @@ SELECT day, booked FROM import_ref_days WHERE account_id = ? AND import_ref = ?;
 DELETE FROM import_ref_days WHERE import_ref_days.account_id = ? AND import_ref_days.import_ref = ?
   AND NOT EXISTS (SELECT 1 FROM transactions t
     WHERE t.account_id = import_ref_days.account_id AND t.import_ref = import_ref_days.import_ref);
+
+-- name: InsertPendingImportRef :exec
+INSERT INTO pending_import_refs (account_id, import_ref) VALUES (?, ?) ON CONFLICT DO NOTHING;
+
+-- name: DeletePendingImportRef :exec
+DELETE FROM pending_import_refs WHERE account_id = ? AND import_ref = ?;
+
+-- name: ListPendingImportRefs :many
+SELECT import_ref FROM pending_import_refs WHERE account_id = ?;
+
+-- name: CountPendingImportRef :one
+SELECT COUNT(*) FROM pending_import_refs WHERE account_id = ? AND import_ref = ?;
+
+-- name: ListPendingRefsOfReconciled :many
+-- The pending refs of reconciled transactions, each with every ref that the bank
+-- may book it under: its own, and those merged into it. No sync settles these.
+SELECT p.import_ref, p.import_ref AS booked_as FROM pending_import_refs p
+JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
+WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2
+UNION
+SELECT p.import_ref, m.import_ref FROM pending_import_refs p
+JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
+JOIN merged_import_refs m ON m.account_id = p.account_id AND m.transaction_id = t.id
+WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2;
+
+-- name: CarryPendingImportRef :exec
+-- Before a transaction gets a new ref: that one is as pending as its own. Not for
+-- a reconciled one, whose new ref the bank has booked and no sync settles.
+INSERT INTO pending_import_refs (account_id, import_ref)
+SELECT p.account_id, sqlc.arg(new_ref) FROM transactions t
+JOIN pending_import_refs p ON p.account_id = t.account_id AND p.import_ref = t.import_ref
+WHERE t.id = sqlc.arg(id) AND t.status < 2
+ON CONFLICT DO NOTHING;
 
 -- name: ListOtherEBConsentsForAccount :many
 -- The consent end of every other Enable Banking connection that feeds the
