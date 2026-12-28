@@ -17,6 +17,9 @@ All notable changes to CloudBank are documented here. The format is based on
   reconciled**, off by default: what the bank has booked arrives cleared, for you
   to reconcile. It counts from the next sync, and what is already imported keeps
   its status.
+- When you enter a transaction, typing in **Payee** or **Category** highlights the
+  top match, with names that start with the text first. **Enter** picks it.
+  **Tab** picks it and moves on, if its name starts with what you typed (#1045).
 
 ### Changed
 

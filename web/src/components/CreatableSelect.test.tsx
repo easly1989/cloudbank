@@ -70,3 +70,196 @@ describe("CreatableSelect", () => {
     expect(screen.queryByText(/^Add /)).not.toBeInTheDocument();
   });
 });
+
+// In the transaction form the top match is highlighted while typing (#1045).
+describe("CreatableSelect with pickTop", () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = () => {};
+  });
+
+  const categories = [
+    { value: "1", label: "Big Groceries" },
+    { value: "2", label: "Food" },
+    { value: "3", label: "   Food › Groceries", name: "Groceries" },
+    { value: "4", label: "Travel" },
+    { value: "5", label: "   Travel › Seafood", name: "Seafood" },
+  ];
+
+  function Picker({
+    pickTop = true,
+    start = null,
+    data = categories,
+    loading = false,
+    onCreate = () => Promise.resolve(null),
+  }: {
+    pickTop?: boolean;
+    start?: string | null;
+    data?: typeof categories;
+    loading?: boolean;
+    onCreate?: (name: string) => Promise<string | null>;
+  }) {
+    const [value, setValue] = useState(start);
+    return (
+      <MantineProvider>
+        <CreatableSelect
+          label="Payee"
+          pickTop={pickTop}
+          loading={loading}
+          data={data}
+          names={data.map((o) => o.name ?? o.label)}
+          createLabel={(name) => `Add “${name}”`}
+          onCreate={onCreate}
+          value={value}
+          onChange={setValue}
+        />
+        <output>{value ?? "none"}</output>
+      </MantineProvider>
+    );
+  }
+
+  const input = () => screen.getByRole("combobox", { name: "Payee" });
+  const press = (key: string, more = {}) => fireEvent.keyDown(input(), { key, code: key, ...more });
+  const picked = () => screen.getByRole("status").textContent;
+  const shown = () => screen.getAllByRole("option").map((o) => o.textContent.trim());
+  const highlighted = () =>
+    document.querySelector("[data-combobox-selected]")?.textContent.trim() ?? null;
+
+  it("lists names that start with the text first, a subcategory by its own name", () => {
+    render(<Picker />);
+    type("gro");
+    expect(shown()).toEqual(["Food › Groceries", "Big Groceries", "Add “gro”"]);
+    expect(highlighted()).toBe("Food › Groceries");
+  });
+
+  it("does not count the parent's name as the start of a subcategory's", () => {
+    render(<Picker />);
+    type("foo");
+    expect(shown()).toEqual(["Food", "Food › Groceries", "Travel › Seafood", "Add “foo”"]);
+    type("food ›");
+    expect(highlighted()).toBe("Food › Groceries");
+    press("Tab");
+    expect(picked()).toBe("none");
+  });
+
+  it.each(["Enter", "Tab"])("picks the top match with %s", (key) => {
+    render(<Picker />);
+    type("gro");
+    press(key);
+    expect(picked()).toBe("3");
+    expect(input()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("picks a match in the middle of a name with Enter, not with Tab", () => {
+    render(<Picker />);
+    type("rav");
+    expect(highlighted()).toBe("Travel");
+    press("Tab");
+    expect(picked()).toBe("none");
+    press("Enter");
+    expect(picked()).toBe("4");
+  });
+
+  it.each(["Enter", "Tab"])("picks with %s the option the arrows moved to", (key) => {
+    render(<Picker />);
+    type("gro");
+    press("ArrowDown");
+    expect(highlighted()).toBe("Big Groceries");
+    press(key);
+    expect(picked()).toBe("1");
+  });
+
+  it("leaves a field that Tab only passes through as it was", () => {
+    render(<Picker start="4" />);
+    fireEvent.click(input());
+    expect(input()).toHaveAttribute("aria-expanded", "true");
+    press("Tab");
+    expect(picked()).toBe("4");
+  });
+
+  it("picks nothing with Tab from a list that the arrow only opened", () => {
+    render(<Picker />);
+    fireEvent.click(input());
+    press("Escape");
+    press("ArrowDown");
+    expect(highlighted()).toBe("Big Groceries");
+    press("Tab");
+    expect(picked()).toBe("none");
+  });
+
+  it("picks nothing with Tab once Escape closed the list", () => {
+    render(<Picker />);
+    type("gro");
+    press("Escape");
+    press("Tab");
+    expect(picked()).toBe("none");
+  });
+
+  it("leaves Tab alone with Ctrl held", () => {
+    render(<Picker />);
+    type("gro");
+    press("Tab", { ctrlKey: true });
+    expect(picked()).toBe("none");
+  });
+
+  it("never creates on Enter or Tab alone, also after a match was highlighted", () => {
+    const onCreate = vi.fn(() => Promise.resolve(null));
+    render(<Picker onCreate={onCreate} />);
+    type("gro");
+    type("grox");
+    expect(shown()).toEqual(["Add “grox”"]);
+    expect(highlighted()).toBeNull();
+    press("Enter");
+    press("Tab");
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(picked()).toBe("none");
+  });
+
+  it("creates with the arrow and Enter, but not with the arrow and Tab", () => {
+    const onCreate = vi.fn(() => Promise.resolve(null));
+    render(<Picker onCreate={onCreate} />);
+    type("grox");
+    press("ArrowDown");
+    expect(highlighted()).toBe("Add “grox”");
+    press("Tab");
+    expect(onCreate).not.toHaveBeenCalled();
+    press("Enter");
+    expect(onCreate).toHaveBeenCalledWith("grox");
+  });
+
+  it("highlights nothing once the text is cleared", () => {
+    render(<Picker />);
+    type("tra");
+    type("");
+    expect(highlighted()).toBeNull();
+    press("Enter");
+    press("Tab");
+    expect(picked()).toBe("none");
+  });
+
+  it("keeps the picked one when its whole name is typed again", () => {
+    render(<Picker start="4" />);
+    type("Trave");
+    type("Travel");
+    expect(highlighted()).toBeNull();
+    press("Enter");
+    press("Tab");
+    expect(picked()).toBe("4");
+  });
+
+  it("highlights the top match when the list arrives after the typing", () => {
+    const { rerender } = render(<Picker data={[]} loading />);
+    type("tra");
+    rerender(<Picker />);
+    expect(highlighted()).toBe("Travel");
+  });
+
+  it("changes nothing elsewhere: no highlight, no new order, and Tab picks nothing", () => {
+    render(<Picker pickTop={false} />);
+    type("gro");
+    expect(shown()).toEqual(["Big Groceries", "Food › Groceries", "Add “gro”"]);
+    expect(highlighted()).toBeNull();
+    press("Enter");
+    press("Tab");
+    expect(picked()).toBe("none");
+  });
+});

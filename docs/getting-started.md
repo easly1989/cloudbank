@@ -102,6 +102,9 @@ payee.
   of it, or flip the **−** switch beside it.
 - **Category** and **Date.** Pick a category from the list. The date is
   today unless you change it.
+- **Picking as you type.** In **Payee** and **Category**, typing highlights the
+  top match. **Enter** picks it, and **Tab** picks it and moves to the next field
+  if its name starts with what you typed. **↑** and **↓** move to another one.
 - **Account** and **Status.** The account whose register you are in, and
   whether the bank has cleared it yet.
 - **More details.** The memo, the payment mode, a reference number, tags, and
