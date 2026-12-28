@@ -47,17 +47,21 @@ ORDER BY n.account_id, n.amount, n.date, n.id;
 
 -- name: ListScheduledTransactions :many
 -- The wallet's transactions a schedule posted, with the template it posted them
--- from: two of one template on different days are probably fine (#995).
-SELECT id, template_id FROM transactions
-WHERE wallet_id = ? AND template_id IS NOT NULL AND origin = 'schedule';
+-- from and the interval of the schedule of that template (#995). The interval is
+-- NULL when the schedule is gone; a template with several gives a row for each.
+SELECT t.id, t.template_id, s.unit, s.every_n
+FROM transactions t
+LEFT JOIN schedules s ON s.template_id = t.template_id AND s.wallet_id = t.wallet_id
+WHERE t.wallet_id = ? AND t.template_id IS NOT NULL AND t.origin = 'schedule';
 
 -- name: ListReconciledBankSyncIDs :many
--- The wallet's reconciled rows the bank sync wrote or matched, by the provider
--- their ref starts with. It books rows reconciled, so nobody may have looked at
--- them (#996).
+-- The wallet's reconciled rows the bank sync created (origin) or only matched,
+-- which keep their origin and take the ref of the provider. It books rows
+-- reconciled, so nobody may have looked at them (#996).
 SELECT id FROM transactions
 WHERE wallet_id = ? AND status = 2
-  AND (import_ref LIKE 'enablebanking:%' OR import_ref LIKE 'simplefin:%' OR import_ref LIKE 'pluggy:%');
+  AND (origin = 'bank'
+    OR import_ref LIKE 'enablebanking:%' OR import_ref LIKE 'simplefin:%' OR import_ref LIKE 'pluggy:%' OR import_ref LIKE 'demo:%');
 
 -- name: ListTransactionsByIDs :many
 SELECT * FROM transactions

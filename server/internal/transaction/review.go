@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/easly1989/cloudbank/server/internal/recurrence"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -53,7 +54,7 @@ const (
 	// FineReconciled: both were checked against a statement, and neither came
 	// from the bank sync, which books rows reconciled by itself.
 	FineReconciled = "reconciled"
-	// FineSchedule: one schedule posted both, on different days.
+	// FineSchedule: one schedule posted both, about an interval or more apart.
 	FineSchedule = "schedule"
 )
 
@@ -268,8 +269,8 @@ func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]FinePai
 
 // knownReasons tells the pairs that are probably fine from the suspect ones.
 type knownReasons struct {
-	// template is the template a schedule posted the transaction from.
-	template map[int64]int64
+	// posted holds the transactions a schedule posted.
+	posted map[int64]posting
 	// synced holds the reconciled rows of the bank sync.
 	synced map[int64]bool
 	// flagged holds the pairs the AI takes for a double charge.
@@ -290,12 +291,17 @@ func (s *Service) knownReasons(ctx context.Context, walletID int64) (knownReason
 		return knownReasons{}, err
 	}
 	k := knownReasons{
-		template: make(map[int64]int64, len(scheduled)),
-		synced:   make(map[int64]bool, len(synced)),
-		flagged:  make(map[[2]int64]bool, len(doubles)),
+		posted:  make(map[int64]posting, len(scheduled)),
+		synced:  make(map[int64]bool, len(synced)),
+		flagged: make(map[[2]int64]bool, len(doubles)),
 	}
 	for _, t := range scheduled {
-		k.template[t.ID] = t.TemplateID.Int64
+		p := k.posted[t.ID]
+		p.template = t.TemplateID.Int64
+		if t.Unit.Valid {
+			p.every = append(p.every, period{t.Unit.String, int(t.EveryN.Int64)})
+		}
+		k.posted[t.ID] = p
 	}
 	for _, id := range synced {
 		k.synced[id] = true
@@ -307,17 +313,64 @@ func (s *Service) knownReasons(ctx context.Context, walletID int64) (knownReason
 	return k, nil
 }
 
-// of returns why a and b are probably fine, or "" when they are suspect.
+// posting is where a schedule posted a transaction from.
+type posting struct {
+	template int64
+	// every holds the intervals of the template's schedules; none when the
+	// schedule is gone.
+	every []period
+}
+
+type period struct {
+	unit string
+	n    int
+}
+
+// weekendSlackDays is how much closer than an interval the weekend rule can
+// bring two occurrences.
+const weekendSlackDays = 2
+
+// orphanDaysApart is how far apart two entries of a deleted schedule are to be
+// two occurrences.
+const orphanDaysApart = 5
+
+// occurrencesApart reports whether two civil dates are far enough apart to be
+// two occurrences, not one posted twice. With several schedules, which one
+// posted them is not recorded, so every interval has to fit. One day is never
+// two: a daily schedule less the slack would allow it.
+func occurrencesApart(earlier, later string, every []period) bool {
+	from, err1 := time.Parse("2006-01-02", earlier)
+	to, err2 := time.Parse("2006-01-02", later)
+	if err1 != nil || err2 != nil || !to.After(from) {
+		return false
+	}
+	if len(every) == 0 {
+		return !to.Before(from.AddDate(0, 0, orphanDaysApart))
+	}
+	for _, p := range every {
+		if to.Before(recurrence.AddInterval(from, p.unit, p.n).AddDate(0, 0, -weekendSlackDays)) {
+			return false
+		}
+	}
+	return true
+}
+
+// of returns why a, dated no later than b, and b are probably fine, or "" when
+// they are suspect.
 func (k knownReasons) of(a, b db.ListDuplicateCandidatesRow) string {
 	ka, kb := pairKey(a.ID, b.ID)
 	if k.flagged[[2]int64{ka, kb}] {
 		return ""
 	}
-	// On one day a schedule's two entries may well be the same one twice.
-	ta, oka := k.template[a.ID]
-	tb, okb := k.template[b.ID]
-	if oka && okb && ta == tb && a.Date != b.Date {
-		return FineSchedule
+	pa, oka := k.posted[a.ID]
+	pb, okb := k.posted[b.ID]
+	if oka && okb && pa.template == pb.template {
+		if occurrencesApart(a.Date, b.Date, pa.every) {
+			return FineSchedule
+		}
+		// Posted twice. Not FineReconciled either: a schedule can post rows
+		// reconciled, which nobody has checked.
+		return ""
 	}
 	if a.Status == StatusReconciled && b.Status == StatusReconciled && !k.synced[a.ID] && !k.synced[b.ID] {
 		return FineReconciled

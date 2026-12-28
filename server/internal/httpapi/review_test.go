@@ -8,7 +8,7 @@ import (
 )
 
 // The probably fine pairs come apart from the possible duplicates, with why,
-// and "Mark all as not duplicates" marks one of the two lists.
+// and each list has its own "Mark all as not duplicates" route.
 func TestReviewListsProbablyFinePairsApart(t *testing.T) {
 	c := newTestAPI(t)
 	wid, acc := makeAccount(t, c)
@@ -53,21 +53,38 @@ func TestReviewListsProbablyFinePairsApart(t *testing.T) {
 	if list, fine := left(); list != 1 || fine != 1 {
 		t.Fatalf("pairs = %d and %d probably fine, want 1 and 1", list, fine)
 	}
-	dismissAll := func(body any) {
+	dismissAll := func(route string) {
 		t.Helper()
-		r := c.do(http.MethodPost, base+"/duplicates/dismiss-all", body, true)
+		r := c.do(http.MethodPost, base+route, nil, true)
 		defer func() { _ = r.Body.Close() }()
 		var got struct{ Dismissed int }
 		if err := json.NewDecoder(r.Body).Decode(&got); err != nil || r.StatusCode != http.StatusOK || got.Dismissed != 1 {
 			t.Fatalf("dismiss all = %d, %+v (%v), want one", r.StatusCode, got, err)
 		}
 	}
-	dismissAll(nil) // no body: the possible duplicates, as before
-	if list, fine := left(); list != 0 || fine != 1 {
-		t.Fatalf("after the list = %d and %d, want 0 and 1", list, fine)
+
+	// A member of another wallet only.
+	c.do(http.MethodPost, "/api/v1/admin/users", map[string]any{"username": "eve", "password": "evessecret"}, true).Body.Close()
+	eve := c.fork()
+	eve.do(http.MethodPost, "/api/v1/auth/login", map[string]any{"username": "eve", "password": "evessecret"}, true).Body.Close()
+	eve.do(http.MethodPost, "/api/v1/wallets", map[string]any{"title": "Hers", "baseCurrency": "EUR"}, true).Body.Close()
+	for _, route := range []string{"/duplicates/dismiss-all", "/duplicates/dismiss-probably-fine"} {
+		r := eve.do(http.MethodPost, base+route, nil, true)
+		_ = r.Body.Close()
+		if r.StatusCode != http.StatusNotFound {
+			t.Errorf("a non-member's %s = %d, want 404", route, r.StatusCode)
+		}
 	}
-	dismissAll(map[string]any{"probablyFine": true})
+	if list, fine := left(); list != 1 || fine != 1 {
+		t.Fatalf("after a non-member = %d and %d, want 1 and 1", list, fine)
+	}
+
+	dismissAll("/duplicates/dismiss-probably-fine")
+	if list, fine := left(); list != 1 || fine != 0 {
+		t.Fatalf("after the group = %d and %d, want 1 and 0", list, fine)
+	}
+	dismissAll("/duplicates/dismiss-all")
 	if list, fine := left(); list != 0 || fine != 0 {
-		t.Fatalf("after the group = %d and %d, want 0 and 0", list, fine)
+		t.Fatalf("after the list = %d and %d, want 0 and 0", list, fine)
 	}
 }

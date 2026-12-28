@@ -468,12 +468,13 @@ func (q *Queries) ListPayeeCategoryCounts(ctx context.Context, arg ListPayeeCate
 const listReconciledBankSyncIDs = `-- name: ListReconciledBankSyncIDs :many
 SELECT id FROM transactions
 WHERE wallet_id = ? AND status = 2
-  AND (import_ref LIKE 'enablebanking:%' OR import_ref LIKE 'simplefin:%' OR import_ref LIKE 'pluggy:%')
+  AND (origin = 'bank'
+    OR import_ref LIKE 'enablebanking:%' OR import_ref LIKE 'simplefin:%' OR import_ref LIKE 'pluggy:%' OR import_ref LIKE 'demo:%')
 `
 
-// The wallet's reconciled rows the bank sync wrote or matched, by the provider
-// their ref starts with. It books rows reconciled, so nobody may have looked at
-// them (#996).
+// The wallet's reconciled rows the bank sync created (origin) or only matched,
+// which keep their origin and take the ref of the provider. It books rows
+// reconciled, so nobody may have looked at them (#996).
 func (q *Queries) ListReconciledBankSyncIDs(ctx context.Context, walletID int64) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, listReconciledBankSyncIDs, walletID)
 	if err != nil {
@@ -536,17 +537,22 @@ func (q *Queries) ListReviewSnoozes(ctx context.Context, arg ListReviewSnoozesPa
 }
 
 const listScheduledTransactions = `-- name: ListScheduledTransactions :many
-SELECT id, template_id FROM transactions
-WHERE wallet_id = ? AND template_id IS NOT NULL AND origin = 'schedule'
+SELECT t.id, t.template_id, s.unit, s.every_n
+FROM transactions t
+LEFT JOIN schedules s ON s.template_id = t.template_id AND s.wallet_id = t.wallet_id
+WHERE t.wallet_id = ? AND t.template_id IS NOT NULL AND t.origin = 'schedule'
 `
 
 type ListScheduledTransactionsRow struct {
 	ID         int64
 	TemplateID sql.NullInt64
+	Unit       sql.NullString
+	EveryN     sql.NullInt64
 }
 
 // The wallet's transactions a schedule posted, with the template it posted them
-// from: two of one template on different days are probably fine (#995).
+// from and the interval of the schedule of that template (#995). The interval is
+// NULL when the schedule is gone; a template with several gives a row for each.
 func (q *Queries) ListScheduledTransactions(ctx context.Context, walletID int64) ([]ListScheduledTransactionsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listScheduledTransactions, walletID)
 	if err != nil {
@@ -556,7 +562,12 @@ func (q *Queries) ListScheduledTransactions(ctx context.Context, walletID int64)
 	items := []ListScheduledTransactionsRow{}
 	for rows.Next() {
 		var i ListScheduledTransactionsRow
-		if err := rows.Scan(&i.ID, &i.TemplateID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.TemplateID,
+			&i.Unit,
+			&i.EveryN,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

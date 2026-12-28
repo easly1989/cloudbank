@@ -732,7 +732,9 @@ you:
     - **Both reconciled**: you checked both against a statement. A pair with a
       transaction from the bank sync stays in the list above, since the sync
       reconciles by itself. So does a double charge the AI found.
-    - **Same schedule**: one schedule posted both, on different days.
+    - **Same schedule**: one schedule posted both, at least one of its
+      intervals apart, less 2 days for the weekend rule (5 days when the
+      schedule was deleted). Closer entries stay in the list above, reconciled or not.
   - A long list shows 50 pairs at a time; the button under them adds more.
 - **Not confirmed by the bank.** Transactions read from a
   [bank mail](bank-mails.md) that the bank has not booked five days on. Often

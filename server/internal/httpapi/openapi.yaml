@@ -3643,15 +3643,23 @@ paths:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
     post:
       operationId: dismissAllDuplicatePairs
-      summary: Mark every pair of the review's duplicates, or of its probablyFine, as not a duplicate
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                probablyFine: { type: boolean, default: false, description: "mark the probablyFine pairs instead of the duplicates" }
+      summary: Mark every currently-surfaced duplicate pair as not a duplicate
+      responses:
+        "200":
+          description: Dismissed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dismissed: { type: integer }
+                required: [dismissed]
+  /api/v1/wallets/{walletId}/transactions/duplicates/dismiss-probably-fine:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      operationId: dismissAllProbablyFinePairs
+      summary: Mark every pair of the review's probablyFine as not a duplicate
       responses:
         "200":
           description: Dismissed.
@@ -7119,7 +7127,7 @@ components:
             reason:
               type: string
               enum: [reconciled, schedule]
-              description: "reconciled: both are, and neither came from the bank sync; schedule: one schedule posted both, on different days."
+              description: "reconciled: both are, and neither came from the bank sync; schedule: one schedule posted both, at least its interval less 2 days apart (5 days when it was deleted); closer ones are never fine."
           required: [reason]
     UnconfirmedRow:
       description: A row read from a bank mail that the bank has not booked 5 days after its date, with up to 3 bank rows of its account within 7 days, nearest amount first, then nearest date.

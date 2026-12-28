@@ -34,7 +34,7 @@ All notable changes to CloudBank are documented here. The format is based on
 - Review keeps pairs that look alike for a known reason apart, in a closed group
   under the possible duplicates, **Probably fine**: two reconciled transactions,
   unless one came from the bank sync (#996), and two entries one schedule posted
-  on different days (#995). They no longer count as something to review.
+  about an interval apart (#995). They no longer count as something to review.
 
 ### Fixed
 

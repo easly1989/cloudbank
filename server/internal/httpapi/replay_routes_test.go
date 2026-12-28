@@ -138,6 +138,7 @@ func everything(p *recorder) {
 	p.send("POST", w+"/transactions/duplicates/dismiss", obj{"aId": dup1, "bId": dup2})
 	txn(obj{})
 	p.send("POST", w+"/transactions/duplicates/dismiss-all", nil)
+	p.send("POST", w+"/transactions/duplicates/dismiss-probably-fine", nil)
 	p.send("POST", w+"/transactions/bulk", obj{"ids": []int64{coffee, dup1}, "field": "category", "value": misc})
 	p.send("POST", w+"/transactions/bulk", obj{"ids": []int64{dup1}, "field": "payee", "value": shop})
 	p.send("POST", w+"/transactions/bulk", obj{"ids": []int64{dup2}, "field": "payee", "value": nil})

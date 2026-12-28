@@ -481,8 +481,8 @@ export const dismissDuplicatePair = (walletId: number, aId: number, bId: number)
 /** Every possible duplicate, or every probably fine pair. */
 export const dismissAllDuplicatePairs = (walletId: number, probablyFine = false) =>
   api.post<{ dismissed: number }>(
-    `/api/v1/wallets/${walletId}/transactions/duplicates/dismiss-all`,
-    { probablyFine },
+    `/api/v1/wallets/${walletId}/transactions/duplicates/${probablyFine ? "dismiss-probably-fine" : "dismiss-all"}`,
+    {},
   );
 
 /** The Review's merge: the kept row keeps its fields. */

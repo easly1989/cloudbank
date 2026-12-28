@@ -472,9 +472,9 @@ type Querier interface {
 	ListPayeesForWallet(ctx context.Context, walletID int64) ([]Payee, error)
 	ListPushSubscriptionsForUser(ctx context.Context, userID int64) ([]ListPushSubscriptionsForUserRow, error)
 	ListPushUserIDs(ctx context.Context) ([]int64, error)
-	// The wallet's reconciled rows the bank sync wrote or matched, by the provider
-	// their ref starts with. It books rows reconciled, so nobody may have looked at
-	// them (#996).
+	// The wallet's reconciled rows the bank sync created (origin) or only matched,
+	// which keep their origin and take the ref of the provider. It books rows
+	// reconciled, so nobody may have looked at them (#996).
 	ListReconciledBankSyncIDs(ctx context.Context, walletID int64) ([]int64, error)
 	// What a recurring payment can be found in (#693): the wallet's transactions
 	// with a payee in a date range, with their account's currency, leaving out
@@ -491,7 +491,8 @@ type Querier interface {
 	// and the recurrence state used to enumerate occurrences and classify them.
 	ListScheduleBills(ctx context.Context, walletID int64) ([]ListScheduleBillsRow, error)
 	// The wallet's transactions a schedule posted, with the template it posted them
-	// from: two of one template on different days are probably fine (#995).
+	// from and the interval of the schedule of that template (#995). The interval is
+	// NULL when the schedule is gone; a template with several gives a row for each.
 	ListScheduledTransactions(ctx context.Context, walletID int64) ([]ListScheduledTransactionsRow, error)
 	// The transactions schedules registered between two dates. A transfer is two
 	// rows with the same template; only the leg on the template's own account

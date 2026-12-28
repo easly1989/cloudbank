@@ -3400,8 +3400,27 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark every pair of the review's duplicates, or of its probablyFine, as not a duplicate */
+        /** Mark every currently-surfaced duplicate pair as not a duplicate */
         post: operations["dismissAllDuplicatePairs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wallets/{walletId}/transactions/duplicates/dismiss-probably-fine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark every pair of the review's probablyFine as not a duplicate */
+        post: operations["dismissAllProbablyFinePairs"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7234,7 +7253,7 @@ export interface components {
         /** @description Two transactions that look alike for a known reason, so they are probably not the same movement. */
         FinePair: components["schemas"]["DuplicatePair"] & {
             /**
-             * @description reconciled: both are, and neither came from the bank sync; schedule: one schedule posted both, on different days.
+             * @description reconciled: both are, and neither came from the bank sync; schedule: one schedule posted both, at least its interval less 2 days apart (5 days when it was deleted); closer ones are never fine.
              * @enum {string}
              */
             reason: "reconciled" | "schedule";
@@ -14645,17 +14664,31 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /**
-                     * @description mark the probablyFine pairs instead of the duplicates
-                     * @default false
-                     */
-                    probablyFine?: boolean;
+        requestBody?: never;
+        responses: {
+            /** @description Dismissed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dismissed: number;
+                    };
                 };
             };
         };
+    };
+    dismissAllProbablyFinePairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Dismissed. */
             200: {
