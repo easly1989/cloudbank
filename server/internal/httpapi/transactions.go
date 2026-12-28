@@ -35,6 +35,7 @@ func (h *transactionHandlers) walletRoutes(r chi.Router) {
 	r.Get("/transactions/review/counts", h.reviewCounts)
 	r.Post("/transactions/duplicates/dismiss", h.dismissDuplicate)
 	r.Post("/transactions/duplicates/dismiss-all", h.dismissAllDuplicates)
+	r.Post("/transactions/duplicates/dismiss-probably-fine", h.dismissAllProbablyFine)
 	r.Post("/transactions/merge", h.mergeTransactions)
 	r.Delete("/transactions/merge", h.undoMerge)
 	r.Post("/transactions/merge-mail", h.mergeMail)
@@ -468,8 +469,18 @@ func (h *transactionHandlers) dismissDuplicate(w http.ResponseWriter, r *http.Re
 }
 
 func (h *transactionHandlers) dismissAllDuplicates(w http.ResponseWriter, r *http.Request) {
+	h.dismissPairs(w, r, false)
+}
+
+// A route of its own, not a field in a body: an older server would ignore the
+// field and mark the main list.
+func (h *transactionHandlers) dismissAllProbablyFine(w http.ResponseWriter, r *http.Request) {
+	h.dismissPairs(w, r, true)
+}
+
+func (h *transactionHandlers) dismissPairs(w http.ResponseWriter, r *http.Request, fine bool) {
 	wl, _ := walletFromContext(r.Context())
-	n, err := h.svc.DismissAllDuplicates(r.Context(), wl.ID)
+	n, err := h.svc.DismissAllDuplicates(r.Context(), wl.ID, fine)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "could not dismiss the pairs")
 		return

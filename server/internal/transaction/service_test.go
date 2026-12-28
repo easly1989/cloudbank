@@ -686,7 +686,7 @@ func TestDismissAllDuplicates(t *testing.T) {
 		t.Fatalf("duplicates = %d, want 2", len(rev.Duplicates))
 	}
 
-	n, err := s.DismissAllDuplicates(ctx, wid)
+	n, err := s.DismissAllDuplicates(ctx, wid, false)
 	if err != nil {
 		t.Fatalf("dismiss all: %v", err)
 	}
@@ -698,7 +698,7 @@ func TestDismissAllDuplicates(t *testing.T) {
 		t.Fatalf("after dismiss-all, duplicates = %d, want 0", len(rev2.Duplicates))
 	}
 	// Idempotent: a second run finds nothing to dismiss.
-	if n2, _ := s.DismissAllDuplicates(ctx, wid); n2 != 0 {
+	if n2, _ := s.DismissAllDuplicates(ctx, wid, false); n2 != 0 {
 		t.Fatalf("second dismiss-all = %d, want 0", n2)
 	}
 }

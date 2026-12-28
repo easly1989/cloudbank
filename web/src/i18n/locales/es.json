@@ -1080,8 +1080,8 @@
   },
   "review": {
     "doneTitle": "No queda nada por revisar",
-    "doneBody": "Todos los movimientos importados tienen categoría, y ninguno parece repetido.",
-    "doneBodyAccount": "Todos los movimientos de {{name}} tienen categoría, y ninguno parece repetido.",
+    "doneBody": "Todos los movimientos importados tienen categoría, y no hay ninguna pareja por revisar.",
+    "doneBodyAccount": "Todos los movimientos de {{name}} tienen categoría, y no hay ninguna pareja por revisar.",
     "backTo": "Volver a {{name}}",
     "oneAccount": "Una cuenta",
     "allAccounts": "Mostrar todas las cuentas",
@@ -1092,6 +1092,12 @@
     "needsCategoryEmpty": "Todos los movimientos importados tienen categoría.",
     "duplicates": "Posibles duplicados ({{count}})",
     "duplicatesEmpty": "No se encontraron posibles duplicados.",
+    "probablyFine": "Probablemente correctos ({{count}})",
+    "probablyFineHint": "Se parecen por un motivo conocido.",
+    "fineReason": {
+      "reconciled": "Ambos conciliados",
+      "schedule": "Mismo movimiento programado"
+    },
     "showMore_one": "Mostrar {{count}} más",
     "showMore_other": "Mostrar {{count}} más",
     "keepThis": "Conservar este",

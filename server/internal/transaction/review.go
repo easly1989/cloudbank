@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
+	"github.com/easly1989/cloudbank/server/internal/recurrence"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -47,13 +49,29 @@ type DuplicatePair struct {
 	B ReviewTxn `json:"b"`
 }
 
+// Why a pair is probably fine.
+const (
+	// FineReconciled: both were checked against a statement, and neither came
+	// from the bank sync, which books rows reconciled by itself.
+	FineReconciled = "reconciled"
+	// FineSchedule: one schedule posted both, about an interval or more apart.
+	FineSchedule = "schedule"
+)
+
+// FinePair is two transactions that look alike for a known reason.
+type FinePair struct {
+	DuplicatePair
+	Reason string `json:"reason"`
+}
+
 // ReviewResult is the bank-sync review payload: imported rows still missing a
-// category, pairs of suspected duplicates (dismissed pairs excluded), and the
-// rows read from bank mails that the bank has not booked (#660), less the ones
+// category, pairs of suspected duplicates (dismissed pairs excluded), the ones
+// that are probably fine apart from the others, and the rows read from bank mails that the bank has not booked (#660), less the ones
 // snoozed for now (#775), which are listed apart.
 type ReviewResult struct {
 	NeedsCategory []ReviewTxn      `json:"needsCategory"`
 	Duplicates    []DuplicatePair  `json:"duplicates"`
+	ProbablyFine  []FinePair       `json:"probablyFine"`
 	Unconfirmed   []UnconfirmedRow `json:"unconfirmed"`
 	Reversals     []ReversalPair   `json:"reversals"`
 	Snoozed       []SnoozedRow     `json:"snoozed"`
@@ -112,9 +130,9 @@ func daysApart(d1, d2 string) int {
 
 // Review builds the bank-sync review: imported-but-uncategorised transactions and
 // suspected duplicate pairs (same account + amount within the finder window, minus
-// any pair the user has marked "not a duplicate").
+// any pair the user has marked "not a duplicate"), the probably fine ones apart.
 func (s *Service) Review(ctx context.Context, walletID int64) (ReviewResult, error) {
-	out := ReviewResult{NeedsCategory: []ReviewTxn{}, Duplicates: []DuplicatePair{}}
+	out := ReviewResult{NeedsCategory: []ReviewTxn{}, Duplicates: []DuplicatePair{}, ProbablyFine: []FinePair{}}
 
 	uncat, err := s.rq.ListImportedUncategorized(ctx, walletID)
 	if err != nil {
@@ -128,7 +146,13 @@ func (s *Service) Review(ctx context.Context, walletID int64) (ReviewResult, err
 	if err != nil {
 		return ReviewResult{}, err
 	}
-	out.Duplicates = pairs
+	for _, p := range pairs {
+		if p.Reason == "" {
+			out.Duplicates = append(out.Duplicates, p.DuplicatePair)
+		} else {
+			out.ProbablyFine = append(out.ProbablyFine, p)
+		}
+	}
 
 	if out.Unconfirmed, out.Reversals, out.Snoozed, err = s.unconfirmed(ctx, walletID, time.Now().UTC()); err != nil {
 		return ReviewResult{}, err
@@ -170,7 +194,8 @@ type ReviewCounts struct {
 }
 
 // ReviewCounts counts what Review lists under needsCategory and duplicates,
-// without reading the rows themselves.
+// without reading the rows themselves. The probably fine pairs are not counted:
+// nobody has to look at them.
 func (s *Service) ReviewCounts(ctx context.Context, walletID int64) (ReviewCounts, error) {
 	n, err := s.rq.CountImportedUncategorized(ctx, walletID)
 	if err != nil {
@@ -180,17 +205,24 @@ func (s *Service) ReviewCounts(ctx context.Context, walletID int64) (ReviewCount
 	if err != nil {
 		return ReviewCounts{}, err
 	}
-	return ReviewCounts{NeedsCategory: int(n), Duplicates: len(found)}, nil
+	out := ReviewCounts{NeedsCategory: int(n)}
+	for _, p := range found {
+		if p.reason == "" {
+			out.Duplicates++
+		}
+	}
+	return out, nil
 }
 
 // duplicatePairs returns the current suspected-duplicate pairs (same account +
-// amount within the finder window), excluding any the user has dismissed.
-func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]DuplicatePair, error) {
+// amount within the finder window), excluding any the user has dismissed. The
+// ones that are probably fine say why; the others have no reason.
+func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]FinePair, error) {
 	found, err := s.duplicateIDs(ctx, walletID)
 	if err != nil {
 		return nil, err
 	}
-	pairs := []DuplicatePair{}
+	pairs := []FinePair{}
 	if len(found) == 0 {
 		return pairs, nil
 	}
@@ -200,7 +232,7 @@ func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]Duplica
 	ids := []int64{}
 	wanted := map[int64]bool{}
 	for _, p := range found {
-		for _, id := range p {
+		for _, id := range p.ids {
 			if !wanted[id] {
 				wanted[id] = true
 				ids = append(ids, id)
@@ -222,27 +254,146 @@ func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]Duplica
 
 	seen := map[int64]ReviewTxn{}
 	for _, p := range found {
-		ta, err := s.pairTxn(ctx, full[p[0]], seen)
+		ta, err := s.pairTxn(ctx, full[p.ids[0]], seen)
 		if err != nil {
 			return nil, err
 		}
-		tb, err := s.pairTxn(ctx, full[p[1]], seen)
+		tb, err := s.pairTxn(ctx, full[p.ids[1]], seen)
 		if err != nil {
 			return nil, err
 		}
-		pairs = append(pairs, DuplicatePair{A: ta, B: tb})
+		pairs = append(pairs, FinePair{DuplicatePair: DuplicatePair{A: ta, B: tb}, Reason: p.reason})
 	}
 	return pairs, nil
 }
 
+// knownReasons tells the pairs that are probably fine from the suspect ones.
+type knownReasons struct {
+	// posted is the template a schedule posted the transaction from.
+	posted map[int64]int64
+	// every holds the intervals of a template's schedules; none when the
+	// schedule is gone.
+	every map[int64][]period
+	// synced holds the reconciled rows of the bank sync.
+	synced map[int64]bool
+	// flagged holds the pairs the AI takes for a double charge.
+	flagged map[[2]int64]bool
+}
+
+func (s *Service) knownReasons(ctx context.Context, walletID int64) (knownReasons, error) {
+	scheduled, err := s.rq.ListScheduledTransactions(ctx, walletID)
+	if err != nil {
+		return knownReasons{}, err
+	}
+	intervals, err := s.rq.ListScheduleIntervals(ctx, walletID)
+	if err != nil {
+		return knownReasons{}, err
+	}
+	synced, err := s.rq.ListReconciledBankSyncIDs(ctx, walletID)
+	if err != nil {
+		return knownReasons{}, err
+	}
+	doubles, err := s.rq.ListOpenAIDoubles(ctx, walletID)
+	if err != nil {
+		return knownReasons{}, err
+	}
+	k := knownReasons{
+		posted:  make(map[int64]int64, len(scheduled)),
+		every:   make(map[int64][]period, len(intervals)),
+		synced:  make(map[int64]bool, len(synced)),
+		flagged: make(map[[2]int64]bool, len(doubles)),
+	}
+	for _, t := range scheduled {
+		k.posted[t.ID] = t.TemplateID.Int64
+	}
+	for _, s := range intervals {
+		k.every[s.TemplateID] = append(k.every[s.TemplateID], period{s.Unit, int(s.EveryN)})
+	}
+	for _, id := range synced {
+		k.synced[id] = true
+	}
+	for _, d := range doubles {
+		a, b := pairKey(d.TransactionID, d.OtherID)
+		k.flagged[[2]int64{a, b}] = true
+	}
+	return k, nil
+}
+
+type period struct {
+	unit string
+	n    int
+}
+
+// weekendSlackDays is how much closer than an interval the weekend rule can
+// bring two occurrences.
+const weekendSlackDays = 2
+
+// orphanDaysApart is how far apart two entries of a deleted schedule are to be
+// two occurrences.
+const orphanDaysApart = 5
+
+// occurrencesApart reports whether two civil dates are far enough apart to be
+// two occurrences, not one posted twice. With several schedules, which one
+// posted them is not recorded, so every interval has to fit. One day is never
+// two: a daily schedule less the slack would allow it.
+func occurrencesApart(earlier, later string, every []period) bool {
+	from, err1 := time.Parse("2006-01-02", earlier)
+	to, err2 := time.Parse("2006-01-02", later)
+	if err1 != nil || err2 != nil || !to.After(from) {
+		return false
+	}
+	if len(every) == 0 {
+		return !to.Before(from.AddDate(0, 0, orphanDaysApart))
+	}
+	for _, p := range every {
+		if to.Before(recurrence.AddInterval(from, p.unit, p.n).AddDate(0, 0, -weekendSlackDays)) {
+			return false
+		}
+	}
+	return true
+}
+
+// of returns why a, dated no later than b, and b are probably fine, or "" when
+// they are suspect.
+func (k knownReasons) of(a, b db.ListDuplicateCandidatesRow) string {
+	ka, kb := pairKey(a.ID, b.ID)
+	if k.flagged[[2]int64{ka, kb}] {
+		return ""
+	}
+	ta, oka := k.posted[a.ID]
+	tb, okb := k.posted[b.ID]
+	if oka && okb && ta == tb {
+		if occurrencesApart(a.Date, b.Date, k.every[ta]) {
+			return FineSchedule
+		}
+		// Posted twice. Not FineReconciled either: a schedule can post rows
+		// reconciled, which nobody has checked.
+		return ""
+	}
+	if a.Status == StatusReconciled && b.Status == StatusReconciled && !k.synced[a.ID] && !k.synced[b.ID] {
+		return FineReconciled
+	}
+	return ""
+}
+
+// foundPair is a pair's ids, and why it is probably fine when it is.
+type foundPair struct {
+	ids    [2]int64
+	reason string
+}
+
 // duplicateIDs returns the ids of the current suspected-duplicate pairs, the
 // dismissed ones left out.
-func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64, error) {
+func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([]foundPair, error) {
 	rows, err := s.rq.ListDuplicateCandidates(ctx, walletID)
 	if err != nil {
 		return nil, err
 	}
 	dismissed, err := s.rq.ListDuplicateDismissals(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	known, err := s.knownReasons(ctx, walletID)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +407,7 @@ func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64,
 	// after it in its account+amount group that fall inside the date window,
 	// unless the pair was dismissed. Dates only grow along a group, so the first
 	// row past the window ends the search.
-	var found [][2]int64
+	var found []foundPair
 	for i := 0; i < len(rows); i++ {
 		for j := i + 1; j < len(rows); j++ {
 			a, b := rows[i], rows[j]
@@ -270,21 +421,22 @@ func (s *Service) duplicateIDs(ctx context.Context, walletID int64) ([][2]int64,
 			if skip[[2]int64{ka, kb}] {
 				continue
 			}
-			found = append(found, [2]int64{a.ID, b.ID})
+			found = append(found, foundPair{ids: [2]int64{a.ID, b.ID}, reason: known.of(a, b)})
 		}
 	}
 	return found, nil
 }
 
-// DismissAllDuplicates marks every currently-surfaced duplicate pair as "not a
-// duplicate" in one shot — for when the finder is dominated by legitimate
+// DismissAllDuplicates marks every pair of the main list, or with fine every
+// probably fine one, as "not a duplicate" in one shot — for when the finder is dominated by legitimate
 // look-alikes (e.g. many hand-entered expenses of the same amount). Returns the
 // number of pairs dismissed.
-func (s *Service) DismissAllDuplicates(ctx context.Context, walletID int64) (int, error) {
-	pairs, err := s.duplicatePairs(ctx, walletID)
+func (s *Service) DismissAllDuplicates(ctx context.Context, walletID int64, fine bool) (int, error) {
+	found, err := s.duplicateIDs(ctx, walletID)
 	if err != nil {
 		return 0, err
 	}
+	pairs := slices.DeleteFunc(found, func(p foundPair) bool { return (p.reason != "") != fine })
 	if len(pairs) == 0 {
 		return 0, nil
 	}
@@ -295,7 +447,7 @@ func (s *Service) DismissAllDuplicates(ctx context.Context, walletID int64) (int
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
 	for _, p := range pairs {
-		a, b := pairKey(p.A.ID, p.B.ID)
+		a, b := pairKey(p.ids[0], p.ids[1])
 		if err := qtx.InsertDuplicateDismissal(ctx, db.InsertDuplicateDismissalParams{
 			WalletID: walletID, TxnAID: a, TxnBID: b,
 		}); err != nil {
