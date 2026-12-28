@@ -41,17 +41,18 @@ jobs:
           [ -n "$last_post" ] && [ -n "$last_spec" ] || fail ".github/enablebanking-version needs post= and spec= lines"
 
           # Latest changelog post: the Squarespace RSS feed (newest first), else the HTML page.
+          # A grep that finds nothing must not end the step: the fallback is for that.
           post_url=""
           feed="$(curl_get "$PAGE_URL?format=rss" 2>/dev/null || true)"
-          item="$(printf '%s' "$feed" | tr '\n' ' ' | grep -oE '<item><title>[^<]*</title>.{0,800}' | sed -n 1p)"
+          item="$(printf '%s' "$feed" | tr '\n' ' ' | grep -oE '<item><title>[^<]*</title>.{0,800}' | sed -n 1p || true)"
           if [ -n "$item" ]; then
             post_title="$(printf '%s' "$item" | sed -E 's|^<item><title>([^<]*)</title>.*|\1|; s|&amp;|\&|g' | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')"
-            post_url="$(printf '%s' "$item" | grep -oE '<link>[^<]*</link>' | sed -n 's|<link>\(.*\)</link>|\1|p' | sed -n 1p)"
+            post_url="$(printf '%s' "$item" | grep -oE '<link>[^<]*</link>' | sed -n 's|<link>\(.*\)</link>|\1|p' | sed -n 1p || true)"
           fi
           if [ -z "$post_url" ]; then
             echo "::warning::RSS feed unusable, falling back to the HTML page."
             page="$(curl_get "$PAGE_URL")" || fail "Cannot fetch $PAGE_URL (network error or site down)"
-            path="$(printf '%s' "$page" | tr ' ' '\n' | grep -oE 'href="/blog/20[0-9]{2}/[^"]*changelog[^"]*"' | sed -n 1p | cut -d'"' -f2)"
+            path="$(printf '%s' "$page" | tr ' ' '\n' | grep -oE 'href="/blog/20[0-9]{2}/[^"]*changelog[^"]*"' | sed -n 1p | cut -d'"' -f2 || true)"
             [ -n "$path" ] || fail "No changelog posts found on $PAGE_URL: the page layout changed, update this workflow"
             post_url="https://enablebanking.com$path"
             post_title="Enable Banking changelog $path"
