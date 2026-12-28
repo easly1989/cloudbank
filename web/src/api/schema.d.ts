@@ -5273,6 +5273,8 @@ export interface components {
                 memo: string;
             } | null;
             retype: components["schemas"]["AppRetype"];
+            /** @description Names the data in a new backup, for unless. Not in the answer about a file to restore. */
+            state?: string;
         };
         /** @description The saved credentials that this phone cannot decrypt, because they were saved under another key: the person types them again. ai: the key of the AI provider. */
         AppRetype: "ai"[];
@@ -8203,7 +8205,10 @@ export interface operations {
     };
     backUpApp: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The state of an earlier backup: while the data is still the same, nothing is made. */
+                unless?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8218,6 +8223,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AppBackup"];
                 };
+            };
+            /** @description The data is still as in unless, so there is no new backup. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description app_only: the request did not come from the app. */
             403: {

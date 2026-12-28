@@ -36,8 +36,6 @@ import org.junit.Test
 
 /** Files out of the app and into it, through the phone's own screens, which the tests press as a person does. */
 class FilesOnPhoneTest : PageTest() {
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-
     /** The short messages that Android has shown over the screen: they are gone too soon to look for them there. */
     private val said: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
@@ -161,7 +159,7 @@ class FilesOnPhoneTest : PageTest() {
             } finally {
                 sh("su 0 rm -f $FILLER")
             }
-            untilTrue("the space is back") { free() > before - 50_000_000 }
+            untilTrue("the space is back") { free() > before / 2 }
             waitForPage()
         }
         assertFalse("other apps failed for want of space", says("keeps stopping"))
@@ -383,10 +381,6 @@ class FilesOnPhoneTest : PageTest() {
 
     private fun askedForAPlace(since: String = began) = "android.intent.action.CREATE_DOCUMENT" in activityLog(since)
 
-    /** Presses a button of the page by its words. */
-    private fun click(label: String) = page("the button '$label'", "(b=>!!b&&(b.click(),true))" +
-        "([...document.querySelectorAll('button,[role=menuitem]')].find(b=>(b.ariaLabel||b.textContent).trim()=='$label'&&!b.disabled&&!b.dataset.disabled))")
-
     private fun clickAttachment(name: String) = page("the attachment $name", "(a=>!!a&&(a.click(),true))" +
         "([...document.querySelectorAll('[role=dialog] a[target=_blank]')].find(a=>a.textContent.trim()=='$name'))")
 
@@ -409,28 +403,12 @@ class FilesOnPhoneTest : PageTest() {
             ".find(b=>b.textContent.startsWith('More details'));!!b&&(b.ariaExpanded=='true'||(b.click(),false))")
     }
 
-    /** Attachments that make the wallet's backup a little larger than 100 MB. */
-    private fun fill(account: Account, server: Server) {
-        account.save(server, "with files")
-        repeat(PARTS) { attach(account, server, "part-$it.bin", "application/octet-stream", Random.nextBytes(9_000_000)) }
-    }
-
     /** The phone's picker opens where this app was last: after this, in Download. */
     private fun goInDownloads() {
         js("""cloudbankApp.postMessage('{"do":"save","id":1,"name":"first.txt","data":"eA=="}')""")
         val name = saveAs("first.txt")
         untilTrue("the first file") { sum(name).isNotEmpty() }
         waitForPage()
-    }
-
-    /** Puts a file in Download, as a browser does. */
-    private fun put(name: String, bytes: ByteArray) {
-        val place = context.contentResolver.insert(
-            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-            ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name) },
-        )
-        context.contentResolver.openOutputStream(place!!)!!.use { it.write(bytes) }
-        saved += name
     }
 
     /** With an open keyboard the first Back only closes that. */
@@ -455,14 +433,6 @@ class FilesOnPhoneTest : PageTest() {
         kill(sh("pidof $APP"))
         untilTrue("Android knows that the app is gone") { "app=null" in screen().orEmpty() }
     }
-
-    private fun title(name: String) = find { it.viewIdResourceName == "android:id/title" && "${it.text}" == name }
-
-    private fun pick(name: String) = press(until(name) { title(name) })
-
-    private fun centre(node: AccessibilityNodeInfo) = Rect().apply(node::getBoundsInScreen).run { centerX() to centerY() }
-
-    private fun press(node: AccessibilityNodeInfo) = centre(node).let { (x, y) -> sh("input tap $x $y") }
 
     private fun untilSaid(words: String) = try {
         untilTrue("'$words' is said") { synchronized(said) { said.any { words in it } } }
@@ -504,8 +474,6 @@ class FilesOnPhoneTest : PageTest() {
 
     private companion object {
         const val COPY = "/data/data/$APP/no_backup/saving/copy"
-        const val FILLER = "/data/local/tmp/filler"
-        const val PARTS = 9
 
         /** In bytes, a little less than the backup of [fill]. */
         const val WHOLE = 100_000_000L

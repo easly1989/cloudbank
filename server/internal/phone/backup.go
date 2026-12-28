@@ -83,6 +83,8 @@ type Contents struct {
 	Last        *TransactionBrief `json:"lastTransaction"`
 	// Retype names the credentials that this server cannot decrypt.
 	Retype []string `json:"retype"`
+	// State names the data that a new backup has. See stateOf.
+	State string `json:"state,omitempty"`
 }
 
 // WalletContents is a wallet in a backup.
@@ -202,7 +204,10 @@ func (d *Data) pack(ctx context.Context, work string) (c Contents, again bool, e
 		if err := q.QueryRowContext(ctx, `SELECT MAX(version) FROM schema_migrations`).Scan(&m.Schema); err != nil {
 			return err
 		}
-		c, files, err = contents(ctx, q, now)
+		if c, files, err = contents(ctx, q, now); err != nil {
+			return err
+		}
+		c.State, err = stateOf(ctx, q)
 		return err
 	}); err != nil {
 		return c, false, judged(err)
@@ -210,6 +215,16 @@ func (d *Data) pack(ctx context.Context, work string) (c Contents, again bool, e
 	lost, again, err := d.settle(ctx, files)
 	if again || err != nil {
 		return c, again, err
+	}
+	need, err := sizeOf(copied) // the zip has it smaller
+	if err != nil {
+		return c, false, err
+	}
+	for _, a := range files {
+		need += a.size
+	}
+	if err := room(work, need); err != nil {
+		return c, false, err
 	}
 
 	f, err := os.OpenFile(filepath.Join(work, "cloudbank.zip"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -531,6 +546,15 @@ func contents(ctx context.Context, q *sql.DB, made time.Time) (Contents, []saved
 	}
 	files, err := attachments(ctx, q)
 	return c, files, err
+}
+
+// stateOf is the same for as long as nothing that a person sees changes: the
+// revisions of #830. A start of the server and a sign-in do not move them. The
+// money notifications do, once after new entries: that costs one more backup.
+func stateOf(ctx context.Context, q *sql.DB) (s string, err error) {
+	err = q.QueryRowContext(ctx, `SELECT (SELECT revision FROM data_revision) ||
+		COALESCE((SELECT group_concat('-' || id || '.' || revision, '') FROM (SELECT id, revision FROM wallets ORDER BY id)), '')`).Scan(&s)
+	return s, err
 }
 
 // savedFile is an attachment that the database names, below attachments/.

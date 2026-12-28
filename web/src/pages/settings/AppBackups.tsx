@@ -1,0 +1,153 @@
+import { Button, Switch } from "@mantine/core";
+import { useEffect, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { localDay } from "../../dates";
+import { changeBackup, watchBackup, type PhoneBackup } from "../../saveFile";
+import { SettingRow, SettingsGroup } from "./SettingRow";
+import classes from "./Settings.module.css";
+
+/** After this many days it is time to send another copy. */
+const SEND_AGAIN_DAYS = 30;
+
+function useBackup() {
+  const [backup, setBackup] = useState<PhoneBackup>();
+  useEffect(() => watchBackup(setBackup), []);
+  // Behind another app the page may have missed something, and "today" may be over.
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") changeBackup("state");
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
+  return backup;
+}
+
+/** The person's own days, not periods of 24 hours: yesterday evening is one day ago. */
+const daysSince = (ms: number) =>
+  Math.round(
+    (Date.parse(localDay(new Date().toISOString())) -
+      Date.parse(localDay(new Date(ms).toISOString()))) /
+      86_400_000,
+  );
+
+/** The backups of Settings › App: the file on the phone, and the copy away from it. Not in a browser. */
+export function AppBackups() {
+  const { t, i18n } = useTranslation();
+  const backup = useBackup();
+  if (!backup) return null;
+  const { on, running, last, sent, missing, trouble, nobody, folder = "CloudBank" } = backup;
+
+  const when = (ms: number) => {
+    const at = new Date(ms);
+    const format = (parts: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(i18n.language, parts).format(at);
+    const time = format({ hour: "2-digit", minute: "2-digit" });
+    if (daysSince(ms) === 0) return t("inApp.backups.todayAt", { time });
+    const year = at.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+    return `${format({ day: "numeric", month: "long", year })}, ${time}`;
+  };
+
+  // A folder that cannot be used is what to change. Everything else may work the next time.
+  const noFolder = trouble === "gone" || trouble === "access" || trouble === "card";
+  const good = last
+    ? t("inApp.backups.lastGood", { when: when(last) })
+    : t("inApp.backups.noBackup");
+  let lines: ReactNode;
+  if (running) lines = <div>{t("inApp.backups.backingUp")}</div>;
+  else if (trouble || !on)
+    lines = (
+      <>
+        {trouble ? (
+          <div data-tone="error">{t(`inApp.backups.trouble.${trouble}`)}</div>
+        ) : (
+          <div>{t("inApp.backups.backupOff")}</div>
+        )}
+        <div>{good}</div>
+      </>
+    );
+  else if (last) lines = <div>{t("inApp.backups.lastBackup", { when: when(last) })}</div>;
+  else lines = <div>{t("inApp.backups.firstBackup")}</div>;
+
+  const days = sent ? daysSince(sent) : null;
+  const late = days !== null && days >= SEND_AGAIN_DAYS;
+  let sentLine;
+  if (days === null) sentLine = t("inApp.backups.sentNever");
+  else if (late) sentLine = t("inApp.backups.sentLongAgo", { count: days });
+  else if (days < 1) sentLine = t("inApp.backups.sentToday");
+  else sentLine = t("inApp.backups.sentDays", { count: days });
+
+  return (
+    <>
+      <SettingsGroup title={t("inApp.backups.autoBackup")}>
+        <SettingRow
+          id="auto-backup"
+          title={t("inApp.backups.everyDay", { folder })}
+          description={
+            <div role="status">
+              {lines}
+              {missing > 0 && !running && (
+                <div data-tone="warn">{t("inApp.backups.missing", { count: missing })}</div>
+              )}
+            </div>
+          }
+          control={
+            <Switch
+              size="md"
+              aria-label={t("inApp.backups.autoBackup")}
+              checked={on}
+              onChange={(e) => changeBackup(e.currentTarget.checked ? "on" : "off")}
+            />
+          }
+          open
+        >
+          <div className={classes.two}>
+            <Button
+              size="md"
+              variant={trouble || !last ? "filled" : "outline"}
+              disabled={running}
+              onClick={() => changeBackup(noFolder ? "folder" : "now")}
+            >
+              {noFolder
+                ? t("inApp.backups.chooseFolder")
+                : trouble
+                  ? t("inApp.backups.again")
+                  : t("inApp.backups.backUp")}
+            </Button>
+            <Button
+              size="md"
+              variant="outline"
+              disabled={running}
+              onClick={() => changeBackup(noFolder ? "usual" : "folder")}
+            >
+              {noFolder ? t("inApp.backups.useUsual") : t("inApp.backups.changeFolder")}
+            </Button>
+          </div>
+        </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup title={t("inApp.backups.ifLost")}>
+        <SettingRow
+          id="sent-copy"
+          description={
+            <div role="status">
+              <div data-tone={late ? "warn" : undefined}>{sentLine}</div>
+              {nobody && <div data-tone="error">{t("inApp.backups.nobodyTakes")}</div>}
+            </div>
+          }
+          open
+        >
+          <Button
+            size="md"
+            variant={late ? "filled" : "outline"}
+            disabled={running}
+            onClick={() => changeBackup("send")}
+          >
+            {t("inApp.backups.sendCopy")}
+          </Button>
+        </SettingRow>
+        <p className={classes.note}>{t("inApp.backups.whoHasFile")}</p>
+      </SettingsGroup>
+    </>
+  );
+}

@@ -23,6 +23,11 @@ phone, on an address that only the phone can reach. It shows that server's own p
   a large one never passes through the page. It opens the chosen place only when its own copy is whole: that
   place can be an older backup, and opening empties it. So a save needs space for two copies for a moment.
   That copy is not in the cache, which Android empties when space is short, also while a file is written.
+  `Backup.kt` is the automatic backup. The server makes the file (`POST /api/v1/app/backup`), and says when nothing
+  has changed since the last one. It runs in a system job that the app asks for when the person leaves it, and
+  again when it opens, for a job that did not come. `Shelf.kt` decides which file comes and which goes. It deletes
+  only what is on its own list and still has the SHA-256 that it wrote, and only after the new file was written,
+  read back and shown. `Places.kt` has the two kinds of folder: Download/CloudBank, and one that the person chose.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 
@@ -55,8 +60,8 @@ Vite's default changes, change the number in `MainActivity.kt` and `PageTest.kt`
 ## Tests on an emulator
 
 The tests need an image with `su`: a `google_apis` one, not `google_play`. The images of Android 10 to 12
-and 13 have a WebView that is too old for the pages, so most of `PagesOnPhoneTest.kt` and all of
-`FilesOnPhoneTest.kt` is skipped there; the one of Android 12L has WebView 120. The end of the run says how
+and 13 have a WebView that is too old for the pages, so most of `PagesOnPhoneTest.kt` and
+`BackupOnPhoneTest.kt` and all of `FilesOnPhoneTest.kt` is skipped there; the one of Android 12L has WebView 120. The end of the run says how
 many were skipped. With one emulator running:
 
 ```bash
@@ -64,8 +69,9 @@ many were skipped. With one emulator running:
 bash emulator-tests.sh apk
 ```
 
-`StartOnPhoneTest.kt` runs after the others, in a call of its own with its own time limit: a hang in one of the two
-leaves the other to run. The end counts both.
+`StartOnPhoneTest.kt` and then `BackupOnPhoneTest.kt` run after the others, each in a call of its own with its own
+time limit: a hang in one leaves the others to run. The end counts all of them. The tests set the day of a backup,
+and the pictures its state, through `PageProbe` of the debug build.
 
 `emulator-tests.sh bundle` installs from the app bundle instead, as Google Play does. The workflow
 `android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10, on Android 12L,

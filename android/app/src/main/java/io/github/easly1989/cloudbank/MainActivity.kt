@@ -44,6 +44,7 @@ import kotlin.concurrent.thread
 /** Shows the pages of the server that the app contains. */
 class MainActivity : Activity() {
     private val server by lazy { (application as App).server }
+    private val backup by lazy { (application as App).backup }
     private lateinit var root: FrameLayout
     private lateinit var files: Files
 
@@ -110,7 +111,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         user = savedInstanceState?.getString("user") ?: "screen ${UUID.randomUUID()}"
         place = savedInstanceState?.getString("place") ?: place
-        files = Files(this, server, savedInstanceState)
+        files = Files(this, server, backup, savedInstanceState)
         root = FrameLayout(this)
         // Up to Android 14 the system itself keeps the bars and the keyboard off the page, and
         // nothing is left to do here. From 15 on the page would lie under them.
@@ -142,6 +143,8 @@ class MainActivity : Activity() {
         if (server.onChange === onChange) server.onChange = null
         // It refreshes itself when it goes on, which has to wait for the next check.
         page?.onPause()
+        // Without a page nothing can have changed, and a server that was given up on stays so.
+        if (page != null && trouble == null && !copying) backup.leave()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -187,6 +190,7 @@ class MainActivity : Activity() {
             return
         }
         runOnUiThread { if (ready != null) show(ready) else fail() }
+        if (ready != null) backup.check() // when the one after the last visit did not come
         try {
             ready?.catchUp()
         } catch (_: IOException) { // a server that takes its place does this when it starts

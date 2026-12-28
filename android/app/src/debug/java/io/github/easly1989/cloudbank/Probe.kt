@@ -18,8 +18,10 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import java.io.File
 import java.security.MessageDigest
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 /** Test builds only: books a system job, which the tests on the emulator then run. */
 class ProbeReceiver : BroadcastReceiver() {
@@ -36,9 +38,27 @@ class ProbeReceiver : BroadcastReceiver() {
  * without the server's Content-Security-Policy. With "cookies" it answers the
  * SHA-256 of each cookie that the WebView sends to that address: Android writes answers in
  * its log. All are Base64: adb has no quotes.
+ *
+ * With "day" the backups are of that day from now on. With "backup" they stand as
+ * that JSON says, which a page shows when it asks next.
  */
 class PageProbe : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val backup = (context.applicationContext as App).backup
+        intent.getStringExtra("day")?.let { day -> return backup.run { today = { LocalDate.parse(day) } } }
+        text(intent, "backup")?.let {
+            val state = JSONObject(it)
+            backup.nobody = state.optBoolean("nobody")
+            context.getSharedPreferences("backup", Context.MODE_PRIVATE).edit().clear().apply {
+                for (name in state.keys()) when (val value = state.get(name)) {
+                    is Boolean -> putBoolean(name, value)
+                    is Long -> putLong(name, value)
+                    is Int -> putInt(name, value)
+                    else -> putString(name, "$value")
+                }
+            }.apply()
+            return
+        }
         text(intent, "cookies")?.let {
             resultData = CookieManager.getInstance().getCookie(it).orEmpty().split("; ").joinToString(" ") { cookie ->
                 MessageDigest.getInstance("SHA-256").digest(cookie.toByteArray()).joinToString("") { "%02x".format(it) }

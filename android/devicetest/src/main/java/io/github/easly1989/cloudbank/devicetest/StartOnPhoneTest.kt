@@ -84,19 +84,9 @@ class StartOnPhoneTest : PageTest() {
         val server = running() // started when the copy was ready
         account.save(server, "after the copy")
         val zip = raw("su 0 cat $DOWNLOADS/$name").use { it.readBytes() }
-        val put = connect(server, "PUT", "/api/v1/app/restore", 60_000)
-        put.setRequestProperty("Content-Type", "application/zip")
-        put.doOutput = true
-        put.setFixedLengthStreamingMode(zip.size)
-        put.outputStream.use { it.write(zip) }
-        val status = put.responseCode
-        val seen = (if (status == 200) put.inputStream else put.errorStream).use { it.readBytes().decodeToString() }
-        assertEquals(seen, 200, status)
-        assertEquals(seen, 1, JSONObject(seen).getJSONArray("wallets").getJSONObject(0).getInt("transactions"))
-        assertEquals(seen, listOf(1, 0), listOf("attachments", "missingAttachments").map(JSONObject(seen)::getInt))
-        call(server, "POST", "/api/v1/app/restore/apply")
-        val next = until("the server with the copy") { running().takeIf { it.pid != server.pid } }
-        assertEquals("done", call(next, "GET", "/api/v1/app/restore").getString("outcome"))
+        val (next, seen) = restore(server, zip)
+        assertEquals("$seen", 1, seen.getJSONArray("wallets").getJSONObject(0).getInt("transactions"))
+        assertEquals("$seen", listOf(1, 0), listOf("attachments", "missingAttachments").map(seen::getInt))
         assertEquals(listOf("before the copy"), account.saved(next))
     }
 

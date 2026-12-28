@@ -107,6 +107,26 @@ docker compose start cloudbank
 
 CloudBank is down for as long as the copy takes, usually a few seconds.
 
+### On a phone, in the Android app
+
+With the accounts on the phone itself, the app makes one file of everything:
+every wallet, setting and attachment. **Settings → App** has it:
+
+- **By itself:** when you leave the app and something has changed. The file goes to
+  `Download/CloudBank` on the phone, named after the day, such as
+  `CloudBank-2026-12-24.zip`. There is one per day, and the newest seven stay.
+  They stay when the app is uninstalled too.
+- **Change folder** puts the next ones in a folder you choose, such as one on a
+  memory card. The files in the old folder stay there.
+- **Send a copy** gives the newest file to an app you pick, such as your mail.
+  **A lost phone takes its own backups with it**, so do this now and then: after
+  30 days the page asks for another one.
+
+The file has no password: whoever has it can read your accounts. Nothing leaves
+the phone unless you send it. CloudBank never deletes a file that it did not
+make. After the app was installed again it leaves the earlier files alone, and
+they do not count among the seven.
+
 ## A routine that works
 
 - **Regularly:** a copy of `/data`, from a nightly scheduled job, or at least

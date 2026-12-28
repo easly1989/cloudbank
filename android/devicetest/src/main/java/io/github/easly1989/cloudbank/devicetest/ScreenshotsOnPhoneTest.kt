@@ -177,6 +177,31 @@ class ScreenshotsOnPhoneTest : PageTest() {
         }
     }
 
+    @Test fun backups() {
+        openPages()
+        val server = running()
+        val hour = 3_600_000L
+        val now = System.currentTimeMillis()
+        val good = mapOf("last" to now, "sent" to now - 72 * hour)
+        val old = good + ("last" to now - 150 * hour)
+        val states = mapOf(
+            "never" to mapOf(), "good" to good, "late" to good + ("sent" to now - 34 * 24 * hour),
+            "full" to old + ("trouble" to "full"), "busy" to old + ("trouble" to "busy"), "failed" to mapOf("trouble" to "failed"),
+            "missing" to good + ("missing" to 2), "off" to good + ("on" to false), "nobody" to good + ("nobody" to true),
+        ) + listOf("gone", "access", "card", "folderFull").associateWith { old + mapOf("trouble" to it, "folder" to "Backup") }
+        for (look in Look.entries) {
+            dress(look)
+            call(server, "PATCH", "/api/v1/auth/me", JSONObject().put("locale", look.language.take(2)))
+            for ((name, state) in states) {
+                sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es backup ${word("${JSONObject(state)}")}")
+                goTo("/settings/app")
+                val words = if (look == Look.EN_LIGHT) "Automatic backup" else "Backup automatico"
+                page("$name, $look", "document.body.innerText.includes('$words')")
+                picture("backup-$name-$look".lowercase())
+            }
+        }
+    }
+
     private companion object {
         const val SHOTS = "/data/local/tmp/shots"
     }

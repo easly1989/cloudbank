@@ -29,3 +29,16 @@ func tryLock(path string) (io.Closer, error) {
 	}
 	return nil, err
 }
+
+// room refuses a file of size bytes that would leave less than 20 MB free, or than
+// as much again: with nothing left Android's own programs crash.
+func room(dir string, size int64) error {
+	var disk syscall.Statfs_t
+	if err := syscall.Statfs(dir, &disk); err != nil {
+		return err
+	}
+	if int64(disk.Bavail)*int64(disk.Bsize) < size+min(size, 20_000_000) {
+		return syscall.ENOSPC
+	}
+	return nil
+}

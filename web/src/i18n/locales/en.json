@@ -4477,6 +4477,46 @@
     "version": "Version",
     "versionHint": "The CloudBank that this app contains.",
     "licenceHint": "AGPL-3.0: you can read the code, change it and share it on the same terms.",
-    "sourceHint": "The code of CloudBank, on GitHub."
+    "sourceHint": "The code of CloudBank, on GitHub.",
+    "backups": {
+      "autoBackup": "Automatic backup",
+      "autoBackupHint": "One file a day, in a folder on the phone.",
+      "everyDay": "Every day, in the folder {{folder}}",
+      "lastBackup": "Last: {{when}}. The 7 newest stay.",
+      "lastGood": "Last good one: {{when}}",
+      "todayAt": "today at {{time}}",
+      "firstBackup": "None yet. The first is made when you leave the app.",
+      "noBackup": "None yet.",
+      "backupOff": "Off.",
+      "backingUp": "Backing up…",
+      "missing_one": "{{count}} attachment is missing: it is no longer on the phone.",
+      "missing_other": "{{count}} attachments are missing: they are no longer on the phone.",
+      "trouble": {
+        "full": "It did not work: the phone is full.",
+        "gone": "The folder is no longer there.",
+        "access": "CloudBank can no longer use the folder.",
+        "card": "The memory card is not there.",
+        "folderFull": "It did not work: the folder is full.",
+        "busy": "It did not work: attachments were changing.",
+        "failed": "It did not work."
+      },
+      "backUp": "Back up now",
+      "again": "Try again",
+      "changeFolder": "Change folder",
+      "chooseFolder": "Choose folder",
+      "useUsual": "Use CloudBank",
+      "ifLost": "If you lose the phone",
+      "sentCopy": "Copy sent by you",
+      "sentCopyHint": "A backup to keep away from the phone.",
+      "sentNever": "Never",
+      "sentToday": "Last: today",
+      "sentDays_one": "Last: {{count}} day ago",
+      "sentDays_other": "Last: {{count}} days ago",
+      "sentLongAgo_one": "Time to send one: the last is from {{count}} day ago.",
+      "sentLongAgo_other": "Time to send one: the last is from {{count}} days ago.",
+      "nobodyTakes": "No app on this phone takes the file.",
+      "sendCopy": "Send a copy",
+      "whoHasFile": "Whoever has the file can read your accounts: keep it in a safe place."
+    }
   }
 }

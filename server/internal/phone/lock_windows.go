@@ -26,3 +26,5 @@ func tryLock(path string) (io.Closer, error) {
 	}
 	return os.NewFile(uintptr(h), path), nil
 }
+
+func room(string, int64) error { return nil }

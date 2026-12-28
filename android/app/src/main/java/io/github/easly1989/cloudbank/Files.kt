@@ -2,6 +2,7 @@ package io.github.easly1989.cloudbank
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -28,6 +29,8 @@ import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 import kotlin.concurrent.thread
 import org.json.JSONException
@@ -65,11 +68,50 @@ internal fun removed(delete: () -> Boolean, size: () -> Long?) = try {
 }
 
 /**
+ * Android writes to shared storage later, and closing hides that this has failed: without
+ * asking, half a file on a full phone would count as saved.
+ */
+internal fun settle(file: ParcelFileDescriptor, size: Long) {
+    if (file.statSize < 0) return // no file, but a line to another app
+    try {
+        Os.fsync(file.fileDescriptor)
+    } catch (e: ErrnoException) {
+        if (e.errno == EINVAL) return // an app that keeps its files elsewhere need not answer this
+        throw e
+    }
+    if (file.statSize != size) throw IOException("Only ${file.statSize} bytes were written")
+}
+
+/**
+ * What a file of [size] bytes leaves free on the phone. When nothing is left Android's
+ * own programs crash, and Android closes the apps that use them, this one too. A small
+ * file may still take some of the last space.
+ */
+internal fun spare(size: Long) = minOf(size, SPARE)
+
+internal const val SPARE = 20_000_000L
+
+/** The free bytes where an open file is. Null when that place has no size. */
+internal fun free(file: FileDescriptor) = Os.fstatvfs(file).run { if (f_blocks > 0) f_bavail * f_frsize else null }
+
+/** The free bytes on the phone. */
+internal fun free(folder: File) = Os.statvfs(folder.path).run { f_bavail * f_frsize }
+
+internal fun full() = IOException(ErrnoException("write", ENOSPC))
+
+internal fun isFull(e: Exception) = generateSequence<Throwable>(e) { it.cause }.any { (it as? ErrnoException)?.errno == ENOSPC }
+
+/**
  * Takes files out of CloudBank and into it, through the phone's own screens, for the page in
  * [activity]. Only one is saved at a time. Android may close the app while such a screen is
  * open, so what is being saved is in the screen's [state]. For the main thread only.
  */
-internal class Files(private val activity: Activity, private val server: LocalServer, state: Bundle?) {
+internal class Files(
+    private val activity: Activity,
+    private val server: LocalServer,
+    private val backup: Backup,
+    state: Bundle?,
+) {
     /** For what other apps read. Android may empty it when space is short. */
     private val folder = File(activity.cacheDir, "files")
 
@@ -84,6 +126,12 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     private var reply: JavaScriptReplyProxy? = null
     private var choosing: ValueCallback<Array<Uri>>? = null
     private var opening = false
+
+    /** The page that shows how the backup stands. */
+    private var watching: JavaScriptReplyProxy? = null
+    private val tellBackup: () -> Unit = {
+        activity.runOnUiThread { watching?.let { tell(it, JSONObject().put("backup", backup.state())) } }
+    }
 
     /** Why a copy failed, until the app is on the screen: Android can drop what an app says from behind another. */
     private var failed: Int? = null
@@ -119,6 +167,8 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     fun forgetPage() {
         reply = null
         choosing = null
+        watching = null
+        if (backup.onChange === tellBackup) backup.onChange = null
     }
 
     /** A wish of the page, see saveFile.ts. Nothing that it says is trusted. */
@@ -134,7 +184,45 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         when (wish.optString("do")) {
             "save" -> save(wish.optInt("id"), name, path, wish.optString("data"), answer)
             "open" -> if (path != null) open(name, path)
+            "backup" -> {
+                watching = answer
+                backup.onChange = tellBackup
+                change(wish.optString("what"))
+            }
         }
+    }
+
+    private fun change(what: String) {
+        when (what) {
+            "on", "off" -> backup.turn(what == "on")
+            "now" -> backup.now()
+            "usual" -> backup.moveTo(null)
+            "folder" -> if (!ask(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)) say(R.string.not_opened)
+            "send" -> {
+                backup.nobody = false
+                backup.fresh { ready -> if (ready) activity.runOnUiThread(::send) }
+            }
+            else -> tellBackup()
+        }
+    }
+
+    /**
+     * Opens the phone's own choice of an app for the newest backup. The app reads the server's file, which
+     * always is a whole one: the copy in the folder can be replaced while it is on its way.
+     */
+    private fun send() {
+        if (activity.isDestroyed) return
+        val day = Instant.ofEpochMilli(backup.file.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate()
+        val file = FileProvider.getUriForFile(activity, authority, backup.file, backupName("$day"))
+        val give = Intent(Intent.ACTION_SEND).setType(ZIP).putExtra(Intent.EXTRA_STREAM, file)
+        give.clipData = ClipData.newRawUri(null, file)
+        give.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (activity.packageManager.queryIntentActivities(give, 0).isEmpty()) {
+            backup.nobody = true
+            return
+        }
+        val chosen = PendingIntent.getBroadcast(activity, 0, Intent(activity, CopySent::class.java), PendingIntent.FLAG_IMMUTABLE)
+        activity.startActivity(Intent.createChooser(give, null, chosen.intentSender))
     }
 
     private fun save(id: Int, name: String, path: String?, data: String, answer: JavaScriptReplyProxy) {
@@ -220,6 +308,7 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     /** What a screen of the phone has answered. [data] is null when the person has cancelled it. */
     fun answered(request: Int, data: Intent?) {
         when (request) {
+            FOLDER -> data?.data?.takeIf { isForeign(it) && DocumentsContract.isTreeUri(it) }?.let(backup::moveTo)
             SAVE -> saveTo(data?.data?.takeIf(::isForeign))
             CHOOSE -> {
                 val several = data?.clipData
@@ -306,21 +395,6 @@ internal class Files(private val activity: Activity, private val server: LocalSe
             }
         } catch (_: SecurityException) {
         }
-    }
-
-    /**
-     * Android writes to shared storage later, and closing hides that this has failed: without
-     * asking, half a file on a full phone would count as saved.
-     */
-    private fun settle(file: ParcelFileDescriptor, size: Long) {
-        if (file.statSize < 0) return // no file, but a line to another app
-        try {
-            Os.fsync(file.fileDescriptor)
-        } catch (e: ErrnoException) {
-            if (e.errno == EINVAL) return // an app that keeps its files elsewhere need not answer this
-            throw e
-        }
-        if (file.statSize != size) throw IOException("Only ${file.statSize} bytes were written")
     }
 
     /**
@@ -427,15 +501,13 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     }
 
     @SuppressLint("RequiresFeature") // a WebView without the feature never gives a page to answer
-    private fun tell(page: JavaScriptReplyProxy, id: Int, saved: Boolean) =
-        page.postMessage(JSONObject().put("id", id).put("saved", saved).toString())
+    private fun tell(page: JavaScriptReplyProxy, what: JSONObject) = page.postMessage("$what")
+
+    private fun tell(page: JavaScriptReplyProxy, id: Int, saved: Boolean) = tell(page, JSONObject().put("id", id).put("saved", saved))
 
     private fun say(text: Int) = Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
 
-    private fun reason(e: Exception): Int {
-        val full = generateSequence<Throwable>(e) { it.cause }.any { (it as? ErrnoException)?.errno == ENOSPC }
-        return if (full) R.string.no_space else R.string.not_saved
-    }
+    private fun reason(e: Exception) = if (isFull(e)) R.string.no_space else R.string.not_saved
 
     private fun type(name: String) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', ""))
 
@@ -457,29 +529,13 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     }
 
     private companion object {
-        /**
-         * What a file of [size] bytes leaves free on the phone. When nothing is left Android's
-         * own programs crash, and Android closes the apps that use them, this one too. A small
-         * file may still take some of the last space.
-         */
-        fun spare(size: Long) = minOf(size, SPARE)
-
-        const val SPARE = 20_000_000L
-
-        /** The free bytes where an open file is. Null when that place has no size. */
-        fun free(file: FileDescriptor) = Os.fstatvfs(file).run { if (f_blocks > 0) f_bavail * f_frsize else null }
-
-        /** The free bytes on the phone. */
-        fun free(folder: File) = Os.statvfs(folder.path).run { f_bavail * f_frsize }
-
-        fun full() = IOException(ErrnoException("write", ENOSPC))
-
         /** For the whole app: a closed screen still ends what it writes, and the next one leaves that alone. */
         var writing = false
 
         const val SAVE = 1
         const val CHOOSE = 2
         const val PHOTO = 3
+        const val FOLDER = 4
         const val ANY = "application/octet-stream"
 
         /** In letters of Base64. A page makes only lists and pictures of charts: the server has the large files. */
