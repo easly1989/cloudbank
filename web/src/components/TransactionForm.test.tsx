@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import {
   ApiError,
+  createTransaction,
   updateTransaction,
   updateTransfer,
   type Account,
@@ -63,6 +64,7 @@ vi.mock(import("../api/client"), async (original) => ({
       txnToId: 8,
     } as never),
   ),
+  createTransaction: vi.fn(),
   updateTransaction: vi.fn(),
   updateTransfer: vi.fn(),
 }));
@@ -80,6 +82,9 @@ beforeAll(async () => {
   await i18nReady;
 });
 beforeEach(() => {
+  vi.mocked(createTransaction)
+    .mockReset()
+    .mockResolvedValue({ id: 8 } as never);
   vi.mocked(updateTransaction)
     .mockReset()
     .mockImplementation((_w, _id, _b, known) => refuse(known));
@@ -89,7 +94,7 @@ beforeEach(() => {
 });
 
 /** Opens the real sheet; `yes` is the answer to the register's question. */
-function open(yes: boolean | null, { transfer = false, asking = false } = {}) {
+function open(yes: boolean | null, { transfer = false, asking = false, fresh = false } = {}) {
   const unreconciles = vi.fn();
   const onClose = vi.fn();
   const sendEdit: SendEdit = (edit, picked) =>
@@ -108,7 +113,7 @@ function open(yes: boolean | null, { transfer = false, asking = false } = {}) {
                 onClose={onClose}
                 walletId={1}
                 account={account}
-                editing={transfer ? null : listed}
+                editing={transfer || fresh ? null : listed}
                 editingTransferId={transfer ? 9 : null}
                 onSaved={() => {}}
                 templates={[]}
@@ -190,4 +195,47 @@ it.each([false, true])("closes on Escape unless a question is asked: %s", async 
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   await new Promise((done) => setTimeout(done, 20));
   expect(onClose).toHaveBeenCalledTimes(asking ? 0 : 1);
+});
+
+// The pick lists that are not searched: closed, they open on Enter (#1021).
+const lists = ["Account", "Status", "Payment"];
+const enter = { key: "Enter", code: "Enter" };
+
+/** A new entry with an amount, and the focus on one of its lists. */
+async function openNew(name: string) {
+  const { onClose } = open(null, { fresh: true });
+  const amount = await screen.findByRole("textbox", { name: /^Amount/ });
+  fireEvent.change(amount, { target: { value: "12.50" } });
+  const more = screen.queryByRole("button", { name: /More details/ });
+  if (more?.getAttribute("aria-expanded") === "false") fireEvent.click(more);
+  const list = await screen.findByRole("combobox", { name });
+  list.focus();
+  return { list, amount, onClose };
+}
+
+it.each(lists)("saves and starts another on Shift+Enter from a closed %s", async (name) => {
+  const { list, amount, onClose } = await openNew(name);
+  fireEvent.keyDown(list, { ...enter, shiftKey: true });
+  await waitFor(() => expect(createTransaction).toHaveBeenCalledTimes(1));
+  expect(list).toHaveAttribute("aria-expanded", "false");
+  await waitFor(() => expect(amount).toHaveValue(""));
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it.each(lists)("opens a closed %s on Enter, and saves nothing", async (name) => {
+  const { list } = await openNew(name);
+  fireEvent.keyDown(list, enter);
+  await waitFor(() => expect(list).toHaveAttribute("aria-expanded", "true"));
+  expect(createTransaction).not.toHaveBeenCalled();
+});
+
+it("picks the option on Shift+Enter in an open list, and saves nothing", async () => {
+  const { list } = await openNew("Status");
+  fireEvent.click(list);
+  await screen.findByText("Cleared");
+  fireEvent.keyDown(list, { key: "ArrowDown", code: "ArrowDown" });
+  fireEvent.keyDown(list, { ...enter, shiftKey: true });
+  await waitFor(() => expect(list).toHaveAttribute("aria-expanded", "false"));
+  expect(list).toHaveValue("Cleared");
+  expect(createTransaction).not.toHaveBeenCalled();
 });

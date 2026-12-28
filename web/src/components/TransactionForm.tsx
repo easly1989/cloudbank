@@ -944,6 +944,17 @@ export function TransactionForm({
     else if (!isEditing) submit("new");
   };
 
+  // A pick list that is not searched (Account, Status, Payment) opens on Enter
+  // whether Shift is held or not, so its Shift+Enter is taken on the way down,
+  // before the list sees it. Open, the list still picks its option (#1021).
+  const onListShiftEnter = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Enter" || !e.shiftKey) return;
+    const el = e.target as HTMLElement;
+    if (!el.matches('input[readonly][aria-haspopup="listbox"][aria-expanded="false"]')) return;
+    onEnter(e);
+    if (e.defaultPrevented) e.stopPropagation();
+  };
+
   // Picking a payee fills an empty category with the payee's default, and
   // replaces one that the previous payee filled and nobody changed since.
   const pickPayee = (v: string | null) => {
@@ -1211,7 +1222,12 @@ export function TransactionForm({
           </Group>
         </Drawer.Header>
         <Drawer.Body>
-          <Stack gap={ENTRY_SHEET.gap} mih="100%" onKeyDown={onEnter}>
+          <Stack
+            gap={ENTRY_SHEET.gap}
+            mih="100%"
+            onKeyDownCapture={onListShiftEnter}
+            onKeyDown={onEnter}
+          >
             {/* Natural-language quick entry (only when AI is enabled). */}
             {aiEntry && !isEditing && !isTransfer && (
               <TextInput

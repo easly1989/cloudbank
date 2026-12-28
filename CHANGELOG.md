@@ -58,6 +58,8 @@ All notable changes to CloudBank are documented here. The format is based on
   jumps to the closest account (#1022).
 - A link to another account opened while the register is showing now switches to
   it, and choosing an account from the title keeps it when the page reloads.
+- **Shift+Enter** in a new transaction saves it and starts the next one from
+  **Account**, **Status** and **Payment** too. It used to open their list (#1021).
 
 ## [3.22.0] — 2026-12-25
 
