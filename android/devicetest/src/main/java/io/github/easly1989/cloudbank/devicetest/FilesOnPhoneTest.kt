@@ -10,7 +10,6 @@ import android.content.IntentFilter
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityEvent
@@ -23,6 +22,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.security.MessageDigest
 import java.util.Collections
+import java.util.concurrent.FutureTask
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import org.json.JSONArray
 import org.junit.After
@@ -35,21 +36,16 @@ import org.junit.Test
 
 /** Files out of the app and into it, through the phone's own screens, which the tests press as a person does. */
 class FilesOnPhoneTest : PageTest() {
-    private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     /** The short messages that Android has shown over the screen: they are gone too soon to look for them there. */
     private val said: MutableList<String> = Collections.synchronizedList(mutableListOf())
-    private val saved = mutableListOf<String>()
 
     @Before fun listen() = automation.setOnAccessibilityEventListener {
         if (it.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) said += it.text.joinToString()
     }
 
-    @After fun tidy() {
-        automation.setOnAccessibilityEventListener(null)
-        for (name in saved) sh("rm -f /sdcard/Download/$name")
-    }
+    @After fun stopListening() = automation.setOnAccessibilityEventListener(null)
 
     @Test fun whatThePageMakesIsSavedAsABrowserWouldGetIt() {
         val account = openPages()
@@ -151,7 +147,6 @@ class FilesOnPhoneTest : PageTest() {
         fill(account, running())
         goTo("/settings/wallet/backup")
         js("window.mark='here'")
-        fun free() = sh("df -k /data").lines().last().split(Regex("\\s+"))[3].toLong() * 1024
         // Space for a part of our own copy, then for that but not for the file in its place.
         for (left in listOf(60_000_000, 160_000_000)) {
             val before = free()
@@ -192,14 +187,19 @@ class FilesOnPhoneTest : PageTest() {
         saveField()
         pick(name)
         untilTrue("its name is taken") { "${saveField().text}" == name }
+        // All of the save can take less than a second from when the picker closes.
+        val killed = FutureTask {
+            untilBegun(COPY, name)
+            kill(server.pid)
+        }
+        thread { killed.run() }
         // Android asks whether to replace it, with a button that has the same id.
         untilTrue("the picker is left") {
             find { it.viewIdResourceName == "android:id/button1" && it.isEnabled }?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             Thread.sleep(1_000)
             onTop() == APP
         }
-        untilBegun(COPY)
-        kill(server.pid)
+        killed.get()
         untilTrue("the end") { synchronized(said) { said.any { "saved" in it } } || size("$DOWNLOADS/$name") > WHOLE }
         assumeTrue("this phone was too fast: the whole file was saved", size("$DOWNLOADS/$name") < WHOLE)
         untilSaid("was not saved")
@@ -220,7 +220,7 @@ class FilesOnPhoneTest : PageTest() {
         click("Download backup")
         val name = saveAs("wallet-1-backup.json")
         val app = sh("pidof $APP")
-        untilBegun(where(name))
+        untilBegun(where(name), name)
         kill(app)
         val ended = size("/data/data/$APP/files/unfinished-save") == 0L && size("$DOWNLOADS/$name") > WHOLE
         assumeTrue("this phone was too fast: the whole file was saved", !ended)
@@ -231,15 +231,17 @@ class FilesOnPhoneTest : PageTest() {
         waitForPage()
     }
 
-    private fun untilBegun(file: String) {
+    /** Until something is in [file], or the whole backup already in its place, as [name] in Download. */
+    private fun untilBegun(file: String, name: String) {
         val limit = SystemClock.elapsedRealtime() + 90_000
-        while (size(file) == 0L) {
+        val place = "$DOWNLOADS/$name"
+        while (true) {
+            val sizes = sh("su 0 stat -c %s=%n $file $place").lines().associate { it.substringAfter('=') to it.substringBefore('=').toLongOrNull() }
+            if ((sizes[file] ?: 0) > 0 || (sizes[place] ?: 0) > WHOLE) return
             assertTrue("nothing came in $file", SystemClock.elapsedRealtime() < limit)
             Thread.sleep(10)
         }
     }
-
-    private fun size(file: String) = sh("su 0 stat -c %s $file").toLongOrNull() ?: 0
 
     @Test fun severalFilesOfKindsThatAndroidDoesNotKnowAreAttached() {
         val account = openPages()
@@ -407,20 +409,6 @@ class FilesOnPhoneTest : PageTest() {
             ".find(b=>b.textContent.startsWith('More details'));!!b&&(b.ariaExpanded=='true'||(b.click(),false))")
     }
 
-    private fun attach(account: Account, server: Server, name: String, type: String, bytes: ByteArray) {
-        val call = connect(server, "POST", "/api/v1/wallets/${account.wallet}/attachments", 60_000)
-        call.setRequestProperty("Content-Type", "multipart/form-data; boundary=edge")
-        call.doOutput = true
-        call.outputStream.use {
-            it.write("--edge\r\nContent-Disposition: form-data; name=\"transactionId\"\r\n\r\n1\r\n".toByteArray())
-            it.write("--edge\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
-            it.write(bytes)
-            it.write("\r\n--edge--\r\n".toByteArray())
-        }
-        assertEquals(201, call.responseCode)
-        call.disconnect()
-    }
-
     /** Attachments that make the wallet's backup a little larger than 100 MB. */
     private fun fill(account: Account, server: Server) {
         account.save(server, "with files")
@@ -443,25 +431,6 @@ class FilesOnPhoneTest : PageTest() {
         )
         context.contentResolver.openOutputStream(place!!)!!.use { it.write(bytes) }
         saved += name
-    }
-
-    /** The name in the phone's "Save as". */
-    private fun saveField() = until("the phone's Save as") { find { it.viewIdResourceName == "android:id/title" && it.isEditable } }
-
-    /** Saves under a name of its own, in Download. Returns it. */
-    private fun saveAs(offered: String): String {
-        val field = saveField()
-        assertEquals("the name that is offered", offered, "${field.text}")
-        val name = "${System.currentTimeMillis()}-$offered"
-        saved += name
-        field.performAction(
-            AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name) },
-        )
-        untilTrue("the button Save") {
-            find { it.viewIdResourceName == "android:id/button1" && it.isEnabled }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-        }
-        return name
     }
 
     /** With an open keyboard the first Back only closes that. */
@@ -520,18 +489,6 @@ class FilesOnPhoneTest : PageTest() {
         return call.inputStream
     }
 
-    /** What a command writes, however much that is. */
-    private fun raw(command: String): InputStream = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
-
-    /** SHA-256 of a file in Download. Empty when it is not there. */
-    private fun sum(name: String) = sh("su 0 sha256sum $DOWNLOADS/$name").substringBefore(' ')
-
-    private fun sum(stream: InputStream): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val part = ByteArray(1 shl 16)
-        stream.use { while (true) digest.update(part, 0, it.read(part).also { size -> if (size < 0) return hex(digest) }) }
-    }
-
     /** The same without the first few fields: a backup begins with the second in which it was made. */
     private fun sumOfBackup(stream: InputStream): String {
         val head = ByteArray(BACKUP_HEAD.length)
@@ -545,10 +502,7 @@ class FilesOnPhoneTest : PageTest() {
         return sum(stream)
     }
 
-    private fun hex(digest: MessageDigest) = digest.digest().joinToString("") { "%02x".format(it) }
-
     private companion object {
-        const val DOWNLOADS = "/data/media/0/Download"
         const val COPY = "/data/data/$APP/no_backup/saving/copy"
         const val FILLER = "/data/local/tmp/filler"
         const val PARTS = 9

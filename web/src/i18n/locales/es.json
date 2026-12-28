@@ -4468,6 +4468,15 @@
     "apiKeyHint": "Se queda en este teléfono; no se vuelve a mostrar.",
     "aiLimitNote": "Al llegar al límite, lo que pides tú pide confirmación antes.",
     "largeHint": "Un gasto por encima del umbral de la cuenta que no has introducido tú.",
-    "serverError": "Algo ha fallado."
+    "serverError": "Algo ha fallado.",
+    "section": "App",
+    "where": "Dónde están las cuentas",
+    "onThisPhone": "En este teléfono",
+    "wallets_one": "{{count}} cartera",
+    "wallets_other": "{{count}} carteras",
+    "version": "Versión",
+    "versionHint": "El CloudBank que contiene esta app.",
+    "licenceHint": "AGPL-3.0: puedes leer el código, cambiarlo y compartirlo en las mismas condiciones.",
+    "sourceHint": "El código de CloudBank, en GitHub."
   }
 }

@@ -27,6 +27,7 @@ import java.io.File
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.util.UUID
 import kotlin.concurrent.thread
 import org.json.JSONException
@@ -75,11 +76,17 @@ internal class Files(private val activity: Activity, private val server: LocalSe
     /** For what is being saved: a full phone would take it out of the cache while it is written. */
     private val own = File(activity.noBackupFilesDir, "saving")
 
-    /** What to save, while the person picks the place: a "path" of the server, or a file "made" by the page. */
+    /**
+     * What to save, while the person picks the place: a "path" of the server, or a file "made" by the
+     * page or the app. With a "name" it still waits for the app to be on the screen, to ask for the place.
+     */
     private var saving = state?.getBundle("saving")
     private var reply: JavaScriptReplyProxy? = null
     private var choosing: ValueCallback<Array<Uri>>? = null
     private var opening = false
+
+    /** Why a copy failed, until the app is on the screen: Android can drop what an app says from behind another. */
+    private var failed: Int? = null
 
     /**
      * Whether writing has begun, whether the place had something before, and the place. When it
@@ -91,7 +98,10 @@ internal class Files(private val activity: Activity, private val server: LocalSe
         if (!writing) {
             // What the page has made for a save that goes on is still needed.
             val needed = saving?.getString("made")
-            own.listFiles()?.forEach { if (it.name != needed) it.delete() }
+            val lost = own.listFiles().orEmpty().filter { it.name != needed }
+            lost.forEach(File::delete)
+            // Android has closed the app or its screen before the person could pick the place.
+            if (lost.isNotEmpty() && !unfinished.exists()) say(R.string.not_saved)
             if (state == null) folder.deleteRecursively()
             if (unfinished.exists()) thread {
                 val (begun, old, place) = (unfinished.readText().split(' ', limit = 3) + listOf("", "", "")).take(3)
@@ -146,11 +156,62 @@ internal class Files(private val activity: Activity, private val server: LocalSe
             return tell(answer, id, false)
         }
         reply = answer
-        saving = Bundle().apply {
+        askWhere(name, Bundle().apply {
             putInt("id", id)
             putString("path", path)
             putString("made", made?.name)
+        })
+    }
+
+    /**
+     * Saves what [make] writes. That is ready before the person picks the place. [made] is
+     * called when it is, or has failed, and says whether the app is on the screen.
+     */
+    fun save(name: String, make: (OutputStream) -> Unit, made: () -> Boolean) {
+        if (saving != null || writing) {
+            made()
+            return say(R.string.not_saved)
         }
+        writing = true
+        thread {
+            var file: File? = null
+            val trouble = try {
+                own.mkdirs()
+                file = File.createTempFile("made", null, own)
+                SparingStream(file).buffered(1 shl 16).use(make)
+                null
+            } catch (e: Exception) {
+                file?.delete()
+                if (free(activity.filesDir) < SPARE) R.string.no_space else reason(e)
+            }
+            activity.runOnUiThread {
+                writing = false
+                if (activity.isDestroyed) { // the next one does not know of this file
+                    file?.delete()
+                    return@runOnUiThread say(trouble ?: R.string.not_saved)
+                }
+                if (trouble != null) failed = trouble
+                else saving = Bundle().apply {
+                    putString("made", file?.name)
+                    putString("name", name)
+                }
+                if (made()) onScreen()
+            }
+        }
+    }
+
+    /** Opens "Save as" for a file that was ready while the app was not on the screen, or says why there is none. */
+    fun onScreen() {
+        failed?.let(::say)
+        failed = null
+        val wish = saving ?: return
+        val name = wish.getString("name") ?: return
+        wish.remove("name")
+        askWhere(name, wish)
+    }
+
+    private fun askWhere(name: String, wish: Bundle) {
+        saving = wish
         val where = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType(type(name) ?: ANY).putExtra(Intent.EXTRA_TITLE, name)
         if (!ask(where, SAVE)) saveTo(null)

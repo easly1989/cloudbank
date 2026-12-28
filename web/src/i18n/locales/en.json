@@ -4468,6 +4468,15 @@
     "apiKeyHint": "Stays on this phone; it is never shown again.",
     "aiLimitNote": "At the limit, what you ask for yourself asks first.",
     "largeHint": "An expense over the account's threshold that you did not enter yourself.",
-    "serverError": "Something went wrong."
+    "serverError": "Something went wrong.",
+    "section": "App",
+    "where": "Where the accounts are",
+    "onThisPhone": "On this phone",
+    "wallets_one": "{{count}} wallet",
+    "wallets_other": "{{count}} wallets",
+    "version": "Version",
+    "versionHint": "The CloudBank that this app contains.",
+    "licenceHint": "AGPL-3.0: you can read the code, change it and share it on the same terms.",
+    "sourceHint": "The code of CloudBank, on GitHub."
   }
 }

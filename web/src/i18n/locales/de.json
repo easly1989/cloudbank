@@ -4468,6 +4468,15 @@
     "apiKeyHint": "Bleibt auf diesem Telefon und wird nie wieder angezeigt.",
     "aiLimitNote": "Am Limit fragt das, was du selbst anforderst, vorher nach.",
     "largeHint": "Eine Ausgabe über der Schwelle des Kontos, die du nicht selbst eingetragen hast.",
-    "serverError": "Etwas ist schiefgegangen."
+    "serverError": "Etwas ist schiefgegangen.",
+    "section": "App",
+    "where": "Wo die Konten sind",
+    "onThisPhone": "Auf diesem Telefon",
+    "wallets_one": "{{count}} Haushaltsbuch",
+    "wallets_other": "{{count}} Haushaltsbücher",
+    "version": "Version",
+    "versionHint": "Das CloudBank, das in dieser App steckt.",
+    "licenceHint": "AGPL-3.0: Du kannst den Code lesen, ändern und zu denselben Bedingungen weitergeben.",
+    "sourceHint": "Der Code von CloudBank, auf GitHub."
   }
 }

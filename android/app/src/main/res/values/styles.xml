@@ -1,7 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="App" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@drawable/splash_window</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/cover</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/splash</item>
+    </style>
+
+    <!-- The texts of the start and failure screens. A drawing's lines have no extra space around them. -->
+    <style name="Text">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/dim</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:lineHeight">22.5sp</item>
+    </style>
+
+    <style name="Text.Note">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:textSize">13.5sp</item>
+        <item name="android:lineHeight">20.25sp</item>
+    </style>
+
+    <style name="Outlined" parent="android:Widget.DeviceDefault.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/button_outlined</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:paddingVertical">4dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="Filled" parent="Outlined">
+        <item name="android:background">@drawable/button_filled</item>
+        <item name="android:textColor">@android:color/white</item>
     </style>
 </resources>
