@@ -1079,8 +1079,8 @@
   },
   "review": {
     "doneTitle": "Niente da rivedere",
-    "doneBody": "Ogni transazione importata ha una categoria, e non ce ne sono due che sembrano la stessa.",
-    "doneBodyAccount": "Ogni transazione di {{name}} ha una categoria, e non ce ne sono due che sembrano la stessa.",
+    "doneBody": "Ogni transazione importata ha una categoria, e nessuna coppia è da controllare.",
+    "doneBodyAccount": "Ogni transazione di {{name}} ha una categoria, e nessuna coppia è da controllare.",
     "backTo": "Torna a {{name}}",
     "oneAccount": "Un conto",
     "allAccounts": "Mostra tutti i conti",
@@ -1091,6 +1091,12 @@
     "needsCategoryEmpty": "Ogni transazione importata ha una categoria.",
     "duplicates": "Possibili duplicati ({{count}})",
     "duplicatesEmpty": "Nessun possibile duplicato trovato.",
+    "probablyFine": "Probabilmente a posto ({{count}})",
+    "probablyFineHint": "Si somigliano per un motivo noto.",
+    "fineReason": {
+      "reconciled": "Entrambe riconciliate",
+      "schedule": "Stessa programmata"
+    },
     "showMore_one": "Mostra {{count}} altra",
     "showMore_other": "Mostra altre {{count}}",
     "keepThis": "Tieni questa",

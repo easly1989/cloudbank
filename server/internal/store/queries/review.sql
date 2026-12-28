@@ -38,12 +38,30 @@ UPDATE transactions SET import_ref = ? WHERE id = ? AND wallet_id = ?;
 -- name: ListDuplicateCandidates :many
 -- Every transaction of the wallet, reduced to what the duplicate finder compares
 -- and ordered for it: by account, amount, then date. The account/date index
--- holds all four columns, so this reads no table rows (#541).
-SELECT n.id, n.account_id, n.amount, n.date
+-- holds all five columns, so this reads no table rows (#541).
+SELECT n.id, n.account_id, n.amount, n.date, n.status
 FROM accounts a
 JOIN transactions n ON n.account_id = a.id
 WHERE a.wallet_id = ?
 ORDER BY n.account_id, n.amount, n.date, n.id;
+
+-- name: ListScheduledTransactions :many
+-- The wallet's transactions a schedule posted, with the template it posted them
+-- from and the interval of the schedule of that template (#995). The interval is
+-- NULL when the schedule is gone; a template with several gives a row for each.
+SELECT t.id, t.template_id, s.unit, s.every_n
+FROM transactions t
+LEFT JOIN schedules s ON s.template_id = t.template_id AND s.wallet_id = t.wallet_id
+WHERE t.wallet_id = ? AND t.template_id IS NOT NULL AND t.origin = 'schedule';
+
+-- name: ListReconciledBankSyncIDs :many
+-- The wallet's reconciled rows the bank sync created (origin) or only matched,
+-- which keep their origin and take the ref of the provider. It books rows
+-- reconciled, so nobody may have looked at them (#996).
+SELECT id FROM transactions
+WHERE wallet_id = ? AND status = 2
+  AND (origin = 'bank'
+    OR import_ref LIKE 'enablebanking:%' OR import_ref LIKE 'simplefin:%' OR import_ref LIKE 'pluggy:%' OR import_ref LIKE 'demo:%');
 
 -- name: ListTransactionsByIDs :many
 SELECT * FROM transactions

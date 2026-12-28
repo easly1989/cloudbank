@@ -284,7 +284,8 @@ widens it again).
   payee, category, the whole memo, info, payment, status, tags — with what they
   share dimmed, so the differences stand out. For each pair you can **merge** (keep one,
   carrying the bank reference over), **edit** or **delete** a row, or mark it **"not
-  a duplicate"** so it is never shown again.
+  a duplicate"** so it is never shown again. Pairs that look alike for a known
+  reason wait apart, under [Probably fine](pages.md#review).
 - **Not confirmed by the bank** lists transactions read from [bank mails](bank-mails.md)
   that the bank has not booked five days on, to merge into the bank's row or delete,
   or to snooze until a day, when it comes back by itself.

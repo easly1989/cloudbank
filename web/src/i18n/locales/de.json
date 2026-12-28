@@ -1079,8 +1079,8 @@
   },
   "review": {
     "doneTitle": "Nichts mehr zu prüfen",
-    "doneBody": "Jede importierte Buchung hat eine Kategorie, und keine zwei sehen gleich aus.",
-    "doneBodyAccount": "Jede Buchung in {{name}} hat eine Kategorie, und keine zwei sehen gleich aus.",
+    "doneBody": "Jede importierte Buchung hat eine Kategorie, und kein Paar muss geprüft werden.",
+    "doneBodyAccount": "Jede Buchung in {{name}} hat eine Kategorie, und kein Paar muss geprüft werden.",
     "backTo": "Zurück zu {{name}}",
     "oneAccount": "Ein Konto",
     "allAccounts": "Alle Konten anzeigen",
@@ -1091,6 +1091,12 @@
     "needsCategoryEmpty": "Jede importierte Buchung hat eine Kategorie.",
     "duplicates": "Mögliche Duplikate ({{count}})",
     "duplicatesEmpty": "Keine möglichen Duplikate gefunden.",
+    "probablyFine": "Wahrscheinlich in Ordnung ({{count}})",
+    "probablyFineHint": "Sie ähneln sich aus einem bekannten Grund.",
+    "fineReason": {
+      "reconciled": "Beide abgeglichen",
+      "schedule": "Dieselbe wiederkehrende Buchung"
+    },
     "showMore_one": "{{count}} weiteres anzeigen",
     "showMore_other": "{{count}} weitere anzeigen",
     "keepThis": "Diese behalten",
