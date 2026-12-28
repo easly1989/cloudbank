@@ -145,7 +145,8 @@ With the list open, type part of a name to jump to the closest account, then pre
     **Mark reconciled**, **Save as template** and **Delete**.
   - On a transfer, the same menu has **Go to other side**: it opens the other
     account on the matching entry, without filters. The browser's Back returns
-    to where you were. On a phone, press and hold the row for the menu.
+    to where you were. On a phone, press and hold the row for the menu. It is not
+    there while you reconcile, as leaving the account would drop your ticks.
   - When you edit a transaction, you can attach files to it, such as a receipt.
 - **Status.** Click a row's status to cycle it, or press **C** or **R** to mark
   it cleared or reconciled. While you reconcile, neither changes anything: use

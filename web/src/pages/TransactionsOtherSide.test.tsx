@@ -2,7 +2,7 @@ import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { getRegisterWindow, getTransfer, type RegisterRow } from "../api/client";
@@ -45,6 +45,16 @@ vi.mock(import("../api/client"), async (original) => ({
       summary: { bank: 0, today: 0, future: 0, reconciled: 0 },
     } as never),
   ),
+  // Reconciling reads the open rows apart.
+  getRegisterSelection: vi.fn((_w: number, accountId: number) =>
+    Promise.resolve({
+      ids: [accountId * 11],
+      amounts: [0],
+      statuses: [0],
+      transfers: {},
+      splits: [],
+    } as never),
+  ),
   getTransfer: vi.fn(),
   getTransactionReview: vi.fn(() => Promise.resolve({} as never)),
   listGoals: vi.fn(() => Promise.resolve([])),
@@ -69,25 +79,29 @@ vi.mock("./RegisterTable", () => ({
   RegisterTable: (p: {
     rows: RegisterRow[];
     landOnId?: number | null;
-    onOtherSide: (r: RegisterRow) => void;
+    onOtherSide?: (r: RegisterRow) => void;
   }) => (
     <div>
       <output data-testid="land">{p.landOnId ?? "none"}</output>
-      {p.rows.map((r) => (
-        <button key={r.id} onClick={() => p.onOtherSide(r)}>{`other side of ${r.id}`}</button>
-      ))}
+      <output data-testid="rows">{p.rows.map((r) => r.id).join()}</output>
+      {p.onOtherSide &&
+        p.rows.map((r) => (
+          <button key={r.id} onClick={() => p.onOtherSide!(r)}>{`other side of ${r.id}`}</button>
+        ))}
     </div>
   ),
 }));
 
 function Address() {
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   return (
     <>
+      <output data-testid="page">{pathname}</output>
       <output data-testid="address">{search}</output>
       <button onClick={() => navigate(-1)}>browser back</button>
       <button onClick={() => navigate("/transactions?account=2")}>a link to Savings</button>
+      <button onClick={() => navigate("/goals")}>another page</button>
     </>
   );
 }
@@ -100,7 +114,10 @@ const open = (address: string) =>
       >
         <ConfirmContext.Provider value={() => Promise.resolve(true)}>
           <MemoryRouter initialEntries={[address]}>
-            <TransactionsPage />
+            <Routes>
+              <Route path="/transactions" element={<TransactionsPage />} />
+              <Route path="*" element={null} />
+            </Routes>
             <Address />
           </MemoryRouter>
         </ConfirmContext.Provider>
@@ -116,6 +133,14 @@ const address = () =>
 const landsOn = (id: string) =>
   waitFor(() => expect(screen.getByTestId("land").textContent).toBe(id));
 
+const transfer = {
+  id: 7,
+  fromAccountId: 1,
+  toAccountId: 2,
+  txnFromId: 11,
+  txnToId: 22,
+} as never;
+
 beforeAll(async () => {
   await i18nReady;
 });
@@ -124,13 +149,7 @@ beforeEach(() => {
   vi.mocked(notifyError).mockClear();
   vi.mocked(getRegisterWindow).mockClear();
   vi.mocked(getTransfer).mockReset();
-  vi.mocked(getTransfer).mockResolvedValue({
-    id: 7,
-    fromAccountId: 1,
-    toAccountId: 2,
-    txnFromId: 11,
-    txnToId: 22,
-  } as never);
+  vi.mocked(getTransfer).mockResolvedValue(transfer);
 });
 
 it("opens the other account on the matching entry, and comes back from there", async () => {
@@ -186,4 +205,89 @@ it("follows a link to another account while it is open", async () => {
   await screen.findByRole("button", { name: "other side of 11" });
   await press("a link to Savings");
   await screen.findByRole("button", { name: "other side of 22" });
+});
+
+it("is not offered while reconciling, which it would end", async () => {
+  open("/transactions?account=1&reconcile=1");
+  await waitFor(() => expect(screen.getByTestId("rows").textContent).toBe("11"));
+  expect(screen.queryByRole("button", { name: "other side of 11" })).toBeNull();
+});
+
+// The requests for an account's rows, by the search each carries.
+const searches = (accountId: number) =>
+  vi
+    .mocked(getRegisterWindow)
+    .mock.calls.filter((c) => c[1] === accountId)
+    .map((c) => new URLSearchParams(c[4]).get("q"));
+const settle = () => act(() => new Promise((r) => setTimeout(r, 350)));
+
+it("Back applies a text search at once, so the rows are read once and the row is kept", async () => {
+  open("/transactions?account=1&q=rent");
+  await press("other side of 11");
+  await landsOn("22");
+  await settle();
+
+  vi.mocked(getRegisterWindow).mockClear();
+  await press("browser back");
+  await landsOn("11");
+  await settle();
+  expect(searches(1).length).toBeGreaterThan(0);
+  expect(new Set(searches(1))).toEqual(new Set(["rent"]));
+});
+
+it("still waits for the typing to stop before it searches", async () => {
+  open("/transactions?account=1");
+  await screen.findByRole("button", { name: "other side of 11" });
+  vi.mocked(getRegisterWindow).mockClear();
+  const field = screen.getByRole("textbox", { name: "Search the register" });
+  for (const value of ["r", "re", "ren", "rent"])
+    await act(async () => void fireEvent.change(field, { target: { value } }));
+  await waitFor(() => expect(searches(1)).toContain("rent"));
+  expect(searches(1)).not.toContain("r");
+  expect(searches(1)).not.toContain("ren");
+});
+
+// A transfer whose answer comes when the test says so.
+const late = () => {
+  let answer = () => {};
+  let fail = () => {};
+  vi.mocked(getTransfer).mockReturnValue(
+    new Promise((resolve, reject) => {
+      answer = () => resolve(transfer);
+      fail = () => reject(new Error("gone"));
+    }),
+  );
+  return {
+    answer: () => act(async () => answer()),
+    fail: () => act(async () => fail()),
+  };
+};
+
+it("a late answer does not take the reader away from another page", async () => {
+  const { answer } = late();
+  open("/transactions?account=1");
+  await press("other side of 11");
+  await press("another page");
+  await answer();
+  expect(screen.getByTestId("page").textContent).toBe("/goals");
+  expect(address()).toEqual({});
+});
+
+it("a late failure says nothing on another page", async () => {
+  const { fail } = late();
+  open("/transactions?account=1");
+  await press("other side of 11");
+  await press("another page");
+  await fail();
+  expect(notifyError).not.toHaveBeenCalled();
+});
+
+it("a late answer leaves another account alone", async () => {
+  const { answer } = late();
+  open("/transactions?account=1");
+  await press("other side of 11");
+  await press("a link to Savings");
+  await screen.findByRole("button", { name: "other side of 22" });
+  await answer();
+  expect(address()).toEqual({ account: "2" });
 });

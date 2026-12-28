@@ -104,7 +104,6 @@ describe("a row's status", () => {
             onToggleAll={() => {}}
             onEdit={calls.edit}
             onDuplicate={() => {}}
-            onOtherSide={() => {}}
             onDelete={() => {}}
             onToggleStatus={calls.status}
             onSaveTemplate={() => {}}

@@ -14,6 +14,7 @@ const H = {
 test("a transfer leads to its other side, and Back returns", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const ids = await page.evaluate(
@@ -118,5 +119,32 @@ test("a transfer leads to its other side, and Back returns", async ({
     await expect(row).toBeInViewport();
     await go();
     await expect(title).toContainText("Checking");
+
+    // With a search on, Back returns to a row far down the rows it finds. The
+    // letter is in every memo.
+    await go();
+    await expect(title).toContainText("Savings");
+    const there = new URL(page.url()).searchParams;
+    await page.goto(
+      `/transactions?account=${there.get("account")}&txn=${there.get("txn")}&q=l`,
+    );
+    await expect(row).toBeInViewport();
+    await go();
+    await expect(title).toContainText("Checking");
+    // Longer than a search waits for the typing to stop.
+    await page.waitForTimeout(500);
+    await page.goBack();
+    await expect(title).toContainText("Savings");
+    await page.waitForTimeout(1000);
+    await expect(row).toBeInViewport();
+    await expect(page).toHaveURL(/q=l/);
+
+    // Not while reconciling: it would drop the ticks.
+    await page.goto(`/transactions?account=${ids.account}&reconcile=1`);
+    await row.click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: "Go to other side" }),
+    ).toHaveCount(0);
   }
 });
