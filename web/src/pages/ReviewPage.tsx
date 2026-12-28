@@ -368,7 +368,8 @@ export function ReviewPage() {
   };
 
   // One side's value in a compared row. What the two share is dimmed, so the
-  // differences are what the eye lands on; the memo is never cut short.
+  // differences are what the eye lands on, except the amount, whose colour would
+  // be too faint to read; the memo is never cut short.
   const value = (row: CompareRow, side: "a" | "b", tx: ReviewTxn): ReactNode => {
     const text = row[side];
     if (text === "") {
@@ -380,14 +381,7 @@ export function ReviewPage() {
     }
     if (row.field === "amount") {
       return (
-        <Text
-          size="sm"
-          fw={600}
-          ff="monospace"
-          c={amountColor(tx.amount)}
-          opacity={row.same ? 0.6 : 1}
-          data-cb-sensitive
-        >
+        <Text size="sm" fw={600} ff="monospace" c={amountColor(tx.amount)} data-cb-sensitive>
           {text}
         </Text>
       );
@@ -508,7 +502,7 @@ export function ReviewPage() {
               style={{ flexShrink: 0, marginTop: 3 }}
               aria-hidden
             />
-            <Text size="sm">
+            <Text size="sm" style={{ overflowWrap: "anywhere" }}>
               {lost.id === other.id
                 ? t("review.keepOff")
                 : t("review.keepOffSide", { account: accountName(lost.accountId) })}
