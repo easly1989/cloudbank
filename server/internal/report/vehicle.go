@@ -3,16 +3,12 @@ package report
 import (
 	"context"
 	"database/sql"
-	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/easly1989/cloudbank/server/internal/store/db"
+	"github.com/easly1989/cloudbank/server/internal/transaction"
 )
-
-// fuelToken matches a HomeBank fuel memo token: d=<odometer>, v=<volume>,
-// p=<unit price>. Numbers may use a dot or comma decimal separator.
-var fuelToken = regexp.MustCompile(`(?i)\b([dvp])\s*=\s*([0-9]+(?:[.,][0-9]+)?)`)
 
 type fuel struct {
 	meter     float64
@@ -26,7 +22,7 @@ type fuel struct {
 // token marks a partial fill.
 func parseFuelMemo(memo string) fuel {
 	var f fuel
-	for _, m := range fuelToken.FindAllStringSubmatch(memo, -1) {
+	for _, m := range transaction.FuelToken.FindAllStringSubmatch(memo, -1) {
 		val, err := strconv.ParseFloat(strings.Replace(m[2], ",", ".", 1), 64)
 		if err != nil {
 			continue

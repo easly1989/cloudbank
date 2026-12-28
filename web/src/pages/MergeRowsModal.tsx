@@ -16,7 +16,7 @@ import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError, getTransaction, mergeRows } from "../api/client";
+import { ApiError, getTransaction, listVehicles, mergeRows } from "../api/client";
 import { amountColor } from "../amountTone";
 import { askReconciled } from "../askReconciled";
 import { ConfirmingContext, useConfirm } from "../components/confirmContext";
@@ -26,13 +26,15 @@ import { notifyError } from "../notifyError";
 import { CategoryCell, LeadCell, ROW_HEIGHT, ROW_HEIGHT_WITH_SUB } from "./RegisterTable";
 import { BAND_INSET, ROW_COLUMNS, ROW_GAP, ROW_TYPE, STATUS_COLORS } from "./registerTheme";
 import {
-  MERGE_FIELDS,
   bankFirst,
+  choose,
   currentPicks,
+  fuelTogether,
+  keepOwn,
   lockedField,
   mergedRow,
-  reconciledSide,
   sameField,
+  shownFields,
   takeFromOther,
   type MergeField,
   type MergeRow,
@@ -46,6 +48,7 @@ const MERGE_REFUSED: Record<string, string> = {
   not_mergeable: "merge.why.kind",
   not_found: "merge.gone",
   reconciled_fields: "merge.nowReconciled",
+  fields_differ: "merge.changed",
 };
 
 // Inside the dialog: the modal's radius less its padding is below zero, so the
@@ -70,6 +73,9 @@ const FIELD_LABEL: Record<MergeField, string> = {
   payee: "transactions.payee",
   category: "transactions.category",
   memo: "transactions.memo",
+  vehicle: "transactions.vehicle",
+  info: "transactions.info",
+  paymentMode: "transactions.paymentMode",
   tags: "transactions.tags",
   status: "transactions.status",
   amount: "transactions.amount",
@@ -119,6 +125,8 @@ export function MergeRowsModal(props: MergeProps) {
       size={760}
       fullScreen={phone}
       title={t("merge.title")}
+      // The title and the buttons stay in view: what has the focus stops clear of them.
+      styles={{ content: { scrollPadding: "80px 0" } }}
     >
       <MergeChoices {...props} phone={phone} />
     </Modal>
@@ -127,25 +135,21 @@ export function MergeRowsModal(props: MergeProps) {
 
 const PAD = "var(--mb-padding, var(--mantine-spacing-md))";
 
-/** The dialog's buttons; on a phone they stay at the foot of the screen. */
-function Foot({ phone, children }: { phone: boolean; children: ReactNode }) {
+/** The dialog's buttons, always in view at its foot. */
+function Foot({ children }: { children: ReactNode }) {
   return (
     <Group
       justify="flex-end"
       gap={12}
-      mt={24}
-      style={
-        phone
-          ? {
-              position: "sticky",
-              bottom: 0,
-              margin: `24px calc(-1 * ${PAD}) calc(-1 * ${PAD})`,
-              padding: `12px ${PAD}`,
-              background: "var(--mantine-color-body)",
-              borderTop: "1px solid var(--mantine-color-default-border)",
-            }
-          : undefined
-      }
+      style={{
+        position: "sticky",
+        bottom: 0,
+        zIndex: 1,
+        margin: `24px calc(-1 * ${PAD}) calc(-1 * ${PAD})`,
+        padding: `12px ${PAD}`,
+        background: "var(--mantine-color-body)",
+        borderTop: "1px solid var(--mantine-color-default-border)",
+      }}
     >
       {children}
     </Group>
@@ -186,6 +190,14 @@ function MergeChoices({
   const keep = pair && keepId !== undefined ? (pair[0].id === keepId ? 0 : 1) : undefined;
   const picks = pair && currentPicks(pair, chosen, keep);
 
+  const vehicles = useQuery({
+    // A name that cannot be read is not worth the page.
+    throwOnError: false,
+    queryKey: ["vehicles", walletId],
+    queryFn: () => listVehicles(walletId),
+    enabled: !!pair && !sameField(pair, "vehicle"),
+  });
+
   // Something changed under the dialog: show the rows as they are now.
   const reread = () => {
     for (const key of ["register", "review"])
@@ -196,21 +208,22 @@ function MergeChoices({
     mutationFn: () =>
       askReconciled(
         (known) =>
-          mergeRows(walletId, pair![0].id, pair![1].id, takeFromOther(pair!, picks!), known),
-        ({ count }) => {
-          // Both: one reconciled row goes. With one the window shows what it
-          // keeps, once it knows of it: there is nothing more to ask.
-          if (count > 1)
-            return confirm({
-              title: t("reconcile.lockedMergeTitle"),
-              body: t("reconcile.lockedMergeBoth"),
-              confirmLabel: t("reconcile.lockedMergeAction"),
-              careful: true,
-            });
-          notifications.show({ color: "red", message: t("merge.nowReconciled") });
-          return Promise.resolve(false);
-        },
-        reconciledSide(pair!) === null ? 0 : 1,
+          mergeRows(
+            walletId,
+            pair![0].id,
+            pair![1].id,
+            takeFromOther(pair!, picks!),
+            keepOwn(pair!, picks!),
+            known,
+          ),
+        // One counts only when something of it changes, as an edit of it would.
+        ({ count }) =>
+          confirm({
+            title: t("reconcile.lockedMergeTitle"),
+            body: t(count > 1 ? "reconcile.lockedMergeBoth" : "reconcile.lockedMerge"),
+            confirmLabel: t("reconcile.lockedMergeAction"),
+            careful: true,
+          }),
       ),
     onSuccess: (res) => {
       if (!res) return reread();
@@ -263,6 +276,15 @@ function MergeChoices({
         return r.categoryName || t("filters.uncategorised");
       case "memo":
         return r.memo.trim() || "—";
+      case "vehicle":
+        return r.vehicleId == null
+          ? "—"
+          : (vehicles.data?.find((v) => v.id === r.vehicleId)?.name ??
+              (vehicles.isPending ? "…" : "?"));
+      case "info":
+        return r.info.trim() || "—";
+      case "paymentMode":
+        return r.paymentMode ? t(`paymentModes.${r.paymentMode}`) : "—";
       case "tags":
         return r.tags.length > 0 ? r.tags.join(", ") : "—";
       case "status":
@@ -324,7 +346,7 @@ function MergeChoices({
             </Text>
           </Box>
         ))}
-        {MERGE_FIELDS.map((f) => {
+        {shownFields(pair).map((f) => {
           const same = sameField(pair, f);
           const locked = lockedField(pair, f);
           const label = t(FIELD_LABEL[f]);
@@ -388,7 +410,7 @@ function MergeChoices({
                         checked={checked}
                         tabIndex={rovingTab(checked, true, i === 0)}
                         aria-label={`${i + 1} · ${label}: ${text(r, f)}`}
-                        onClick={() => setChosen((c) => ({ ...c, [f]: i as Side }))}
+                        onClick={() => setChosen((c) => ({ ...c, ...choose(pair, f, i as Side) }))}
                         p="8px 12px"
                         radius={INNER_RADIUS}
                         bg={checked ? "var(--mantine-primary-color-light)" : undefined}
@@ -409,6 +431,11 @@ function MergeChoices({
                   })}
                 </Box>
               )}
+              {f === "vehicle" && fuelTogether(pair) && (
+                <Text fz={12} c="dimmed" style={{ gridColumn: phone ? "1 / -1" : "2 / -1" }}>
+                  {t("merge.fuelTogether")}
+                </Text>
+              )}
             </Fragment>
           );
         })}
@@ -425,7 +452,11 @@ function MergeChoices({
           {t("merge.result")}
         </Text>
         {/* The row as the register will draw it: its columns, type and height. */}
+        {/* It scrolls sideways when it is wider than the dialog: with the keyboard too. */}
         <Box
+          tabIndex={0}
+          role="group"
+          aria-label={t("merge.result")}
           style={{
             overflowX: "auto",
             background: "var(--cb-ledger-surface)",
@@ -486,7 +517,7 @@ function MergeChoices({
         )}
       </Box>
 
-      <Foot phone={phone}>
+      <Foot>
         <Button variant="default" onClick={onClose}>
           {t("common.cancel")}
         </Button>

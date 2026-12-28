@@ -498,18 +498,21 @@ export const mergeTransactions = (walletId: number, keepId: number, dropId: numb
 
 /**
  * The merge of the register (#786) and of Review: the kept row takes the `take`
- * fields from the dropped one. The token undoes it while it is the wallet's last.
+ * fields from the dropped one, and keeps the `keep` ones though the two differ. The
+ * token undoes it while it is the wallet's last. An empty `keep` is left out: a phone
+ * sends its merges on to its server, and one before `keep` refuses a body with it.
  */
 export const mergeRows = (
   walletId: number,
   keepId: number,
   dropId: number,
   take: string[],
+  keep: string[],
   known?: number,
 ) =>
   api.post<{ token: string }>(
     `/api/v1/wallets/${walletId}/transactions/merge`,
-    { keepId, dropId, take },
+    { keepId, dropId, take, ...(keep.length > 0 && { keep }) },
     reconciledLimit(known),
   );
 

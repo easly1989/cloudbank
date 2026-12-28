@@ -165,7 +165,7 @@ it.each([
   // The bank's row is the one that stays, with the other's fields.
   fireEvent.click(button);
   await waitFor(() => expect(mergeRows).toHaveBeenCalledTimes(1));
-  expect(vi.mocked(mergeRows).mock.lastCall).toEqual([1, 1, 2, ["date", "memo"], 0]);
+  expect(vi.mocked(mergeRows).mock.lastCall).toEqual([1, 1, 2, ["date", "memo"], [], 0]);
   expect(mergeTransactions).not.toHaveBeenCalled();
 });
 

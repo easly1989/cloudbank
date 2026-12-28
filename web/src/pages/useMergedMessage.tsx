@@ -24,10 +24,13 @@ export const hideMergedMessage = () => notifications.hide(shown);
  */
 export function useMergedMessage(walletId: number, onUndone: () => void) {
   const { t } = useTranslation();
+  // The wallet and what to read again are those of the merge: the reader may have
+  // gone to another wallet since, and the message is still there.
   const undo = useMutation({
-    mutationFn: (token: string) => undoTransactionMerge(walletId, token),
-    onSuccess: () => {
-      onUndone();
+    mutationFn: (merge: { walletId: number; token: string; onUndone: () => void }) =>
+      undoTransactionMerge(merge.walletId, merge.token),
+    onSuccess: (_, merge) => {
+      merge.onUndone();
       notifications.show({ color: "green", message: t("merge.undone") });
     },
     onError: (err) => {
@@ -55,7 +58,7 @@ export function useMergedMessage(walletId: number, onUndone: () => void) {
             style={{ flexShrink: 0 }}
             onClick={() => {
               notifications.hide(id);
-              undo.mutate(token);
+              undo.mutate({ walletId, token, onUndone });
             }}
           >
             {t("merge.undoMerge")}

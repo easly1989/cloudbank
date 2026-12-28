@@ -1502,6 +1502,22 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
 			s.sync(booked("b1", -1), booked("y", -1))
 		}, 2, day(-1), "p1"},
+		{"merged twice, and the bank still gives the first one dropped", func(s steps) {
+			s.sync(booked("p1", -1), booked("p2", -1), booked("b1", -1))
+			p1, p2, b1 := s.nth(0).ID, s.nth(1).ID, s.nth(2).ID
+			s.merge(p2, b1)
+			s.merge(p1, p2)
+			s.sync(booked("b1", -1), booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"merged twice on Review, and the bank still gives the first one dropped", func(s steps) {
+			s.sync(booked("p1", -1), booked("p2", -1), booked("b1", -1))
+			p1, p2, b1 := s.nth(0).ID, s.nth(1).ID, s.nth(2).ID
+			s.status(b1, 1) // Review's merge never drops a reconciled one
+			s.status(p2, 1)
+			s.review(p2, b1)
+			s.review(p1, p2)
+			s.sync(booked("b1", -1), booked("y", -1))
+		}, 2, day(-1), "p1"},
 		{"merged, and the bank still gives the pending one", func(s steps) {
 			s.sync(pending("p1", -2))
 			s.sync(booked("b1", -1))
@@ -1582,7 +1598,7 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 					ok(err)
 				},
 				merge: func(keep, drop int64, take ...string) string {
-					token, err := txns.MergeRows(ctx, wid, keep, drop, take)
+					token, err := txns.MergeRows(ctx, wid, keep, drop, take, []string{"info", "paymentMode", "vehicle"})
 					ok(err)
 					return token
 				},

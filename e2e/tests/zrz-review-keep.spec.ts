@@ -79,6 +79,8 @@ test("Keep this merges two rows, keeps what is reconciled, and can be undone", a
       date: "2026-03-02",
       amount: -3917,
       memo: "gym",
+      info: "card 1234",
+      paymentMode: 6,
       status: 2,
     })
   ).json;
@@ -120,7 +122,50 @@ test("Keep this merges two rows, keeps what is reconciled, and can be undone", a
   expect(await rows()).toHaveLength(2);
 
   await page.keyboard.press("Enter");
-  await dialog.getByRole("button", { name: "Merge", exact: true }).click();
+  // What only the other one has comes from it, and is there to change.
+  for (const name of ["Info / check no.: card 1234", "Payment: Debit card"])
+    await expect(
+      dialog.getByRole("radio", { name: `2 · ${name}` }),
+    ).toBeChecked();
+  // On a low window the buttons are in view, and the focus never stops under them
+  // or under the title. The result takes it, to be scrolled sideways.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 480 });
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport({
+    ratio: 1,
+  });
+  const stops: string[] = [];
+  for (const key of ["Tab", "Shift+Tab"])
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press(key);
+      const { name, clear } = await page.evaluate(() => {
+        const at = document.activeElement!;
+        const box = at.getBoundingClientRect();
+        return {
+          name: `${at.ariaLabel ?? at.textContent}`,
+          clear: [box.top + 2, box.bottom - 2].every((y) =>
+            at.contains(document.elementFromPoint(box.left + 20, y)),
+          ),
+        };
+      });
+      expect(clear, `${key}: ${name}`).toBe(true);
+      stops.push(name);
+    }
+  expect(stops).toContain("Result");
+  await page.setViewportSize(size);
+  // The reconciled one gets another memo: asked first, and a no merges nothing.
+  const merge = dialog.getByRole("button", { name: "Merge", exact: true });
+  const ask = page.getByRole("dialog", {
+    name: "Merge a reconciled transaction?",
+  });
+  await merge.click();
+  await expect(ask).toContainText("One of the two transactions is reconciled.");
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(merge).toBeFocused();
+  expect(await rows()).toHaveLength(2);
+  await merge.click();
+  await ask.getByRole("button", { name: "Merge anyway" }).click();
   await expect(page.getByText(/^Rows merged: /)).toBeVisible();
   const merged = await rows();
   expect(merged).toHaveLength(1);
@@ -129,11 +174,10 @@ test("Keep this merges two rows, keeps what is reconciled, and can be undone", a
     memo: "CITY GYM",
     status: 2,
   });
-  // It is the bank's row: the list leaves the ref out, the row itself has it.
+  // It is the bank's row, with what only the other one had.
   expect(
-    (await api(page, "GET", `${w}/transactions/${merged[0].id}`)).json
-      .importRef,
-  ).toBe(ref);
+    (await api(page, "GET", `${w}/transactions/${merged[0].id}`)).json,
+  ).toMatchObject({ importRef: ref, info: "card 1234", paymentMode: 6 });
 
   await page.getByRole("button", { name: "Undo merge" }).click();
   await expect(page.getByText("Merge undone")).toBeVisible();

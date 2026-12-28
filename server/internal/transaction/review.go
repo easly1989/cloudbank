@@ -545,7 +545,7 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 	}
 	// The dropped row's attachments and mails go to the kept row, so the
 	// delete below does not remove their files.
-	if _, _, err := moveLinks(ctx, qtx, keepID, dropID); err != nil {
+	if _, _, _, err := moveLinks(ctx, qtx, drop.AccountID, keepID, dropID); err != nil {
 		return err
 	}
 	// The register's last merge can no longer be undone: it would put back

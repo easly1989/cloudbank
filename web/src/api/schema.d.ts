@@ -14733,7 +14733,9 @@ export interface operations {
                     /** Format: int64 */
                     dropId: number;
                     /** @description The fields the kept row takes from the dropped one. */
-                    take?: ("date" | "amount" | "status" | "payee" | "category" | "memo" | "tags")[];
+                    take?: ("date" | "amount" | "status" | "payee" | "category" | "memo" | "tags" | "info" | "paymentMode" | "vehicle")[];
+                    /** @description With `take`: the fields the kept row keeps although the dropped one's differ. Only info, paymentMode and vehicle need it. When they differ and neither list names one, the only value filled in stays, and two are refused with `fields_differ`. */
+                    keep?: ("date" | "amount" | "status" | "payee" | "category" | "memo" | "tags" | "info" | "paymentMode" | "vehicle")[];
                 };
             };
         };
@@ -14766,7 +14768,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
-            /** @description Nothing was changed. With `take`: `reconciled_fields`, the merge would not keep the date, amount and status of the only reconciled row, or `touches_reconciled`, it touches more reconciled transactions than X-Reconciled-Limit (only for a request with that header). Without `take`: `reconciled_transaction`, the dropped row, or its other leg when it is a transfer, is reconciled (#999). */
+            /** @description Nothing was changed. With `take`: `reconciled_fields`, the merge would not keep the date, amount and status of the only reconciled row; `fields_differ`, both rows have a value for info, paymentMode or vehicle and the request does not say which one stays, or it parts a vehicle from its odometer and litres, which are in the memo; or `touches_reconciled`, it touches more reconciled transactions than X-Reconciled-Limit (only for a request with that header). Two reconciled rows count as two; one counts when its payee, category, memo, tags, info, payment mode or vehicle would change. Without `take`: `reconciled_transaction`, the dropped row, or its other leg when it is a transfer, is reconciled (#999). */
             409: {
                 headers: {
                     [name: string]: unknown;

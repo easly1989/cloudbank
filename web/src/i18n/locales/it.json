@@ -1887,6 +1887,7 @@
     "selectedOtherSide_one": "{{count}} giroconto selezionato è riconciliato sull'altro lato, in {{accounts}}.",
     "selectedOtherSide_other": "{{count}} giroconti selezionati sono riconciliati sull'altro lato, in {{accounts}}.",
     "lockedMergeTitle": "Unire una transazione riconciliata?",
+    "lockedMerge": "Una delle due transazioni è riconciliata. Unirle comunque?",
     "lockedMergeBoth": "Entrambe le transazioni sono riconciliate. Unirle comunque?",
     "lockedMergeAction": "Unisci comunque",
     "lockedBulk": "Modificarle comunque?",
@@ -4346,6 +4347,7 @@
     "same": "uguali",
     "lockedRow": "perché quella riga è riconciliata",
     "lockedStatus": "perché una delle due lo è",
+    "fuelTogether": "Contachilometri e litri sono nelle note: il veicolo e le note vengono dalla stessa riga.",
     "result": "Risultato",
     "keepsRef": "Resta collegata alla banca: la sincronizzazione non la importa di nuovo",
     "amountsDiffer": "Importi diversi: {{a}} e {{b}}",
@@ -4360,6 +4362,7 @@
     "undoStale": "Un'unione successiva ha preso il posto di questa, e si può annullare solo l'ultima.",
     "gone": "Una delle righe non c'è più. La pagina ora la mostra com'è.",
     "nowReconciled": "Nel frattempo una delle due è stata riconciliata: la sua data, il suo importo e il suo stato restano. Controlla il risultato, poi unisci di nuovo.",
+    "changed": "Nel frattempo le due righe sono cambiate. Controlla il risultato, poi unisci di nuovo.",
     "loadFailed": "Non è stato possibile caricare le due righe.",
     "retry": "Riprova"
   },

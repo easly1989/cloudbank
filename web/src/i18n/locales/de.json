@@ -1887,6 +1887,7 @@
     "selectedOtherSide_one": "{{count}} ausgewählte Umbuchung ist auf der anderen Seite abgeglichen, in {{accounts}}.",
     "selectedOtherSide_other": "{{count}} ausgewählte Umbuchungen sind auf der anderen Seite abgeglichen, in {{accounts}}.",
     "lockedMergeTitle": "Abgeglichene Buchung zusammenführen?",
+    "lockedMerge": "Eine der beiden Buchungen ist abgeglichen. Trotzdem zusammenführen?",
     "lockedMergeBoth": "Beide Buchungen sind abgeglichen. Trotzdem zusammenführen?",
     "lockedMergeAction": "Trotzdem zusammenführen",
     "lockedBulk": "Trotzdem bearbeiten?",
@@ -4346,6 +4347,7 @@
     "same": "gleich",
     "lockedRow": "weil diese Zeile abgeglichen ist",
     "lockedStatus": "weil eine der beiden es ist",
+    "fuelTogether": "Kilometerstand und Liter stehen in der Notiz, daher kommen Fahrzeug und Notiz aus derselben Zeile.",
     "result": "Ergebnis",
     "keepsRef": "Sie bleibt mit der Bank verknüpft: die Synchronisierung importiert sie nicht erneut",
     "amountsDiffer": "Unterschiedliche Beträge: {{a}} und {{b}}",
@@ -4360,6 +4362,7 @@
     "undoStale": "Ein späteres Zusammenführen hat dieses ersetzt, und nur das letzte lässt sich rückgängig machen.",
     "gone": "Eine der Zeilen gibt es nicht mehr. Die Seite zeigt sie jetzt, wie sie ist.",
     "nowReconciled": "Eine der beiden wurde inzwischen abgeglichen: ihr Datum, ihr Betrag und ihr Status bleiben. Sieh dir das Ergebnis an und führe sie dann erneut zusammen.",
+    "changed": "Die beiden Zeilen haben sich inzwischen geändert. Sieh dir das Ergebnis an und führe sie dann erneut zusammen.",
     "loadFailed": "Die beiden Zeilen konnten nicht geladen werden.",
     "retry": "Erneut versuchen"
   },

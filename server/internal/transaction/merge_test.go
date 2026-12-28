@@ -75,7 +75,7 @@ func refsOf(t *testing.T, q *db.Queries, acc int64) []string {
 }
 
 func TestMergingRowsTakesTheChosenFieldsAndUndoPutsBothBack(t *testing.T) {
-	s, q, raw, wid, _, bank, hand := mergePair(t)
+	s, q, raw, wid, acc, bank, hand := mergePair(t)
 	ctx := context.Background()
 	// What goes with the hand row when it is deleted: its Review snooze and
 	// waiting time, and a pair marked "not a duplicate".
@@ -91,6 +91,45 @@ func TestMergingRowsTakesTheChosenFieldsAndUndoPutsBothBack(t *testing.T) {
 	if err := q.InsertIntegrityIgnored(ctx, db.InsertIntegrityIgnoredParams{WalletID: wid, TransactionID: hand, Type: "category_sign"}); err != nil {
 		t.Fatal(err)
 	}
+	// The AI flagged each for a user, one of them for the pair, and the hand row had
+	// a bank ref merged into it before.
+	var flagged []db.AiUnusual
+	for i, name := range []string{"reader", "other"} {
+		user, err := q.CreateUser(ctx, db.CreateUserParams{Username: name, Email: name + "@example.test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := db.InsertAIUnusualParams{UserID: user.ID, WalletID: wid, TransactionID: hand, Kind: "new", Amount: 1349, Usual: 7, Payments: 3}
+		if i == 0 {
+			f.TransactionID, f.Kind, f.OtherID = bank, "double", nullID(&hand)
+		}
+		id, err := q.InsertAIUnusual(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 {
+			if _, err := q.SetAIUnusualFine(ctx, db.SetAIUnusualFineParams{ID: id, UserID: user.ID, WalletID: wid}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	flags := func() []db.AiUnusual {
+		t.Helper()
+		rows, err := q.ListAIUnusualFor(ctx, hand)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range rows {
+			rows[i].ID = 0 // a flag comes back under a new one
+		}
+		return rows
+	}
+	if flagged = flags(); len(flagged) != 2 {
+		t.Fatalf("flags = %+v, want both", flagged)
+	}
+	if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{AccountID: acc, ImportRef: "eb:old", TransactionID: nullID(&hand)}); err != nil {
+		t.Fatal(err)
+	}
 	before := map[int64]db.Transaction{}
 	tagsBefore := map[int64][]string{}
 	for _, id := range []int64{bank, hand} {
@@ -99,7 +138,7 @@ func TestMergingRowsTakesTheChosenFieldsAndUndoPutsBothBack(t *testing.T) {
 	}
 
 	// Date, amount and status stay the bank's; the rest comes from the hand row.
-	token, err := s.MergeRows(ctx, wid, bank, hand, []string{"payee", "category", "memo", "tags"})
+	token, err := s.MergeRows(ctx, wid, bank, hand, []string{"payee", "category", "memo", "tags"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,6 +158,13 @@ func TestMergingRowsTakesTheChosenFieldsAndUndoPutsBothBack(t *testing.T) {
 	if att, mail := links(t, raw); att != bank || mail != bank {
 		t.Errorf("receipt on %d, mail on %d, want both on the kept row %d", att, mail, bank)
 	}
+	oldRef := func(row int64) {
+		t.Helper()
+		if refs, err := q.ListMergedImportRefs(ctx, acc); err != nil || len(refs) != 1 || refs[0].TransactionID != nullID(&row) {
+			t.Errorf("merged refs = %+v (%v), want the old one on row %d", refs, err, row)
+		}
+	}
+	oldRef(bank)
 
 	if err := s.UndoMerge(ctx, wid, "another"); !errors.Is(err, ErrUndoStale) {
 		t.Errorf("undo with another merge's token = %v, want ErrUndoStale", err)
@@ -126,6 +172,10 @@ func TestMergingRowsTakesTheChosenFieldsAndUndoPutsBothBack(t *testing.T) {
 	if err := s.UndoMerge(ctx, wid, token); err != nil {
 		t.Fatal(err)
 	}
+	if got := flags(); !slices.Equal(got, flagged) {
+		t.Errorf("the AI's flags = %+v, want %+v", got, flagged)
+	}
+	oldRef(hand)
 	for _, id := range []int64{bank, hand} {
 		row, err := q.GetTransaction(ctx, id)
 		if err != nil {
@@ -170,7 +220,7 @@ func TestUndoIsRefusedOnceTheKeptRowChanged(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _, _, wid, _, bank, hand := mergePair(t)
-			token, err := s.MergeRows(context.Background(), wid, bank, hand, []string{"memo"})
+			token, err := s.MergeRows(context.Background(), wid, bank, hand, []string{"memo"}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -191,7 +241,7 @@ func TestReviewMergeMovesAttachmentsAndEndsTheRegisterUndo(t *testing.T) {
 	ctx := context.Background()
 	x, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-01", Amount: -500})
 	y, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-02", Amount: -500})
-	token, err := s.MergeRows(ctx, wid, x.ID, y.ID, nil)
+	token, err := s.MergeRows(ctx, wid, x.ID, y.ID, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,26 +263,26 @@ func TestReviewMergeMovesAttachmentsAndEndsTheRegisterUndo(t *testing.T) {
 func TestMergingRowsRefusesWhatItCannotMerge(t *testing.T) {
 	s, q, raw, wid, acc, bank, hand := mergePair(t)
 	ctx := context.Background()
-	if _, err := s.MergeRows(ctx, wid, bank, hand, []string{"info"}); !errors.Is(err, ErrMergeField) {
+	if _, err := s.MergeRows(ctx, wid, bank, hand, []string{"color"}, nil); !errors.Is(err, ErrMergeField) {
 		t.Errorf("unknown field = %v", err)
 	}
 	other, _ := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: wid, Name: "Card", Type: "card", CurrencyID: 1, Position: 2})
 	elsewhere, _ := s.Create(ctx, wid, Input{AccountID: other.ID, Date: "2026-11-26", Amount: -1299})
-	if _, err := s.MergeRows(ctx, wid, bank, elsewhere.ID, nil); !errors.Is(err, ErrMergeAccounts) {
+	if _, err := s.MergeRows(ctx, wid, bank, elsewhere.ID, nil, nil); !errors.Is(err, ErrMergeAccounts) {
 		t.Errorf("different accounts = %v", err)
 	}
 	split, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299, Splits: []Split{{Amount: -1299}}})
-	if _, err := s.MergeRows(ctx, wid, bank, split.ID, nil); !errors.Is(err, ErrMergeKind) {
+	if _, err := s.MergeRows(ctx, wid, bank, split.ID, nil, nil); !errors.Is(err, ErrMergeKind) {
 		t.Errorf("split = %v", err)
 	}
 	leg, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299})
 	if _, err := raw.ExecContext(ctx, `INSERT INTO transfers (txn_from_id, txn_to_id) VALUES (?, ?)`, leg.ID, elsewhere.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MergeRows(ctx, wid, leg.ID, hand, nil); !errors.Is(err, ErrMergeKind) {
+	if _, err := s.MergeRows(ctx, wid, leg.ID, hand, nil, nil); !errors.Is(err, ErrMergeKind) {
 		t.Errorf("transfer = %v", err)
 	}
-	if _, err := s.MergeRows(ctx, wid+1, bank, hand, nil); !errors.Is(err, ErrNotFound) {
+	if _, err := s.MergeRows(ctx, wid+1, bank, hand, nil, nil); !errors.Is(err, ErrNotFound) {
 		t.Errorf("another wallet = %v", err)
 	}
 	// Nothing was merged, so nothing is there to undo.
@@ -249,7 +299,7 @@ func TestMergingTwoBankRowsKeepsTheDroppedRefImported(t *testing.T) {
 	ctx := context.Background()
 	a, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299, ImportRef: "eb:a"})
 	b, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-27", Amount: -1299, ImportRef: "eb:b"})
-	token, err := s.MergeRows(ctx, wid, a.ID, b.ID, []string{"date"})
+	token, err := s.MergeRows(ctx, wid, a.ID, b.ID, []string{"date"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +318,7 @@ func TestMergingTwoBankRowsKeepsTheDroppedRefImported(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-28", Amount: -1299, ImportRef: "eb:b"})
-	if token, err = s.MergeRows(ctx, wid, a.ID, c.ID, nil); err != nil {
+	if token, err = s.MergeRows(ctx, wid, a.ID, c.ID, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.UndoMerge(ctx, wid, token); err != nil {
@@ -315,7 +365,7 @@ func TestMergeKeepsWhatIsReconciled(t *testing.T) {
 			for i, id := range ids {
 				was[i], _ = q.GetTransaction(ctx, id)
 			}
-			if _, err := s.MergeRows(ctx, wid, bank, hand, tc.take); !errors.Is(err, tc.want) {
+			if _, err := s.MergeRows(ctx, wid, bank, hand, tc.take, nil); !errors.Is(err, tc.want) {
 				t.Fatalf("merge = %v, want %v", err, tc.want)
 			}
 			got, err := q.GetTransaction(ctx, bank)
@@ -348,7 +398,7 @@ func TestMergeLockGoesByTheValues(t *testing.T) {
 	ctx := context.Background()
 	keep, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299})
 	drop, _ := s.Create(ctx, wid, Input{AccountID: acc, Date: "2026-11-26", Amount: -1299, Status: StatusReconciled})
-	if _, err := s.MergeRows(ctx, wid, keep.ID, drop.ID, []string{"status"}); err != nil {
+	if _, err := s.MergeRows(ctx, wid, keep.ID, drop.ID, []string{"status"}, nil); err != nil {
 		t.Errorf("merge = %v, want it made", err)
 	}
 }
@@ -393,5 +443,135 @@ func TestReviewMergeRefusedForAReconciledRow(t *testing.T) {
 	}
 	if days, err := q.ListImportRefDays(ctx, acc); err != nil || len(days) != 0 {
 		t.Errorf("the refused merge kept a day: %+v (%v)", days, err)
+	}
+}
+
+// Info, payment mode and vehicle are fields of the merge. A page from before they
+// were names none of them: what only one row has stays, and two values are refused
+// rather than one lost unseen.
+func TestMergeSettlesInfoPaymentModeAndVehicle(t *testing.T) {
+	type values struct {
+		info string
+		mode int
+		car  int // 0 is none
+		memo string
+	}
+	all := []string{"info", "paymentMode", "vehicle"}
+	const fill = "d=45210 v=38.2"
+	for _, tc := range []struct {
+		name          string
+		kept, dropped values
+		take, keep    []string
+		want          values
+		refused       bool
+	}{
+		{"taken", values{"a", 6, 1, ""}, values{"b", 4, 2, ""}, all, nil, values{"b", 4, 2, ""}, false},
+		{"taken, though empty", values{"a", 6, 1, ""}, values{}, all, nil, values{}, false},
+		{"kept", values{"a", 6, 1, ""}, values{"b", 4, 2, ""}, nil, all, values{"a", 6, 1, ""}, false},
+		{"kept, though empty", values{}, values{"b", 4, 2, ""}, nil, all, values{}, false},
+		{"not named, only the dropped one's", values{}, values{"b", 4, 2, ""}, nil, nil, values{"b", 4, 2, ""}, false},
+		{"not named, only the kept one's", values{"a", 6, 1, ""}, values{}, nil, nil, values{"a", 6, 1, ""}, false},
+		{"not named, the same", values{"a", 6, 1, ""}, values{" a", 6, 1, ""}, nil, nil, values{"a", 6, 1, ""}, false},
+		{"not named, the same but for a byte order mark", values{info: "a"}, values{info: "\ufeffa\u00a0"}, nil, nil, values{info: "a"}, false},
+		{"not named, a fill, the same but for a byte order mark", values{memo: fill}, values{car: 1, memo: "\ufeff" + fill}, nil, nil, values{car: 1, memo: fill}, false},
+		{"not named, two infos", values{info: "a"}, values{info: "b"}, nil, nil, values{}, true},
+		{"not named, two payment modes", values{mode: 6}, values{mode: 4}, nil, nil, values{}, true},
+		{"not named, two vehicles", values{car: 1}, values{car: 2}, nil, nil, values{}, true},
+		{"a fill and its memo", values{memo: "ENI"}, values{car: 1, memo: fill}, []string{"vehicle", "memo"}, nil, values{car: 1, memo: fill}, false},
+		{"a fill without its memo", values{memo: "ENI"}, values{car: 1, memo: fill}, []string{"vehicle"}, nil, values{}, true},
+		{"a fill's memo without the vehicle", values{memo: "ENI"}, values{car: 1, memo: fill}, []string{"memo"}, []string{"vehicle"}, values{}, true},
+		{"not named, a fill without its memo", values{memo: "ENI"}, values{car: 1, memo: fill}, nil, nil, values{}, true},
+		{"not named, a fill and its memo", values{memo: "ENI"}, values{car: 1, memo: fill}, []string{"memo"}, nil, values{car: 1, memo: fill}, false},
+		{"not named, a kept fill without its memo", values{car: 1, memo: fill}, values{memo: "ENI"}, []string{"memo"}, nil, values{}, true},
+		{"one vehicle, another memo", values{car: 1, memo: fill}, values{car: 1, memo: "ENI"}, []string{"memo"}, nil, values{car: 1, memo: "ENI"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, q, wid, acc := newTestService(t)
+			ctx := context.Background()
+			cars := []*int64{nil}
+			for _, name := range []string{"Car", "Van"} {
+				v, err := q.InsertVehicle(ctx, db.InsertVehicleParams{WalletID: wid, Name: name})
+				if err != nil {
+					t.Fatal(err)
+				}
+				cars = append(cars, &v.ID)
+			}
+			var ids [2]int64
+			for i, v := range []values{tc.kept, tc.dropped} {
+				tx, err := s.Create(ctx, wid, Input{
+					AccountID: acc, Date: "2026-05-01", Amount: -4000, Info: v.info, PaymentMode: v.mode, VehicleID: cars[v.car], Memo: v.memo,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				ids[i] = tx.ID
+			}
+			_, err := s.MergeRows(ctx, wid, ids[0], ids[1], tc.take, tc.keep)
+			if tc.refused {
+				if _, gone := s.Get(ctx, ids[1]); !errors.Is(err, ErrMergeUnsettled) || gone != nil {
+					t.Fatalf("merge = %v, the other row %v, want it refused", err, gone)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.Get(ctx, ids[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			car := slices.IndexFunc(cars, func(id *int64) bool {
+				return (id == nil) == (got.VehicleID == nil) && (id == nil || *id == *got.VehicleID)
+			})
+			if have := (values{got.Info, got.PaymentMode, car, got.Memo}); have != tc.want {
+				t.Errorf("merged = %+v, want %+v", have, tc.want)
+			}
+		})
+	}
+}
+
+// A merge with one reconciled row counts as an edit of it only when it is one.
+func TestMergeCountsAReconciledRowWhenItChanges(t *testing.T) {
+	words := []string{"payee", "category", "memo", "tags"}
+	for _, tc := range []struct {
+		name       string
+		reconciled string
+		take       []string
+		most       int // the reconciled rows it touches
+	}{
+		{"the kept one, unchanged", "bank", nil, 0},
+		{"the kept one, with the other's memo", "bank", []string{"memo"}, 1},
+		{"the kept one, with the other's payee", "bank", []string{"payee"}, 1},
+		{"the kept one, with the other's category", "bank", []string{"category"}, 1},
+		{"the kept one, with the other's tags", "bank", []string{"tags"}, 1},
+		{"the kept one, with the other's info", "bank", []string{"info"}, 1},
+		{"the kept one, with the other's payment mode", "bank", []string{"paymentMode"}, 1},
+		{"the dropped one, whole", "hand", append(words, "date", "amount", "status", "info", "paymentMode"), 0},
+		{"the dropped one, without its memo", "hand", []string{"payee", "category", "tags", "date", "amount", "status", "info", "paymentMode"}, 1},
+		{"both", "both", nil, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _, _, wid, _, bank, hand := mergePair(t)
+			for name, id := range map[string]int64{"bank": bank, "hand": hand} {
+				if tc.reconciled == name || tc.reconciled == "both" {
+					if err := s.SetStatus(context.Background(), id, StatusReconciled); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			merge := func(most int) error {
+				_, err := s.MergeRows(reconciled.WithLimit(context.Background(), wid, most), wid, bank, hand, tc.take, nil)
+				return err
+			}
+			var refused *reconciled.Refused
+			if tc.most > 0 {
+				if err := merge(tc.most - 1); !errors.As(err, &refused) || refused.Count != tc.most {
+					t.Fatalf("limit %d = %v, want it refused for %d", tc.most-1, err, tc.most)
+				}
+			}
+			if err := merge(tc.most); err != nil {
+				t.Errorf("limit %d = %v, want it made", tc.most, err)
+			}
+		})
 	}
 }

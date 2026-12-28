@@ -496,6 +496,8 @@ func (h *transactionHandlers) mergeTransactions(w http.ResponseWriter, r *http.R
 		// Take, when present, makes it the register's merge (#786): the fields
 		// the kept row takes from the dropped one, undone by DELETE.
 		Take *[]string `json:"take"`
+		// Keep names what the kept row keeps of its own though the other differs.
+		Keep []string `json:"keep"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
@@ -507,7 +509,7 @@ func (h *transactionHandlers) mergeTransactions(w http.ResponseWriter, r *http.R
 	var err error
 	token := ""
 	if body.Take != nil {
-		token, err = h.svc.MergeRows(r.Context(), wl.ID, body.KeepID, body.DropID, *body.Take)
+		token, err = h.svc.MergeRows(r.Context(), wl.ID, body.KeepID, body.DropID, *body.Take, body.Keep)
 	} else {
 		err = h.svc.Merge(r.Context(), wl.ID, body.KeepID, body.DropID)
 	}
@@ -524,6 +526,8 @@ func (h *transactionHandlers) mergeTransactions(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusBadRequest, "not_mergeable", "a transfer or a split cannot be merged")
 	case errors.Is(err, transaction.ErrMergeField):
 		writeError(w, http.StatusBadRequest, "invalid_field", "unknown merge field")
+	case errors.Is(err, transaction.ErrMergeUnsettled):
+		writeError(w, http.StatusConflict, "fields_differ", "the two rows differ in info, payment mode or vehicle: reload the page to choose which one stays")
 	case errors.Is(err, transaction.ErrMergeLocked):
 		writeError(w, http.StatusConflict, "reconciled_fields", "one of the two is reconciled: take its date, amount and status")
 	case errors.Is(err, transaction.ErrMergeReconciled):

@@ -1887,6 +1887,7 @@
     "selectedOtherSide_one": "{{count}} virement sélectionné est rapproché de l’autre côté, dans {{accounts}}.",
     "selectedOtherSide_other": "{{count}} virements sélectionnés sont rapprochés de l’autre côté, dans {{accounts}}.",
     "lockedMergeTitle": "Fusionner une opération rapprochée ?",
+    "lockedMerge": "L’une des deux opérations est rapprochée. Les fusionner quand même ?",
     "lockedMergeBoth": "Les deux opérations sont rapprochées. Les fusionner quand même ?",
     "lockedMergeAction": "Fusionner quand même",
     "lockedBulk": "Les modifier quand même ?",
@@ -4346,6 +4347,7 @@
     "same": "identiques",
     "lockedRow": "car cette ligne est rapprochée",
     "lockedStatus": "car l’une des deux l’est",
+    "fuelTogether": "Le compteur et les litres sont dans la note : le véhicule et la note viennent de la même ligne.",
     "result": "Résultat",
     "keepsRef": "Elle reste liée à la banque : la synchronisation ne la réimporte pas",
     "amountsDiffer": "Montants différents : {{a}} et {{b}}",
@@ -4360,6 +4362,7 @@
     "undoStale": "Une fusion plus récente a pris la place de celle-ci, et seule la dernière peut être annulée.",
     "gone": "L'une des lignes n'existe plus. La page la montre maintenant telle qu'elle est.",
     "nowReconciled": "L’une des deux a été rapprochée entre-temps : sa date, son montant et son statut restent. Vérifiez le résultat, puis fusionnez à nouveau.",
+    "changed": "Les deux lignes ont changé entre-temps. Vérifiez le résultat, puis fusionnez à nouveau.",
     "loadFailed": "Impossible de charger les deux lignes.",
     "retry": "Réessayer"
   },

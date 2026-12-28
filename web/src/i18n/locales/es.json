@@ -1887,6 +1887,7 @@
     "selectedOtherSide_one": "{{count}} transferencia seleccionada está conciliada en su otro lado, en {{accounts}}.",
     "selectedOtherSide_other": "{{count}} transferencias seleccionadas están conciliadas en su otro lado, en {{accounts}}.",
     "lockedMergeTitle": "¿Fusionar un movimiento conciliado?",
+    "lockedMerge": "Uno de los dos movimientos está conciliado. ¿Fusionarlos de todos modos?",
     "lockedMergeBoth": "Los dos movimientos están conciliados. ¿Fusionarlos de todos modos?",
     "lockedMergeAction": "Fusionar de todos modos",
     "lockedBulk": "¿Editarlos de todos modos?",
@@ -4346,6 +4347,7 @@
     "same": "iguales",
     "lockedRow": "porque esa fila está conciliada",
     "lockedStatus": "porque una de las dos lo está",
+    "fuelTogether": "El cuentakilómetros y los litros están en la nota: el vehículo y la nota vienen de la misma fila.",
     "result": "Resultado",
     "keepsRef": "Sigue vinculada al banco: la sincronización no la vuelve a importar",
     "amountsDiffer": "Importes distintos: {{a}} y {{b}}",
@@ -4360,6 +4362,7 @@
     "undoStale": "Una fusión posterior ha ocupado el lugar de esta, y solo se puede deshacer la última.",
     "gone": "Una de las filas ya no está. La página ahora la muestra tal como es.",
     "nowReconciled": "Una de las dos se ha conciliado mientras tanto: su fecha, su importe y su estado se mantienen. Revisa el resultado y vuelve a fusionar.",
+    "changed": "Las dos filas han cambiado mientras tanto. Revisa el resultado y vuelve a fusionar.",
     "loadFailed": "No se pudieron cargar las dos filas.",
     "retry": "Reintentar"
   },

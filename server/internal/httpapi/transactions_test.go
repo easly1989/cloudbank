@@ -552,7 +552,7 @@ func TestMergingRegisterRowsAndUndo(t *testing.T) {
 	if r := bob.do(http.MethodPost, base+"/transactions/merge", merge, true); r.StatusCode != http.StatusNotFound {
 		t.Fatalf("bob merge = %d, want 404", r.StatusCode)
 	}
-	if r := admin.do(http.MethodPost, base+"/transactions/merge", map[string]any{"keepId": bank, "dropId": handID, "take": []string{"info"}}, true); r.StatusCode != http.StatusBadRequest {
+	if r := admin.do(http.MethodPost, base+"/transactions/merge", map[string]any{"keepId": bank, "dropId": handID, "take": []string{"color"}}, true); r.StatusCode != http.StatusBadRequest {
 		t.Fatalf("merge an unknown field = %d, want 400", r.StatusCode)
 	}
 	r = admin.do(http.MethodPost, base+"/transactions/merge", merge, true)
@@ -862,6 +862,24 @@ func TestReviewMergeAndAReconciledRow(t *testing.T) {
 	if after := c.ledger(); after != before {
 		t.Errorf("after the undo:\n%s\nwas\n%s", after, before)
 	}
+	// Nothing of the reconciled one changes: no more than any other merge.
+	token = merge(base, body(bank, hand, "date", "status", "memo"), "0", http.StatusOK, "")
+	c.do(http.MethodDelete, base+"/transactions/merge?token="+token, nil, true).Body.Close()
+
+	// A page that does not show the payment mode: two of them are for a person to
+	// choose from.
+	for id, mode := range map[int64]int{bank: 6, hand: 4} {
+		c.do(http.MethodPost, base+"/transactions/bulk", map[string]any{"ids": []int64{id}, "field": "paymentMode", "value": mode}, true).Body.Close()
+	}
+	settled := body(bank, hand, "date", "status", "memo")
+	merge(base, settled, "0", http.StatusConflict, "fields_differ")
+	settled["keep"] = []string{"color"}
+	merge(base, settled, "0", http.StatusBadRequest, "invalid_field")
+	settled["keep"] = []string{"paymentMode"}
+	merge(base, settled, "0", http.StatusConflict, "touches_reconciled")
+	token = merge(base, settled, "1", http.StatusOK, "")
+	c.do(http.MethodDelete, base+"/transactions/merge?token="+token, nil, true).Body.Close()
+
 	// The other way round, only the ordinary one goes.
 	merge(base, map[string]any{"keepId": hand, "dropId": bank}, "", http.StatusNoContent, "")
 }

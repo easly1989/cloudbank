@@ -1887,6 +1887,7 @@
     "selectedOtherSide_one": "{{count}} selected transfer is reconciled on its other side, in {{accounts}}.",
     "selectedOtherSide_other": "{{count}} selected transfers are reconciled on their other side, in {{accounts}}.",
     "lockedMergeTitle": "Merge a reconciled transaction?",
+    "lockedMerge": "One of the two transactions is reconciled. Merge them anyway?",
     "lockedMergeBoth": "Both transactions are reconciled. Merge them anyway?",
     "lockedMergeAction": "Merge anyway",
     "lockedBulk": "Edit anyway?",
@@ -4346,6 +4347,7 @@
     "same": "same",
     "lockedRow": "because that row is reconciled",
     "lockedStatus": "because one of the two is",
+    "fuelTogether": "The odometer and litres are in the memo, so the vehicle and the memo come from the same row.",
     "result": "Result",
     "keepsRef": "It stays linked to the bank: sync does not import it again",
     "amountsDiffer": "Different amounts: {{a}} and {{b}}",
@@ -4360,6 +4362,7 @@
     "undoStale": "A later merge replaced this one, and only the last merge can be undone.",
     "gone": "One of the rows is no longer there. The page now shows it as it is.",
     "nowReconciled": "One of the two was reconciled in the meantime, so its date, amount and status stay. Look at the result, then merge again.",
+    "changed": "The two rows have changed in the meantime. Look at the result, then merge again.",
     "loadFailed": "The two rows could not be loaded.",
     "retry": "Try again"
   },
