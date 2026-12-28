@@ -253,9 +253,10 @@ pipeline as a file import, with extra reconciliation:
   the movement a new reference, it is recognised by its amount and the bank's day,
   or by the date you chose, and not imported again. In rare cases it still comes in
   twice, for example when the bank changes its day too: **Possible duplicates** in
-  Review shows the two if they are at most 14 days apart. A pending transaction
-  that you have not reconciled takes the bank's date when it books, also if you
-  changed it.
+  Review shows the two if they are at most 14 days apart. Rarely, a new payment of
+  the same amount on the date you typed is taken for the old one and left out. A
+  pending transaction that you have not reconciled takes the bank's date when it
+  books, also if you changed it.
 - **Right status.** A **booked** bank transaction is imported as **reconciled**, a
   **pending** one as **cleared**; when a pending row later books, it is **settled
   up** to reconciled instead of duplicated.

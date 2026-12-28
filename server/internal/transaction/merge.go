@@ -181,26 +181,13 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	if d.ImportRef != "" && (k.ImportRef == "" || (mail(k.ImportRef) && !mail(d.ImportRef))) {
 		ref, refRow = d.ImportRef, dropID
 	}
-	// With its date and status, a bank row that is reconciled gives its bank day
-	// too: the kept row was its pending form. Not when the kept row's own bank day
-	// is the date chosen: that one is right.
-	if refRow == keepID && from["date"] && from["status"] && d.Status == StatusReconciled && d.ImportRef != "" && !mail(d.ImportRef) {
-		was, err := bankDay(ctx, qtx, k)
-		if err != nil {
-			return err
-		}
-		day, err := bankDay(ctx, qtx, d)
-		if err != nil {
-			return err
-		}
-		if was.Day != res.Date {
-			undo.BankDay = &was
-			if err := setBankDay(ctx, qtx, k, day); err != nil {
-				return err
-			}
-		}
-	} else if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: refRow, Date: res.Date}); err != nil {
+	if undo.BankDay, err = takeBankDay(ctx, qtx, k, d, from["date"] && from["status"]); err != nil {
 		return err
+	}
+	if undo.BankDay == nil {
+		if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: refRow, Date: res.Date}); err != nil {
+			return err
+		}
 	}
 	if err := qtx.UpdateTransaction(ctx, db.UpdateTransactionParams{
 		Date: res.Date, Amount: res.Amount, PaymentMode: k.PaymentMode, Status: res.Status,
@@ -262,6 +249,29 @@ func bankDay(ctx context.Context, qtx *db.Queries, r db.Transaction) (db.GetImpo
 		return db.GetImportRefDayRow{Day: r.Date, Booked: dbconv.B2i(r.Status == StatusReconciled)}, nil
 	}
 	return day, err
+}
+
+// takeBankDay gives k, before d merges into it, the bank day of d when only d had
+// booked: k was its pending form. It returns the day k had, nil when it stays.
+// The fields chosen do not matter for that: the merge window leaves out one equal
+// in both. But a kept day can count as booked and not be (a backup, or a pending
+// row reconciled by hand): settles, date and status both chosen from d, says so,
+// unless that day is the date chosen.
+func takeBankDay(ctx context.Context, qtx *db.Queries, k, d db.Transaction, settles bool) (*db.GetImportRefDayRow, error) {
+	for _, r := range []db.Transaction{k, d} {
+		if r.ImportRef == "" || strings.HasPrefix(r.ImportRef, MailRefPrefix) {
+			return nil, nil
+		}
+	}
+	was, err := bankDay(ctx, qtx, k)
+	if err != nil {
+		return nil, err
+	}
+	day, err := bankDay(ctx, qtx, d)
+	if err != nil || day.Booked == 0 || (was.Booked == 1 && (!settles || was.Day == d.Date)) {
+		return nil, err
+	}
+	return &was, setBankDay(ctx, qtx, k, day)
 }
 
 func setBankDay(ctx context.Context, qtx *db.Queries, r db.Transaction, day db.GetImportRefDayRow) error {

@@ -296,7 +296,8 @@ const keepImportRefDay = `-- name: KeepImportRefDay :exec
 INSERT INTO import_ref_days (account_id, import_ref, day, booked)
 SELECT account_id, import_ref, date, status = 2 FROM transactions
 WHERE id = ?1 AND import_ref <> '' AND date <> ?2
-ON CONFLICT DO NOTHING
+ON CONFLICT (account_id, import_ref) DO UPDATE SET booked = max(booked, excluded.booked)
+WHERE import_ref_days.day = excluded.day
 `
 
 type KeepImportRefDayParams struct {
@@ -307,8 +308,9 @@ type KeepImportRefDayParams struct {
 // Keeps a transaction's date as its bank's day before the date, or the row that
 // has its ref, becomes another one: call it before every UpdateTransaction that
 // can change the date, and before a merge moves the ref. date is the one the ref
-// will be on. A day kept before stays, being the bank's; so does one that the
-// date comes back to, which says the same as none. The sync reconciles what has
+// will be on. A day kept before stays, being the bank's. One that the date came
+// back to, or that an undone merge put back, says the same as none: only whether
+// it had booked is brought up to date. The sync reconciles what has
 // booked, so the status now says whether this one had. A person can change it:
 // a pending one they reconciled can then come in twice, and a booked one they
 // set back can be taken for a new payment on its date.
