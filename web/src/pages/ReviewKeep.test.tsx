@@ -146,7 +146,8 @@ const merge = async () =>
 /** The words of the last question. */
 const asked = () => {
   const { title, body } = confirm.mock.lastCall![0];
-  const words = (n: ReactNode) => renderToStaticMarkup(<>{n}</>).replace(/<[^>]*>/g, "");
+  const words = (n: ReactNode) =>
+    new DOMParser().parseFromString(renderToStaticMarkup(<>{n}</>), "text/html").body.textContent;
   return [words(title), words(body)];
 };
 
