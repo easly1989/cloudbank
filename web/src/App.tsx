@@ -10,9 +10,10 @@ import { AppLayout } from "./components/AppLayout";
 import { DemoLoginPage } from "./demo/DemoLoginPage";
 import { keepLink, LINK_PATH } from "./linkPhone";
 import { OnboardingTourProvider } from "./onboarding/TourProvider";
-// Setup and login are the entry screens (critical first paint), so they stay
-// eager; every other page is code-split into its own chunk (loaded on demand)
-// to keep the initial bundle small.
+// Setup, the app's first page and login are the entry screens (critical first
+// paint), so they stay eager; every other page is code-split into its own chunk
+// (loaded on demand) to keep the initial bundle small.
+import { FirstChoicePage } from "./pages/FirstChoicePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MOVED_SECTIONS } from "./pages/settings/legacy";
 import { SetupPage } from "./pages/SetupPage";
@@ -76,6 +77,7 @@ const LegacySettingsRedirect = lazy(() =>
   })),
 );
 const HomeSection = settingsSection("HomeSection");
+const AppSection = settingsSection("AppSection");
 const AccountSection = settingsSection("AccountSection");
 const ApiTokensSection = settingsSection("ApiTokensSection");
 const PersonalizationSection = settingsSection("PersonalizationSection");
@@ -141,10 +143,13 @@ export function App() {
   if (setupStatus.isLoading || isLoading) return <FullScreenLoader />;
 
   // First run: force the setup wizard.
-  if (setupStatus.data?.needsSetup) {
+  // In the Android app nobody makes an account: the person says where theirs are,
+  // and does so again if a start stopped halfway. There is no sign-in page there.
+  const inApp = setupStatus.data?.app;
+  if (setupStatus.data?.needsSetup || (inApp && !user)) {
     return (
       <Routes>
-        <Route path="/setup" element={<SetupPage />} />
+        <Route path="/setup" element={inApp ? <FirstChoicePage /> : <SetupPage />} />
         <Route path="*" element={<ToSetup />} />
       </Routes>
     );
@@ -162,7 +167,7 @@ export function App() {
   }
 
   // Not about a wallet, so it comes before them: someone with none can link too.
-  if (!__DEMO__ && pathname === LINK_PATH) {
+  if (!__DEMO__ && !inApp && pathname === LINK_PATH) {
     return (
       <Suspense fallback={<FullScreenLoader />}>
         <LinkPhonePage />
@@ -250,6 +255,7 @@ function AuthenticatedApp() {
           {/* /settings itself, and the oldest bookmarks' ?tab=. */}
           <Route index element={<LegacySettingsRedirect />} />
           <Route path="home" element={<HomeSection />} />
+          <Route path="app" element={<AppSection />} />
           <Route path="account" element={<AccountSection />} />
           {!__DEMO__ && <Route path="account/tokens" element={<ApiTokensSection />} />}
           <Route path="personalization" element={<PersonalizationSection />} />

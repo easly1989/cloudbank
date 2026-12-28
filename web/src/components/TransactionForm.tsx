@@ -31,6 +31,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Fragment,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -43,7 +44,7 @@ import { useNavigate } from "react-router-dom";
 import { errorColor } from "../amountTone";
 import { useAuth } from "../auth/AuthProvider";
 import { useAskPastLimit } from "./aiLimit";
-import { useConfirm } from "./confirmContext";
+import { ConfirmingContext, useConfirm } from "./confirmContext";
 import { CreatableSelect } from "./CreatableSelect";
 import {
   ENTRY_FIELDS,
@@ -116,6 +117,16 @@ import {
 // closes.
 type SaveMode = "close" | "new";
 
+/**
+ * Sends an edit; null when it was given up, and the sheet stays open.
+ * `unreconciles`: the reader picked a status that is not reconciled.
+ */
+export type SendEdit = <T>(
+  edit: (known?: number) => Promise<T>,
+  unreconciles?: boolean,
+) => Promise<T | null>;
+const sendAsIs: SendEdit = (edit) => edit();
+
 export function TransactionForm({
   opened,
   onClose,
@@ -131,6 +142,7 @@ export function TransactionForm({
   startKind,
   shared,
   listsOnOpen = false,
+  sendEdit = sendAsIs,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -153,9 +165,13 @@ export function TransactionForm({
   shared?: string;
   /** Load the lists when the sheet first opens, not with the page (#876). */
   listsOnOpen?: boolean;
+  /** The register's asks first when the edit touches a reconciled transaction. */
+  sendEdit?: SendEdit;
 }) {
   const { t } = useTranslation();
   const confirm = useConfirm();
+  // Save may ask first: the Escape that answers it must not close the sheet.
+  const asking = useContext(ConfirmingContext);
   const navigate = useNavigate();
   const parseAmount = useAmountParser();
   const { user } = useAuth();
@@ -545,8 +561,9 @@ export function TransactionForm({
         const tbody = transferBody(accountId, toId, date, figures, memo, status);
         const tr =
           editingTransferId != null
-            ? await updateTransfer(walletId, editingTransferId, tbody)
+            ? await sendEdit((known) => updateTransfer(walletId, editingTransferId, tbody, known))
             : await createTransfer(walletId, tbody);
+        if (!tr) return null;
         // The leg that sits in this register is the row to mark.
         return { id: tr.fromAccountId === account.id ? tr.txnFromId : tr.txnToId };
       }
@@ -570,7 +587,21 @@ export function TransactionForm({
           : [],
       };
       if (!editing && templateId !== null) body.templateId = templateId;
-      if (editing) return updateTransaction(walletId, editing.id, body);
+      if (editing) {
+        const picked = body.status !== editing.status;
+        return sendEdit(
+          // Sent knowing of a reconciled row, this one: it may have become so
+          // while the sheet was open, and only a status picked here changes it.
+          (known) =>
+            updateTransaction(
+              walletId,
+              editing.id,
+              known && !picked ? { ...body, status: 2 } : body,
+              known,
+            ),
+          picked && body.status !== 2,
+        );
+      }
       const saved = await createTransaction(walletId, body);
       // The transaction stands even if its photo does not attach: say so, not fail.
       attachFailed.current = null;
@@ -584,7 +615,8 @@ export function TransactionForm({
       return saved;
     },
     onSuccess: (saved) => {
-      onSaved(saved?.id);
+      if (!saved) return;
+      onSaved(saved.id);
       void qc.invalidateQueries({ queryKey: ["payeeLast", walletId] });
       setReceipt(null);
       setAttachReceipt(false);
@@ -1113,6 +1145,7 @@ export function TransactionForm({
     <Drawer.Root
       opened={opened}
       onClose={requestClose}
+      closeOnEscape={!asking}
       position={phone ? "bottom" : "right"}
       size={phone ? "92%" : ENTRY_SHEET.width}
       classNames={{ content: "txnFormContent cb-entry", body: "txnFormInner" }}

@@ -1,4 +1,4 @@
-import { api, downloadFile } from "./core";
+import { api, downloadFile, reconciledLimit } from "./core";
 import type { Split } from "./ledger";
 
 // --- Templates ---
@@ -124,12 +124,14 @@ export const deleteSchedule = (walletId: number, id: number) =>
 
 /** Changes to one posting of a schedule; what is left out comes from the schedule. */
 export interface SchedulePostInput {
+  /** The occurrence meant, by the schedule's nextDue; refused when it is past. */
+  nextDue?: string;
   amount?: number;
   date?: string;
   status?: number;
 }
 
-export const postScheduleNow = (walletId: number, id: number, body?: SchedulePostInput) =>
+export const postScheduleNow = (walletId: number, id: number, body: SchedulePostInput) =>
   api.post<void>(`/api/v1/wallets/${walletId}/schedules/${id}/post`, body);
 
 export type OccurrenceState = "registered" | "due" | "overdue";
@@ -151,6 +153,8 @@ export interface ScheduleOccurrence {
   status?: number;
   /** The schedule's first unregistered occurrence: the one Register and Skip act on. */
   next: boolean;
+  /** On the next one only: its due date before the weekend rule. */
+  nextDue?: string;
 }
 
 export interface ScheduleCalendar {
@@ -165,8 +169,8 @@ export const getScheduleCalendar = (walletId: number, from: string, to: string, 
     `/api/v1/wallets/${walletId}/schedules/calendar?from=${from}&to=${to}&today=${today}`,
   );
 
-export const skipSchedule = (walletId: number, id: number) =>
-  api.post<void>(`/api/v1/wallets/${walletId}/schedules/${id}/skip`);
+export const skipSchedule = (walletId: number, id: number, nextDue?: string) =>
+  api.post<void>(`/api/v1/wallets/${walletId}/schedules/${id}/skip`, { nextDue });
 
 export type ProposalCadence = "weekly" | "monthly" | "quarterly" | "yearly";
 
@@ -252,11 +256,12 @@ export const createTransfer = (walletId: number, body: TransferInput) =>
 export const getTransfer = (walletId: number, id: number) =>
   api.get<Transfer>(`/api/v1/wallets/${walletId}/transfers/${id}`);
 
-export const updateTransfer = (walletId: number, id: number, body: TransferInput) =>
-  api.patch<Transfer>(`/api/v1/wallets/${walletId}/transfers/${id}`, body);
+// `known`: as for a transaction's changes (ledger.ts).
+export const updateTransfer = (walletId: number, id: number, body: TransferInput, known?: number) =>
+  api.patch<Transfer>(`/api/v1/wallets/${walletId}/transfers/${id}`, body, reconciledLimit(known));
 
-export const deleteTransfer = (walletId: number, id: number) =>
-  api.del<void>(`/api/v1/wallets/${walletId}/transfers/${id}`);
+export const deleteTransfer = (walletId: number, id: number, known?: number) =>
+  api.del<void>(`/api/v1/wallets/${walletId}/transfers/${id}`, reconciledLimit(known));
 
 // --- Assignment rules ---
 

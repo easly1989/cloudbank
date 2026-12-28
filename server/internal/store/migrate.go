@@ -13,8 +13,8 @@ var migrationsFS embed.FS
 
 // migrate applies all embedded migrations in filename order. Applied versions
 // are recorded in schema_migrations, so it is idempotent and safe to run on
-// every startup. Each migration file is executed in a single transaction; the
-// pure-Go SQLite driver runs all statements in a file in one Exec.
+// every startup. Each migration file is executed in a single transaction; both
+// SQLite drivers run all statements in a file in one Exec.
 //
 // Migrations are forward-only: files are named NNNN_description.sql and, once
 // released, are never edited — a new file is added instead.

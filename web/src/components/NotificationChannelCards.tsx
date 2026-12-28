@@ -33,6 +33,7 @@ import {
   type NotificationChannelOptions,
   type NotificationChannelState,
 } from "../api/client";
+import { useInApp } from "../bootQueries";
 import { errorColor } from "../amountTone";
 import { useAuth } from "../auth/AuthProvider";
 import { notifyError } from "../notifyError";
@@ -50,10 +51,12 @@ const REASONS = ["unauthorized", "rejected", "unreachable", "local", "limited"];
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useChannel(channel: AddressedChannel, poll = false) {
+  const app = useInApp();
   const { data } = useQuery({
     queryKey: CHANNELS_KEY,
     queryFn: listNotificationChannels,
     refetchInterval: poll ? 3000 : false,
+    enabled: !app,
   });
   return data?.channels.find((c) => c.channel === channel);
 }

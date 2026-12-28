@@ -104,6 +104,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the accounts on this phone (Android app only)
+         * @description Exists only on the server inside the Android app, where every request needs the app's cookie: without it the answer is 403 app_only, and with the one of an earlier server the connection closes (#1003). Creates the only user, who is not an administrator, in the language of Accept-Language. The app's requests are signed in from then on. Asked again, it changes nothing.
+         */
+        post: operations["startApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Do now what is due (Android app only)
+         * @description Exists only on the server inside the Android app, like /api/v1/app/start. The app calls it when it comes back to the screen, since Android may have held the server's timers still: due schedules, goal repeats and bill reminders. Nothing is done twice, also when several calls and the timers run together.
+         */
+        post: operations["catchUpApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Back up everything on the phone in one file (Android app only)
+         * @description Exists only on the server inside the Android app, like /api/v1/app/start (#1013). Writes backup/cloudbank.zip in the data folder, with the database and the attachments as they are at this moment, while the server goes on. The file takes the place of the earlier one only once it is complete and read back; when this fails, the earlier one stays. The app copies it to where the person keeps it. Saved credentials are in it only as they are in the database, encrypted with a key that is not in it. It answers when it is done, which can take minutes with many attachments, and waits for the files that an import is still writing. An attachment whose file the phone has lost is taken from the earlier backup when that has it, so a new backup never has less than the one it replaces.
+         */
+        post: operations["backUpApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the last restore ended (Android app only) */
+        get: operations["getAppRestore"];
+        /**
+         * Check a backup, ready to be restored (Android app only)
+         * @description The body is the file itself. It is unpacked next to the data and checked whole: nothing changes until /api/v1/app/restore/apply. It takes the place of a file checked before. It accepts what /api/v1/app/backup writes, from this version or an earlier one, and the copy that the app saves when the server does not start. The answer comes after the whole body, also when the server knows it earlier. A file of more than 16 GiB is not read to its end, so its answer may be lost.
+         */
+        put: operations["checkAppRestore"];
+        post?: never;
+        /** Forget the checked backup (Android app only) */
+        delete: operations["discardAppRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/restore/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the checked backup in the place of the data (Android app only)
+         * @description After the answer the server stops by itself, with exit code 0. The next start puts the backup in place, and only then answers. If the restored data does not open in three starts, the fourth has the data from before.
+         */
+        post: operations["applyAppRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/config": {
         parameters: {
             query?: never;
@@ -3170,6 +3272,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/transactions/reconciled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count the reconciled transactions that a change to these would touch
+         * @description It changes nothing: it is for asking before a change is sent. Send the change with the count in X-Reconciled-Limit, so that a transaction reconciled in the meantime is not changed unasked. The other side of a transfer counts too. An id that is not in the wallet is not counted.
+         */
+        post: operations["countReconciledTransactions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/transactions/bulk-tags": {
         parameters: {
             query?: never;
@@ -4934,6 +5058,18 @@ export interface components {
                 message: string;
             };
         };
+        ReconciledCount: {
+            count: number;
+            accounts: {
+                /** Format: int64 */
+                id: number;
+                name: string;
+                count: number;
+            }[];
+        };
+        ReconciledRefusal: components["schemas"]["Error"] & {
+            reconciled?: components["schemas"]["ReconciledCount"];
+        };
         User: {
             /** Format: int64 */
             id: number;
@@ -5109,6 +5245,37 @@ export interface components {
             /** @description in January, on the year before */
             yearly: boolean;
         };
+        /** @description What a backup of the phone holds (Android app only). */
+        AppBackup: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description the CloudBank that made it */
+            version: string;
+            /**
+             * Format: int64
+             * @description bytes of the file
+             */
+            size: number;
+            attachments: number;
+            /** @description attachments whose file was lost, or not whole, when the backup was made */
+            missingAttachments: number;
+            wallets: {
+                title: string;
+                /** Format: int64 */
+                transactions: number;
+            }[];
+            /** @description The latest transaction up to the day of the backup; null when there is none. */
+            lastTransaction: {
+                /** Format: date */
+                date: string;
+                /** @description empty for none */
+                payee: string;
+                memo: string;
+            } | null;
+            retype: components["schemas"]["AppRetype"];
+        };
+        /** @description The saved credentials that this phone cannot decrypt, because they were saved under another key: the person types them again. ai: the key of the AI provider. */
+        AppRetype: "ai"[];
         /** @description A user's AI configuration. The API key is never returned; only hasKey. */
         AISettings: {
             /** @description the master switch */
@@ -7252,6 +7419,11 @@ export interface components {
             status?: number;
             /** @description The schedule's first unregistered occurrence: the one posting now or skipping acts on. */
             next: boolean;
+            /**
+             * Format: date
+             * @description On the next one only: its due date before the weekend rule, to send with a post or a skip.
+             */
+            nextDue?: string;
         };
         ScheduleCalendar: {
             /** Format: date */
@@ -7262,7 +7434,19 @@ export interface components {
             today: string;
             occurrences: components["schemas"]["ScheduleOccurrence"][];
         };
+        ScheduleSkipInput: {
+            /**
+             * Format: date
+             * @description The occurrence meant: the schedule's nextDue as the reader saw it. When the schedule is no longer there, nothing is done (409).
+             */
+            nextDue?: string;
+        };
         SchedulePostInput: {
+            /**
+             * Format: date
+             * @description The occurrence meant: the schedule's nextDue as the reader saw it. When the schedule is no longer there, nothing is done (409).
+             */
+            nextDue?: string;
             /**
              * Format: int64
              * @description Not for a split schedule; negative for a transfer.
@@ -7709,7 +7893,7 @@ export interface components {
             importRef?: string;
             /**
              * Format: int64
-             * @description reconcile: update this existing pending transaction instead of inserting
+             * @description reconcile: update this existing transaction instead of inserting; one already reconciled takes only importRef
              */
             updateId?: number;
         };
@@ -7745,6 +7929,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit. Nothing was changed. Only for a request with that header. */
+        TouchesReconciled: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ReconciledRefusal"];
+            };
+        };
         /** @description app_too_old or server_too_old: the two speak different sync versions; nothing was read, and the one named has to be updated. full_copy_required: the server cannot tell what changed since the cursor, because a backup was restored, no phone was linked for a while, or the cursor is of another syncVersion. The app deletes its whole copy, then starts without a cursor and copies every wallet. Changes not sent yet are not part of the copy, and stay. */
         SyncConflict: {
             headers: {
@@ -7792,6 +7985,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+        ReconciledLimit: number;
         /** @description The version the app speaks. The server answers only its own, which /app-sync/status says. */
         SyncVersion: number;
     };
@@ -7901,6 +8096,8 @@ export interface operations {
                     "application/json": {
                         setupStatus: {
                             needsSetup: boolean;
+                            /** @description as in GET /setup/status */
+                            app?: boolean;
                         } | null;
                         version: {
                             version: string;
@@ -7940,7 +8137,301 @@ export interface operations {
                 content: {
                     "application/json": {
                         needsSetup: boolean;
+                        /** @description True when the server runs inside the Android app, for one person without a password (#1003). Any other server leaves it out. */
+                        app?: boolean;
                     };
+                };
+            };
+        };
+    };
+    startApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Nothing yet; an empty object or no body. */
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The accounts are on this phone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    catchUpApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    backUpApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The backup is made. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBackup"];
+                };
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description busy: attachments were deleted during each of three tries. The earlier file stays; try again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description damaged: the database itself is; no_accounts: nobody has used the app yet; too_large: a restore would refuse it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description disk_full: the phone has no space for it. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAppRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The last restore, and what to type again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description waiting: the server has yet to start again. done: the data is the restored one. undone: the restored data did not open, and the data from before is back.
+                         * @enum {string}
+                         */
+                        outcome: "none" | "waiting" | "done" | "undone";
+                        retype: components["schemas"]["AppRetype"];
+                    };
+                };
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkAppRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description The file is good. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBackup"];
+                };
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_slow: nothing came for two minutes. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description restarting: a restore waits for the server to start again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file cannot be used, and nothing changed. damaged: incomplete or broken. newer: from a later version of CloudBank. not_backup: not a backup of CloudBank. not_phone: the data of a server, with more people or an administrator. no_accounts: nobody had used it yet. unsafe: it holds something that no backup has. too_large: it unpacks to far more than its size, or has too many files. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description disk_full: the phone has no space to unpack it. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    discardAppRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten; its space is free again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description restarting: it is being restored. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applyAppRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The server is about to stop. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description nothing_checked: no file was checked since the server started. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -12255,7 +12746,10 @@ export interface operations {
     fixIntegrity: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -12281,12 +12775,16 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     resolveIntegrity: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -12317,13 +12815,13 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
-            /** @description not_applicable: a transaction does not have this problem (any more). */
+            /** @description `not_applicable`: a transaction does not have this problem (any more); `touches_reconciled`: flip would change more reconciled transactions than X-Reconciled-Limit. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ReconciledRefusal"];
                 };
             };
         };
@@ -13864,7 +14362,10 @@ export interface operations {
     bulkEditTransactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -13898,12 +14399,16 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     bulkDeleteTransactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -13930,12 +14435,46 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
+        };
+    };
+    countReconciledTransactions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description How many and in which accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciledCount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
         };
     };
     bulkTagTransactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -13965,6 +14504,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     bulkCategorizeTransactions: {
@@ -14115,7 +14655,10 @@ export interface operations {
     mergeTransactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
             };
@@ -14162,13 +14705,13 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
-            /** @description Without `take`: `reconciled_transaction`, the dropped row, or its other side when it is a transfer, is reconciled (#999). */
+            /** @description With `take`: `touches_reconciled`, the merge touches more reconciled transactions than X-Reconciled-Limit, only for a request with that header. Without `take`: `reconciled_transaction`, the dropped row, or its other side when it is a transfer, is reconciled (#999). Nothing was changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ReconciledRefusal"] | components["schemas"]["Error"];
                 };
             };
         };
@@ -14275,6 +14818,10 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
+                /** @description ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001) */
+                keep?: string;
             };
             header?: never;
             path: {
@@ -14302,10 +14849,10 @@ export interface operations {
                         offset?: number;
                         /**
                          * Format: int64
-                         * @description with limit: rows newer than the newest one kept that the filters hide
+                         * @description with limit: rows newer than the newest one kept that the filters hide, without those only `hideReconciled` hides
                          */
                         hiddenNewer?: number;
-                        /** @description With limit: the lines standing for runs of reconciled rows the status filter hides (#480, #848), only when `status` is not reconciled or `noFlags` is set and the register runs newest first (no `sort`, or `sort=date&desc=true`). The window holds the line above each of its rows and, when it holds the last row, the line after it. */
+                        /** @description With limit: the lines standing for runs of reconciled rows the status filter or a reconcile hides (#480, #848, #1001), only when `status` is not reconciled, or `noFlags` or `hideReconciled` is set, and the register runs newest first (no `sort`, or `sort=date&desc=true`). The window holds the line above each of its rows and, when it holds the last row, the line after it. */
                         reconciledMarks?: components["schemas"]["ReconciledMark"][];
                     };
                 };
@@ -14337,6 +14884,10 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
+                /** @description ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001) */
+                keep?: string;
             };
             header?: never;
             path: {
@@ -14394,6 +14945,10 @@ export interface operations {
                 transfers?: "only" | "none";
                 noFlags?: boolean;
                 uncategorised?: boolean;
+                /** @description every status but reconciled, as a reconcile shows the register (#1001) */
+                hideReconciled?: boolean;
+                /** @description ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001) */
+                keep?: string;
             };
             header?: never;
             path: {
@@ -14513,7 +15068,10 @@ export interface operations {
     deleteTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transactionId: number;
@@ -14530,12 +15088,16 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     updateTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transactionId: number;
@@ -14559,12 +15121,16 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     setTransactionStatus: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transactionId: number;
@@ -14589,6 +15155,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     snoozeReviewRow: {
@@ -14706,7 +15273,10 @@ export interface operations {
     deleteTransfer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transferId: number;
@@ -14723,12 +15293,16 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     updateTransfer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transferId: number;
@@ -14752,6 +15326,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     listTemplates: {
@@ -15146,6 +15721,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            /** @description occurrence_moved: someone, or the schedule's own timer, posted or skipped that occurrence already. Nothing was done; read the schedule again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listScheduleProposals: {
@@ -15306,7 +15890,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ScheduleSkipInput"];
+            };
+        };
         responses: {
             /** @description Skipped. */
             204: {
@@ -15316,6 +15904,15 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+            /** @description occurrence_moved: someone, or the schedule's own timer, posted or skipped that occurrence already. Nothing was done; read the schedule again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     applySchedulePayee: {

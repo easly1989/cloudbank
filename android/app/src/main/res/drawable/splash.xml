@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android shows before the app does: the picture of the start screen, 41.5dp above
+     the middle as there. Android shows the inner 192dp of these 288. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288"
+    tools:ignore="VectorRaster">
+    <group
+        android:scaleX="3"
+        android:scaleY="3"
+        android:translateX="108"
+        android:translateY="66.5">
+        <path
+            android:strokeWidth="1.6"
+            android:strokeColor="@color/mark"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M7 18a4.6 4.4 0 0 1 0-9 5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7H7" />
+    </group>
+</vector>

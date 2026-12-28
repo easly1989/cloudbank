@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The pages' own, for what is around them. -->
+    <color name="background">#ffffff</color>
+    <!-- The start and failure screens, by their drawings (#1033). -->
+    <color name="cover">#f6f7f9</color>
+    <color name="line">#e2e6ec</color>
+    <color name="ink">#12161d</color>
+    <color name="dim">#5b6472</color>
+    <color name="mark">#2457d6</color>
+    <color name="fill">#2457d6</color>
+    <color name="accent">#1c46ae</color>
+    <color name="accent_line">#c3d4fa</color>
+    <color name="error">#a33529</color>
+</resources>

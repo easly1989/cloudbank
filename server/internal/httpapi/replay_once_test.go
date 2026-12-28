@@ -400,8 +400,8 @@ func TestReplayTimeHasPassed(t *testing.T) {
 	plan := web.send("POST", "/wallets/1/schedules", obj{"templateId": tpl, "unit": "month", "everyN": 1, "nextDue": "2026-02-01"})
 
 	phone := c.phone()
-	phone.send("POST", fmt.Sprintf("/wallets/1/schedules/%d/post", plan), nil)
-	phone.send("POST", fmt.Sprintf("/wallets/1/schedules/%d/skip", plan), nil)
+	phone.send("POST", fmt.Sprintf("/wallets/1/schedules/%d/post", plan), obj{"nextDue": "2026-02-01"})
+	phone.send("POST", fmt.Sprintf("/wallets/1/schedules/%d/skip", plan), obj{"nextDue": "2026-03-01"})
 	phone.send("PUT", fmt.Sprintf("/wallets/1/transactions/%d/snooze", mail), obj{"until": day(3)})
 	late := phone.queue[2]
 	late.Body = json.RawMessage(fmt.Sprintf(`{"until":%q}`, day(-2)))

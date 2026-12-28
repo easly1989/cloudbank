@@ -7,6 +7,7 @@ import { getAccessCodes, newAccessCodes } from "../api/client";
 import { useAuth, useAuthConfig } from "../auth/AuthProvider";
 import { notifyError } from "../notifyError";
 import { SettingRow, SettingState } from "../pages/settings/SettingRow";
+import { saveFile } from "../saveFile";
 
 /** How many codes a set holds; the server makes ten. */
 const TOTAL = 10;
@@ -41,12 +42,10 @@ export function AccessCodesCard() {
       ...codes,
       "",
     ].join("\n");
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "cloudbank-recovery-codes.txt";
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveFile(
+      new Blob([text], { type: "text/plain;charset=utf-8" }),
+      "cloudbank-recovery-codes.txt",
+    );
   };
 
   const remaining = status.data?.remaining ?? 0;

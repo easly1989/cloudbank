@@ -328,7 +328,8 @@ it with an envelope until the bank does.
 - **Bank sync merges into it.** When [bank sync](bank-sync.md) brings a row with
   the same amount within 7 days, it merges into the mail's transaction, exactly as
   into one you entered by hand: the bank's reference, date and status, and the
-  bank's description as the memo. The envelope goes away.
+  bank's description as the memo. One you already reconciled takes only the
+  bank's reference. The envelope goes away.
 - **The bank booked a different amount.** A fuel pump that holds €100 and
   charges €40, a hotel that adds a city tax, a payment in another currency: the
   amounts differ, so nothing merges. Five days after its date, a mail's

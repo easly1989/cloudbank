@@ -186,20 +186,12 @@ func (s *Service) Delete(ctx context.Context, walletID, id int64) error {
 	return nil
 }
 
-// PurgeTransactions removes the files backing the given transactions'
-// attachments. Wired into the transaction service and called BEFORE the
-// transactions (and their cascading attachment rows) are deleted.
-func (s *Service) PurgeTransactions(ctx context.Context, txnIDs []int64) error {
-	for _, txnID := range txnIDs {
-		rows, err := s.q.ListAttachmentsForTransaction(ctx, txnID)
-		if err != nil {
-			return err
-		}
-		for _, r := range rows {
-			s.remove(r.WalletID, r.StorageKey)
-		}
+// RemoveFiles removes the files behind attachments whose rows went with their
+// transactions. Best effort: an orphaned file is harmless.
+func (s *Service) RemoveFiles(rows []db.Attachment) {
+	for _, r := range rows {
+		s.remove(r.WalletID, r.StorageKey)
 	}
-	return nil
 }
 
 func (s *Service) remove(walletID int64, storageKey string) {
@@ -216,6 +208,15 @@ func (s *Service) PurgeWallet(walletID int64) error {
 // exporter to embed attachment content.
 func (s *Service) Bytes(walletID int64, storageKey string) ([]byte, error) {
 	return os.ReadFile(s.path(walletID, storageKey))
+}
+
+// Check reports why a stored file cannot be read, without reading it.
+func (s *Service) Check(walletID int64, storageKey string) error {
+	f, err := os.Open(s.path(walletID, storageKey))
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // Put writes file bytes under a wallet's directory at the given storage key,

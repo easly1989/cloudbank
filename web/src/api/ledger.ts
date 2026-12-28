@@ -1,4 +1,4 @@
-import { api, ApiError } from "./core";
+import { api, ApiError, reconciledLimit, type ReconciledCount } from "./core";
 import type { CurrencyInfo } from "./structure";
 
 // --- Transactions ---
@@ -72,11 +72,35 @@ export const createTransaction = (walletId: number, body: TransactionInput) =>
 export const getTransaction = (walletId: number, id: number) =>
   api.get<Transaction>(`/api/v1/wallets/${walletId}/transactions/${id}`);
 
-export const updateTransaction = (walletId: number, id: number, body: TransactionInput) =>
-  api.patch<Transaction>(`/api/v1/wallets/${walletId}/transactions/${id}`, body);
+// `known`, here and below: how many reconciled transactions the reader knows the
+// change touches (askReconciled.ts). Without it the server refuses nothing.
+export const updateTransaction = (
+  walletId: number,
+  id: number,
+  body: TransactionInput,
+  known?: number,
+) =>
+  api.patch<Transaction>(
+    `/api/v1/wallets/${walletId}/transactions/${id}`,
+    body,
+    reconciledLimit(known),
+  );
 
-export const deleteTransaction = (walletId: number, id: number) =>
-  api.del<void>(`/api/v1/wallets/${walletId}/transactions/${id}`);
+export const deleteTransaction = (walletId: number, id: number, known?: number) =>
+  api.del<void>(`/api/v1/wallets/${walletId}/transactions/${id}`, reconciledLimit(known));
+
+/**
+ * The reconciled transactions that deleting these, or editing these transfers,
+ * would touch: the other side of a transfer counts too.
+ */
+export const countReconciled = (walletId: number, ids: number[]) =>
+  api
+    .post<ReconciledCount>(`/api/v1/wallets/${walletId}/transactions/reconciled`, { ids })
+    .catch((err: unknown) => {
+      // Without a code it is not CloudBank's own answer: the route is not there.
+      const missing = err instanceof ApiError && !err.code && [404, 405].includes(err.status);
+      throw missing ? new ApiError(err.status, err.message, "older_server") : err;
+    });
 
 // --- Attachments ---
 
@@ -330,8 +354,17 @@ export const searchTransactions = (walletId: number, q: string, opts: SearchOpti
   );
 };
 
-export const setTransactionStatus = (walletId: number, id: number, status: number) =>
-  api.patch<void>(`/api/v1/wallets/${walletId}/transactions/${id}/status`, { status });
+export const setTransactionStatus = (
+  walletId: number,
+  id: number,
+  status: number,
+  known?: number,
+) =>
+  api.patch<void>(
+    `/api/v1/wallets/${walletId}/transactions/${id}/status`,
+    { status },
+    reconciledLimit(known),
+  );
 
 export type BulkField = "status" | "category" | "payee" | "paymentMode";
 
@@ -340,27 +373,33 @@ export const bulkEditTransactions = (
   ids: number[],
   field: BulkField,
   value: number | null,
+  known?: number,
 ) =>
-  api.post<{ updated: number }>(`/api/v1/wallets/${walletId}/transactions/bulk`, {
-    ids,
-    field,
-    value,
-  });
+  api.post<{ updated: number }>(
+    `/api/v1/wallets/${walletId}/transactions/bulk`,
+    { ids, field, value },
+    reconciledLimit(known),
+  );
 
-export const bulkDeleteTransactions = (walletId: number, ids: number[]) =>
-  api.post<{ deleted: number }>(`/api/v1/wallets/${walletId}/transactions/bulk-delete`, { ids });
+export const bulkDeleteTransactions = (walletId: number, ids: number[], known?: number) =>
+  api.post<{ deleted: number }>(
+    `/api/v1/wallets/${walletId}/transactions/bulk-delete`,
+    { ids },
+    reconciledLimit(known),
+  );
 
 export const bulkTagTransactions = (
   walletId: number,
   ids: number[],
   tags: string[],
   replace: boolean,
+  known?: number,
 ) =>
-  api.post<{ updated: number }>(`/api/v1/wallets/${walletId}/transactions/bulk-tags`, {
-    ids,
-    tags,
-    replace,
-  });
+  api.post<{ updated: number }>(
+    `/api/v1/wallets/${walletId}/transactions/bulk-tags`,
+    { ids, tags, replace },
+    reconciledLimit(known),
+  );
 
 /** Each row its own category, and payee where given; all or nothing (#706). */
 export const bulkCategorizeTransactions = (
@@ -449,12 +488,18 @@ export const mergeTransactions = (walletId: number, keepId: number, dropId: numb
  * The register's merge (#786): the kept row takes the `take` fields from the
  * dropped one. The token undoes it while it is the wallet's last.
  */
-export const mergeRows = (walletId: number, keepId: number, dropId: number, take: string[]) =>
-  api.post<{ token: string }>(`/api/v1/wallets/${walletId}/transactions/merge`, {
-    keepId,
-    dropId,
-    take,
-  });
+export const mergeRows = (
+  walletId: number,
+  keepId: number,
+  dropId: number,
+  take: string[],
+  known?: number,
+) =>
+  api.post<{ token: string }>(
+    `/api/v1/wallets/${walletId}/transactions/merge`,
+    { keepId, dropId, take },
+    reconciledLimit(known),
+  );
 
 export const undoTransactionMerge = (walletId: number, token: string) =>
   api.del<void>(

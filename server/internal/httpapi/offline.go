@@ -16,7 +16,8 @@ const (
 )
 
 // offlineRoutes has every route under /api/v1 that is not a read, by method and
-// pattern. A test fails for one left out.
+// pattern. A test fails for one left out. The demo's and the phone build's own
+// (/demo, /app) are not here: no linked phone calls them.
 var offlineRoutes = map[string]offlineMode{
 	"PATCH /auth/me":                                                           offlineQueue,
 	"POST /wallets":                                                            offlineQueue,
@@ -105,13 +106,14 @@ var offlineRoutes = map[string]offlineMode{
 	"DELETE /wallets/{walletId}/vehicles/{vehicleId}":                          offlineQueue,
 	"PATCH /wallets/{walletId}/vehicles/{vehicleId}":                           offlineQueue,
 
-	"POST /wallets/{walletId}/assignments/suggest":   offlineCompute,
-	"POST /wallets/{walletId}/assignments/test":      offlineCompute,
-	"POST /wallets/{walletId}/import/camt/preview":   offlineCompute,
-	"POST /wallets/{walletId}/import/csv/preview":    offlineCompute,
-	"POST /wallets/{walletId}/import/ofx/preview":    offlineCompute,
-	"POST /wallets/{walletId}/import/plugin/preview": offlineCompute,
-	"POST /wallets/{walletId}/import/qif/preview":    offlineCompute,
+	"POST /wallets/{walletId}/assignments/suggest":     offlineCompute,
+	"POST /wallets/{walletId}/assignments/test":        offlineCompute,
+	"POST /wallets/{walletId}/import/camt/preview":     offlineCompute,
+	"POST /wallets/{walletId}/import/csv/preview":      offlineCompute,
+	"POST /wallets/{walletId}/import/ofx/preview":      offlineCompute,
+	"POST /wallets/{walletId}/import/plugin/preview":   offlineCompute,
+	"POST /wallets/{walletId}/import/qif/preview":      offlineCompute,
+	"POST /wallets/{walletId}/transactions/reconciled": offlineCompute,
 
 	"DELETE /admin/backups/files/{name}":                                                                offlineRefuse,
 	"PUT /admin/backups/schedule":                                                                       offlineRefuse,

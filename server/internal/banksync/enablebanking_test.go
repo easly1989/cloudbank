@@ -971,6 +971,178 @@ func TestEnableBankingChangedReference(t *testing.T) {
 	}
 }
 
+// ebDay is the civil day n days from now.
+func ebDay(n int) string { return time.Now().UTC().AddDate(0, 0, n).Format("2006-01-02") }
+
+// ebCoffee is a payment of 3.50 as the bank gives it.
+func ebCoffee(ref, status, booking, value string) ebTxn {
+	return ebTxn{
+		EntryReference: ref, Status: status, BookingDate: booking, ValueDate: value,
+		TransactionAmount: ebAmount{Amount: "3.50", Currency: "EUR"}, CreditDebitIndicator: "DBIT",
+		RemittanceInformation: []string{"POS BAR"},
+	}
+}
+
+// newLinkedEB is newEBFixture with its account linked, a function that syncs
+// what the bank gives, and one that enters a reconciled coffee by hand.
+func newLinkedEB(t *testing.T) (q *db.Queries, acc int64, sync func(...ebTxn), enter func(date string) db.Transaction) {
+	t.Helper()
+	svc, q, wid, acc, pemStr := newEBFixture(t)
+	ctx := context.Background()
+	if err := svc.SetEBankingConfig(ctx, wid, "app-123", pemStr, "sandbox"); err != nil {
+		t.Fatal(err)
+	}
+	_, state, err := svc.EBankingStartAuth(ctx, wid, "IntesaSanpaolo", "IT", "My Intesa", "https://cb.example/bank-sync/callback")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := svc.EBankingCompleteAuth(ctx, wid, state, "the-code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Link(ctx, wid, conn.ID, "acc-uid-1", acc); err != nil {
+		t.Fatal(err)
+	}
+	sync = func(txns ...ebTxn) {
+		t.Helper()
+		js, _ := json.Marshal(ebTxnPage{Transactions: txns})
+		svc.hc.(*ebMockDoer).txnsJSON = string(js)
+		if _, err := svc.Sync(ctx, wid, conn.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enter = func(date string) db.Transaction {
+		t.Helper()
+		row, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+			WalletID: wid, AccountID: acc, Date: date, Amount: -350, PaymentMode: 3, Status: 2, Memo: "Coffee with Ann",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	return q, acc, sync, enter
+}
+
+// A reconciled transaction entered by hand takes only the bank's reference, and
+// is found by the bank's day, not its own, when that reference changes (#916):
+// there is never a double, and a new payment is never taken for it.
+func TestEnableBankingReconciledRowKeepsItsFields(t *testing.T) {
+	day, coffee := ebDay, ebCoffee
+	nine := coffee("p1", "BOOK", day(-1), day(-1))
+	nine.TransactionAmount.Amount = "9.00"
+	nineAgain := nine
+	nineAgain.EntryReference = "z1"
+	twice := []ebTxn{coffee("p1", "BOOK", day(-1), day(-1)), coffee("p1", "PDNG", day(-2), day(-2))}
+	pendingFirst := []ebTxn{twice[1], twice[0]}
+	twoDays := []ebTxn{coffee("p1", "BOOK", day(-2), day(-2)), coffee("p1", "BOOK", day(-1), day(-1))}
+	for _, tc := range []struct {
+		name, date string // the hand-entered row's
+		syncs      [][]ebTxn
+		rows       int
+		ref        string // the row's at the end
+	}{
+		{"same reference", day(-4), [][]ebTxn{{coffee("p1", "PDNG", day(-1), day(-1))}, {coffee("p1", "BOOK", day(-1), day(-1))}}, 1, "p1"},
+		{"changed reference", day(-4), [][]ebTxn{{coffee("p1", "PDNG", day(-1), day(-1))}, {coffee("b1", "BOOK", day(-1), day(-1))}}, 1, "b1"},
+		{"changed reference, the row on the bank's day", day(-1), [][]ebTxn{{coffee("p1", "PDNG", day(-1), day(-1))}, {coffee("b1", "BOOK", day(-1), day(-1))}}, 1, "b1"},
+		{"another booking day, same value day", day(-4), [][]ebTxn{{coffee("p1", "PDNG", day(-1), day(-1))}, {coffee("b1", "BOOK", day(0), day(-1))}}, 1, "b1"},
+		{"another value day, same booking day", day(-4), [][]ebTxn{{coffee("p1", "PDNG", day(-1), day(-2))}, {coffee("b1", "BOOK", day(-1), day(0))}}, 1, "b1"},
+		{"pending with a value day only", day(-4), [][]ebTxn{{coffee("p1", "PDNG", "", day(-1))}, {coffee("b1", "BOOK", day(0), day(-1))}}, 1, "b1"},
+		{"booked on another day, then changed reference", day(-4), [][]ebTxn{
+			{coffee("p1", "PDNG", day(-2), day(-2))}, {coffee("p1", "BOOK", day(-1), day(-1))}, {coffee("b1", "BOOK", day(-1), day(-1))},
+		}, 1, "b1"},
+		{"reference changed twice", day(-4), [][]ebTxn{
+			{coffee("p1", "PDNG", day(-1), day(-1))}, {coffee("b1", "BOOK", day(0), day(-1))}, {coffee("b2", "BOOK", day(0), day(0))},
+		}, 1, "b2"},
+		{"a new payment on the row's day", day(-1), [][]ebTxn{{coffee("x", "BOOK", day(-5), day(-5))}, {coffee("y", "BOOK", day(-1), day(-1))}}, 2, "x"},
+		{"booked and pending in one batch", day(-4), [][]ebTxn{twice, twice, {coffee("b1", "BOOK", day(-1), day(-1))}}, 1, "b1"},
+		{"pending before booked in one batch", day(-4), [][]ebTxn{pendingFirst, pendingFirst, {coffee("b1", "BOOK", day(-1), day(-1))}}, 1, "b1"},
+		{"pending again after booked", day(-4), [][]ebTxn{
+			{coffee("p1", "BOOK", day(-1), day(-1))}, {coffee("p1", "PDNG", day(-2), day(-2))}, {coffee("b1", "BOOK", day(-1), day(-1))},
+		}, 1, "b1"},
+		{"booked twice, neither on the kept day", day(-4), [][]ebTxn{
+			{coffee("p1", "PDNG", day(-3), day(-3))}, twoDays, {coffee("b1", "BOOK", day(-2), day(-2))},
+		}, 1, "b1"},
+		{"booked twice in one batch", day(-4), [][]ebTxn{twoDays, twoDays, {coffee("b1", "BOOK", day(-2), day(-2))}}, 1, "b1"},
+		{"booked twice, the kept day last", day(-4), [][]ebTxn{
+			{coffee("p1", "BOOK", day(-1), day(-1))}, twoDays, {coffee("b1", "BOOK", day(-1), day(-1))},
+		}, 1, "b1"},
+		{"reference given to another payment", day(-4), [][]ebTxn{
+			{coffee("p1", "BOOK", day(-3), day(-3))}, {nine}, {coffee("b1", "BOOK", day(-3), day(-3)), nineAgain},
+		}, 2, "b1"},
+		{"booked without a day", day(-4), [][]ebTxn{{coffee("p1", "PDNG", day(-1), day(-1))}, {coffee("p1", "BOOK", "", "")}, {coffee("b1", "BOOK", day(-1), day(-1))}}, 1, "b1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q, acc, sync, enter := newLinkedEB(t)
+			ctx := context.Background()
+			was := enter(tc.date)
+			for _, txns := range tc.syncs {
+				sync(txns...)
+			}
+			got, err := q.GetTransaction(ctx, was.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			was.ImportRef = "enablebanking:" + tc.ref
+			if got != was {
+				t.Errorf("row = %+v, want %+v", got, was)
+			}
+			rows, _ := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+			if len(rows) != tc.rows {
+				t.Errorf("account has %d transactions, want %d", len(rows), tc.rows)
+			}
+			if days, _ := q.ListImportRefDays(ctx, acc); len(days) != 1 || days[0].ImportRef != was.ImportRef {
+				t.Errorf("bank days = %+v, want one, for %s", days, was.ImportRef)
+			}
+		})
+	}
+}
+
+// Deleting a reconciled transaction leaves the bank's day of its reference
+// behind. Whatever has that reference next is not found by it.
+func TestEnableBankingADayLeftByADeletedTransaction(t *testing.T) {
+	day, coffee := ebDay, ebCoffee
+	for _, tc := range []struct {
+		name       string
+		left       ebTxn // matched, then deleted
+		enterAgain bool
+		syncs      []ebTxn // one a sync
+	}{
+		{"entered again", coffee("p1", "BOOK", day(-2), day(-2)), true, []ebTxn{
+			coffee("p1", "BOOK", day(-1), day(-1)), coffee("b1", "BOOK", day(-1), day(-1)),
+		}},
+		{"imported again", coffee("p1", "PDNG", day(-2), day(-2)), false, []ebTxn{
+			coffee("p1", "BOOK", day(-1), day(-1)), coffee("b1", "BOOK", day(-1), day(-1)),
+		}},
+		{"another row takes the reference", coffee("b1", "BOOK", day(-5), day(-5)), false, []ebTxn{
+			coffee("p2", "BOOK", day(-1), day(-1)), coffee("b1", "BOOK", day(-1), day(-1)), coffee("b2", "BOOK", day(-1), day(-1)),
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q, acc, sync, enter := newLinkedEB(t)
+			ctx := context.Background()
+			row := enter(day(-4))
+			sync(tc.left)
+			if days, _ := q.ListImportRefDays(ctx, acc); len(days) != 1 {
+				t.Fatalf("bank days = %+v, want one", days)
+			}
+			if err := q.DeleteTransaction(ctx, row.ID); err != nil {
+				t.Fatal(err)
+			}
+			if tc.enterAgain {
+				enter(day(-4))
+			}
+			for _, tx := range tc.syncs {
+				sync(tx)
+			}
+			rows, _ := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+			if len(rows) != 1 {
+				t.Fatalf("account has %d transactions, want 1", len(rows))
+			}
+		})
+	}
+}
+
 // ebLiveSessionJSON is ebSessionJSON with a consent that has not ended.
 var ebLiveSessionJSON = strings.Replace(ebSessionJSON, "2024-09-30", "2099-09-30", 1)
 

@@ -1,8 +1,16 @@
-import { MutationCache, QueryCache, QueryClient, type Query } from "@tanstack/react-query";
+import {
+  MutationCache,
+  onlineManager,
+  QueryCache,
+  QueryClient,
+  type Query,
+} from "@tanstack/react-query";
 
 import { AFTER_LOGIN } from "./afterLogin";
 import { AI_SETTINGS_KEY } from "./api/ai";
+import type { SetupStatus } from "./api/auth";
 import { ApiError, forgetAnswers, onWalletWrite } from "./api/core";
+import { errorsInApp } from "./errorText";
 
 // Data the server changes without this tab's help: a transaction posted from
 // another device, by a bank sync, a bank mail or a schedule, moves all of these.
@@ -85,10 +93,36 @@ export function failsThePage(err: unknown, query: Query): boolean {
   return !(err instanceof ApiError) || (err.status >= 500 && err.status !== 502);
 }
 
+/** Refused: that occurrence of the schedule was posted or skipped already. */
+export const isOccurrenceMoved = (err: unknown) =>
+  err instanceof ApiError && err.code === "occurrence_moved";
+
+/**
+ * The Android app (#1012): its server is on the phone, so the browser going
+ * offline parts nothing and no read or write waits for the network to come back.
+ */
+function neverPauseInApp(qc: QueryClient) {
+  const stop = qc.getQueryCache().subscribe(({ query }) => {
+    if (query.queryKey[0] !== "setup-status") return;
+    if (!(query.state.data as SetupStatus | undefined)?.app) return;
+    stop();
+    onlineManager.setEventListener(() => undefined);
+    onlineManager.setOnline(true);
+    errorsInApp();
+  });
+}
+
 export const makeQueryClient = () => {
+  const walletChanged = () =>
+    void qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[1] === "number" });
   const qc: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: (err) => sessionLost(qc, err) }),
-    mutationCache: new MutationCache({ onError: (err) => sessionLost(qc, err) }),
+    mutationCache: new MutationCache({
+      onError: (err) => {
+        sessionLost(qc, err);
+        if (isOccurrenceMoved(err)) walletChanged();
+      },
+    }),
     defaultOptions: {
       queries: {
         // No session is not a hiccup: asking again only delays the sign-in.
@@ -120,8 +154,7 @@ export const makeQueryClient = () => {
   // every wallet query ([root, walletId, ...]) stale. Those on screen ask again,
   // and an unchanged one answers 304 (#830); the rest wait until they are
   // shown. A user's own settings (saved at every load) are not a wallet write.
-  onWalletWrite(
-    () => void qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[1] === "number" }),
-  );
+  onWalletWrite(walletChanged);
+  neverPauseInApp(qc);
   return qc;
 };

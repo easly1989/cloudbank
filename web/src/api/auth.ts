@@ -1,4 +1,4 @@
-import { api, downloadFile } from "./core";
+import { api, downloadFile, reconciledLimit } from "./core";
 
 // --- Auth, setup and admin ---
 
@@ -156,7 +156,17 @@ export type LoginResult = User | { totpRequired: true };
 export const isTotpChallenge = (r: LoginResult): r is { totpRequired: true } =>
   (r as { totpRequired?: boolean }).totpRequired === true;
 
-export const getSetupStatus = () => api.get<{ needsSetup: boolean }>("/api/v1/setup/status");
+export interface SetupStatus {
+  needsSetup: boolean;
+  /** The server runs inside the Android app, for one person with no password (#1003). */
+  app?: boolean;
+}
+
+export const getSetupStatus = () => api.get<SetupStatus>("/api/v1/setup/status");
+
+/** Android app only: keep the accounts on this phone. The person speaks `language`. */
+export const startApp = (language: string) =>
+  api.post<void>("/api/v1/app/start", {}, { "Accept-Language": language });
 
 /** Public auth configuration: which login methods the login page should offer. */
 export interface AuthConfig {
@@ -369,8 +379,12 @@ export type IntegrityAction = "flip" | "ignore" | "unignore";
 export const checkIntegrity = (walletId: number) =>
   api.get<{ issues: IntegrityIssue[] }>(`/api/v1/wallets/${walletId}/integrity`);
 
-export const fixIntegrity = (walletId: number, type: string) =>
-  api.post<{ fixed: number }>(`/api/v1/wallets/${walletId}/integrity/fix`, { type });
+export const fixIntegrity = (walletId: number, type: string, known?: number) =>
+  api.post<{ fixed: number }>(
+    `/api/v1/wallets/${walletId}/integrity/fix`,
+    { type },
+    reconciledLimit(known),
+  );
 
 /** Acts on some of one issue's rows (#958): invert their sign, set them aside, or bring them back. */
 export const resolveIntegrity = (
@@ -378,15 +392,16 @@ export const resolveIntegrity = (
   type: string,
   action: IntegrityAction,
   ids: number[],
+  known?: number,
 ) =>
-  api.post<{ changed: number }>(`/api/v1/wallets/${walletId}/integrity/resolve`, {
-    type,
-    action,
-    ids,
-  });
+  api.post<{ changed: number }>(
+    `/api/v1/wallets/${walletId}/integrity/resolve`,
+    { type, action, ids },
+    reconciledLimit(known),
+  );
 
-export const restoreBackup = (doc: unknown) =>
-  api.post<{ walletId: number }>("/api/v1/backup/restore", doc);
+export const restoreBackup = (file: File) =>
+  api.postFile<{ walletId: number }>("/api/v1/backup/restore", file);
 
 export const downloadWalletBackup = (walletId: number) =>
   downloadFile(`/api/v1/wallets/${walletId}/backup`, `wallet-${walletId}-backup.json`);

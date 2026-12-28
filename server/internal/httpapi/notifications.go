@@ -15,6 +15,8 @@ import (
 // about a wallet is listed only while they are a member of it.
 type notificationHandlers struct {
 	svc *notify.Service
+	// phone: the bell is the only channel (#1003).
+	phone bool
 }
 
 func (h *notificationHandlers) routes(r chi.Router) {
@@ -23,6 +25,11 @@ func (h *notificationHandlers) routes(r chi.Router) {
 	r.Post("/notifications/read-all", h.markAllRead)
 	r.Get("/notifications/preferences", h.preferences)
 	r.Put("/notifications/preferences", h.setPreference)
+	r.Get("/notifications/settings", h.settings)
+	r.Put("/notifications/settings", h.setSettings)
+	if h.phone {
+		return
+	}
 	r.Put("/notifications/digest", h.setDigest)
 	r.Get("/notifications/channels", h.channels)
 	r.Put("/notifications/channels/{channel}", h.saveChannel)
@@ -30,8 +37,6 @@ func (h *notificationHandlers) routes(r chi.Router) {
 	r.Post("/notifications/channels/{channel}/test", h.testChannel)
 	r.Post("/notifications/channels/{channel}/code", h.resendCode)
 	r.Post("/notifications/channels/{channel}/confirm", h.confirmChannel)
-	r.Get("/notifications/settings", h.settings)
-	r.Put("/notifications/settings", h.setSettings)
 }
 
 // walletRoutes are the reader's choices about one wallet (#691), inside

@@ -375,10 +375,15 @@ func errorCode(err error) string {
 		return codeTooLarge
 	case errors.Is(err, errAttachmentMissing):
 		return codeAttachmentMissing
-	case errors.Is(err, syscall.ENOSPC), strings.Contains(err.Error(), "database or disk is full"):
+	case DiskFull(err):
 		return codeDiskFull
 	}
 	return codeFailed
+}
+
+// DiskFull reports whether err is a full disk, in the system's words or SQLite's.
+func DiskFull(err error) bool {
+	return err != nil && (errors.Is(err, syscall.ENOSPC) || strings.Contains(err.Error(), "database or disk is full"))
 }
 
 // RunDue copies every scope whose schedule is due. The attempt is recorded

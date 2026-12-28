@@ -99,6 +99,7 @@ paths:
                     nullable: true
                     properties:
                       needsSetup: { type: boolean }
+                      app: { type: boolean, description: as in GET /setup/status }
                     required: [needsSetup]
                   version:
                     type: object
@@ -130,7 +131,147 @@ paths:
                 properties:
                   needsSetup:
                     type: boolean
+                  app:
+                    type: boolean
+                    description: >-
+                      True when the server runs inside the Android app, for one
+                      person without a password (#1003). Any other server leaves
+                      it out.
                 required: [needsSetup]
+  /api/v1/app/start:
+    post:
+      operationId: startApp
+      summary: Keep the accounts on this phone (Android app only)
+      description: >-
+        Exists only on the server inside the Android app, where every request
+        needs the app's cookie: without it the answer is 403 app_only, and with
+        the one of an earlier server the connection closes (#1003).
+        Creates the only user, who is not an administrator, in the language of
+        Accept-Language. The app's requests are signed in from then on. Asked
+        again, it changes nothing.
+      security: []
+      requestBody:
+        description: Nothing yet; an empty object or no body.
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "204": { description: The accounts are on this phone. }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/app/catch-up:
+    post:
+      operationId: catchUpApp
+      summary: Do now what is due (Android app only)
+      description: >-
+        Exists only on the server inside the Android app, like
+        /api/v1/app/start. The app calls it when it comes back to the screen,
+        since Android may have held the server's timers still: due schedules,
+        goal repeats and bill reminders. Nothing is done twice, also when
+        several calls and the timers run together.
+      security: []
+      responses:
+        "204": { description: Done. }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/app/backup:
+    post:
+      operationId: backUpApp
+      summary: Back up everything on the phone in one file (Android app only)
+      description: >-
+        Exists only on the server inside the Android app, like
+        /api/v1/app/start (#1013). Writes backup/cloudbank.zip in the data
+        folder, with the database and the attachments as they are at this
+        moment, while the server goes on. The file takes the place of the
+        earlier one only once it is complete and read back; when this fails,
+        the earlier one stays. The app copies it to where the person keeps
+        it. Saved credentials are in it only as they are in the database,
+        encrypted with a key that is not in it. It answers when it is done,
+        which can take minutes with many attachments, and waits for the files
+        that an import is still writing. An attachment whose file the phone
+        has lost is taken from the earlier backup when that has it, so a new
+        backup never has less than the one it replaces.
+      security: []
+      responses:
+        "200": { description: The backup is made., content: { application/json: { schema: { $ref: "#/components/schemas/AppBackup" } } } }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "busy: attachments were deleted during each of three tries. The earlier file stays; try again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "damaged: the database itself is; no_accounts: nobody has used the app yet; too_large: a restore would refuse it.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "507": { description: "disk_full: the phone has no space for it.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/app/restore:
+    get:
+      operationId: getAppRestore
+      summary: How the last restore ended (Android app only)
+      security: []
+      responses:
+        "200":
+          description: The last restore, and what to type again.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  outcome:
+                    type: string
+                    enum: [none, waiting, done, undone]
+                    description: >-
+                      waiting: the server has yet to start again. done: the data
+                      is the restored one. undone: the restored data did not
+                      open, and the data from before is back.
+                  retype: { $ref: "#/components/schemas/AppRetype" }
+                required: [outcome, retype]
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    put:
+      operationId: checkAppRestore
+      summary: Check a backup, ready to be restored (Android app only)
+      description: >-
+        The body is the file itself. It is unpacked next to the data and checked
+        whole: nothing changes until /api/v1/app/restore/apply. It takes the
+        place of a file checked before. It accepts what /api/v1/app/backup
+        writes, from this version or an earlier one, and the copy that the app
+        saves when the server does not start. The answer comes after the
+        whole body, also when the server knows it earlier. A file of more than
+        16 GiB is not read to its end, so its answer may be lost.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema: { type: string, format: binary }
+      responses:
+        "200": { description: The file is good., content: { application/json: { schema: { $ref: "#/components/schemas/AppBackup" } } } }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "408": { description: "too_slow: nothing came for two minutes.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "restarting: a restore waits for the server to start again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422":
+          description: >-
+            The file cannot be used, and nothing changed. damaged: incomplete or
+            broken. newer: from a later version of CloudBank. not_backup: not a
+            backup of CloudBank. not_phone: the data of a server, with more
+            people or an administrator. no_accounts: nobody had used it yet.
+            unsafe: it holds something that no backup has. too_large: it unpacks
+            to far more than its size, or has too many files.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "507": { description: "disk_full: the phone has no space to unpack it.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      operationId: discardAppRestore
+      summary: Forget the checked backup (Android app only)
+      security: []
+      responses:
+        "204": { description: Forgotten; its space is free again. }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "restarting: it is being restored.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/app/restore/apply:
+    post:
+      operationId: applyAppRestore
+      summary: Put the checked backup in the place of the data (Android app only)
+      description: >-
+        After the answer the server stops by itself, with exit code 0. The next
+        start puts the backup in place, and only then answers. If the restored
+        data does not open in three starts, the fourth has the data from before.
+      security: []
+      responses:
+        "204": { description: The server is about to stop. }
+        "403": { description: "app_only: the request did not come from the app.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "nothing_checked: no file was checked since the server started.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/config:
     get:
       operationId: getAuthConfig
@@ -2403,6 +2544,7 @@ paths:
     post:
       operationId: fixIntegrity
       summary: Apply the automatic fix for a fixable issue type
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -2411,6 +2553,7 @@ paths:
       responses:
         "200": { description: The fix result., content: { application/json: { schema: { type: object, properties: { fixed: { type: integer } }, required: [fixed] } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/integrity/resolve:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -2422,6 +2565,7 @@ paths:
         transfer legs); `ignore` sets the rows aside, so the check no longer reports them for the type and lists them
         under `ignored`; `unignore` reports them again. Every id must be a transaction of the wallet (404), flip and
         ignore act only on rows that have the problem, and flip never on one set aside (409 `not_applicable`).
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -2437,7 +2581,7 @@ paths:
         "200": { description: How many rows changed., content: { application/json: { schema: { type: object, properties: { changed: { type: integer } }, required: [changed] } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409": { description: "not_applicable: a transaction does not have this problem (any more).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`not_applicable`: a transaction does not have this problem (any more); `touches_reconciled`: flip would change more reconciled transactions than X-Reconciled-Limit.", content: { application/json: { schema: { $ref: "#/components/schemas/ReconciledRefusal" } } } }
   /api/v1/admin/users:
     get:
       operationId: listUsers
@@ -3291,6 +3435,7 @@ paths:
     post:
       operationId: bulkEditTransactions
       summary: Atomically set one field across many transactions (all-or-nothing)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3320,12 +3465,14 @@ paths:
                 required: [updated]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/bulk-delete:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
     post:
       operationId: bulkDeleteTransactions
       summary: Delete many transactions at once (each with its transfer leg)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3347,12 +3494,37 @@ paths:
                 required: [deleted]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
+  /api/v1/wallets/{walletId}/transactions/reconciled:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      operationId: countReconciledTransactions
+      summary: Count the reconciled transactions that a change to these would touch
+      description: >-
+        It changes nothing: it is for asking before a change is sent. Send the change with the count in
+        X-Reconciled-Limit, so that a transaction reconciled in the meantime is not changed unasked. The other
+        side of a transfer counts too. An id that is not in the wallet is not counted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: { type: array, items: { type: integer, format: int64 } }
+              required: [ids]
+      responses:
+        "200": { description: How many and in which accounts., content: { application/json: { schema: { $ref: "#/components/schemas/ReconciledCount" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/transactions/bulk-tags:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
     post:
       operationId: bulkTagTransactions
       summary: Add or replace tags across many transactions (all-or-nothing)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3378,6 +3550,7 @@ paths:
                 required: [updated]
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/bulk-categorize:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -3496,6 +3669,7 @@ paths:
         still counts as imported, so sync does not bring the dropped row back. Both rows must be on
         one account, and neither a transfer leg nor a split. The merge replaces the wallet's last
         one, which DELETE undoes.
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3526,8 +3700,17 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "Without `take`: `reconciled_transaction`, the dropped row, or its other side when it is a transfer, is reconciled (#999)."
-          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+          description: >-
+            With `take`: `touches_reconciled`, the merge touches more reconciled transactions than
+            X-Reconciled-Limit, only for a request with that header. Without `take`:
+            `reconciled_transaction`, the dropped row, or its other side when it is a transfer, is
+            reconciled (#999). Nothing was changed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ReconciledRefusal"
+                  - $ref: "#/components/schemas/Error"
     delete:
       operationId: undoTransactionMerge
       summary: Undo the wallet's last register merge
@@ -3601,6 +3784,8 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
+        - { name: keep, in: query, required: false, schema: { type: string }, description: "ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001)" }
       responses:
         "200":
           description: The register.
@@ -3613,12 +3798,12 @@ paths:
                   summary: { $ref: "#/components/schemas/RegisterSummary" }
                   total: { type: integer, format: int64, description: "with limit: how many rows the filters keep" }
                   offset: { type: integer, description: "with limit: the offset asked for" }
-                  hiddenNewer: { type: integer, format: int64, description: "with limit: rows newer than the newest one kept that the filters hide" }
+                  hiddenNewer: { type: integer, format: int64, description: "with limit: rows newer than the newest one kept that the filters hide, without those only `hideReconciled` hides" }
                   reconciledMarks:
                     type: array
                     description: >-
-                      With limit: the lines standing for runs of reconciled rows the status filter hides (#480, #848),
-                      only when `status` is not reconciled or `noFlags` is set and the register runs newest first
+                      With limit: the lines standing for runs of reconciled rows the status filter or a reconcile hides (#480, #848, #1001),
+                      only when `status` is not reconciled, or `noFlags` or `hideReconciled` is set, and the register runs newest first
                       (no `sort`, or `sort=date&desc=true`). The window holds the line above each of its rows and,
                       when it holds the last row, the line after it.
                     items: { $ref: "#/components/schemas/ReconciledMark" }
@@ -3654,6 +3839,8 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
+        - { name: keep, in: query, required: false, schema: { type: string }, description: "ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001)" }
       responses:
         "200":
           description: The rows, in the register's order; the arrays are parallel.
@@ -3700,6 +3887,8 @@ paths:
         - { name: transfers, in: query, required: false, schema: { type: string, enum: [only, none] } }
         - { name: noFlags, in: query, required: false, schema: { type: boolean } }
         - { name: uncategorised, in: query, required: false, schema: { type: boolean } }
+        - { name: hideReconciled, in: query, required: false, schema: { type: boolean }, description: "every status but reconciled, as a reconcile shows the register (#1001)" }
+        - { name: keep, in: query, required: false, schema: { type: string }, description: "ids separated by commas, at most 500: rows `status`, `noFlags` and `hideReconciled` do not hide whatever their status, as a reconcile keeps the rows it started with (#1001)" }
       responses:
         "200":
           description: The row's place.
@@ -3758,6 +3947,7 @@ paths:
     patch:
       operationId: updateTransaction
       summary: Update a transaction
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3767,12 +3957,15 @@ paths:
         "200": { description: Updated., content: { application/json: { schema: { $ref: "#/components/schemas/Transaction" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
     delete:
       operationId: deleteTransaction
       summary: Delete a transaction
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       responses:
         "204": { description: Deleted. }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/{transactionId}/status:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -3780,6 +3973,7 @@ paths:
     patch:
       operationId: setTransactionStatus
       summary: Update only a transaction's reconciliation status (register inline edit)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3793,6 +3987,7 @@ paths:
         "204": { description: Updated. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/{transactionId}/snooze:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -3853,6 +4048,7 @@ paths:
     patch:
       operationId: updateTransfer
       summary: Update an internal transfer (date and amounts; accounts are fixed)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -3862,12 +4058,15 @@ paths:
         "200": { description: Updated., content: { application/json: { schema: { $ref: "#/components/schemas/Transfer" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
     delete:
       operationId: deleteTransfer
       summary: Delete an internal transfer (removes both legs)
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       responses:
         "204": { description: Deleted. }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/templates:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -4047,6 +4246,7 @@ paths:
         "204": { description: Posted. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "occurrence_moved: someone, or the schedule's own timer, posted or skipped that occurrence already. Nothing was done; read the schedule again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/wallets/{walletId}/schedules/proposals:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -4120,9 +4320,13 @@ paths:
     post:
       operationId: skipSchedule
       summary: Skip the current occurrence and advance the schedule
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleSkipInput" } } }
       responses:
         "204": { description: Skipped. }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "occurrence_moved: someone, or the schedule's own timer, posted or skipped that occurrence already. Nothing was done; read the schedule again.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/wallets/{walletId}/schedules/{scheduleId}/apply-payee:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -4976,6 +5180,15 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 components:
   parameters:
+    ReconciledLimit:
+      name: X-Reconciled-Limit
+      in: header
+      required: false
+      schema: { type: integer, minimum: 0 }
+      description: >-
+        Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled
+        transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the
+        transfer; marking a transaction reconciled touches none. Without the header nothing is refused.
     SyncVersion:
       name: syncVersion
       in: query
@@ -4983,6 +5196,14 @@ components:
       schema: { type: integer }
       description: The version the app speaks. The server answers only its own, which /app-sync/status says.
   responses:
+    TouchesReconciled:
+      description: >-
+        `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit.
+        Nothing was changed. Only for a request with that header.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReconciledRefusal"
     SyncConflict:
       description: >-
         app_too_old or server_too_old: the two speak different sync versions;
@@ -5188,6 +5409,27 @@ components:
               type: string
           required: [code, message]
       required: [error]
+    ReconciledCount:
+      type: object
+      properties:
+        count: { type: integer }
+        accounts:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer, format: int64 }
+              name: { type: string }
+              count: { type: integer }
+            required: [id, name, count]
+      required: [count, accounts]
+    ReconciledRefusal:
+      allOf:
+        - $ref: "#/components/schemas/Error"
+        - type: object
+          properties:
+            reconciled:
+              $ref: "#/components/schemas/ReconciledCount"
     User:
       type: object
       properties:
@@ -5310,6 +5552,40 @@ components:
         weekly: { type: boolean, description: "every Monday, on the week before" }
         yearly: { type: boolean, description: "in January, on the year before" }
       required: [weekly, yearly]
+    AppBackup:
+      type: object
+      description: What a backup of the phone holds (Android app only).
+      properties:
+        createdAt: { type: string, format: date-time }
+        version: { type: string, description: the CloudBank that made it }
+        size: { type: integer, format: int64, description: bytes of the file }
+        attachments: { type: integer }
+        missingAttachments: { type: integer, description: "attachments whose file was lost, or not whole, when the backup was made" }
+        wallets:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              transactions: { type: integer, format: int64 }
+            required: [title, transactions]
+        lastTransaction:
+          description: The latest transaction up to the day of the backup; null when there is none.
+          type: [object, "null"]
+          properties:
+            date: { type: string, format: date }
+            payee: { type: string, description: empty for none }
+            memo: { type: string }
+          required: [date, payee, memo]
+        retype: { $ref: "#/components/schemas/AppRetype" }
+      required: [createdAt, version, size, attachments, missingAttachments, wallets, lastTransaction, retype]
+    AppRetype:
+      type: array
+      items: { type: string, enum: [ai] }
+      description: >-
+        The saved credentials that this phone cannot decrypt, because they were
+        saved under another key: the person types them again. ai: the key of the
+        AI provider.
     AISettings:
       type: object
       description: A user's AI configuration. The API key is never returned; only hasKey.
@@ -7023,6 +7299,7 @@ components:
         transactionId: { type: integer, format: int64 }
         status: { type: integer, description: "The registered transaction's status." }
         next: { type: boolean, description: "The schedule's first unregistered occurrence: the one posting now or skipping acts on." }
+        nextDue: { type: string, format: date, description: "On the next one only: its due date before the weekend rule, to send with a post or a skip." }
       required: [scheduleId, templateId, name, date, amount, accountId, isTransfer, isSplit, autoPost, state, next]
     ScheduleCalendar:
       type: object
@@ -7032,10 +7309,16 @@ components:
         today: { type: string, format: date }
         occurrences: { type: array, items: { $ref: "#/components/schemas/ScheduleOccurrence" } }
       required: [from, to, today, occurrences]
+    ScheduleSkipInput:
+      type: object
+      additionalProperties: false
+      properties:
+        nextDue: { type: string, format: date, description: "The occurrence meant: the schedule's nextDue as the reader saw it. When the schedule is no longer there, nothing is done (409)." }
     SchedulePostInput:
       type: object
       additionalProperties: false
       properties:
+        nextDue: { type: string, format: date, description: "The occurrence meant: the schedule's nextDue as the reader saw it. When the schedule is no longer there, nothing is done (409)." }
         amount: { type: integer, format: int64, description: "Not for a split schedule; negative for a transfer." }
         date: { type: string, format: date }
         status: { type: integer, minimum: 0, maximum: 4 }
@@ -7379,7 +7662,7 @@ components:
         tags: { type: array, items: { type: string } }
         status: { type: integer, description: "transaction status to apply (0 None, 1 Cleared)" }
         importRef: { type: string, description: "external reference to persist for future duplicate detection" }
-        updateId: { type: integer, format: int64, description: "reconcile: update this existing pending transaction instead of inserting" }
+        updateId: { type: integer, format: int64, description: "reconcile: update this existing transaction instead of inserting; one already reconciled takes only importRef" }
       required: [date, amount]
     ImportPlugin:
       type: object

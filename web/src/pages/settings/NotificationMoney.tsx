@@ -17,6 +17,7 @@ import {
   type NotificationThreshold,
   type Wallet,
 } from "../../api/client";
+import { useInApp } from "../../bootQueries";
 import { formatMinor, minorToInput, parseMinor } from "../../money";
 import { notifyError } from "../../notifyError";
 import { useWallet } from "../../wallet/WalletProvider";
@@ -284,6 +285,7 @@ function Wallets() {
 
 function Amounts() {
   const { t } = useTranslation();
+  const app = useInApp();
   const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: NOTIFICATION_SETTINGS_KEY,
@@ -295,6 +297,8 @@ function Amounts() {
     onError: notifyError,
   });
   const on = data?.amountsOutside ?? true;
+  // Nothing leaves the app: there is only the bell, which always shows them.
+  if (app) return null;
   return (
     <SettingsGroup title={t("notif.money.amounts")} hint={t("notif.money.amountsHint")}>
       <Card withBorder p="md">

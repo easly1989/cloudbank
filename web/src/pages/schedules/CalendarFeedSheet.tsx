@@ -26,6 +26,7 @@ import {
   getCalendarFeed,
   newCalendarFeed,
 } from "../../api/client";
+import { useInApp } from "../../bootQueries";
 import { useConfirm } from "../../components/confirmContext";
 import { SideSheet } from "../../components/SideSheet";
 import { notifyError } from "../../notifyError";
@@ -49,11 +50,13 @@ export function CalendarFeedSheet({
   const { t } = useTranslation();
   const confirm = useConfirm();
   const qc = useQueryClient();
+  // No calendar can reach a server inside the app: it gives the file only.
+  const app = useInApp();
   const key = ["calendar-feed", walletId];
   const query = useQuery({
     queryKey: key,
     queryFn: () => getCalendarFeed(walletId),
-    enabled: opened && walletId > 0,
+    enabled: opened && walletId > 0 && !app,
   });
   const onError = (e: unknown) => notifyError(e);
   const make = useMutation({
@@ -96,7 +99,14 @@ export function CalendarFeedSheet({
       title={t("schedules.feed.title")}
       subtitle={t("schedules.feed.sub", { wallet: walletTitle })}
     >
-      {query.isPending ? (
+      {app ? (
+        <Button
+          leftSection={<IconDownload size={16} />}
+          onClick={() => void downloadScheduleCalendar(walletId).catch(onError)}
+        >
+          {t("schedules.feed.download")}
+        </Button>
+      ) : query.isPending ? (
         <Loader size="sm" />
       ) : !feed ? (
         <Stack gap="sm">

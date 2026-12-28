@@ -2,6 +2,9 @@ package schedule
 
 import (
 	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -113,6 +116,77 @@ func TestRunDueCatchUpAndIdempotent(t *testing.T) {
 	}
 }
 
+// The timer, the app's catch-up (#1003) and the reader can all come at once.
+func TestRunDueAtOncePostsOnce(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	for range 20 {
+		tpl := f.expenseTemplate(t, -100)
+		if _, err := f.s.Create(ctx, f.wid, Input{TemplateID: tpl, Unit: UnitMonth, EveryN: 1, NextDue: "2026-01-15", AutoPost: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var wg sync.WaitGroup
+	var total atomic.Int64
+	for range 4 {
+		wg.Go(func() {
+			n, err := f.s.RunDue(ctx, at(t, "2026-03-20"))
+			if err != nil {
+				t.Error(err)
+			}
+			total.Add(int64(n))
+		})
+	}
+	wg.Wait()
+	if total.Load() != 60 || f.count(t, f.accA) != 60 {
+		t.Errorf("posted %d (account has %d), want 60", total.Load(), f.count(t, f.accA))
+	}
+}
+
+// Two that act on the same occurrence at once act once; the other learns that
+// nothing was done, and the next occurrence is left alone.
+func TestOneOccurrenceIsPostedOrSkippedOnce(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	for name, act := range map[string]func(id int64) error{
+		"post": func(id int64) error { return f.s.PostNowWith(ctx, id, "2026-01-15", nil) },
+		"skip": func(id int64) error { return f.s.Skip(ctx, id, "2026-01-15") },
+	} {
+		for _, last := range []bool{false, true} {
+			before, posted := f.count(t, f.accA), int64(0)
+			if name == "post" {
+				posted = 1
+			}
+			in := Input{TemplateID: f.expenseTemplate(t, -100), Unit: UnitMonth, EveryN: 1, NextDue: "2026-01-15"}
+			if one := int64(1); last {
+				in.Remaining = &one
+			}
+			sc, err := f.s.Create(ctx, f.wid, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			errs := make(chan error, 2)
+			for range 2 {
+				go func() { errs <- act(sc.ID) }()
+			}
+			a, b := <-errs, <-errs
+			if a != nil {
+				a, b = b, a
+			}
+			if a != nil || !errors.Is(b, ErrMoved) {
+				t.Errorf("%s: %v and %v, want one ErrMoved", name, a, b)
+			}
+			if n := f.count(t, f.accA) - before; n != posted {
+				t.Errorf("%s posted %d, want %d", name, n, posted)
+			}
+			got, err := f.s.Get(ctx, sc.ID)
+			if last && !errors.Is(err, ErrNotFound) || !last && got.NextDue != "2026-02-15" {
+				t.Errorf("%s: next due %s, %v", name, got.NextDue, err)
+			}
+		}
+	}
+}
+
 func TestPostedTransactionReferencesTemplate(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -199,7 +273,7 @@ func TestSkipAdvancesWithoutPosting(t *testing.T) {
 	ctx := context.Background()
 	tpl := f.expenseTemplate(t, -1000)
 	sc, _ := f.s.Create(ctx, f.wid, Input{TemplateID: tpl, Unit: UnitMonth, EveryN: 1, NextDue: "2026-01-15", AutoPost: true})
-	if err := f.s.Skip(ctx, sc.ID); err != nil {
+	if err := f.s.Skip(ctx, sc.ID, "2026-01-15"); err != nil {
 		t.Fatalf("Skip: %v", err)
 	}
 	if f.count(t, f.accA) != 0 {

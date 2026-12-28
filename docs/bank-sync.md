@@ -242,8 +242,12 @@ pipeline as a file import, with extra reconciliation:
   **manual or scheduled** transaction (same amount, within a date window) is
   **merged** into that transaction rather than added again — it inherits the bank
   reference (so the next sync recognises it), its date is corrected to the bank's,
-  and its status is upgraded. Your meaningful memo from a schedule is replaced by
-  the bank's description on a reconciled row; category, tags and payee are kept.
+  and its status is upgraded. Its memo, also one from a schedule, is
+  replaced by the bank's description; category, tags and payee are kept.
+- **What you reconciled stays as it is.** A transaction that is already reconciled
+  when the bank row arrives is matched too, but it only takes the bank reference.
+  Its date, memo, info, payment mode and status do not change, even when the bank
+  row is still pending. The sync still counts it as reconciled.
 - **Right status.** A **booked** bank transaction is imported as **reconciled**, a
   **pending** one as **cleared**; when a pending row later books, it is **settled
   up** to reconciled instead of duplicated.

@@ -1,0 +1,73 @@
+/**
+ * What the Android app puts into the window of its own pages (Files.kt). It is
+ * not there in a browser, nor in a page of the app that is not CloudBank's.
+ */
+interface Shell {
+  postMessage: (message: string) => void;
+  addEventListener: (type: "message", hear: (e: MessageEvent<string>) => void) => void;
+  removeEventListener: (type: "message", hear: (e: MessageEvent<string>) => void) => void;
+}
+
+const shell = () => (window as { cloudbankApp?: Shell }).cloudbankApp;
+
+let last = 0;
+
+// Resolves once the file is written, or not: then the shell has told the person.
+const ask = (app: Shell, wish: { name: string; path?: string; data?: string }) =>
+  new Promise<boolean>((resolve) => {
+    const id = ++last;
+    const hear = (e: MessageEvent<string>) => {
+      const answer = JSON.parse(e.data) as { id: number; saved: boolean };
+      if (answer.id !== id) return;
+      app.removeEventListener("message", hear);
+      resolve(answer.saved);
+    };
+    app.addEventListener("message", hear);
+    app.postMessage(JSON.stringify({ do: "save", id, ...wish }));
+  });
+
+const dataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+/**
+ * Saves what the page made itself, a blob or a data: address: a list, a picture
+ * of a chart. In the Android app the phone's "Save as" opens, and the answer is
+ * false when nothing was saved. A browser does not tell: there it is true.
+ */
+export async function saveFile(content: Blob | string, name: string): Promise<boolean> {
+  const app = shell();
+  if (app) {
+    const url = typeof content === "string" ? content : await dataUrl(content);
+    return ask(app, { name, data: url.slice(url.indexOf(",") + 1) });
+  }
+  const url = typeof content === "string" ? content : URL.createObjectURL(content);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  if (typeof content !== "string") setTimeout(() => URL.revokeObjectURL(url), 0);
+  return true;
+}
+
+/**
+ * In the Android app, has the shell get the server's file at `path` by itself:
+ * a large one never passes through the page. Undefined in a browser.
+ */
+export function saveFromServer(path: string, name: string): Promise<boolean> | undefined {
+  const app = shell();
+  return app && ask(app, { name, path });
+}
+
+/** In the Android app, opens the server's file at `path` in one of the phone's apps. False in a browser. */
+export function openInPhone(path: string, name: string): boolean {
+  const app = shell();
+  app?.postMessage(JSON.stringify({ do: "open", name, path }));
+  return !!app;
+}

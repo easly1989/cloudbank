@@ -166,6 +166,9 @@ export interface RegisterTableProps {
   onDuplicate: (row: RegisterRow) => void;
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
+  /** While reconciling, the badge and C / R leave the status alone: a click on
+      the badge is a click on the row. The row's menu still changes it. */
+  reconciling?: boolean;
   onSaveTemplate: (row: RegisterRow) => void;
   /** Merge the two selected rows (#786); only when they can be (#886). */
   onBulkMerge?: () => void;
@@ -206,7 +209,7 @@ export interface RegisterTableProps {
 // checkbox column drives multi-edit and reconciliation. Reconciled rows show a
 // lock glyph (edits go through an explicit unreconcile in the page).
 // Keyboard: ↑/↓ move the selection cursor, Space toggles the checkbox, Enter
-// edits, c/r toggle cleared/reconciled, Delete removes.
+// edits, c/r toggle cleared/reconciled (not while reconciling), Delete removes.
 export function RegisterTable({
   rows,
   paged,
@@ -219,6 +222,7 @@ export function RegisterTable({
   onDuplicate,
   onDelete,
   onToggleStatus,
+  reconciling,
   onSaveTemplate,
   onBulkMerge,
   onBulkEdit,
@@ -516,12 +520,16 @@ export function RegisterTable({
               variant="light"
               tt="none"
               color={STATUS_COLORS[row.original.status] ?? "gray"}
-              style={{ cursor: "pointer" }}
-              title={t("register.cycleStatus")}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleStatus(row.original, (row.original.status + 1) % STATUS_COLORS.length);
-              }}
+              {...(!reconciling && {
+                style: { cursor: "pointer" },
+                title: t("register.cycleStatus"),
+                onClick: (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  onToggleStatus(row.original, (row.original.status + 1) % STATUS_COLORS.length);
+                },
+                // A double click here is two on the badge, not one to open the row.
+                ...stopRowEdit,
+              })}
             >
               {t(`status.${row.original.status}`)}
             </Badge>
@@ -555,7 +563,7 @@ export function RegisterTable({
       }),
     ];
     return defs as unknown as Column[];
-  }, [t, fmt, fmtDate, accountName, onToggleStatus, todayStr, noteShown]);
+  }, [t, fmt, fmtDate, accountName, onToggleStatus, reconciling, todayStr, noteShown]);
 
   const table = useReactTable({
     data: display,
@@ -921,6 +929,8 @@ export function RegisterTable({
     };
     // Nothing to act on while the cursor's row is a placeholder.
     const sel = cursorRow >= 0 ? display[cursorRow] : null;
+    // With one of these held, C and R are the browser's: copy, reload.
+    const chord = e.ctrlKey || e.metaKey || e.altKey;
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
@@ -961,11 +971,12 @@ export function RegisterTable({
         break;
       case "c":
       case "C":
-        if (sel) onToggleStatus(sel, sel.status === 1 ? 0 : 1);
+        if (sel && !reconciling && !chord) onToggleStatus(sel, sel.status === 1 ? 0 : 1);
         break;
       case "r":
       case "R":
-        if (sel) onToggleStatus(sel, sel.status === STATUS_RECONCILED ? 0 : STATUS_RECONCILED);
+        if (sel && !reconciling && !chord)
+          onToggleStatus(sel, sel.status === STATUS_RECONCILED ? 0 : STATUS_RECONCILED);
         break;
       case "Delete":
       case "Backspace":

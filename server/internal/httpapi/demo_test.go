@@ -209,6 +209,14 @@ func TestDemoLimits(t *testing.T) {
 	if resp := c.do(http.MethodGet, w+"/accounts", nil, false); resp.StatusCode != http.StatusOK {
 		t.Fatalf("a full wallet cannot be read (%d)", resp.StatusCode)
 	}
+	// A delete, or an edit of a transfer, counts first. No other POST goes through.
+	ids := map[string]any{"ids": []int64{1}}
+	if resp := c.do(http.MethodPost, w+"/transactions/reconciled", ids, true); resp.StatusCode != http.StatusOK {
+		t.Fatalf("the count before a delete in a full wallet = %d, want 200", resp.StatusCode)
+	}
+	if resp := c.do(http.MethodPost, w+"/transactions/bulk-tags", ids, true); resp.StatusCode != http.StatusConflict {
+		t.Fatalf("another POST in a full wallet = %d, want 409", resp.StatusCode)
+	}
 }
 
 func TestNormalBuildHasNoDemo(t *testing.T) {

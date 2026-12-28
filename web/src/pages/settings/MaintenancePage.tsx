@@ -13,6 +13,7 @@ import {
   type BackupFrequency,
 } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
+import { useInApp } from "../../bootQueries";
 import { useConfirm } from "../../components/confirmContext";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { errorColor } from "../../amountTone";
@@ -36,6 +37,8 @@ export function MaintenanceSection() {
   const { t } = useTranslation();
   const isAdmin = !!useAuth().user?.isAdmin;
   const { currentWallet: w } = useWallet();
+  // In the Android app the automatic backup is not the server's to keep.
+  const app = useInApp();
   if (!w && !isAdmin) return <Navigate to="/settings/home" replace />;
   return (
     <>
@@ -52,7 +55,7 @@ export function MaintenanceSection() {
         <SettingsGroup title={t("maintenance.walletGroup")}>
           <IntegrityRow key={`integrity-${w.id}`} />
           <BackupRows />
-          {w.role === "owner" && <KeptRows key={`kept-${w.id}`} walletId={w.id} />}
+          {w.role === "owner" && !app && <KeptRows key={`kept-${w.id}`} walletId={w.id} />}
         </SettingsGroup>
       )}
       <RelatedSettings ids={["export", "import"]} />

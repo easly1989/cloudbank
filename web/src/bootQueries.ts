@@ -1,7 +1,15 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { AI_SETTINGS_KEY, type AISettings } from "./api/ai";
-import { ApiError, getMe, getSetupStatus, listWallets, type User, type Wallet } from "./api/client";
+import {
+  ApiError,
+  getMe,
+  getSetupStatus,
+  listWallets,
+  type SetupStatus,
+  type User,
+  type Wallet,
+} from "./api/client";
 import { api } from "./api/core";
 import { NOTIFICATION_SETTINGS_KEY, type NotificationSettings } from "./api/notifications";
 
@@ -16,6 +24,15 @@ export const setupStatusQuery = queryOptions({
   retry: false,
   staleTime: 30_000,
 });
+
+/**
+ * Whether the server is the one inside the Android app (#1012). It only reads
+ * what the frame has already asked: a server never changes under an open page.
+ */
+export function useInApp(): boolean {
+  const status = useQuery({ ...setupStatusQuery, enabled: false, throwOnError: false });
+  return status.data?.app === true;
+}
 
 // Who is signed in, or null when nobody is.
 async function fetchMe(): Promise<User | null> {
@@ -60,7 +77,7 @@ export const currentWalletOf = (wallets: Wallet[], id: number | null): Wallet | 
 
 /** GET /bootstrap: the frame's first calls in one (#836). */
 export interface Bootstrap {
-  setupStatus: { needsSetup: boolean } | null;
+  setupStatus: SetupStatus | null;
   version: { version: string } | null;
   me: User | null;
   wallets: Wallet[] | null;
