@@ -147,7 +147,7 @@ export function HomeSection() {
 
   const backup = useMutation({
     mutationFn: () => downloadWalletBackup(walletId),
-    onSuccess: () => void recordBackup(qc, walletId),
+    onSuccess: (saved) => void (saved && recordBackup(qc, walletId)),
     onError: notifyError,
   });
 

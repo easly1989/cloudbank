@@ -582,6 +582,10 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		held[a.UID] = true
 	}
 	for accountID, txns := range txnsByAccount {
+		days, err := s.ebRefreshDays(ctx, c.WalletID, accountID, txns)
+		if err != nil {
+			return nil, nil, err
+		}
 		// A batch the page cap cut short, or one missing a session account
 		// that also feeds the account (its fetch failed), lacks rows: the
 		// stored ones would look gone when they are not. A link to a uid the
@@ -602,11 +606,57 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		if shared {
 			continue
 		}
-		if err := s.ebRekeyChangedRefs(ctx, c.WalletID, accountID, txns, start); err != nil {
+		if err := s.ebRekeyChangedRefs(ctx, c.WalletID, accountID, txns, days, start); err != nil {
 			return nil, nil, err
 		}
 	}
 	return out, failures, nil
+}
+
+// ebRefreshDays brings the bank days kept for an account's refs up to this
+// batch, and returns them: a pending transaction can book on another day, and
+// its row, reconciled already, is not written again. As for any other row, only
+// a booked transaction counts, and only one of the row's amount: a bank can give
+// a reference to another payment. Of several, the first does, unless one is on
+// the kept day.
+func (s *Service) ebRefreshDays(ctx context.Context, walletID, accountID int64, txns []ebTxn) (map[string]string, error) {
+	kept, err := s.q.ListImportRefDays(ctx, accountID)
+	if err != nil || len(kept) == 0 {
+		return nil, err
+	}
+	frac, err := s.q.GetAccountFracDigits(ctx, db.GetAccountFracDigitsParams{ID: accountID, WalletID: walletID})
+	if err != nil {
+		return nil, err
+	}
+	days := make(map[string]string, len(kept))
+	amounts := make(map[string]sql.NullInt64, len(kept))
+	for _, k := range kept {
+		days[k.ImportRef], amounts[k.ImportRef] = k.Day, k.Amount
+	}
+	booked := map[string]string{} // the day to keep, by ref
+	for _, t := range txns {
+		ref, day := t.importRef(), t.date()
+		if !amounts[ref].Valid || day == "" || strings.EqualFold(t.Status, "PDNG") {
+			continue
+		}
+		amt, err := money.Parse(t.signedAmount(), 6, ".")
+		if err != nil || importio.RescaleAmount(amt, int(frac)) != amounts[ref].Int64 {
+			continue
+		}
+		if _, ok := booked[ref]; !ok || day == days[ref] {
+			booked[ref] = day
+		}
+	}
+	for ref, day := range booked {
+		if day == days[ref] {
+			continue
+		}
+		if err := s.q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: accountID, ImportRef: ref, Day: day}); err != nil {
+			return nil, err
+		}
+		days[ref] = day
+	}
+	return days, nil
 }
 
 // ebAccountShared reports whether another live Enable Banking connection feeds
@@ -639,6 +689,8 @@ func (s *Service) ebAccountShared(ctx context.Context, c db.BankConnection, acco
 // stored row takes at most one, so two equal coffees on one day both import.
 // Only the reference changes: the shared pipeline then sees the transaction
 // as imported (or settles a pending row up to it), and the user's edits stay.
+// A row that was reconciled when its bank row came keeps its own date, and is
+// matched by the bank's day, which days has by reference.
 //
 // Limits, on purpose:
 //   - A row whose amount or date the user edited is not matched, so the
@@ -648,7 +700,7 @@ func (s *Service) ebAccountShared(ctx context.Context, c db.BankConnection, acco
 //     rows are provisional until they book.
 //   - The old reference is not kept as imported: Enable Banking can give it
 //     to another transaction later, which would then be dropped.
-func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID int64, txns []ebTxn, since time.Time) error {
+func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID int64, txns []ebTxn, days map[string]string, since time.Time) error {
 	known := map[string]bool{}
 	refs, err := s.q.ListImportRefsForAccount(ctx, accountID)
 	if err != nil {
@@ -697,10 +749,27 @@ func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID in
 			if batch[c.ImportRef] || claimed[c.ID] {
 				continue
 			}
+			// The kept day moves to the new reference first: stopped halfway, the
+			// row still has its old one and that one's day. A row without one must
+			// not find a day that a deleted transaction left there.
+			_, kept := days[c.ImportRef]
+			if kept {
+				err = s.q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: accountID, ImportRef: ref, Day: t.date()})
+			} else {
+				err = s.q.DeleteImportRefDay(ctx, db.DeleteImportRefDayParams{AccountID: accountID, ImportRef: ref})
+			}
+			if err != nil {
+				return err
+			}
 			if err := s.q.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{
 				ImportRef: ref, ID: c.ID, WalletID: walletID,
 			}); err != nil {
 				return err
+			}
+			if kept {
+				if err := s.q.DeleteImportRefDay(ctx, db.DeleteImportRefDayParams{AccountID: accountID, ImportRef: c.ImportRef}); err != nil {
+					return err
+				}
 			}
 			claimed[c.ID] = true
 			known[ref] = true

@@ -29,6 +29,7 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/notify"
 	"github.com/easly1989/cloudbank/server/internal/payee"
 	"github.com/easly1989/cloudbank/server/internal/pin"
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/report"
 	"github.com/easly1989/cloudbank/server/internal/schedule"
 	"github.com/easly1989/cloudbank/server/internal/tag"
@@ -351,7 +352,16 @@ func (h *walletHandlers) walletContext(next http.Handler) http.Handler {
 		if h.conditionalGet(w, r, id, user.ID) {
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), walletCtxKey, wl)))
+		ctx := context.WithValue(r.Context(), walletCtxKey, wl)
+		if v := r.Header.Get(reconciledLimitHeader); v != "" {
+			most, err := strconv.Atoi(v)
+			if err != nil || most < 0 {
+				writeError(w, http.StatusBadRequest, "invalid", reconciledLimitHeader+" must be a whole number from 0 on")
+				return
+			}
+			ctx = reconciled.WithLimit(ctx, id, most)
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

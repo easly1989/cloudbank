@@ -9,6 +9,7 @@ import (
 	"errors"
 
 	"github.com/easly1989/cloudbank/server/internal/provenance"
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -193,6 +194,9 @@ func (s *Service) Update(ctx context.Context, walletID, transferID int64, in Inp
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
 
+	if err := reconciled.Check(ctx, tx, []int64{existing.TxnFromID, existing.TxnToID}, false); err != nil {
+		return Transfer{}, err
+	}
 	if err := s.updateLeg(ctx, qtx, existing.TxnFromID, -in.FromAmount, in); err != nil {
 		return Transfer{}, err
 	}
@@ -230,6 +234,9 @@ func (s *Service) Delete(ctx context.Context, walletID, transferID int64) error 
 	}
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
+	if err := reconciled.Check(ctx, tx, []int64{tr.TxnFromID, tr.TxnToID}, false); err != nil {
+		return err
+	}
 	if err := qtx.DeleteTransaction(ctx, tr.TxnFromID); err != nil {
 		return err
 	}

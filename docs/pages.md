@@ -125,7 +125,10 @@ way. The choice is yours alone; other people on the wallet keep their own.
 
 The register lists one account's transactions, newest first, with the running
 balance. With more than one account, the account's name at the top of the page
-switches between them.
+switches between them. Closed accounts are left out of that list until you tick
+**Show closed accounts** under it; the browser remembers the choice.
+With the list open, type part of a name to jump to the closest account, then press
+**Enter**.
 
 - **Adding.** **Add transaction**, or press **N**, opens the entry sheet. See
   [Getting started](getting-started.md#6-record-transactions). Under its title,
@@ -144,7 +147,14 @@ switches between them.
     account on the matching entry, without filters. The browser's Back returns
     to where you were. On a phone, press and hold the row for the menu.
   - When you edit a transaction, you can attach files to it, such as a receipt.
-- **Status.** Click a row's status to cycle it.
+- **Status.** Click a row's status to cycle it, or press **C** or **R** to mark
+  it cleared or reconciled. While you reconcile, neither changes anything: use
+  the row's menu.
+- **Reconciled rows.** CloudBank asks before you edit, delete or merge one, take
+  it out of reconciled, or change several rows that include one. Editing or
+  deleting a transfer changes both of its sides, so it also asks when only the
+  side in the other account is reconciled, and names that account. A row that was
+  reconciled after the page showed it, on another device say, asks too.
 - **Several rows at once.** Tick rows to select them, then **Edit** sets a
   category, payee, payment mode, tags or status on all of them. **Delete**
   removes them.
@@ -178,7 +188,9 @@ switches between them.
     at its right edge while the rest scrolls under them, as long as they are
     the last columns. Moved into the middle, they scroll with the others.
 - **⋯ (More actions).**
-  - **Reconcile.** Tick off a statement against the register. See
+  - **Reconcile.** Tick off a statement against the register, which shows only
+    what is not reconciled yet until you finish or cancel. **Show reconciled
+    too** shows the rest as well. See
     [Getting started](getting-started.md#7-keep-it-matching-the-bank).
 - **Import** brings in a bank file. See [Importing transactions](import.md).
 - **Linked accounts.** When the account is linked to a bank, the header shows

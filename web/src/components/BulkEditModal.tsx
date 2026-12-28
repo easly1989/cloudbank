@@ -1,10 +1,11 @@
 import { Button, Group, Modal, SegmentedControl, Select, Stack, TagsInput } from "@mantine/core";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { BulkField, Category, Payee } from "../api/client";
 import { PAYMENT_MODES, STATUSES } from "../transactionEnums";
 import { categoryOptionsOf } from "./categoryOptions";
+import { ConfirmingContext } from "./confirmContext";
 
 // EditField adds tags (list-valued, add/replace) to the single-value bulk fields.
 type EditField = BulkField | "tags";
@@ -34,6 +35,8 @@ export function BulkEditModal({
   onApplyTags: (tags: string[], replace: boolean) => void;
 }) {
   const { t } = useTranslation();
+  // Apply may ask first: the Escape that answers it must not close the editor.
+  const asking = useContext(ConfirmingContext);
   const [field, setField] = useState<EditField>("category");
   const [value, setValue] = useState<string | null>(null);
   const [tagValues, setTagValues] = useState<string[]>([]);
@@ -105,7 +108,13 @@ export function BulkEditModal({
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t("bulk.editTitle", { count })} centered>
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      closeOnEscape={!asking}
+      title={t("bulk.editTitle", { count })}
+      centered
+    >
       <Stack>
         <Select
           label={t("bulk.field")}

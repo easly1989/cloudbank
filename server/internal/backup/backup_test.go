@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/easly1989/cloudbank/server/internal/attachment"
@@ -290,6 +291,79 @@ func TestBackupRestoreAttachments(t *testing.T) {
 	}
 }
 
+// TestExportToWritesWhatExportHolds compares the streamed backup with the
+// document encoded whole, byte for byte.
+func TestExportToWritesWhatExportHolds(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	ctx := context.Background()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := st.Write().Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w, err := db.New(st.Write()).CreateWallet(ctx, db.CreateWalletParams{Title: "Casa & <più>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`PRAGMA foreign_keys = OFF`) // attachments without their transactions
+	files := t.TempDir()
+	att := attachment.NewService(st.Write(), files)
+	svc := NewService(st.Write())
+	svc.SetAttachments(att)
+
+	same := func(name string) {
+		t.Helper()
+		var want, got bytes.Buffer
+		for range 5 { // both must be made in the same second
+			want.Reset()
+			got.Reset()
+			doc, err := svc.Export(ctx, w.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.NewEncoder(&want).Encode(doc); err != nil {
+				t.Fatal(err)
+			}
+			write, err := svc.ExportTo(ctx, w.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := write(&got); err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Equal(want.Bytes(), got.Bytes()) {
+				return
+			}
+		}
+		t.Errorf("%s:\n got %s\nwant %s", name, got.Bytes(), want.Bytes())
+	}
+	add := func(key, filename string, data []byte) {
+		t.Helper()
+		if err := att.Put(w.ID, key, data); err != nil {
+			t.Fatal(err)
+		}
+		exec(`INSERT INTO attachments (wallet_id, transaction_id, filename, content_type, size, storage_key)
+			VALUES (?, 1, ?, 'image/png', ?, ?)`, w.ID, filename, len(data), key)
+	}
+	same("no attachments")
+	add("one", `a "b" <c>.png`, []byte{0xfb, 0xff, 0xbf, 0})
+	same("one attachment")
+	add("two", "empty.png", nil)
+	exec(`INSERT INTO vehicles (wallet_id, name) VALUES (?, 'Panda & <co>')`, w.ID)
+	same("attachments and a vehicle")
+
+	exec(`INSERT INTO attachments (wallet_id, transaction_id, filename, content_type, size, storage_key)
+		VALUES (?, 1, 'gone.pdf', 'application/pdf', 1, 'gone')`, w.ID)
+	if _, err := svc.ExportTo(ctx, w.ID); !errors.Is(err, errAttachmentMissing) || strings.Contains(err.Error(), files) {
+		t.Errorf("a missing file = %v, want it before the first byte and without its path", err)
+	}
+}
+
 // TestBackupRestoreGoals verifies savings goals and their signed contributions
 // survive an export → JSON → restore cycle, with the optional linked account
 // remapped to the restored wallet.
@@ -532,6 +606,57 @@ func TestRestoreBackupWithoutVehicles(t *testing.T) {
 	}
 	if vs, _ := q.ListVehiclesForWallet(ctx, newID); len(vs) != 0 {
 		t.Fatalf("vehicles = %+v, want none", vs)
+	}
+}
+
+// The bank's day of a reconciled row that keeps its own date (import_ref_days)
+// comes back with the wallet: the next sync still finds the row by it.
+func TestBackupRestoreBankDay(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	q := db.New(st.Write())
+	ctx := context.Background()
+	user, _ := q.CreateUser(ctx, db.CreateUserParams{Username: "u", PasswordHash: "x"})
+	w, _ := q.CreateWallet(ctx, db.CreateWalletParams{Title: "W"})
+	cur, _ := q.InsertCurrency(ctx, db.InsertCurrencyParams{WalletID: w.ID, IsoCode: "EUR", FracDigits: 2, IsBase: 1, Rate: 1})
+	acc, _ := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: w.ID, Name: "Checking", Type: "bank", CurrencyID: cur.ID, Position: 1})
+	for _, ref := range []string{"enablebanking:1", ""} {
+		if _, err := q.InsertTransaction(ctx, db.InsertTransactionParams{
+			WalletID: w.ID, AccountID: acc.ID, Date: "2026-10-13", Amount: -643, Status: 2, ImportRef: ref,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: acc.ID, ImportRef: "enablebanking:1", Day: "2026-10-16"}); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewService(st.Write())
+	doc, err := svc.Export(ctx, w.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(doc)
+	var again Document
+	if err := json.Unmarshal(raw, &again); err != nil {
+		t.Fatal(err)
+	}
+	// Written by hand: a day for no ref, which every row without one would
+	// share, and one that is not a day.
+	again.Transactions = append(again.Transactions,
+		Transaction{ID: 98, AccountID: acc.ID, Date: "2026-10-13", Amount: -643, BankDay: "2026-10-16"},
+		Transaction{ID: 99, AccountID: acc.ID, Date: "2026-10-13", Amount: -643, ImportRef: "enablebanking:2", BankDay: "soon"})
+	newID, err := svc.Restore(ctx, user.ID, &again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accts, _ := q.ListAccountsForWallet(ctx, newID)
+	days, err := q.ListImportRefDays(ctx, accts[0].ID)
+	if err != nil || len(days) != 1 || days[0].ImportRef != "enablebanking:1" || days[0].Day != "2026-10-16" {
+		t.Fatalf("restored bank days = %+v, %v", days, err)
 	}
 }
 

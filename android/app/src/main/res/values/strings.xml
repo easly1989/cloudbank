@@ -1,7 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CloudBank</string>
-    <string name="starting">Starting…</string>
-    <string name="running">The server is running</string>
-    <string name="failed">The server does not start</string>
+    <string name="app_name" translatable="false">CloudBank</string>
+    <string name="starting">Opening your accounts…</string>
+    <string name="failed">CloudBank did not open</string>
+    <string name="data_is_here">Your data is still on this phone.</string>
+    <string name="try_again_helps">Trying again is usually enough.</string>
+    <string name="slow">This is taking longer than usual. After an update it can need a few minutes: keep CloudBank open.</string>
+    <string name="data_damaged">The data on this phone looks damaged. Save a copy before you ask for help.</string>
+    <string name="try_again">Try again</string>
+    <string name="save_copy">Save a copy of the data</string>
+    <string name="save_copy_hint">A file to keep safe.</string>
+    <string name="report">Report the problem</string>
+    <string name="report_hint">You see what leaves before you send it.</string>
+    <string name="copying">Preparing the copy…</string>
+    <string name="report_title">This is what leaves</string>
+    <string name="share">Share…</string>
+    <string name="phone_full">There is no space left on the phone.</string>
+    <string name="free_space">Free up space</string>
+    <string name="old_webview">Android System WebView is missing or too old.</string>
+    <string name="update_webview">Update WebView</string>
+    <string name="not_saved">The file was not saved</string>
+    <string name="no_space">The file was not saved: there is no space left</string>
+    <string name="half_saved">Only a part of the file was saved: delete it</string>
+    <string name="chosen_lost">The chosen file is lost or incomplete: save it again</string>
+    <string name="choose_again">CloudBank was closed meanwhile: choose the file again</string>
+    <string name="not_opened">The file could not be opened</string>
+    <string name="no_viewer">No app on this phone opens this file</string>
 </resources>

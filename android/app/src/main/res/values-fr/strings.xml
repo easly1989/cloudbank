@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starting">Ouverture de vos comptes…</string>
+    <string name="failed">CloudBank ne s’est pas ouvert</string>
+    <string name="data_is_here">Vos données sont toujours sur ce téléphone.</string>
+    <string name="try_again_helps">Il suffit généralement de réessayer.</string>
+    <string name="slow">Cela prend plus de temps que d’habitude. Après une mise à jour, quelques minutes peuvent être nécessaires : laissez CloudBank ouvert.</string>
+    <string name="data_damaged">Les données sur ce téléphone semblent endommagées. Enregistrez une copie avant de demander de l’aide.</string>
+    <string name="try_again">Réessayer</string>
+    <string name="save_copy">Enregistrer une copie des données</string>
+    <string name="save_copy_hint">Un fichier à garder en lieu sûr.</string>
+    <string name="report">Signaler le problème</string>
+    <string name="report_hint">Avant l’envoi, vous voyez ce qui part.</string>
+    <string name="copying">Préparation de la copie…</string>
+    <string name="report_title">Voici ce qui part</string>
+    <string name="share">Partager…</string>
+    <string name="phone_full">Il n’y a plus d’espace sur le téléphone.</string>
+    <string name="free_space">Libérer de l’espace</string>
+    <string name="old_webview">Android System WebView est absent ou trop ancien.</string>
+    <string name="update_webview">Mettre à jour WebView</string>
+    <string name="not_saved">Le fichier n’a pas été enregistré</string>
+    <string name="no_space">Le fichier n’a pas été enregistré : il n’y a plus d’espace</string>
+    <string name="half_saved">Seule une partie du fichier a été enregistrée : supprimez-la</string>
+    <string name="chosen_lost">Le fichier choisi est perdu ou incomplet : enregistrez-le à nouveau</string>
+    <string name="choose_again">CloudBank a été fermé entre-temps : choisissez à nouveau le fichier</string>
+    <string name="not_opened">Impossible d’ouvrir le fichier</string>
+    <string name="no_viewer">Aucune application de ce téléphone n’ouvre ce fichier</string>
+</resources>

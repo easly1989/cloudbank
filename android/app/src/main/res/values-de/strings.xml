@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starting">Deine Konten werden geöffnet…</string>
+    <string name="failed">CloudBank wurde nicht geöffnet</string>
+    <string name="data_is_here">Deine Daten sind noch auf diesem Telefon.</string>
+    <string name="try_again_helps">Meist reicht es, es noch einmal zu versuchen.</string>
+    <string name="slow">Es dauert länger als sonst. Nach einem Update kann es einige Minuten brauchen: Lass CloudBank geöffnet.</string>
+    <string name="data_damaged">Die Daten auf diesem Telefon scheinen beschädigt zu sein. Speichere eine Kopie, bevor du um Hilfe bittest.</string>
+    <string name="try_again">Noch einmal versuchen</string>
+    <string name="save_copy">Kopie der Daten speichern</string>
+    <string name="save_copy_hint">Eine Datei zum sicheren Aufbewahren.</string>
+    <string name="report">Problem melden</string>
+    <string name="report_hint">Vor dem Senden siehst du, was gesendet wird.</string>
+    <string name="copying">Die Kopie wird vorbereitet…</string>
+    <string name="report_title">Das wird gesendet</string>
+    <string name="share">Teilen…</string>
+    <string name="phone_full">Auf dem Telefon ist kein Speicherplatz mehr frei.</string>
+    <string name="free_space">Speicherplatz freigeben</string>
+    <string name="old_webview">Android System WebView fehlt oder ist zu alt.</string>
+    <string name="update_webview">WebView aktualisieren</string>
+    <string name="not_saved">Die Datei wurde nicht gespeichert</string>
+    <string name="no_space">Die Datei wurde nicht gespeichert: kein Speicherplatz mehr</string>
+    <string name="half_saved">Nur ein Teil der Datei wurde gespeichert: lösche sie</string>
+    <string name="chosen_lost">Die gewählte Datei ist verloren oder unvollständig: speichere sie noch einmal</string>
+    <string name="choose_again">CloudBank wurde inzwischen geschlossen: wähle die Datei erneut</string>
+    <string name="not_opened">Die Datei konnte nicht geöffnet werden</string>
+    <string name="no_viewer">Keine App auf diesem Telefon öffnet diese Datei</string>
+</resources>

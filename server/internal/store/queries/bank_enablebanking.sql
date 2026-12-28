@@ -48,15 +48,53 @@ WHERE id = ? AND provider = 'enablebanking';
 -- name: FindEBRekeyCandidates :many
 -- Enable Banking rows of an account that a booked transaction coming back
 -- under a new entry_reference may be (#916): the same signed amount, dated on
--- its booking or value date, no earlier than the fetched window.
-SELECT id, import_ref
-FROM transactions
-WHERE wallet_id = sqlc.arg(wallet_id) AND account_id = sqlc.arg(account_id)
-  AND amount = sqlc.arg(amount)
-  AND date IN (sqlc.arg(booking_date), sqlc.arg(value_date))
-  AND date >= sqlc.arg(since)
-  AND import_ref LIKE 'enablebanking:%'
-ORDER BY id;
+-- its booking or value date, no earlier than the fetched window. The day is the
+-- bank's where one is kept, the row's date otherwise: two halves, so that each
+-- has an index. The + and CROSS JOIN keep SQLite on it: it would rather walk the
+-- whole wallet.
+SELECT t.id, t.import_ref
+FROM transactions t
+WHERE +t.wallet_id = sqlc.arg(wallet_id) AND t.account_id = sqlc.arg(account_id)
+  AND t.amount = sqlc.arg(amount)
+  AND t.date IN (sqlc.arg(booking_date), sqlc.arg(value_date))
+  AND t.date >= sqlc.arg(since)
+  AND t.import_ref LIKE 'enablebanking:%'
+  AND NOT EXISTS (SELECT 1 FROM import_ref_days d WHERE d.account_id = t.account_id AND d.import_ref = t.import_ref)
+UNION ALL
+SELECT t.id, t.import_ref
+FROM import_ref_days d
+CROSS JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
+WHERE t.wallet_id = sqlc.arg(wallet_id) AND d.account_id = sqlc.arg(account_id)
+  AND t.amount = sqlc.arg(amount)
+  AND d.day IN (sqlc.arg(booking_date), sqlc.arg(value_date))
+  AND d.day >= sqlc.arg(since)
+  AND t.import_ref LIKE 'enablebanking:%'
+ORDER BY 1;
+
+-- name: ListImportRefDays :many
+-- The days kept for an account's refs, with the amount of the transaction that
+-- has the ref now: none when it was deleted.
+SELECT d.import_ref, d.day, t.amount FROM import_ref_days d
+LEFT JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
+WHERE d.account_id = ?;
+
+-- name: CountTransactionsOnBankDay :one
+-- Transactions of this amount whose bank's day, kept because it is not their own
+-- date, is the given one: for the duplicate mark of a file import. It runs for
+-- every row of a file, so the few days are read first (CROSS JOIN).
+SELECT COUNT(*) FROM import_ref_days d
+CROSS JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
+WHERE d.account_id = ? AND d.day = ? AND t.amount = ?;
+
+-- name: UpsertImportRefDay :exec
+INSERT INTO import_ref_days (account_id, import_ref, day) VALUES (?, ?, ?)
+ON CONFLICT (account_id, import_ref) DO UPDATE SET day = excluded.day;
+
+-- name: DeleteImportRefDay :exec
+-- The day of a ref that a transaction still carries stays.
+DELETE FROM import_ref_days WHERE import_ref_days.account_id = ? AND import_ref_days.import_ref = ?
+  AND NOT EXISTS (SELECT 1 FROM transactions t
+    WHERE t.account_id = import_ref_days.account_id AND t.import_ref = import_ref_days.import_ref);
 
 -- name: ListOtherEBConsentsForAccount :many
 -- The consent end of every other Enable Banking connection that feeds the

@@ -2,6 +2,7 @@ import {
   IconBell,
   IconBellRinging,
   IconBrandDiscord,
+  IconBrandGithub,
   IconBrandMatrix,
   IconBrandSlack,
   IconBrandTelegram,
@@ -23,11 +24,13 @@ import {
   IconForms,
   IconHome,
   IconHourglass,
+  IconInfoCircle,
   IconKey,
   IconKeyboard,
   IconLayoutBottombar,
   IconLayoutDashboard,
   IconLayoutSidebar,
+  IconLicense,
   IconLifebuoy,
   IconListDetails,
   IconListNumbers,
@@ -96,6 +99,7 @@ type When = (c: RowContext) => boolean;
 
 export type SectionId =
   | "home"
+  | "app"
   | "account"
   | "personalization"
   | "wallet"
@@ -118,6 +122,8 @@ export interface SettingsSection {
  */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: "home", labelKey: "settings.sections.home", icon: IconHome },
+  // Only in the Android app: where its accounts are, and what it is (#1033).
+  { id: "app", labelKey: "inApp.section", icon: IconDeviceMobile, when: (c) => c.app },
   { id: "account", labelKey: "settings.sections.account", icon: IconUser },
   { id: "personalization", labelKey: "settings.sections.personalization", icon: IconPalette },
   { id: "wallet", labelKey: "settings.wallet", icon: IconWallet },
@@ -202,6 +208,12 @@ const row = (
 ): SettingRowDef => ({ id, section, icon, titleKey, hintKey, ...extra });
 
 export const SETTING_ROWS: readonly SettingRowDef[] = [
+  // The Android app itself. A row comes here with what it is about, not before.
+  row("app", "accounts-place", IconDeviceMobile, "inApp.where", "inApp.onThisPhone"),
+  row("app", "app-version", IconInfoCircle, "inApp.version", "inApp.versionHint"),
+  row("app", "app-licence", IconLicense, "settings.home.licence", "inApp.licenceHint"),
+  row("app", "app-source", IconBrandGithub, "about.source", "inApp.sourceHint"),
+
   // Account: your preferences, then how you get in.
   row("account", "language", IconWorld, "preferences.language", "settings.row.languageHint"),
   row("account", "date-format", IconCalendar, "preferences.dateFormat", "settings.row.dateHint"),

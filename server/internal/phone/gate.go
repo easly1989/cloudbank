@@ -68,11 +68,17 @@ func (a *App) SignIn(ctx context.Context) error {
 }
 
 // Gate refuses every request without the app's secret, and signs the person in
-// on the others.
+// on the others. One with the secret of the server before this one gets no
+// answer: that server may have done it already, and the browser sends a request
+// again by itself when its connection breaks. So the page sees what it sees when
+// a server is gone: it asks again for what it reads, and says what is not saved.
 func (a *App) Gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(appCookie)
-		if err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(a.Secret)) != 1 {
+		if err == nil && subtle.ConstantTimeCompare([]byte(c.Value), []byte(a.Secret)) != 1 {
+			panic(http.ErrAbortHandler) // closes the connection
+		}
+		if err != nil {
 			// Do not wait for a body: it may never come, and hold the connection.
 			_ = http.NewResponseController(w).SetReadDeadline(time.Now())
 			w.Header().Set("Connection", "close")

@@ -26,11 +26,10 @@ export function BackupRows() {
   const [file, setFile] = useState<File | null>(null);
 
   const onError = (err: unknown) => notifyError(err);
-  const saved = () => void recordBackup(qc, walletId);
 
   const download = useMutation({
     mutationFn: () => downloadWalletBackup(walletId),
-    onSuccess: saved,
+    onSuccess: (saved) => void (saved && recordBackup(qc, walletId)),
     onError,
   });
   // Only the JSON copy counts as a backup: an .xhb export cannot be restored.
@@ -39,8 +38,7 @@ export function BackupRows() {
   const restore = useMutation({
     mutationFn: async () => {
       if (!file) throw new ApiError(0, "no file");
-      const doc = JSON.parse(await file.text());
-      return restoreBackup(doc);
+      return restoreBackup(file);
     },
     onSuccess: async (res) => {
       setFile(null);

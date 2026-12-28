@@ -143,6 +143,21 @@ test("with it the person is in, and adds a transaction", async ({ page }) => {
   await page.getByRole("link", { name: "Import", exact: true }).click();
   await expect(page).toHaveURL(`${url}/settings/wallet/import`);
 
+  // What the app is, where the accounts are, and nothing that is not built yet.
+  await page.goto(`${url}/settings/home`);
+  await page
+    .getByRole("searchbox", { name: "Find a setting" })
+    .fill("where accounts");
+  await page.getByRole("link", { name: /Where the accounts are/ }).click();
+  await expect(page).toHaveURL(`${url}/settings/app#accounts-place`);
+  await expect(page.locator("#accounts-place")).toHaveText(
+    "On this phone1 wallet",
+  );
+  await expect(page.locator("#app-source a")).toHaveAttribute(
+    "href",
+    "https://github.com/easly1989/cloudbank",
+  );
+
   // On a phone's screen the version is in the About list, with no tile above it.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${url}/settings/home`);
