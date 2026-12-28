@@ -165,8 +165,9 @@ With the list open, type part of a name to jump to the closest account, then pre
   say. Transfers and split rows cannot be merged. The dialog shows the two side
   by side and you pick each field (date, payee, category, memo, tags, status,
   amount) from one or the other, and vehicle, info and payment when the two differ
-  in them. A vehicle comes with the memo that has its odometer and litres. The row
-  that stays is the bank's (else the older one); it keeps the bank's reference, so
+  in them. A vehicle comes with the memo that has its odometer and litres. When only
+  one of the two is cleared and the other has no status, cleared is chosen first. The
+  row that stays is the bank's (else the older one); it keeps the bank's reference, so
   a sync does not import the movement again, and the other row's attachments move
   to it. When only one of the two is reconciled, its date, status and amount stay:
   the dialog shows them with a lock instead of a choice. It asks before it merges
@@ -735,9 +736,10 @@ you:
   one from the bank and one by hand.
   - **Keep this** opens the register's merge dialog with that side chosen for
     every field; you can still change each one. What that side leaves empty comes
-    from the other; a vehicle brings the memo with its odometer and litres along.
-    Nothing is written before **Merge**, and **Undo merge** in the message that
-    follows puts both rows back.
+    from the other, and so does **Cleared** when that side has no status. A
+    vehicle brings the memo with its odometer and litres along. Nothing is written
+    before **Merge**, and **Undo merge** in the message that follows puts both
+    rows back.
   - A transfer or a split cannot be merged. **Keep this** then asks before it
     deletes the other one, with the other side of a transfer, and that cannot be
     undone. It is off when a reconciled row would go, and links to that row.

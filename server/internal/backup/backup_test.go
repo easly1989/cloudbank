@@ -689,6 +689,13 @@ func TestBackupRestorePendingRefs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Three were given another date: the bank's is kept, and two had not booked.
+	// Of those the reconciled one counts as booked.
+	for ref, booked := range map[string]int64{"enablebanking:pending": 0, "enablebanking:pending-reconciled": 1, "enablebanking:booked": 1} {
+		if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: acc.ID, ImportRef: ref, Day: "2026-10-12", Booked: booked}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	svc := NewService(st.Write())
 	doc, err := svc.Export(ctx, w.ID)
 	if err != nil {
@@ -721,6 +728,15 @@ func TestBackupRestorePendingRefs(t *testing.T) {
 		slices.Sort(refs)
 		if err != nil || !slices.Equal(refs, tc.want) {
 			t.Errorf("%s: pending = %v (%v), want %v", tc.name, refs, err, tc.want)
+		}
+		days, err := q.ListImportRefDays(ctx, accts[0].ID)
+		if err != nil || len(days) != 3 {
+			t.Errorf("%s: days = %+v (%v), want three", tc.name, days, err)
+		}
+		for _, d := range days {
+			if booked := tc.old || d.ImportRef != "enablebanking:pending"; (d.Booked == 1) != booked {
+				t.Errorf("%s: day %+v, want booked %v", tc.name, d, booked)
+			}
 		}
 	}
 }

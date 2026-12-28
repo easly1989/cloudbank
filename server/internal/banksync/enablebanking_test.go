@@ -1199,7 +1199,9 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 		}, 1, day(-4), "b1"},
 		{"merged into one by hand, with date and status", func(s steps) {
 			s.sync(booked("p1", -1))
-			s.merge(s.enter(day(-4)), s.row().ID, "date", "status")
+			hand := s.enter(day(-4))
+			s.status(hand, 1) // reconciled, it would keep its own
+			s.merge(hand, s.row().ID, "date", "status")
 			s.sync(booked("b1", -1))
 		}, 1, day(-1), "b1"},
 		{"merged, with the date of one by hand", func(s steps) {
@@ -1392,6 +1394,12 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 			s.sync(booked("p1", -5))
 			s.sync(booked("y", -1))
 		}, 2, day(-1), "p1"},
+		{"pending, reconciled, edited, and a new payment on its date", func(s steps) {
+			s.sync(pending("p1", -5))
+			s.status(s.row().ID, 2)
+			s.edit(day(-1))
+			s.sync(booked("y", -1))
+		}, 2, day(-1), "p1"},
 		{"pending, edited, reconciled, then booked for another amount", func(s steps) {
 			s.sync(pending("p1", -5))
 			s.edit(day(-1))
@@ -1548,6 +1556,43 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 			s.set(s.nth(1).ID, day(-3))
 			s.sync(booked("y1", -1), booked("y3", -3), booked("new", -1))
 		}, 3, day(-1), "y3"},
+		// A reconciled row keeps its date, and the bank books on another day.
+		{"pending, reconciled, booked, then another reference", func(s steps) {
+			s.sync(pending("p1", -3))
+			s.status(s.row().ID, 2)
+			s.sync(booked("p1", -1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-3), "b1"},
+		{"pending, reconciled, booked, set back, then another reference", func(s steps) {
+			s.sync(pending("p1", -3))
+			s.status(s.row().ID, 2)
+			s.sync(booked("p1", -1))
+			s.status(s.row().ID, 1)
+			s.sync(booked("b1", -1))
+		}, 1, day(-3), "b1"},
+		{"pending, reconciled, booked for another amount, then a new payment that day", func(s steps) {
+			s.sync(pending("p1", -3))
+			s.status(s.row().ID, 2)
+			nine := booked("p1", -1)
+			nine.TransactionAmount.Amount = "9.00"
+			s.sync(nine)
+			s.sync(booked("y", -1))
+		}, 2, day(-3), "p1"},
+		{"two pending ones merged and reconciled, one booked, then another reference", func(s steps) {
+			s.sync(pending("p1", -3), pending("p2", -3))
+			s.merge(s.nth(0).ID, s.nth(1).ID)
+			s.status(s.row().ID, 2)
+			s.sync(booked("p2", -1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-3), "b1"},
+		{"the same, dated before", func(s steps) {
+			s.sync(pending("p1", -3), pending("p2", -3))
+			s.merge(s.nth(0).ID, s.nth(1).ID)
+			s.edit(day(-4))
+			s.status(s.row().ID, 2)
+			s.sync(booked("p2", -1))
+			s.sync(booked("b1", -1))
+		}, 1, day(-4), "b1"},
 		{"a transfer", func(s steps) {
 			edit := s.legs(day(-2))
 			s.sync(booked("p1", -1))
@@ -1616,6 +1661,17 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 					ok(err)
 				},
 				merge: func(keep, drop int64, take ...string) string {
+					// As in the window: the only reconciled one keeps its date and status.
+					k, err := q.GetTransaction(ctx, keep)
+					ok(err)
+					d, err := q.GetTransaction(ctx, drop)
+					ok(err)
+					if (k.Status == 2) != (d.Status == 2) {
+						take = nil
+						if d.Status == 2 {
+							take = []string{"date", "status"}
+						}
+					}
 					token, err := txns.MergeRows(ctx, wid, keep, drop, take, []string{"info", "paymentMode", "vehicle"})
 					ok(err)
 					return token
@@ -1676,6 +1732,8 @@ func TestEnableBankingBookedAsCleared(t *testing.T) {
 		merge  func(keep, drop int, take ...string) string
 		undo   func(token string)
 		review func(keep, drop int)
+		mark   func(n int, ref string)
+		forget func() // which refs are pending, as before that was recorded
 	}
 	for _, tc := range []struct {
 		name    string
@@ -1768,7 +1826,7 @@ func TestEnableBankingBookedAsCleared(t *testing.T) {
 			s.sync(booked("p2", -1))
 			s.status(0, 1)
 			s.sync(booked("p2", -1))
-		}, []want{{day(-2), 1, "With Ann"}}, 1},
+		}, []want{{day(-2), 1, "With Ann"}}, 0},
 		{"pending merged with its booked form", true, func(s steps) {
 			s.sync(pending("p1", -2))
 			s.edit(0, day(-3), "With Ann")
@@ -1782,7 +1840,69 @@ func TestEnableBankingBookedAsCleared(t *testing.T) {
 			s.sync(booked("b1", -1))
 			s.review(0, 1)
 			s.sync(booked("b1", -1))
-		}, []want{{day(-3), 0, "With Ann"}}, 0},
+		}, []want{{day(-3), 1, "With Ann"}}, 0},
+		{"the same as the merge window offers it", true, func(s steps) {
+			s.sync(pending("p1", -2))
+			s.edit(0, day(-3), "With Ann")
+			s.sync(booked("b1", -1))
+			s.merge(0, 1, "status")
+			s.sync(booked("b1", -1))
+		}, []want{{day(-3), 1, "With Ann"}}, 0},
+		{"the same with the booked one reconciled", false, func(s steps) {
+			s.sync(pending("p1", -2))
+			s.edit(0, day(-3), "With Ann")
+			s.sync(booked("b1", -1))
+			s.merge(0, 1, "date", "status")
+			s.sync(booked("b1", -1))
+		}, []want{{day(-1), 2, "With Ann"}}, 0},
+		{"the same, and the bank still gives the pending one", true, func(s steps) {
+			s.sync(pending("p1", -2))
+			s.edit(0, day(-3), "With Ann")
+			s.sync(booked("b1", -1))
+			s.merge(0, 1, "status")
+			s.sync(pending("p1", -2), booked("b1", -1))
+			s.sync(booked("p1", -1), booked("b1", -1))
+		}, []want{{day(-3), 1, "With Ann"}}, 0},
+		{"two pending ones merged and reconciled, one booked and one not, then set back", true, func(s steps) {
+			s.sync(pending("p1", -2), pending("p2", -2))
+			s.edit(0, day(-2), "With Ann")
+			s.merge(0, 1)
+			s.status(0, 2)
+			s.sync(pending("p1", -2), booked("p2", -1))
+			s.sync(pending("p1", -2), booked("p2", -1))
+			s.status(0, 1)
+			s.sync(pending("p1", -2), booked("p2", -1))
+		}, []want{{day(-2), 1, "With Ann"}}, 0},
+		{"pending and not known as such, listed, then booked", true, func(s steps) {
+			s.sync(pending("p1", -2))
+			s.forget()
+			s.sync(pending("p1", -2))
+			s.sync(booked("p1", -1))
+		}, []want{{day(-1), 1, bank}}, 0},
+		{"the same, reconciled, then set back", false, func(s steps) {
+			s.sync(pending("p1", -2))
+			s.status(0, 2)
+			s.forget()
+			s.sync(pending("p1", -2))
+			s.status(0, 1)
+			s.sync(booked("p1", -1))
+		}, []want{{day(-1), 2, bank}}, 0},
+		{"booked, given as pending and booked at once", true, func(s steps) {
+			s.sync(booked("p1", -1))
+			s.edit(0, day(-3), "With Ann")
+			s.sync(pending("p1", -2), booked("p1", -1))
+			s.sync(booked("p1", -1))
+		}, []want{{day(-3), 1, "With Ann"}}, 0},
+		{"merged into another provider's, reconciled, booked, then set back", false, func(s steps) {
+			s.enter(day(-3), 1)
+			s.mark(0, "simplefin:1")
+			s.sync(pending("p1", -2))
+			s.merge(0, 1)
+			s.status(0, 2)
+			s.sync(booked("p1", -1))
+			s.status(0, 1)
+			s.sync(booked("p1", -1))
+		}, []want{{day(-3), 1, "By hand"}}, 0},
 		{"the same, undone, then the pending one books", true, func(s steps) {
 			s.sync(pending("p1", -2))
 			s.edit(0, day(-3), "With Ann")
@@ -1841,12 +1961,19 @@ func TestEnableBankingBookedAsCleared(t *testing.T) {
 				edit:   func(n int, date, memo string) { update(all()[n], date, memo) },
 				status: func(n, status int) { ok(txns.SetStatus(ctx, all()[n].ID, status)) },
 				merge: func(keep, drop int, take ...string) string {
-					token, err := txns.MergeRows(ctx, wid, all()[keep].ID, all()[drop].ID, take)
+					token, err := txns.MergeRows(ctx, wid, all()[keep].ID, all()[drop].ID, take, nil)
 					ok(err)
 					return token
 				},
 				undo:   func(token string) { ok(txns.UndoMerge(ctx, wid, token)) },
 				review: func(keep, drop int) { ok(txns.Merge(ctx, wid, all()[keep].ID, all()[drop].ID)) },
+				mark: func(n int, ref string) {
+					ok(q.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{ImportRef: ref, ID: all()[n].ID, WalletID: wid}))
+				},
+				forget: func() {
+					_, err := svc.wdb.ExecContext(ctx, `DELETE FROM pending_import_refs`)
+					ok(err)
+				},
 			})
 			var got []want
 			for _, r := range all() {

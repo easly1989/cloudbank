@@ -266,7 +266,9 @@ pipeline as a file import, with extra reconciliation:
   | **SimpleFIN**, **Pluggy** | cleared | no status |
 
   When a pending Enable Banking transaction books, it is **settled up** to the
-  booked status instead of duplicated.
+  booked status instead of duplicated. A pending transaction from any provider, or
+  a row of a file import without a status, never takes one you had marked cleared
+  back to no status.
 - **Reconcile Enable Banking yourself.** Each Enable Banking connection has the
   switch **Import as cleared, not reconciled**, off by default. Turn it on to check
   what the bank has booked against your statement before you reconcile it. It counts

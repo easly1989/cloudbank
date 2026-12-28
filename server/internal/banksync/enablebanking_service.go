@@ -583,11 +583,11 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		held[a.UID] = true
 	}
 	for accountID, txns := range txnsByAccount {
-		days, err := s.ebRefreshDays(ctx, c.WalletID, accountID, txns)
-		if err != nil {
+		if err := s.ebBooked(ctx, c.WalletID, accountID, txns); err != nil {
 			return nil, nil, err
 		}
-		if err := s.ebBooked(ctx, accountID, txns); err != nil {
+		days, err := s.ebRefreshDays(ctx, c.WalletID, accountID, txns)
+		if err != nil {
 			return nil, nil, err
 		}
 		// A batch the page cap cut short, or one missing a session account
@@ -671,26 +671,76 @@ func (s *Service) ebRefreshDays(ctx context.Context, walletID, accountID int64, 
 	return days, nil
 }
 
-// ebBooked takes the reconciled rows whose reference this batch has as booked off
-// the pending ones. No sync settles them, so nothing else would; a row that is
-// not reconciled stays listed until the import settles it.
-func (s *Service) ebBooked(ctx context.Context, accountID int64, txns []ebTxn) error {
+// ebBooked brings the pending refs up to this batch where no import does: one that
+// the bank still gives as pending is listed again if it was not known, and a
+// reconciled row that has booked is taken off. A row that is not reconciled stays
+// listed until the import settles it.
+//
+// A reconciled row keeps its own date, so the bank's day is kept when it booked on
+// another one: the bank can change its reference later.
+func (s *Service) ebBooked(ctx context.Context, walletID, accountID int64, txns []ebTxn) error {
+	booked := map[string][]ebTxn{}
+	for _, t := range txns {
+		if !strings.EqualFold(t.Status, "PDNG") {
+			booked[t.importRef()] = append(booked[t.importRef()], t)
+		}
+	}
+	for _, t := range txns {
+		if ref := t.importRef(); len(booked[ref]) == 0 {
+			if err := s.q.AddPendingImportRef(ctx, db.AddPendingImportRefParams{AccountID: accountID, ImportRef: ref}); err != nil {
+				return err
+			}
+		}
+	}
 	rows, err := s.q.ListPendingRefsOfReconciled(ctx, accountID)
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	booked := map[string]bool{}
-	for _, t := range txns {
-		if !strings.EqualFold(t.Status, "PDNG") {
-			booked[t.importRef()] = true
-		}
+	frac, err := s.q.GetAccountFracDigits(ctx, db.GetAccountFracDigitsParams{ID: accountID, WalletID: walletID})
+	if err != nil {
+		return err
 	}
 	for _, r := range rows {
-		if booked[r.BookedAs] {
-			if err := s.q.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: accountID, ImportRef: r.ImportRef}); err != nil {
+		if len(booked[r.BookedAs]) == 0 {
+			continue
+		}
+		// The day first: stopped halfway, the next sync finds the row pending still.
+		merged := r.BookedAs != r.ImportRef
+		if r.Own == 1 && (!merged || len(booked[r.ImportRef]) == 0) {
+			if err := s.ebKeepBookedDay(ctx, accountID, r, int(frac), booked[r.BookedAs]); err != nil {
 				return err
 			}
 		}
+		for _, ref := range []string{r.ImportRef, r.BookedAs} {
+			if err := s.q.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: accountID, ImportRef: ref}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// ebKeepBookedDay keeps, for a reconciled row, the day of the first booked
+// transaction of its amount.
+func (s *Service) ebKeepBookedDay(ctx context.Context, accountID int64, r db.ListPendingRefsOfReconciledRow, frac int, booked []ebTxn) error {
+	_, err := s.q.GetImportRefDay(ctx, db.GetImportRefDayParams{AccountID: accountID, ImportRef: r.ImportRef})
+	kept := err == nil
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if kept && r.BookedAs == r.ImportRef {
+		return nil // ebRefreshDays brings it up to date
+	}
+	for _, t := range booked {
+		amt, err := money.Parse(t.signedAmount(), 6, ".")
+		day := t.date()
+		if err != nil || day == "" || importio.RescaleAmount(amt, frac) != r.Amount {
+			continue
+		}
+		if day == r.Date && !kept {
+			return nil
+		}
+		return s.q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: accountID, ImportRef: r.ImportRef, Day: day, Booked: 1})
 	}
 	return nil
 }

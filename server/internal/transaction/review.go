@@ -523,6 +523,13 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 	if found.Count > 0 {
 		return ErrMergeReconciled
 	}
+	// The kept row is as cleared as the two were: a pending one that takes in its
+	// booked form is no longer settled by a sync.
+	if keep.Status == 0 && drop.Status == StatusCleared {
+		if err := qtx.UpdateTransactionStatus(ctx, db.UpdateTransactionStatusParams{Status: drop.Status, ID: keepID}); err != nil {
+			return err
+		}
+	}
 	if keep.ImportRef == "" && drop.ImportRef != "" {
 		if err := qtx.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: dropID, Date: keep.Date}); err != nil {
 			return err

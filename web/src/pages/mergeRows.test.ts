@@ -92,12 +92,31 @@ describe("merging two rows", () => {
     });
   });
 
+  it("starts cleared when only one of the two is, whichever is kept", () => {
+    const status = (a: number, b: number, keep?: Side) =>
+      defaultPicks(
+        [
+          { ...bank, status: a },
+          { ...hand, status: b },
+        ],
+        keep,
+      ).status;
+    for (const keep of [undefined, 0, 1] as const) {
+      expect(status(1, 0, keep)).toBe(0);
+      expect(status(0, 1, keep)).toBe(1);
+      // A reminder and a void one are not more or less than cleared.
+      for (const other of [3, 4]) expect(status(1, other, keep)).toBe(keep ?? 0);
+    }
+    // The reader's own choice stays.
+    expect(currentPicks([bank, hand], { status: 1 }).status).toBe(1);
+  });
+
   it("starts from the row to keep, and fills a word it lacks from the other (#999)", () => {
     expect(defaultPicks([bank, hand], 0)).toMatchObject({ date: 0, payee: 0, memo: 0, tags: 1 });
     expect(defaultPicks([bank, { ...hand, memo: " " }], 1)).toEqual({
       date: 1,
       amount: 1,
-      status: 1,
+      status: 0, // the bank row is cleared, the kept one is not
       payee: 1,
       category: 1,
       memo: 0,

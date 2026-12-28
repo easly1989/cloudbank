@@ -28,6 +28,10 @@ type Querier interface {
 	AccountBalanceDeltas(ctx context.Context, arg AccountBalanceDeltasParams) ([]AccountBalanceDeltasRow, error)
 	AddAIWalletOff(ctx context.Context, arg AddAIWalletOffParams) error
 	AddAssignmentTag(ctx context.Context, arg AddAssignmentTagParams) error
+	// A ref the bank gives as pending, for a transaction that carries it or that it
+	// was merged into. Not for one with a booked form merged into it: that one says
+	// the movement has booked, whatever the bank still gives of the other.
+	AddPendingImportRef(ctx context.Context, arg AddPendingImportRefParams) error
 	AddSyncAlias(ctx context.Context, arg AddSyncAliasParams) error
 	AddSyncReceipt(ctx context.Context, arg AddSyncReceiptParams) error
 	AddTransactionTag(ctx context.Context, arg AddTransactionTagParams) error
@@ -337,7 +341,9 @@ type Querier interface {
 	// can change the date, and before a merge moves the ref. date is the one the ref
 	// will be on. A day kept before stays, being the bank's. One that the date came
 	// back to, or that an undone merge put back, says the same as none: only whether
-	// it had booked is brought up to date.
+	// it had booked is brought up to date. A pending one that is reconciled counts as
+	// booked: its own date then says nothing of the bank's, and a new payment on it
+	// would be left out. It can come in twice instead.
 	KeepImportRefDay(ctx context.Context, arg KeepImportRefDayParams) error
 	// The month's largest expenses for a report (#696): date, amount in the
 	// account's currency, payee. Transfers and categories kept out of the reports
@@ -493,6 +499,7 @@ type Querier interface {
 	ListPendingImportRefs(ctx context.Context, accountID int64) ([]string, error)
 	// The pending refs of reconciled transactions, each with every ref that the bank
 	// may book it under: its own, and those merged into it. No sync settles these.
+	// own is 0 for a ref merged into a transaction of another provider.
 	ListPendingRefsOfReconciled(ctx context.Context, accountID int64) ([]ListPendingRefsOfReconciledRow, error)
 	ListPushSubscriptionsForUser(ctx context.Context, userID int64) ([]ListPushSubscriptionsForUserRow, error)
 	ListPushUserIDs(ctx context.Context) ([]int64, error)

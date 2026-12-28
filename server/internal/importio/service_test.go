@@ -360,6 +360,27 @@ func checkABookedRowSettlesTheRowItsPendingFormWasMergedInto(t *testing.T, booke
 	}
 }
 
+// A pending row never takes one the person has cleared back to no status, whatever
+// it comes from; one with no status does take the row's.
+func TestAPendingRowDoesNotLowerAClearedOne(t *testing.T) {
+	s, _, _, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	for _, ref := range []string{"simplefin:1", "pluggy:1", ""} { // a file's row can have none
+		for status, want := range map[int64]int64{0: 0, 1: 1, 2: 2} {
+			row, err := q.InsertTransaction(ctx, db.InsertTransactionParams{WalletID: wid, AccountID: acc, Date: "2026-10-13", Amount: -643, Status: status})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Commit(ctx, wid, acc, []CommitRow{{Date: "2026-10-14", Amount: -643, ImportRef: ref, UpdateID: row.ID}}); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := q.GetTransaction(ctx, row.ID); got.Status != want {
+				t.Errorf("%q on status %d: %d, want %d", ref, status, got.Status, want)
+			}
+		}
+	}
+}
+
 // A row of another provider has no pending ref of its own: the merged one says it.
 func TestABookedRowSettlesAnotherProvidersRow(t *testing.T) {
 	s, _, _, q, wid, acc := newTestService(t)

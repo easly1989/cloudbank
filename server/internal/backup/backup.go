@@ -887,8 +887,12 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 		}
 		txnMap[t.ID] = row.ID
 		if _, err := time.Parse("2006-01-02", t.BankDay); err == nil && t.ImportRef != "" {
+			// As KeepImportRefDay has it. Without BankPending it counts as booked, as
+			// always: a new payment on the row's date could be lost otherwise.
+			unbooked := t.BankPending != nil && *t.BankPending && t.Status < transaction.StatusReconciled
 			if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{
-				AccountID: row.AccountID, ImportRef: t.ImportRef, Day: t.BankDay, Booked: 1,
+				AccountID: row.AccountID, ImportRef: t.ImportRef, Day: t.BankDay,
+				Booked: dbconv.B2i(!unbooked),
 			}); err != nil {
 				return 0, err
 			}
