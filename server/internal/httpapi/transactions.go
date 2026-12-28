@@ -48,6 +48,7 @@ func (h *transactionHandlers) walletRoutes(r chi.Router) {
 		r.Get("/", h.get)
 		r.Patch("/", h.update)
 		r.Patch("/status", h.setStatus)
+		r.Patch("/account", h.moveToAccount)
 		r.Delete("/", h.delete)
 		r.Put("/snooze", h.snooze)
 		r.Delete("/snooze", h.unsnooze)
@@ -628,17 +629,30 @@ func (h *transactionHandlers) unsnooze(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *transactionHandlers) setStatus(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
 	t, ok := h.transactionFromPath(w, r)
 	if !ok {
 		return
 	}
 	var body struct {
 		Status int `json:"status"`
+		// ReplacementID is reconciled in this one's place.
+		ReplacementID *int64 `json:"replacementId"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	if err := h.svc.SetStatus(r.Context(), t.ID, body.Status); err != nil {
+	var err error
+	if body.ReplacementID != nil {
+		err = h.svc.ReplaceReconciled(r.Context(), wl.ID, t.ID, body.Status, *body.ReplacementID)
+	} else {
+		err = h.svc.SetStatus(r.Context(), t.ID, body.Status)
+	}
+	if err != nil {
+		if errors.Is(err, transaction.ErrReplacement) {
+			writeError(w, http.StatusConflict, "invalid_replacement", "that transaction cannot be reconciled in place of this one")
+			return
+		}
 		if errors.Is(err, transaction.ErrInvalidStatus) {
 			writeError(w, http.StatusBadRequest, "invalid_status", "invalid status")
 			return
@@ -650,6 +664,42 @@ func (h *transactionHandlers) setStatus(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// moveToAccount puts a transaction on another account of the wallet.
+func (h *transactionHandlers) moveToAccount(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
+	t, ok := h.transactionFromPath(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		AccountID int64 `json:"accountId"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	err := h.svc.MoveToAccount(r.Context(), wl.ID, t.ID, body.AccountID)
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, transaction.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "transaction not found")
+	case errors.Is(err, transaction.ErrMoveReconciled):
+		writeError(w, http.StatusConflict, "reconciled", "a reconciled transaction cannot be moved")
+	case errors.Is(err, transaction.ErrInvalidAccount):
+		writeError(w, http.StatusBadRequest, "invalid_account", "account does not belong to this wallet")
+	case errors.Is(err, transaction.ErrMoveSameAccount):
+		writeError(w, http.StatusBadRequest, "same_account", "the transaction is on that account already")
+	case errors.Is(err, transaction.ErrMoveClosed):
+		writeError(w, http.StatusBadRequest, "account_closed", "the account is closed")
+	case errors.Is(err, transaction.ErrMoveCurrency):
+		writeError(w, http.StatusBadRequest, "currency_mismatch", "the account has another currency")
+	case errors.Is(err, transaction.ErrMoveOtherSide):
+		writeError(w, http.StatusBadRequest, "other_side", "the other side of the transfer is on that account")
+	default:
+		writeError(w, http.StatusInternalServerError, "internal", "could not move the transaction")
+	}
 }
 
 // requireAccountInWallet validates the accountId query param against the wallet.

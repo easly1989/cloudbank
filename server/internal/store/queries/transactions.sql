@@ -80,6 +80,11 @@ UPDATE transactions SET
     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 WHERE id = ?;
 
+-- name: MoveTransaction :exec
+UPDATE transactions SET
+    account_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE id = ?;
+
 -- name: UpdateTransactionStatus :exec
 UPDATE transactions SET
     status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -115,6 +120,16 @@ DELETE FROM transactions WHERE id = ?;
 SELECT * FROM transactions
 WHERE account_id = ? AND amount = ? AND date >= ? AND date <= ?
 ORDER BY date DESC;
+
+-- name: FindMovedPendingTransactions :many
+-- Pending rows of the bank that came to this account and were moved to another:
+-- the row that books one is still sent for this account.
+SELECT t.* FROM merged_import_refs m
+CROSS JOIN transactions t ON t.id = m.transaction_id
+WHERE m.account_id = ? AND t.account_id <> m.account_id AND t.import_ref = m.import_ref
+  AND m.import_ref LIKE '%:pending:%'
+  AND t.amount = ? AND t.date >= ? AND t.date <= ?
+ORDER BY t.date DESC;
 
 -- name: SearchTransactions :many
 -- Wallet-wide register search: case-insensitive substring match of @q against

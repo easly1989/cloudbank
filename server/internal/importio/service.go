@@ -591,6 +591,12 @@ func (s *Service) Commit(ctx context.Context, walletID, accountID int64, rows []
 			); err != nil {
 				return CommitResult{}, err
 			}
+			// A row moved to another account keeps its new ref for this one too.
+			if _, err := qtx.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{
+				AccountID: accountID, ImportRef: r.ImportRef, TransactionID: r.UpdateID,
+			}); err != nil {
+				return CommitResult{}, err
+			}
 			// A reconciled row, as it is now and not at the preview, was checked
 			// against a statement: it takes only the ref. Its date is then not the
 			// bank's, whose day is kept with the ref for ebRekeyChangedRefs. Any

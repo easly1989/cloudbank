@@ -786,3 +786,65 @@ func TestAFileMarksAnEditedRowOnTheBankDay(t *testing.T) {
 		t.Fatalf("marked = %v and %v, want the bank's day only", pv.Rows[0].Duplicate, pv.Rows[1].Duplicate)
 	}
 }
+
+// moveFrom puts a row of acc in another account as a move does, and returns it.
+func moveFrom(t *testing.T, q *db.Queries, wid, acc int64, row db.InsertTransactionParams) (moved, there int64) {
+	t.Helper()
+	ctx := context.Background()
+	a, err := q.GetAccount(ctx, acc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: wid, Name: "There", Type: "savings", CurrencyID: a.CurrencyID, Position: 9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row.WalletID, row.AccountID = wid, b.ID
+	r, err := q.InsertTransaction(ctx, row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
+		AccountID: acc, ImportRef: row.ImportRef, TransactionID: sql.NullInt64{Int64: r.ID, Valid: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return r.ID, b.ID
+}
+
+// A bank's pending row, moved to another account: the row that books it, under
+// a ref of its own, settles the moved one where it is, and neither ref brings
+// it back to the account it left.
+func TestABookedRowSettlesItsPendingFormInTheAccountItMovedTo(t *testing.T) {
+	s, _, _, q, wid, acc := newTestService(t)
+	ctx := context.Background()
+	id, there := moveFrom(t, q, wid, acc, db.InsertTransactionParams{
+		Date: "2026-11-26", Amount: -1299, Status: 0, ImportRef: "eb:pending:1",
+	})
+	booked := []Row{{Line: 1, Date: "2026-11-27", MatchDate: "2026-11-26", Amount: -12990000, Memo: "SHOP", FITID: "eb:9", Status: 1}}
+	for range 2 {
+		syncRows(t, s, wid, acc, true, booked, nil)
+	}
+	got, _ := q.GetTransaction(ctx, id)
+	if got.AccountID != there || got.ImportRef != "eb:9" || got.Date != "2026-11-27" || got.Status != 1 {
+		t.Errorf("moved row = %+v, want it settled where it is", got)
+	}
+	for _, ref := range []string{"eb:9", "eb:pending:1"} {
+		again := []Row{{Line: 1, Date: "2026-11-27", Amount: -12990000, FITID: ref, Status: 1}}
+		for _, sync := range []bool{true, false} {
+			pv, err := s.PreviewParsed(ctx, wid, acc, again, false, sync)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !pv.Rows[0].Duplicate {
+				t.Errorf("%s sync=%v = %+v, want it imported already", ref, sync, pv.Rows[0])
+			}
+		}
+	}
+	for _, a := range []int64{acc, there} {
+		rows, _ := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: a, Limit: 100})
+		if want := map[int64]int{acc: 0, there: 1}[a]; len(rows) != want {
+			t.Errorf("account %d has %d rows, want %d", a, len(rows), want)
+		}
+	}
+}

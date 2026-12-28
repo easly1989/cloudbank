@@ -42,6 +42,7 @@ type Querier interface {
 	BeginSyncEpoch(ctx context.Context) error
 	// Before a transaction gets a new ref: that one is as pending as its own. Not for
 	// a reconciled one, whose new ref the bank has booked and no sync settles.
+	// account_id is the one the bank feeds: the row may have been moved to another.
 	CarryPendingImportRef(ctx context.Context, arg CarryPendingImportRefParams) error
 	// What each category holds, per account currency: its lines dated in
 	// [from_date, to_date], their sum, and the latest line on or before to_date.
@@ -146,6 +147,8 @@ type Querier interface {
 	DeleteMailSource(ctx context.Context, arg DeleteMailSourceParams) (int64, error)
 	DeleteMailbox(ctx context.Context, arg DeleteMailboxParams) (int64, error)
 	DeleteMergedImportRef(ctx context.Context, arg DeleteMergedImportRefParams) error
+	// The row is back in the account, and has the ref itself.
+	DeleteMovedImportRef(ctx context.Context, arg DeleteMovedImportRefParams) error
 	DeleteNotificationChannel(ctx context.Context, arg DeleteNotificationChannelParams) error
 	DeleteNotificationDelivery(ctx context.Context, id int64) error
 	DeleteOIDCIdentitiesForIssuer(ctx context.Context, issuer string) error
@@ -201,9 +204,13 @@ type Querier interface {
 	// comes by its own date, marked by_own_date, while that day is in the window or
 	// is one of a pending movement: the kept day can be out of date, and the row's
 	// own the bank's. Two halves, so that each has an index. The + and CROSS JOIN
-	// keep SQLite on it: it would rather walk the whole wallet.
+	// keep SQLite on it: it would rather walk the whole wallet. A third part has the
+	// rows that were moved to another account.
 	FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error)
 	FindMailboxByAddress(ctx context.Context, arg FindMailboxByAddressParams) (Mailbox, error)
+	// Pending rows of the bank that came to this account and were moved to another:
+	// the row that books one is still sent for this account.
+	FindMovedPendingTransactions(ctx context.Context, arg FindMovedPendingTransactionsParams) ([]Transaction, error)
 	FindNotificationCode(ctx context.Context, arg FindNotificationCodeParams) (FindNotificationCodeRow, error)
 	FindTransactionByImportRef(ctx context.Context, arg FindTransactionByImportRefParams) (int64, error)
 	ForgetSyncReceipts(ctx context.Context, arg ForgetSyncReceiptsParams) error
@@ -281,6 +288,8 @@ type Querier interface {
 	GetWalletMembership(ctx context.Context, arg GetWalletMembershipParams) (string, error)
 	GoalSaved(ctx context.Context, goalID int64) (int64, error)
 	HasReminder(ctx context.Context, arg HasReminderParams) (int64, error)
+	// Whether a row brought its ref along from another account.
+	ImportRefIsFromElsewhere(ctx context.Context, arg ImportRefIsFromElsewhereParams) (bool, error)
 	// A month already proposed, by a run at the same time, inserts nothing.
 	InsertAIProposal(ctx context.Context, arg InsertAIProposalParams) (int64, error)
 	InsertAIReport(ctx context.Context, arg InsertAIReportParams) (InsertAIReportRow, error)
@@ -615,6 +624,7 @@ type Querier interface {
 	// merge moves them to the row it keeps, its undo moves them back (#786).
 	MoveMailMessagesByIDs(ctx context.Context, arg MoveMailMessagesByIDsParams) error
 	MoveTemplatesToPayee(ctx context.Context, arg MoveTemplatesToPayeeParams) error
+	MoveTransaction(ctx context.Context, arg MoveTransactionParams) error
 	// Undoing a merge: the transactions it moved, those still on the payee it
 	// moved them to.
 	MoveTransactionsToPayee(ctx context.Context, arg MoveTransactionsToPayeeParams) error
@@ -661,6 +671,9 @@ type Querier interface {
 	RecordBankSyncOutcome(ctx context.Context, arg RecordBankSyncOutcomeParams) error
 	RecordMailSourceCheck(ctx context.Context, arg RecordMailSourceCheckParams) error
 	RecordMailboxCheck(ctx context.Context, arg RecordMailboxCheckParams) error
+	// A row that was moved to another account keeps answering for the ref its bank
+	// sends for this one. Nothing for a row that is in the account.
+	RecordMovedImportRef(ctx context.Context, arg RecordMovedImportRefParams) (int64, error)
 	RefreshEBankingConnectionSession(ctx context.Context, arg RefreshEBankingConnectionSessionParams) (BankConnection, error)
 	RememberDevice(ctx context.Context, arg RememberDeviceParams) (int64, error)
 	RenameLinkedPhone(ctx context.Context, arg RenameLinkedPhoneParams) (int64, error)

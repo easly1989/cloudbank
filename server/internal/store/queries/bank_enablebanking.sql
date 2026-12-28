@@ -53,7 +53,8 @@ WHERE id = ? AND provider = 'enablebanking';
 -- comes by its own date, marked by_own_date, while that day is in the window or
 -- is one of a pending movement: the kept day can be out of date, and the row's
 -- own the bank's. Two halves, so that each has an index. The + and CROSS JOIN
--- keep SQLite on it: it would rather walk the whole wallet.
+-- keep SQLite on it: it would rather walk the whole wallet. A third part has the
+-- rows that were moved to another account.
 SELECT t.id, t.import_ref, CAST(d.day IS NOT NULL AS INTEGER) AS by_own_date
 FROM transactions t
 LEFT JOIN import_ref_days d ON d.account_id = t.account_id AND d.import_ref = t.import_ref
@@ -71,6 +72,16 @@ WHERE t.wallet_id = sqlc.arg(wallet_id) AND d.account_id = sqlc.arg(account_id)
   AND t.amount = sqlc.arg(amount)
   AND d.day IN (sqlc.arg(booking_date), sqlc.arg(value_date))
   AND d.day >= sqlc.arg(since)
+  AND t.import_ref LIKE 'enablebanking:%'
+UNION ALL
+SELECT t.id, t.import_ref, 0
+FROM merged_import_refs m
+CROSS JOIN transactions t ON t.id = m.transaction_id AND t.import_ref = m.import_ref AND t.account_id <> m.account_id
+LEFT JOIN import_ref_days d ON d.account_id = m.account_id AND d.import_ref = m.import_ref
+WHERE t.wallet_id = sqlc.arg(wallet_id) AND m.account_id = sqlc.arg(account_id)
+  AND t.amount = sqlc.arg(amount)
+  AND COALESCE(d.day, t.date) IN (sqlc.arg(booking_date), sqlc.arg(value_date))
+  AND COALESCE(d.day, t.date) >= sqlc.arg(since)
   AND t.import_ref LIKE 'enablebanking:%'
 ORDER BY 1;
 
@@ -168,9 +179,10 @@ WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2 AND t.import_ref NOT
 -- name: CarryPendingImportRef :exec
 -- Before a transaction gets a new ref: that one is as pending as its own. Not for
 -- a reconciled one, whose new ref the bank has booked and no sync settles.
+-- account_id is the one the bank feeds: the row may have been moved to another.
 INSERT INTO pending_import_refs (account_id, import_ref)
 SELECT p.account_id, sqlc.arg(new_ref) FROM transactions t
-JOIN pending_import_refs p ON p.account_id = t.account_id AND p.import_ref = t.import_ref
+JOIN pending_import_refs p ON p.account_id = sqlc.arg(account_id) AND p.import_ref = t.import_ref
 WHERE t.id = sqlc.arg(id) AND t.status < 2
 ON CONFLICT DO NOTHING;
 

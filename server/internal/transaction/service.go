@@ -1047,6 +1047,13 @@ func (s *Service) FindReconcileCandidates(ctx context.Context, accountID int64, 
 	if err != nil {
 		return nil, err
 	}
+	moved, err := s.rq.FindMovedPendingTransactions(ctx, db.FindMovedPendingTransactionsParams{
+		AccountID: accountID, Amount: amount, Date: from, Date_2: to,
+	})
+	if err != nil {
+		return nil, err
+	}
+	rows = append(rows, moved...)
 	out := make([]ReconcileCandidate, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, ReconcileCandidate{

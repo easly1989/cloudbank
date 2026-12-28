@@ -91,6 +91,72 @@ func (q *Queries) FindDuplicateTransactions(ctx context.Context, arg FindDuplica
 	return items, nil
 }
 
+const findMovedPendingTransactions = `-- name: FindMovedPendingTransactions :many
+SELECT t.id, t.wallet_id, t.account_id, t.date, t.amount, t.payment_mode, t.status, t.info, t.payee_id, t.category_id, t.memo, t.is_split, t.created_at, t.updated_at, t.template_id, t.import_ref, t.vehicle_id, t.origin, t.created_by FROM merged_import_refs m
+CROSS JOIN transactions t ON t.id = m.transaction_id
+WHERE m.account_id = ? AND t.account_id <> m.account_id AND t.import_ref = m.import_ref
+  AND m.import_ref LIKE '%:pending:%'
+  AND t.amount = ? AND t.date >= ? AND t.date <= ?
+ORDER BY t.date DESC
+`
+
+type FindMovedPendingTransactionsParams struct {
+	AccountID int64
+	Amount    int64
+	Date      string
+	Date_2    string
+}
+
+// Pending rows of the bank that came to this account and were moved to another:
+// the row that books one is still sent for this account.
+func (q *Queries) FindMovedPendingTransactions(ctx context.Context, arg FindMovedPendingTransactionsParams) ([]Transaction, error) {
+	rows, err := q.db.QueryContext(ctx, findMovedPendingTransactions,
+		arg.AccountID,
+		arg.Amount,
+		arg.Date,
+		arg.Date_2,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Transaction{}
+	for rows.Next() {
+		var i Transaction
+		if err := rows.Scan(
+			&i.ID,
+			&i.WalletID,
+			&i.AccountID,
+			&i.Date,
+			&i.Amount,
+			&i.PaymentMode,
+			&i.Status,
+			&i.Info,
+			&i.PayeeID,
+			&i.CategoryID,
+			&i.Memo,
+			&i.IsSplit,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.TemplateID,
+			&i.ImportRef,
+			&i.VehicleID,
+			&i.Origin,
+			&i.CreatedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getTransaction = `-- name: GetTransaction :one
 SELECT id, wallet_id, account_id, date, amount, payment_mode, status, info, payee_id, category_id, memo, is_split, created_at, updated_at, template_id, import_ref, vehicle_id, origin, created_by FROM transactions WHERE id = ? LIMIT 1
 `
@@ -527,6 +593,22 @@ func (q *Queries) ListTransactionsForAccount(ctx context.Context, arg ListTransa
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveTransaction = `-- name: MoveTransaction :exec
+UPDATE transactions SET
+    account_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE id = ?
+`
+
+type MoveTransactionParams struct {
+	AccountID int64
+	ID        int64
+}
+
+func (q *Queries) MoveTransaction(ctx context.Context, arg MoveTransactionParams) error {
+	_, err := q.db.ExecContext(ctx, moveTransaction, arg.AccountID, arg.ID)
+	return err
 }
 
 const searchTransactions = `-- name: SearchTransactions :many

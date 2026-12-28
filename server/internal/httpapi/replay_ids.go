@@ -71,7 +71,7 @@ var bodyIDs = map[string]string{
 	"vehicleId": "vehicles", "templateId": "templates", "goalId": "goals", "assignmentId": "assignments",
 	"transactionId": "transactions", "updateId": "transactions", "ids": "transactions",
 	"keepId": "transactions", "dropId": "transactions", "mailId": "transactions", "bankId": "transactions",
-	"aId": "transactions", "bId": "transactions",
+	"aId": "transactions", "bId": "transactions", "replacementId": "transactions",
 }
 
 // routeIDs are the fields that mean something else, or only something, there.

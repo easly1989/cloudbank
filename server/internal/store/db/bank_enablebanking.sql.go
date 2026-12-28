@@ -40,20 +40,22 @@ func (q *Queries) AddPendingImportRef(ctx context.Context, arg AddPendingImportR
 const carryPendingImportRef = `-- name: CarryPendingImportRef :exec
 INSERT INTO pending_import_refs (account_id, import_ref)
 SELECT p.account_id, ?1 FROM transactions t
-JOIN pending_import_refs p ON p.account_id = t.account_id AND p.import_ref = t.import_ref
-WHERE t.id = ?2 AND t.status < 2
+JOIN pending_import_refs p ON p.account_id = ?2 AND p.import_ref = t.import_ref
+WHERE t.id = ?3 AND t.status < 2
 ON CONFLICT DO NOTHING
 `
 
 type CarryPendingImportRefParams struct {
-	NewRef string
-	ID     int64
+	NewRef    string
+	AccountID int64
+	ID        int64
 }
 
 // Before a transaction gets a new ref: that one is as pending as its own. Not for
 // a reconciled one, whose new ref the bank has booked and no sync settles.
+// account_id is the one the bank feeds: the row may have been moved to another.
 func (q *Queries) CarryPendingImportRef(ctx context.Context, arg CarryPendingImportRefParams) error {
-	_, err := q.db.ExecContext(ctx, carryPendingImportRef, arg.NewRef, arg.ID)
+	_, err := q.db.ExecContext(ctx, carryPendingImportRef, arg.NewRef, arg.AccountID, arg.ID)
 	return err
 }
 
@@ -176,6 +178,16 @@ WHERE t.wallet_id = ?1 AND d.account_id = ?2
   AND d.day IN (?4, ?5)
   AND d.day >= ?6
   AND t.import_ref LIKE 'enablebanking:%'
+UNION ALL
+SELECT t.id, t.import_ref, 0
+FROM merged_import_refs m
+CROSS JOIN transactions t ON t.id = m.transaction_id AND t.import_ref = m.import_ref AND t.account_id <> m.account_id
+LEFT JOIN import_ref_days d ON d.account_id = m.account_id AND d.import_ref = m.import_ref
+WHERE t.wallet_id = ?1 AND m.account_id = ?2
+  AND t.amount = ?3
+  AND COALESCE(d.day, t.date) IN (?4, ?5)
+  AND COALESCE(d.day, t.date) >= ?6
+  AND t.import_ref LIKE 'enablebanking:%'
 ORDER BY 1
 `
 
@@ -201,7 +213,8 @@ type FindEBRekeyCandidatesRow struct {
 // comes by its own date, marked by_own_date, while that day is in the window or
 // is one of a pending movement: the kept day can be out of date, and the row's
 // own the bank's. Two halves, so that each has an index. The + and CROSS JOIN
-// keep SQLite on it: it would rather walk the whole wallet.
+// keep SQLite on it: it would rather walk the whole wallet. A third part has the
+// rows that were moved to another account.
 func (q *Queries) FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error) {
 	rows, err := q.db.QueryContext(ctx, findEBRekeyCandidates,
 		arg.WalletID,

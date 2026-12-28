@@ -2406,3 +2406,95 @@ func TestOldConnectionsMaskCards(t *testing.T) {
 		t.Fatalf("accounts = %+v (%v)", got, err)
 	}
 }
+
+// A row moved to another account keeps answering for the bank's transaction it
+// came from: neither the same reference nor a changed one (#916) brings it back.
+func TestEnableBankingAMovedRowDoesNotComeBack(t *testing.T) {
+	day, coffee := ebDay, ebCoffee
+	_, q, acc, sync, _ := newLinkedEB(t, false)
+	ctx := context.Background()
+	a, err := q.GetAccount(ctx, acc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	there, err := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: a.WalletID, Name: "There", Type: "savings", CurrencyID: a.CurrencyID, Position: 9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := func(id int64) []db.ListTransactionsForAccountRow {
+		rows, err := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: id, Limit: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	sync(coffee("b1", "BOOK", day(-2), day(-2)))
+	id := list(acc)[0].ID
+	if err := q.MoveTransaction(ctx, db.MoveTransactionParams{AccountID: there.ID, ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{AccountID: acc, ImportRef: "enablebanking:b1", TransactionID: id}); err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range []string{"b1", "b2", "b2", "b3"} {
+		sync(coffee(ref, "BOOK", day(-2), day(-2)))
+		if here, moved := list(acc), list(there.ID); len(here) != 0 || len(moved) != 1 {
+			t.Fatalf("after %s: %d rows here and %d there, want 0 and 1", ref, len(here), len(moved))
+		}
+		if got, _ := q.GetTransaction(ctx, id); got.ImportRef != "enablebanking:"+ref {
+			t.Fatalf("after %s the row has %q", ref, got.ImportRef)
+		}
+	}
+	// A second coffee of the same price is another transaction.
+	sync(coffee("b3", "BOOK", day(-2), day(-2)), coffee("b4", "BOOK", day(-2), day(-2)))
+	if here := list(acc); len(here) != 1 {
+		t.Fatalf("%d rows here, want the second coffee", len(here))
+	}
+}
+
+// A row moved while its bank's transaction was pending is still settled when that
+// books, under the same reference or another one.
+func TestEnableBankingAMovedPendingRowSettles(t *testing.T) {
+	day, coffee := ebDay, ebCoffee
+	for _, ref := range []string{"p1", "b1"} {
+		inBothModes(t, ref, func(t *testing.T, cleared bool) {
+			_, q, acc, sync, _ := newLinkedEB(t, cleared)
+			ctx := context.Background()
+			a, err := q.GetAccount(ctx, acc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			there, err := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: a.WalletID, Name: "There", Type: "savings", CurrencyID: a.CurrencyID, Position: 9})
+			if err != nil {
+				t.Fatal(err)
+			}
+			sync(coffee("p1", "PDNG", day(-2), day(-2)))
+			rows, err := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100})
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("%d rows (%v), want the pending one", len(rows), err)
+			}
+			id := rows[0].ID
+			if err := q.MoveTransaction(ctx, db.MoveTransactionParams{AccountID: there.ID, ID: id}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := q.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{AccountID: acc, ImportRef: "enablebanking:p1", TransactionID: id}); err != nil {
+				t.Fatal(err)
+			}
+			sync(coffee(ref, "BOOK", day(-2), day(-2)))
+			want := int64(transaction.StatusReconciled)
+			if cleared {
+				want = int64(transaction.StatusCleared)
+			}
+			got, err := q.GetTransaction(ctx, id)
+			if err != nil || got.Status != want || got.AccountID != there.ID {
+				t.Errorf("status %d on account %d (%v), want %d on %d", got.Status, got.AccountID, err, want, there.ID)
+			}
+			if rows, _ := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 100}); len(rows) != 0 {
+				t.Errorf("%d rows came back", len(rows))
+			}
+			if refs, _ := q.ListPendingImportRefs(ctx, acc); len(refs) != 0 {
+				t.Errorf("still pending: %v", refs)
+			}
+		})
+	}
+}
