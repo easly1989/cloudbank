@@ -51,6 +51,8 @@ All notable changes to CloudBank are documented here. The format is based on
   long list scrolls, so its last accounts can be reached. Closed accounts are
   left out of it until you tick **Show closed accounts**. Typing part of a name
   jumps to the closest account (#1022).
+- **Shift+Enter** in a new transaction saves it and starts the next one from
+  **Account**, **Status** and **Payment** too. It used to open their list (#1021).
 
 ## [3.22.0] — 2026-12-25
 
