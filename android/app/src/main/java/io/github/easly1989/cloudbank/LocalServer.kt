@@ -104,13 +104,14 @@ class LocalServer(
      * It then runs until each [user] has called [stop], or the app dies.
      * Throws [StillStarting] after [patienceMillis]: the first start after an
      * update may have a large database to change, and must not begin again.
+     * Without [anew], fails when the last one has died too often.
      */
     @Throws(IOException::class)
-    fun start(user: String, patienceMillis: Long = 60_000): Running {
+    fun start(user: String, patienceMillis: Long = 60_000, anew: Boolean = true): Running {
         val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(patienceMillis)
         lock.withLock {
             users += user
-            if (watcher == null) watcher = thread(name = "server") { watch() }
+            if (watcher == null && anew) watcher = thread(name = "server") { watch() }
         }
         val server = await(null, end)
         val good = answers(server)

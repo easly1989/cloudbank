@@ -163,18 +163,18 @@ class MainActivity : Activity() {
         if (isFinishing) thread { server.stop(user) }
     }
 
-    /** Gets the server, started if needed, and then the page. */
-    private fun check() {
+    /** Gets the server, and then the page. With [anew] it is started if needed. */
+    private fun check(anew: Boolean = true) {
         root.removeCallbacks(tooLate) // show gives the page its time when the server is there
-        checks.execute(::getServer)
+        checks.execute { getServer(anew) }
     }
 
-    private fun getServer() {
+    private fun getServer(anew: Boolean) {
         var ready: Running? = null
         var failed = false
         while (ready == null && !failed && !gone) {
             try {
-                ready = server.start(user)
+                ready = server.start(user, anew = anew)
             } catch (_: StillStarting) {
                 // It goes on, and its page takes the place of the failure screen when it is ready after all.
                 if (++waits >= patience((application as App).data)) runOnUiThread { fail(Trouble.SLOW) }
@@ -428,10 +428,11 @@ class MainActivity : Activity() {
             if (broken) return
             missed(request)
             // What was asked of a dead server fails when the next one is there, maybe after show.
-            // Not once the app has given up: a page that kills its server would start it for ever.
+            // Not once the app has given up: a page that kills its server would start it again and again.
+            // This can come before the app knows that it has, so check does not start one either.
             if (!broken || !onScreen || current == null) return
             again = tries.another(SystemClock.elapsedRealtime())
-            if (again) check() else fail(Trouble.PAGE)
+            if (again) check(anew = false) else fail(Trouble.PAGE)
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) =
