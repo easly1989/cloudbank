@@ -536,23 +536,53 @@ func (q *Queries) ListReviewSnoozes(ctx context.Context, arg ListReviewSnoozesPa
 	return items, nil
 }
 
+const listScheduleIntervals = `-- name: ListScheduleIntervals :many
+SELECT template_id, unit, every_n FROM schedules WHERE wallet_id = ?
+`
+
+type ListScheduleIntervalsRow struct {
+	TemplateID int64
+	Unit       string
+	EveryN     int64
+}
+
+// The interval of each of the wallet's schedules, by the template it posts from.
+// On its own: joined to the above, every row would look through all schedules.
+func (q *Queries) ListScheduleIntervals(ctx context.Context, walletID int64) ([]ListScheduleIntervalsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listScheduleIntervals, walletID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListScheduleIntervalsRow{}
+	for rows.Next() {
+		var i ListScheduleIntervalsRow
+		if err := rows.Scan(&i.TemplateID, &i.Unit, &i.EveryN); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listScheduledTransactions = `-- name: ListScheduledTransactions :many
-SELECT t.id, t.template_id, s.unit, s.every_n
-FROM transactions t
-LEFT JOIN schedules s ON s.template_id = t.template_id AND s.wallet_id = t.wallet_id
-WHERE t.wallet_id = ? AND t.template_id IS NOT NULL AND t.origin = 'schedule'
+SELECT id, template_id FROM transactions
+WHERE wallet_id = ? AND template_id IS NOT NULL AND origin = 'schedule'
 `
 
 type ListScheduledTransactionsRow struct {
 	ID         int64
 	TemplateID sql.NullInt64
-	Unit       sql.NullString
-	EveryN     sql.NullInt64
 }
 
 // The wallet's transactions a schedule posted, with the template it posted them
-// from and the interval of the schedule of that template (#995). The interval is
-// NULL when the schedule is gone; a template with several gives a row for each.
+// from: two of one template can be probably fine (#995).
 func (q *Queries) ListScheduledTransactions(ctx context.Context, walletID int64) ([]ListScheduledTransactionsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listScheduledTransactions, walletID)
 	if err != nil {
@@ -562,12 +592,7 @@ func (q *Queries) ListScheduledTransactions(ctx context.Context, walletID int64)
 	items := []ListScheduledTransactionsRow{}
 	for rows.Next() {
 		var i ListScheduledTransactionsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.TemplateID,
-			&i.Unit,
-			&i.EveryN,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.TemplateID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

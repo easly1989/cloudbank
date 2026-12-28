@@ -59,6 +59,7 @@ export interface RegisterPhoneListProps {
   onToggleSelect: (id: number) => void;
   onEdit: (row: RegisterRow) => void;
   onDuplicate: (row: RegisterRow) => void;
+  onOtherSide?: (row: RegisterRow) => void;
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
   onSaveTemplate: (row: RegisterRow) => void;
@@ -86,6 +87,7 @@ export function RegisterPhoneList({
   onToggleSelect,
   onEdit,
   onDuplicate,
+  onOtherSide,
   onDelete,
   onToggleStatus,
   onSaveTemplate,
@@ -153,15 +155,26 @@ export function RegisterPhoneList({
   // A row the reader came here for (?txn=, #546): brought to the middle and
   // marked; one not loaded is found by the server (#847).
   const [landed, setLanded] = useState<number | null>(null);
+  // Let go of: the same row can be arrived at again.
+  if (landOnId == null && landed != null) setLanded(null);
   const askedFor = useRef("");
+  const recentred = useRef<number | null>(null);
   useEffect(() => {
+    if (landOnId == null) {
+      askedFor.current = "";
+      recentred.current = null;
+    }
     if (landOnId == null || landed === landOnId) return;
     const land = (at: number) => {
       setLanded(landOnId);
       virtualizer.scrollToIndex(at, { align: "center" });
     };
     const i = rows.findIndex((r) => r.id === landOnId);
-    if (i >= 0) return land(paged.index[i]);
+    if (i >= 0) {
+      // A question still out for an earlier link no longer lands.
+      askedFor.current = "";
+      return land(paged.index[i]);
+    }
     const ask = `${landOnId}|${paged.key}`;
     if (!paged.answered || askedFor.current === ask) return;
     askedFor.current = ask;
@@ -172,7 +185,6 @@ export function RegisterPhoneList({
 
   // The first scroll goes by estimated heights. Once the row has arrived and
   // it and its neighbours are drawn and measured, centre it again, once.
-  const recentred = useRef<number | null>(null);
   const landedAt = landed == null ? -1 : rows.findIndex((r) => r.id === landed);
   const landedIndex = landedAt >= 0 ? paged.index[landedAt] : null;
   useEffect(() => {
@@ -274,6 +286,7 @@ export function RegisterPhoneList({
         selected={selected}
         onEdit={onEdit}
         onDuplicate={onDuplicate}
+        onOtherSide={onOtherSide}
         onDelete={onDelete}
         onToggleStatus={onToggleStatus}
         onSaveTemplate={onSaveTemplate}

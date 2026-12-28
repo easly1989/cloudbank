@@ -36,7 +36,7 @@ import { ShortLabel } from "../components/ShortLabel";
 import { FilterChips } from "../components/FilterChips";
 import { PageHeader } from "../components/PageHeader";
 import { TopBarMenuButton } from "../components/TopBar";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   type Account,
@@ -51,6 +51,7 @@ import {
   createTemplateFromTransaction,
   getRegisterSelection,
   getTransaction,
+  getTransfer,
   listCategories,
   listPayees,
   listTags,
@@ -202,6 +203,31 @@ export function TransactionsPage() {
   // and are mirrored to localStorage (per wallet) so leaving the page and coming
   // back restores them instead of resetting to empty.
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  // Set on an address the filters wrote, so it is never one step behind it.
+  const typing = (useLocation().state as { typing?: boolean } | null)?.typing === true;
+  // The address can name another account while the register is open: the other
+  // side of a transfer, the browser's Back. During render, before a query asks
+  // for the account it leaves.
+  const linkedAccount = searchParams.get("account");
+  const [followed, setFollowed] = useState(linkedAccount);
+  if (linkedAccount !== followed) {
+    setFollowed(linkedAccount);
+    if (linkedAccount) setAccountId(linkedAccount);
+  }
+  // The address for an account, with its filters kept, on one of its rows or none.
+  const addressOf = (current: URLSearchParams, id: string, row?: number) => {
+    const next = new URLSearchParams(current);
+    next.set("account", id);
+    next.delete("reconcile");
+    if (row == null) next.delete("txn");
+    else next.set("txn", String(row));
+    return next;
+  };
+  const pickAccount = (id: string) => {
+    setAccountId(id);
+    setSearchParams((current) => addressOf(current, id), { replace: true });
+  };
   // On (re)mount, if the URL carries no filters (e.g. arrived via the sidebar,
   // not a deep link like ?unc=1), the last-used filters for this wallet come
   // back. They apply from the first render, before the effect below writes
@@ -225,7 +251,10 @@ export function TransactionsPage() {
   const filtersKey = savedFiltersKey(walletId);
   const setFilters = (f: typeof filters) => {
     const params = filtersToParams(f);
-    setSearchParams((current) => withFilters(current, params), { replace: true });
+    setSearchParams((current) => withFilters(current, params), {
+      replace: true,
+      state: { typing: true },
+    });
     try {
       localStorage.setItem(filtersKey, new URLSearchParams(params).toString());
     } catch {
@@ -269,6 +298,7 @@ export function TransactionsPage() {
     walletId,
     accountId,
     filters,
+    typing,
     // Only what is left to reconcile (#1001), from the first request on when
     // the link asks for it.
     reconciling: reconciling && !showReconciled,
@@ -835,6 +865,33 @@ export function TransactionsPage() {
     setDuplicating(full);
     form.open();
   };
+  // Where the reader is, for an answer that comes late: null once they left.
+  const here = useRef<string | null>(null);
+  useEffect(() => {
+    here.current = `${walletId}|${accountId}|${reconciling}`;
+    return () => {
+      here.current = null;
+    };
+  }, [walletId, accountId, reconciling]);
+  // From one entry of a transfer to the other. No filters there, which could
+  // hide it. The address left behind names this account, row and filters, so
+  // the browser's Back returns to them.
+  const goToOtherSide = async (row: RegisterRow) => {
+    if (row.transferId == null) return;
+    const from = here.current;
+    try {
+      const tr = await getTransfer(walletId, row.transferId);
+      if (here.current !== from) return;
+      const [toAccount, toRow] =
+        tr.txnFromId === row.id ? [tr.toAccountId, tr.txnToId] : [tr.fromAccountId, tr.txnFromId];
+      setSearchParams((current) => addressOf(current, String(row.accountId), row.id), {
+        replace: true,
+      });
+      navigate(`/transactions?account=${toAccount}&txn=${toRow}`);
+    } catch (err) {
+      if (here.current === from) notifyError(err);
+    }
+  };
   // A register row is not the whole transaction: the list leaves out its
   // splits and tags. The sheet saves everything it holds, so seeded from the row
   // alone it would save a split with no lines and no tags — deleting both. It
@@ -1083,7 +1140,7 @@ export function TransactionsPage() {
             <RegisterAccountMenu
               accounts={accounts}
               accountId={accountId}
-              onPick={setAccountId}
+              onPick={pickAccount}
               phone={phone}
               bankLine={bankLine}
             />
@@ -1249,6 +1306,7 @@ export function TransactionsPage() {
           onToggleAll={toggleAll}
           onEdit={editRow}
           onDuplicate={duplicateRow}
+          onOtherSide={reconciling ? undefined : goToOtherSide}
           onDelete={deleteRow}
           onToggleStatus={changeStatus}
           reconciling={reconciling}
@@ -1312,6 +1370,7 @@ export function TransactionsPage() {
           onToggleSelect={toggleSelect}
           onEdit={editRow}
           onDuplicate={duplicateRow}
+          onOtherSide={reconciling ? undefined : goToOtherSide}
           onDelete={deleteRow}
           onToggleStatus={changeStatus}
           onSaveTemplate={templateFromRow}
