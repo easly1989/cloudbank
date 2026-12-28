@@ -285,6 +285,23 @@ class LocalServerTest {
         assertEquals(10, starts().size)
     }
 
+    @Test fun `what asks only for the one that is kept alive starts no other`() {
+        val first = server("works").start("test")
+        assertSame(first, server.start("test", anew = false))
+        get(first, "/die")
+        val second = server.start("test", anew = false)
+        assertNotSame("the next one is on its way", first, second)
+        val told = CountDownLatch(1)
+        server.onChange = { if (it == null) told.countDown() }
+        how = "exit 1"
+        get(second, "/die")
+        told.await()
+        val count = starts().size
+        assertThrows(IOException::class.java) { server.start("test", anew = false) }
+        Thread.sleep(300)
+        assertEquals(count, starts().size)
+    }
+
     @Test fun `tries again while another server uses the data`() {
         assertThrows(IOException::class.java) { server("exit 3").start("test") }
         assertEquals(5, starts().size)
