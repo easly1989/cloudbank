@@ -47,12 +47,14 @@ ORDER BY n.account_id, n.amount, n.date, n.id;
 
 -- name: ListScheduledTransactions :many
 -- The wallet's transactions a schedule posted, with the template it posted them
--- from and the interval of the schedule of that template (#995). The interval is
--- NULL when the schedule is gone; a template with several gives a row for each.
-SELECT t.id, t.template_id, s.unit, s.every_n
-FROM transactions t
-LEFT JOIN schedules s ON s.template_id = t.template_id AND s.wallet_id = t.wallet_id
-WHERE t.wallet_id = ? AND t.template_id IS NOT NULL AND t.origin = 'schedule';
+-- from: two of one template can be probably fine (#995).
+SELECT id, template_id FROM transactions
+WHERE wallet_id = ? AND template_id IS NOT NULL AND origin = 'schedule';
+
+-- name: ListScheduleIntervals :many
+-- The interval of each of the wallet's schedules, by the template it posts from.
+-- On its own: joined to the above, every row would look through all schedules.
+SELECT template_id, unit, every_n FROM schedules WHERE wallet_id = ?;
 
 -- name: ListReconciledBankSyncIDs :many
 -- The wallet's reconciled rows the bank sync created (origin) or only matched,

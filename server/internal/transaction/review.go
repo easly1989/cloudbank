@@ -269,8 +269,11 @@ func (s *Service) duplicatePairs(ctx context.Context, walletID int64) ([]FinePai
 
 // knownReasons tells the pairs that are probably fine from the suspect ones.
 type knownReasons struct {
-	// posted holds the transactions a schedule posted.
-	posted map[int64]posting
+	// posted is the template a schedule posted the transaction from.
+	posted map[int64]int64
+	// every holds the intervals of a template's schedules; none when the
+	// schedule is gone.
+	every map[int64][]period
 	// synced holds the reconciled rows of the bank sync.
 	synced map[int64]bool
 	// flagged holds the pairs the AI takes for a double charge.
@@ -279,6 +282,10 @@ type knownReasons struct {
 
 func (s *Service) knownReasons(ctx context.Context, walletID int64) (knownReasons, error) {
 	scheduled, err := s.rq.ListScheduledTransactions(ctx, walletID)
+	if err != nil {
+		return knownReasons{}, err
+	}
+	intervals, err := s.rq.ListScheduleIntervals(ctx, walletID)
 	if err != nil {
 		return knownReasons{}, err
 	}
@@ -291,17 +298,16 @@ func (s *Service) knownReasons(ctx context.Context, walletID int64) (knownReason
 		return knownReasons{}, err
 	}
 	k := knownReasons{
-		posted:  make(map[int64]posting, len(scheduled)),
+		posted:  make(map[int64]int64, len(scheduled)),
+		every:   make(map[int64][]period, len(intervals)),
 		synced:  make(map[int64]bool, len(synced)),
 		flagged: make(map[[2]int64]bool, len(doubles)),
 	}
 	for _, t := range scheduled {
-		p := k.posted[t.ID]
-		p.template = t.TemplateID.Int64
-		if t.Unit.Valid {
-			p.every = append(p.every, period{t.Unit.String, int(t.EveryN.Int64)})
-		}
-		k.posted[t.ID] = p
+		k.posted[t.ID] = t.TemplateID.Int64
+	}
+	for _, s := range intervals {
+		k.every[s.TemplateID] = append(k.every[s.TemplateID], period{s.Unit, int(s.EveryN)})
 	}
 	for _, id := range synced {
 		k.synced[id] = true
@@ -311,14 +317,6 @@ func (s *Service) knownReasons(ctx context.Context, walletID int64) (knownReason
 		k.flagged[[2]int64{a, b}] = true
 	}
 	return k, nil
-}
-
-// posting is where a schedule posted a transaction from.
-type posting struct {
-	template int64
-	// every holds the intervals of the template's schedules; none when the
-	// schedule is gone.
-	every []period
 }
 
 type period struct {
@@ -362,10 +360,10 @@ func (k knownReasons) of(a, b db.ListDuplicateCandidatesRow) string {
 	if k.flagged[[2]int64{ka, kb}] {
 		return ""
 	}
-	pa, oka := k.posted[a.ID]
-	pb, okb := k.posted[b.ID]
-	if oka && okb && pa.template == pb.template {
-		if occurrencesApart(a.Date, b.Date, pa.every) {
+	ta, oka := k.posted[a.ID]
+	tb, okb := k.posted[b.ID]
+	if oka && okb && ta == tb {
+		if occurrencesApart(a.Date, b.Date, k.every[ta]) {
 			return FineSchedule
 		}
 		// Posted twice. Not FineReconciled either: a schedule can post rows

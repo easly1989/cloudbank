@@ -490,9 +490,11 @@ type Querier interface {
 	// amount (signed), the target account and its currency (for base conversion),
 	// and the recurrence state used to enumerate occurrences and classify them.
 	ListScheduleBills(ctx context.Context, walletID int64) ([]ListScheduleBillsRow, error)
+	// The interval of each of the wallet's schedules, by the template it posts from.
+	// On its own: joined to the above, every row would look through all schedules.
+	ListScheduleIntervals(ctx context.Context, walletID int64) ([]ListScheduleIntervalsRow, error)
 	// The wallet's transactions a schedule posted, with the template it posted them
-	// from and the interval of the schedule of that template (#995). The interval is
-	// NULL when the schedule is gone; a template with several gives a row for each.
+	// from: two of one template can be probably fine (#995).
 	ListScheduledTransactions(ctx context.Context, walletID int64) ([]ListScheduledTransactionsRow, error)
 	// The transactions schedules registered between two dates. A transfer is two
 	// rows with the same template; only the leg on the template's own account
