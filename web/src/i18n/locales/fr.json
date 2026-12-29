@@ -4581,8 +4581,8 @@
       "update": "Mettre à jour CloudBank",
       "google": {
         "found": "Nous avons trouvé votre sauvegarde",
-        "by": "Google l’a remise sur ce téléphone.",
-        "aside": "Si vous repartez de zéro, le fichier va dans le dossier Download/CloudBank : « J’ai une sauvegarde » l’y retrouve.",
+        "by": "Android l’a remise sur ce téléphone.",
+        "aside": "Si vous repartez de zéro, le fichier va dans Download/CloudBank : « J’ai une sauvegarde » l’y retrouve. En cas d’échec, CloudBank le garde et réessaie.",
         "scratch": "Repartir de zéro",
         "newer": "La sauvegarde vient d’une version plus récente que celle-ci. Mettez l’app à jour : elle vous proposera à nouveau vos comptes.",
         "disk_full": "Vos comptes demandent plus de place qu’il n’y en a. Libérez-en un peu, puis réessayez.",

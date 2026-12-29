@@ -4581,8 +4581,8 @@
       "update": "Actualizar CloudBank",
       "google": {
         "found": "Hemos encontrado tu copia de seguridad",
-        "by": "Google la ha devuelto a este teléfono.",
-        "aside": "Si empiezas de cero, el archivo pasa a la carpeta Download/CloudBank: allí lo encuentras con «Tengo una copia de seguridad».",
+        "by": "Android la ha devuelto a este teléfono.",
+        "aside": "Si empiezas de cero, el archivo pasa a Download/CloudBank: allí lo encuentras con «Tengo una copia de seguridad». Si no se puede, CloudBank lo guarda y vuelve a intentarlo.",
         "scratch": "Empezar de cero",
         "newer": "La copia viene de una versión más nueva que esta. Actualiza la app: después te ofrecerá de nuevo tus cuentas.",
         "disk_full": "Tus cuentas necesitan más espacio del que hay. Libera un poco y vuelve a intentarlo.",

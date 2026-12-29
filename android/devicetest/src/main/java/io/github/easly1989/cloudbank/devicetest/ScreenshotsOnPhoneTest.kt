@@ -265,9 +265,9 @@ class ScreenshotsOnPhoneTest : PageTest() {
         // As when Google has brought it to a new phone.
         sh("su 0 cp $FILES/cloudbank/backup/cloudbank.zip /data/local/tmp/google.zip")
         sh("su 0 chmod 644 /data/local/tmp/google.zip")
-        sh("pm clear $APP")
-        sh("run-as $APP mkdir -p files/google")
-        sh("run-as $APP cp /data/local/tmp/google.zip files/google/cloudbank.zip")
+        clearApp()
+        sh("run-as $APP mkdir -p files/brought")
+        sh("run-as $APP cp /data/local/tmp/google.zip files/brought/1.zip")
         sh("su 0 rm /data/local/tmp/google.zip")
         open()
         waitForPage()

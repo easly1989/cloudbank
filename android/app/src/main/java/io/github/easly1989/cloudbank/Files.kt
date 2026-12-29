@@ -220,7 +220,7 @@ internal class Files(
     /** Has the server look at what Google has brought back. Status 0: it gave no answer. */
     private fun check(id: Int, answer: JavaScriptReplyProxy) = thread {
         val (status, said) = try {
-            withServer { it.check(backup.forGoogle) }
+            withServer { it.check(backup.brought.newest ?: throw IOException("It is gone")) }
         } catch (_: IOException) {
             0 to ""
         }

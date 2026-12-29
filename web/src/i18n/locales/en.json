@@ -4581,8 +4581,8 @@
       "update": "Update CloudBank",
       "google": {
         "found": "We found your backup",
-        "by": "Google put it back on this phone.",
-        "aside": "If you start from scratch, the file goes to the folder Download/CloudBank: “I have a backup” finds it there.",
+        "by": "Android put it back on this phone.",
+        "aside": "If you start from scratch, the file goes to Download/CloudBank: “I have a backup” finds it there. If that fails, CloudBank keeps it and tries again.",
         "scratch": "Start from scratch",
         "newer": "The backup comes from a newer version than this one. Update the app: then it offers your accounts again.",
         "disk_full": "Your accounts need more space than there is. Free some, then try again.",

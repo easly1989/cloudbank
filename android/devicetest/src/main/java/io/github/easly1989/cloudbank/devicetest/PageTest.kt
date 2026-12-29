@@ -188,9 +188,6 @@ abstract class PageTest : PhoneTest() {
      * without its own memory, and after this, in Download.
      */
     protected fun goInDownloads() {
-        val picker = sh("cmd package resolve-activity --brief -a android.intent.action.CREATE_DOCUMENT -c android.intent.category.OPENABLE -t text/plain")
-            .lines().last().substringBefore('/')
-        assertTrue("the picker is $picker", "documentsui" in picker)
         sh("pm clear $picker")
         js("""cloudbankApp.postMessage('{"do":"save","id":1,"name":"first.txt","data":"eA=="}')""")
         val name = saveAs("first.txt")

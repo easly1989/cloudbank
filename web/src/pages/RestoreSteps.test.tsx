@@ -301,9 +301,9 @@ describe("a backup that Google has brought", () => {
     server["GET /restore"] = ok({ outcome: "done" });
     open();
     await title("We found your backup");
-    screen.getByText("Google put it back on this phone.");
+    screen.getByText("Android put it back on this phone.");
     screen.getByText("Backup of December 24, 2026");
-    screen.getByText(/^If you start from scratch, the file goes to the folder/);
+    screen.getByText(/^If you start from scratch, the file goes to Download.*tries again/);
     expect(screen.queryByText(/so you lose nothing/)).toBeNull();
     expect(buttons()).toEqual(["Restore these accounts", "Start from scratch"]);
     expect(told).toEqual(["state", "google"]);

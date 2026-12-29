@@ -2,15 +2,18 @@ package io.github.easly1989.cloudbank.devicetest
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -310,7 +313,7 @@ class BackupOnPhoneTest : PageTest() {
     private fun emptied() {
         ask("now")
         untilOnly(today)
-        sh("pm clear $APP")
+        clearApp()
         openFirstPage()
     }
 
@@ -505,11 +508,11 @@ class BackupOnPhoneTest : PageTest() {
         untilTrue("the copy for Google") { sumOf(COPY) == sumOf(MADE) }
         assertTrue("it was not taken", androidTakes("is_encrypted=true"))
         val old = sumOf(COPY)
-        sh("pm clear $APP")
+        clearApp()
         emptyFolders()
-        val said = sh("bmgr restore 1 $APP")
-        assertEquals(said, old, sumOf(COPY))
-        assertEquals("more than the copy came back", listOf(COPY), sh("su 0 find $FILES -type f").lines().filter { "/files/" in it })
+        putBack()
+        assertEquals(listOf(old), sumsIn(BROUGHT).values.toList())
+        assertEquals("more than the copy came back", 1, sh("su 0 find $FILES -type f").lines().count { "/files/" in it })
         openAgain()
         untilSaid("We found your backup")
         untilSaid("1 transaction")
@@ -529,8 +532,8 @@ class BackupOnPhoneTest : PageTest() {
     @Test fun whatGoogleBringsBackStaysWhenThePersonStartsFromScratch() = brought { _, old ->
         click("Start from scratch")
         untilSaid("Where do you want to keep your accounts?")
-        untilTrue("it is in the folder") { files().size == 1 && sumsIn(USUAL).values.toList() == listOf(old) }
-        untilTrue("Google's copy is still offered") { sumOf(COPY).isEmpty() }
+        untilTrue("it is in the folder, with its date") { files() == listOf(today) && sumsIn(USUAL)[today] == old }
+        untilTrue("it is still offered") { files(BROUGHT).isEmpty() }
         Account(running()).save(running(), "another")
         openAgain()
         goHome()
@@ -538,7 +541,106 @@ class BackupOnPhoneTest : PageTest() {
         untilTrue("the new copy for Google") { sumOf(COPY) == sumOf(MADE) }
     }
 
+    /** Android puts back what it has of the app. */
+    private fun putBack() {
+        val said = restoring().use { it.readBytes().decodeToString() }
+        assertTrue(said, "restoreFinished: 0" in said)
+    }
+
+    /** After the app was killed this can take longer than [sh] waits. */
+    private fun restoring() = raw("bmgr restore 1 $APP")
+
+    /**
+     * A phone with accounts, which have changed since the backup that Android has of them. The test gets the sum of
+     * that one. Before Android 12 the program for tests takes nothing from the app, so its archive is made here.
+     */
+    private fun overAccounts(attachments: Int, test: (Account, String) -> Unit) = withoutGoogle {
+        open()
+        if (chrome() >= OLDEST_CHROME) waitForPage()
+        val account = Account(running()).apply { save(running(), "first") }
+        repeat(attachments) { attach(account, running(), "part-$it.bin", "application/octet-stream", Random.nextBytes(9_000_000)) }
+        leave()
+        untilOnly(today)
+        untilTrue("the copy for Google") { sumOf(COPY) == sumOf(MADE) }
+        val old = sumOf(COPY)
+        if (Build.VERSION.SDK_INT >= 31) assertTrue("it was not taken", androidTakes("is_encrypted=true"))
+        else {
+            androidTakes() // Android's own list of apps has to be there too
+            makeArchive()
+        }
+        open()
+        account.save(running(), "second")
+        goHome()
+        test(account, old)
+    }
+
+    /** As Android writes it: who the app is, and its one file. */
+    private fun makeArchive() {
+        val app = context.packageManager.getPackageInfo(APP, PackageManager.GET_SIGNING_CERTIFICATES)
+        val signature = app.signingInfo!!.apkContentsSigners.single().toCharsString()
+        val manifest = File(context.filesDir, "manifest")
+        manifest.writeText(listOf(1, APP, app.longVersionCode, Build.VERSION.SDK_INT, "", 0, 1, signature, "").joinToString("\n"))
+        val (root, own) = listOf("/data/local/tmp/archive", "apps/$APP")
+        sh("su 0 mkdir -p $root/$own/f/google")
+        sh("su 0 cp $manifest $root/$own/_manifest")
+        sh("su 0 cp $COPY $root/$own/f/google/cloudbank.zip")
+        sh("su 0 tar -C $root -cf $TAKEN $own/_manifest $own/f/google/cloudbank.zip")
+        sh("su 0 chmod 666 $TAKEN")
+        sh("su 0 rm -r $root")
+    }
+
+    private fun assertAllAreThere(account: Account, key: String) {
+        open()
+        val server = running()
+        assertEquals(listOf("first", "second"), account.saved(server).sorted())
+        assertTrue("another key", key == server.key)
+    }
+
+    /** Without an agent of its own the app would lose all of its data first. */
+    @Test fun aRestoreOverAccountsInUseChangesNothingInThem() = overAccounts(0) { account, old ->
+        val key = running().key
+        putBack()
+        assertAllAreThere(account, key)
+        leave()
+        untilTrue("the old backup beside the new one") {
+            val new = sumOf(MADE)
+            new != old && files().size == 2 && sumsIn(USUAL).values.toSet() == setOf(old, new)
+        }
+        assertTrue("another day: ${files()}", files().all { it.startsWith(today.removeSuffix(".zip")) })
+        untilTrue("the new copy for Google") { sumOf(COPY) == sumOf(MADE) }
+        assertEquals(emptyList<String>(), files(BROUGHT))
+    }
+
+    @Test fun anAppKilledDuringARestoreKeepsItsAccounts() = overAccounts(2) { account, old ->
+        val key = running().key
+        val restore = thread(isDaemon = true) { restoring().use { it.readBytes() } }
+        assertEquals("the restore was over", "killed", soon("[ ! -s /data/data/$APP/no_backup/brought ]", "kill -9 $(pidof $APP) && echo killed"))
+        restore.join(120_000) // Android can wait a minute for the app
+        assertAllAreThere(account, key)
+        leave()
+        untilTrue("the new backup") { sumOf(MADE).let { it != old && it in sumsIn(USUAL).values } }
+        assertEquals("half a file", emptySet<String>(), sumsIn(USUAL).values.toSet() - setOf(old, sumOf(MADE)))
+    }
+
+    /** Android then starts a process of the app that has only a part of it. */
+    @Test fun theAppCanBeOpenedDuringARestore() = overAccounts(2) { account, _ ->
+        val key = running().key
+        sh("am force-stop $APP")
+        val restore = thread(isDaemon = true) { restoring().use { it.readBytes() } }
+        soon("! pidof $APP > /dev/null", "am start -n $APP/$CODE.MainActivity")
+        restore.join(120_000)
+        assertFalse("the app crashed", "Process: $APP," in sh("logcat -d -b crash -T $began"))
+        assertAllAreThere(account, key)
+    }
+
+    /** Does something at the moment when [until] is no longer so. A call of its own for each look would be too slow. */
+    private fun soon(until: String, what: String): String {
+        val script = File(context.filesDir, "soon").apply { writeText("while $until; do :; done; $what") }
+        return sh("su 0 timeout 50 sh $script")
+    }
+
     private companion object {
+        const val BROUGHT = "$FILES/brought"
         const val COPY = "$FILES/google/cloudbank.zip"
         const val TRANSPORT = "com.android.localtransport/.LocalTransport"
         const val TAKEN = "/data/data/com.android.localtransport/files/1/_full/$APP"

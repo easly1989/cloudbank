@@ -31,8 +31,9 @@ phone, on an address that only the phone can reach. It shows that server's own p
   chose. Google's backup of the phone, and the move to a new phone, get `files/google/cloudbank.zip` and nothing
   else (`res/xml/google_copy.xml`, and `google_copy_old.xml` for Android 10 and 11). `copyForGoogle` in `Backup.kt`
   is the one place that decides what is in it. Android checks before each upload that the copy will be encrypted,
-  which needs a screen lock. On a new phone the file comes back before the first start. The app knows it by a
-  preference that is missing, asks the person, and never deletes it without a copy in Download/CloudBank.
+  which needs a screen lock. `Brought.kt` takes what Android puts back, on a new phone or over accounts in use. Without an
+  agent Android would first delete all of the app's data. The file goes to a folder of its own. A phone without
+  accounts offers it at the start. One with accounts moves it to Download/CloudBank at the next backup.
   `Line.kt` runs the tasks. A folder that never answers blocks its line, so another choice of folder begins a
   new one.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which

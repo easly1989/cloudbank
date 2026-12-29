@@ -145,10 +145,14 @@ gives it the live data, the app's secret or its settings.
   cannot know what Google then does with an older copy, so send one yourself.
 - **On a new phone,** CloudBank finds the file at its first start and shows what is
   in it. **Restore these accounts** puts them back. **Start from scratch** moves
-  the file to `Download/CloudBank`, where **I have a backup** finds it. Nothing
-  comes back by itself, and until you choose, each start asks again.
+  the file to `Download/CloudBank`, where **I have a backup** finds it. If that fails,
+  as on a full phone, CloudBank keeps the file and tries again. Nothing comes back by
+  itself, and until you choose, each start asks again.
+- **On a phone that has accounts already,** they stay as they are when Android puts
+  the file back. It goes to `Download/CloudBank` too, beside your backups.
 - **From phone to phone.** When you copy the old phone to the new one directly, the
-  same file goes along, and nothing else. For this it needs no screen lock.
+  same file goes along, and nothing else. This needs no screen lock, but
+  **Automatic backup** must be on, and a file larger than 25 MB does not go along.
 - **After you started from scratch,** the first backup of the new accounts takes
   the place of the old copy at Google. The old file in `Download/CloudBank` stays.
 
