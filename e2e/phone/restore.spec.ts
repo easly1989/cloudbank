@@ -1,8 +1,13 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
 import { letIn, type PhoneServer, startPhone } from "./server";
 
@@ -21,11 +26,8 @@ test.afterEach(async () => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-// #1043: a phone's backup, and another phone that nobody has used.
-test("a backup comes back on a new phone, and the page says so once", async ({
-  page,
-  request,
-}) => {
+/** The backup of a phone with a wallet, an account and two transactions. */
+async function backup(request: APIRequestContext) {
   const old = await phone();
   const send = async (method: string, path: string, data: object = {}) => {
     const answer = await request.fetch(`${old.url}/api/v1${path}`, {
@@ -62,26 +64,35 @@ test("a backup comes back on a new phone, and the page says so once", async ({
   }
   await send("POST", "/app/backup");
   const file = readFileSync(join(old.dir, "backup", "cloudbank.zip"));
+  return { file, account };
+}
 
+async function choose(page: Page, button: string, buffer: Buffer) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: button }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "CloudBank.zip",
+    mimeType: "application/zip",
+    buffer,
+  });
+}
+
+// #1043: a phone's backup, and another phone that nobody has used.
+test("a backup comes back on a new phone, and the page says so once", async ({
+  page,
+  request,
+}) => {
+  const { file, account } = await backup(request);
   const fresh = await phone();
   await letIn(page.context(), fresh);
   await page.goto(fresh.url);
-  const choose = async (button: string, buffer: Buffer) => {
-    const chooser = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: button }).click();
-    await (
-      await chooser
-    ).setFiles({
-      name: "CloudBank.zip",
-      mimeType: "application/zip",
-      buffer,
-    });
-  };
-  await choose("I have a backup", file.subarray(0, file.length / 2));
+  await choose(page, "I have a backup", file.subarray(0, file.length / 2));
   await expect(
     page.getByRole("heading", { name: "This file cannot be used" }),
   ).toBeVisible();
-  await choose("Choose another file", file);
+  await choose(page, "Choose another file", file);
   await expect(
     page.getByRole("heading", { name: "Is this the right backup?" }),
   ).toBeVisible();
@@ -92,7 +103,7 @@ test("a backup comes back on a new phone, and the page says so once", async ({
   await page.goBack();
   await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
 
-  await choose("I have a backup", file);
+  await choose(page, "I have a backup", file);
   await page.getByRole("button", { name: "Restore these accounts" }).click();
   await expect(
     page.getByRole("heading", { name: "Putting your accounts back…" }),
@@ -113,4 +124,53 @@ test("a backup comes back on a new phone, and the page says so once", async ({
   await expect(page.getByText("Contanti").first()).toBeVisible();
   await page.goto(`${next.url}/transactions?account=${account.id}`);
   await expect(page.getByText("Latte").first()).toBeVisible();
+});
+
+// The person had gone on from the first page, so there is somebody on the phone already.
+test("a backup comes back from the first-wallet page, instead of who was there", async ({
+  page,
+  request,
+}) => {
+  const { file } = await backup(request);
+  const fresh = await phone();
+  await letIn(page.context(), fresh);
+  await page.goto(fresh.url);
+  const wallet = page.getByRole("heading", {
+    name: "Create your first wallet",
+  });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(wallet).toBeVisible();
+  // The next start of the app is on the same page.
+  await page.goto(fresh.url);
+  await expect(wallet).toBeVisible();
+
+  for (const leave of [
+    () => page.goBack(),
+    () => page.getByRole("button", { name: "Back to the start" }).click(),
+  ]) {
+    await choose(page, "I have a backup", file.subarray(0, file.length / 2));
+    await expect(
+      page.getByRole("heading", { name: "This file cannot be used" }),
+    ).toBeVisible();
+    await leave();
+    await expect(wallet).toBeVisible();
+  }
+
+  await choose(page, "I have a backup", file);
+  await page.getByRole("button", { name: "Restore these accounts" }).click();
+  await expect(
+    page.getByRole("progressbar", { name: "Putting your accounts back…" }),
+  ).toBeVisible();
+  expect(await fresh.ended).toBe(0);
+  const next = await phone(fresh.dir, new URL(fresh.url).host);
+  await letIn(page.context(), next);
+  await expect(
+    page.getByRole("heading", { name: "I tuoi conti sono tornati" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Apri CloudBank" }).click();
+  await expect(page.getByText("Contanti").first()).toBeVisible();
+  // Nothing is left of the person that "Continue" had made: the server starts with one only.
+  expect(readdirSync(join(fresh.dir, "restore"))).toEqual([]);
+  const me = await page.request.get(`${next.url}/api/v1/auth/me`);
+  expect((await me.json()).locale).toBe("it");
 });

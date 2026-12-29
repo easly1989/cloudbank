@@ -184,6 +184,11 @@ export function RestoreStep(props: {
       <>
         <Title>{t(`inApp.restore.${step.at}`)}</Title>
         <p className={classes.lead}>{t("inApp.restore.takes")}</p>
+        <div
+          role="progressbar"
+          aria-label={t(`inApp.restore.${step.at}`)}
+          className={classes.working}
+        />
       </>
     );
     if (step.at === "checking") buttons = start;

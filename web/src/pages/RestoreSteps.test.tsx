@@ -108,6 +108,7 @@ it("restores a file: what is in it, then the way to a page that knows nothing of
   vi.useRealTimers();
   press("Restore these accounts");
   await title("Putting your accounts back…");
+  screen.getByRole("progressbar", { name: "Putting your accounts back…" });
   expect(document.activeElement?.tagName).toBe("H1");
   expect(buttons()).toEqual([]);
   act(() => history.back()); // the phone's Back
@@ -209,6 +210,7 @@ it("stops the check when the person goes back, and has the server forget the fil
   open();
   pick();
   await title("Checking the file…");
+  screen.getByRole("progressbar", { name: "Checking the file…" });
   expect(buttons()).toEqual(["Back to the start"]);
   press("Back to the start");
   await title("Where do you want to keep your accounts?");
@@ -223,6 +225,7 @@ it("stops the check when the person goes back, and has the server forget the fil
   act(() => history.back());
   await title("Where do you want to keep your accounts?");
   expect(asked.slice(2)).toEqual(["PUT /restore", "DELETE /restore"]);
+  forget();
 });
 
 describe("a restore that does not go through", () => {

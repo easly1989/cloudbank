@@ -165,10 +165,13 @@ abstract class PhoneTest {
             gone = if (screen == null || alive.isEmpty()) gone + 1 else 0
             if (gone == 5 && !tapped) {
                 assertFalse("the app crashed", "Process: $APP," in sh("logcat -d -b crash -T $began"))
-                // Android 10 says am_, later ones wm_.
-                val created = Regex("[aw]m_on_create_called.*\\.MainActivity").find(sh("logcat -d -b events -T $began"))
-                val removed = Regex("Killing \\d+:$APP/.*: remove task").find(sh("logcat -d -b system -T $began"))
-                if (removed == null) assertNull("the app opened and went away", created)
+                val removed = Regex("Killing (\\d+):$APP/.*: remove task").findAll(sh("logcat -d -b system -T $began"))
+                    .map { it.groupValues[1] }.toSet()
+                // Android 10 says am_, later ones wm_. The process that says so is the third word.
+                val created = sh("logcat -d -b events -T $began").lines()
+                    .filter { Regex("[aw]m_on_create_called.*\\.MainActivity") in it }
+                    .find { it.split(Regex(" +")).getOrNull(2) !in removed }
+                assertNull("the app opened and went away", created)
                 answer("Android dropped a start of the app")
                 tapped = true
                 start()

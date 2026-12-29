@@ -16,6 +16,7 @@ import { startApp } from "../api/client";
 import { ApiError } from "../api/core";
 import { ErrorMessage } from "../components/ErrorMessage";
 import classes from "./FirstChoicePage.module.css";
+import { CreateWalletPage } from "./CreateWalletPage";
 import { RestoreStep, StartFrame, type Step, type Why } from "./RestoreSteps";
 
 // What each place gives: its row's name, the phone's answer, the server's.
@@ -42,6 +43,9 @@ const WHY: Record<string, Why> = {
   nothing_checked: "nothing_checked",
   in_use: "in_use",
 };
+/** A file that is let go goes before the next one comes, or it would take that one along. */
+let letGo: Promise<unknown> = Promise.resolve();
+
 const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : undefined) ?? "";
 
 /**
@@ -51,6 +55,7 @@ const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : undefined) ?? "
  */
 function useRestore(outcome?: AppRestore["outcome"]) {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [step, setStep] = useState<Step | null>(
     outcome === "waiting"
       ? { at: "restoring" }
@@ -59,9 +64,7 @@ function useRestore(outcome?: AppRestore["outcome"]) {
         : null,
   );
   const task = useRef<AbortController>(undefined);
-  // A file that is let go goes before the next one comes, or it would take that one along.
-  const letGo = useRef<Promise<unknown>>(Promise.resolve());
-  // Whether the phone's Back leads to the first page, and not out of the app.
+  // Whether the phone's Back leads to the page from before the steps, and not out of the app.
   const pushed = useRef(false);
 
   const begin = () => {
@@ -69,12 +72,16 @@ function useRestore(outcome?: AppRestore["outcome"]) {
     task.current = new AbortController();
     return task.current.signal;
   };
+  // While a restore waits, App shows only this page, whoever the next server says is in.
+  const tellApp = (now: AppRestore["outcome"]) =>
+    qc.setQueryData<AppRestore>(["app-restore"], { outcome: now, retype: [] });
   const fail = (why: Why) => setStep({ at: "failed", why });
   const leave = () => {
     if (step?.at === "restoring") return; // nothing stops it any more
     begin();
-    letGo.current = discardAppRestore().catch(() => {}); // the next start of the server does it
+    letGo = discardAppRestore().catch(() => {}); // the next start of the server does it
     setStep(null);
+    tellApp("none");
   };
 
   // The server ends, and the next one puts the backup in place. Until it answers no request does.
@@ -104,7 +111,7 @@ function useRestore(outcome?: AppRestore["outcome"]) {
     if (file.size > MOST) return fail("damaged");
     setStep({ at: "checking" });
     try {
-      await letGo.current;
+      await letGo;
       const backup = await checkAppRestore(file, signal);
       if (signal.aborted) return;
       if (backup.wallets.length > 0) setStep({ at: "seen", backup });
@@ -113,6 +120,7 @@ function useRestore(outcome?: AppRestore["outcome"]) {
       if (signal.aborted) return;
       if (codeOf(e) !== "restarting") return fail(WHY[codeOf(e)] ?? "stopped");
       setStep({ at: "restoring" });
+      tellApp("waiting");
       void follow(signal);
     }
   };
@@ -126,6 +134,7 @@ function useRestore(outcome?: AppRestore["outcome"]) {
       if (e instanceof ApiError) return fail(WHY[codeOf(e)] ?? "stopped");
       // The answer was lost, maybe because the server has ended already: ask the next one.
     }
+    tellApp("waiting");
     void follow(signal);
   };
 
@@ -152,12 +161,16 @@ function useRestore(outcome?: AppRestore["outcome"]) {
 }
 
 /**
- * The Android app's first page (#1012, drawings 1B and 3A): where the accounts are.
- * Only the phone can be picked until the app can be linked to a server.
+ * The Android app before it has any accounts: where they are to be, then, with someone in, the
+ * first wallet. From both a backup can come back (#1043).
  */
-export function FirstChoicePage({ outcome }: { outcome?: AppRestore["outcome"] }) {
-  const { t, i18n } = useTranslation();
-  const qc = useQueryClient();
+export function FirstChoicePage({
+  outcome,
+  signedIn = false,
+}: {
+  outcome?: AppRestore["outcome"];
+  signedIn?: boolean;
+}) {
   const { step, check, apply, toStart } = useRestore(outcome);
   const file = useRef<HTMLInputElement>(null);
   const choose = () => file.current?.click();
@@ -166,6 +179,28 @@ export function FirstChoicePage({ outcome }: { outcome?: AppRestore["outcome"] }
     e.target.value = ""; // the same file can be chosen again
     if (one) void check(one);
   };
+  return (
+    <>
+      {/* An ending, and not a kind of file: Android would hide a zip that another app calls something else. */}
+      <input ref={file} type="file" accept=".zip" hidden onChange={chosen} />
+      {step ? (
+        <RestoreStep step={step} choose={choose} apply={apply} toStart={toStart} />
+      ) : signedIn ? (
+        <CreateWalletPage firstRun restore={choose} />
+      ) : (
+        <Choice restore={choose} />
+      )}
+    </>
+  );
+}
+
+/**
+ * Where the accounts are (#1012, drawings 1B and 3A). Only the phone can be picked until the app
+ * can be linked to a server.
+ */
+function Choice({ restore }: { restore: () => void }) {
+  const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
   const start = useMutation({
     mutationFn: () => startApp(i18n.language),
     onSuccess: async () => {
@@ -175,19 +210,8 @@ export function FirstChoicePage({ outcome }: { outcome?: AppRestore["outcome"] }
     },
   });
 
-  // An ending, and not a kind of file: Android would hide a zip that another app calls something else.
-  const input = <input ref={file} type="file" accept=".zip" hidden onChange={chosen} />;
-  if (step) {
-    return (
-      <>
-        {input}
-        <RestoreStep step={step} choose={choose} apply={apply} toStart={toStart} />
-      </>
-    );
-  }
   return (
     <StartFrame>
-      {input}
       <h1 className={classes.title}>{t("inApp.title")}</h1>
       <div className={classes.card}>
         <table className={classes.table}>
@@ -251,7 +275,7 @@ export function FirstChoicePage({ outcome }: { outcome?: AppRestore["outcome"] }
         <button
           type="button"
           className={classes.other}
-          onClick={choose}
+          onClick={restore}
           disabled={start.isPending || start.isSuccess}
         >
           {t("inApp.restore.have")}

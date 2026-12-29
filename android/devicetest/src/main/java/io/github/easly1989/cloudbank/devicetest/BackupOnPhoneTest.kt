@@ -3,6 +3,7 @@ package io.github.easly1989.cloudbank.devicetest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
@@ -23,9 +24,12 @@ import org.junit.Test
 class BackupOnPhoneTest : PageTest() {
     private val today = "CloudBank-${LocalDate.now()}.zip"
 
-    /** The phone remembers whose these files are, also when the app has forgotten all of its data. */
+    /**
+     * The phone remembers whose these files are, also when the app has forgotten all of its data.
+     * Android 10 also remembers those that were never finished, and says so only when asked.
+     */
     @Before fun emptyFolders() {
-        sh("content delete --uri content://media/external/downloads --where relative_path='Download/CloudBank/'")
+        sh("content delete --uri $LISTED")
         sh("rm -rf /sdcard/Download/CloudBank /sdcard/$CHOSEN")
     }
 
@@ -86,6 +90,19 @@ class BackupOnPhoneTest : PageTest() {
         val beside = today.replace(".zip", " (1).zip")
         untilTrue("the backup after the restore") { files() == listOf(beside, today).sorted() && whole(beside) }
         assertEquals("the one from before the restore", before, sumOf("$USUAL/$today"))
+    }
+
+    /** As when the app is killed between the two, or when a program removes a file and does not tell Android. */
+    @Test fun aNameThatAndroidKeepsWithoutAFileIsNotInTheWay() {
+        assumeTrue("only Android 10 refuses such a name", Build.VERSION.SDK_INT == 29)
+        sh("content insert --uri content://media/external/downloads --bind _display_name:s:$today --bind mime_type:s:application/zip " +
+            "--bind relative_path:s:Download/CloudBank --bind is_pending:i:1")
+        assertTrue("Android does not have the name", today in sh("content query --uri $LISTED"))
+        assertEquals("there is a file", emptyList<String>(), files())
+        open()
+        running().let { Account(it).save(it, "first") }
+        leave()
+        untilTrue("the backup", 120_000) { files().singleOrNull()?.let { whole(it) } == true }
     }
 
     @Test fun aFileThatThePersonRenamesOrMovesIsTheirs() {
@@ -395,12 +412,13 @@ class BackupOnPhoneTest : PageTest() {
             sh("su 0 rm -f $FILLER")
         }
         untilTrue("the space is back") { free() > before / 2 }
-        choose("Choose the file again", "CloudBank", today)
+        choose("Choose the file again", today) // the picker is still in CloudBank
         untilSaid("Is this the right backup?")
     }
 
     private companion object {
         const val RESTORE = "$FILES/cloudbank/restore"
+        const val LISTED = "content://media/external/downloads?includePending=1 --where relative_path='Download/CloudBank/'"
         const val USUAL = "$DOWNLOADS/CloudBank"
         const val MADE = "$FILES/cloudbank/backup/cloudbank.zip"
         const val WORK = "$FILES/cloudbank/backup/work"

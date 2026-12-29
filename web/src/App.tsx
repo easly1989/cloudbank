@@ -1,6 +1,6 @@
 import { Center, Loader } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useEffect } from "react";
+import { type ReactNode, Suspense, lazy, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
 import { takeAfterLogin } from "./afterLogin";
@@ -145,13 +145,13 @@ export function App() {
   });
   const { user, isLoading } = useAuth();
   const { pathname } = useLocation();
-  const inApp = setupStatus.data?.app;
+  const inApp = setupStatus.data?.app === true;
   const qc = useQueryClient();
   // How the last restore of a backup ended (#1043), which the page before this one may not have seen.
   const restore = useQuery({
     queryKey: ["app-restore"],
     queryFn: getAppRestore,
-    enabled: inApp === true,
+    enabled: inApp,
     staleTime: Infinity,
     throwOnError: false,
   });
@@ -173,12 +173,14 @@ export function App() {
   // First run: force the setup wizard.
   // In the Android app nobody makes an account: the person says where theirs are,
   // and does so again if a start stopped halfway. There is no sign-in page there.
-  if (
-    setupStatus.data?.needsSetup ||
-    (inApp && !user) ||
-    restore.data?.outcome === "waiting" // soon there is other data
-  ) {
-    const first = inApp ? <FirstChoicePage outcome={restore.data?.outcome} /> : <SetupPage />;
+  const outcome = restore.data?.outcome;
+  const needsSetup = setupStatus.data?.needsSetup || (inApp && !user);
+  if (needsSetup || outcome === "waiting" /* soon there is other data */) {
+    const first = inApp ? (
+      <FirstChoicePage outcome={outcome} signedIn={!needsSetup} />
+    ) : (
+      <SetupPage />
+    );
     return (
       <Suspense fallback={<FullScreenLoader />}>
         <Routes>
@@ -212,12 +214,13 @@ export function App() {
   // Authenticated: wallet context decides the rest.
   return (
     <WalletProvider>
-      <AuthenticatedApp />
+      <AuthenticatedApp firstPage={inApp && <FirstChoicePage outcome={outcome} signedIn />} />
     </WalletProvider>
   );
 }
 
-function AuthenticatedApp() {
+/** firstPage: what the Android app shows instead of the first-wallet wizard. */
+function AuthenticatedApp({ firstPage }: { firstPage: ReactNode }) {
   const { wallets, isLoading } = useWallet();
   const navigate = useNavigate();
   // Signed in again on a card's request (#798): back to that card.
@@ -232,7 +235,7 @@ function AuthenticatedApp() {
   if (wallets.length === 0) {
     return (
       <Suspense fallback={<FullScreenLoader />}>
-        <CreateWalletPage firstRun />
+        {firstPage || <CreateWalletPage firstRun />}
       </Suspense>
     );
   }

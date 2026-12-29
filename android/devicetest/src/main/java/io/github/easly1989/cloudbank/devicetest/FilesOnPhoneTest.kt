@@ -258,7 +258,7 @@ class FilesOnPhoneTest : PageTest() {
         // A page that is not told of the cancel would never ask again.
         chooseIn(ATTACH)
         val (first, second) = files.keys.map { name -> until(name) { title(name) } }
-        centre(first).let { (x, y) -> sh("input swipe $x $y $x $y 1200") }
+        press(first, long = true)
         until("the first is marked") { find { "${it.viewIdResourceName}".endsWith("action_menu_select") } }
         press(second)
         until("the button that takes both") { find { "${it.viewIdResourceName}".endsWith("action_menu_select") } }.let(::press)

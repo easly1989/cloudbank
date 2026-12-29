@@ -193,6 +193,37 @@
 .space {
   flex: 1;
 }
+/* The bar of the app's start screen (drawing 2A). Without motion its part stands in the middle:
+   from the left edge it would say how much is done. */
+.working {
+  width: 160px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--line);
+}
+.working::before {
+  content: "";
+  display: block;
+  width: 64px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ico);
+  transform: translateX(48px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .working::before {
+    animation: working 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes working {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(96px);
+  }
+}
 .file {
   display: flex;
   align-items: flex-start;

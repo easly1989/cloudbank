@@ -27,7 +27,7 @@ var (
 // was written into the file.
 const shape = `SELECT m.type || ' ' || m.name || ' ' || COALESCE(c.name, iif(m.type = 'table', '', m.sql), '')
 	FROM sqlite_master m LEFT JOIN pragma_table_xinfo(m.name) c ON m.type = 'table'
-	WHERE m.type IN ('trigger', 'view') OR m.name NOT LIKE 'sqlite\_%' ESCAPE '\' ORDER BY 1`
+	WHERE m.type NOT IN ('table', 'index') OR m.name NOT LIKE 'sqlite\_%' ESCAPE '\' ORDER BY 1`
 
 // Inspect looks at the database in dataDir, which can come from anywhere (#1013):
 // it must be sound, and have exactly the tables of a version that this build can

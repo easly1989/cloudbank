@@ -59,7 +59,12 @@ internal class Downloads(resolver: ContentResolver) : SharedPlace(resolver) {
 
     override fun trouble() = null
 
-    override fun create(name: String) = resolver.insert(
+    // Android 10 refuses a name that it still has for a file that is gone, such as one that was never finished.
+    override fun create(name: String) =
+        (listOf(name) + (2..9).map { name.replace(".zip", " ($it).zip") }).firstNotNullOfOrNull(::insert)?.toString()
+            ?: throw IOException("No new file")
+
+    private fun insert(name: String) = resolver.insert(
         MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
         ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -67,7 +72,7 @@ internal class Downloads(resolver: ContentResolver) : SharedPlace(resolver) {
             put(MediaStore.Downloads.RELATIVE_PATH, FOLDER)
             put(MediaStore.Downloads.IS_PENDING, 1)
         },
-    )?.toString() ?: throw IOException("No new file")
+    )
 
     // The address stays the same when somebody moves the file.
     override fun name(file: String): String? {
