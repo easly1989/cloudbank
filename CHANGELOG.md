@@ -25,8 +25,8 @@ All notable changes to CloudBank are documented here. The format is based on
   bulk edit that includes reconciled ones. The bulk delete question says how many
   are reconciled.
 - CloudBank also asks before it edits or deletes a transfer whose side in another
-  account is reconciled, and names that account; before it merges a reconciled
-  transaction in the register; and before the integrity check changes reconciled
+  account is reconciled, and names that account; before a merge that changes a
+  reconciled transaction; and before the integrity check changes reconciled
   ones, saying how many. It asks as well when a transaction was reconciled
   somewhere else after the page showed it. Deleting a reconciled transaction asks
   once, no longer twice.
@@ -40,6 +40,20 @@ All notable changes to CloudBank are documented here. The format is based on
   under the possible duplicates, **Probably fine**: two reconciled transactions,
   unless one came from the bank sync (#996), and two entries one schedule posted
   about an interval apart (#995). They no longer count as something to review.
+- **Keep this** on a possible duplicate in Review opens the register's merge
+  window with that side chosen, and the merge can be undone. For a transfer or a
+  split it asks before it deletes the other one, and it is off when that would
+  delete a reconciled transaction. The pencil and the bin ask about reconciled
+  ones too (#999).
+- The merge window also lets you choose the vehicle, the info and the payment, when
+  the two differ in them. They were always those of the bank's row, and the other's
+  were lost. API: `take` accepts `vehicle`, `info` and `paymentMode`, and `keep`
+  names what stays; a request that names neither when both rows have a value is
+  refused with 409 `fields_differ` (#999).
+- Merging a reconciled transaction with one that is not keeps its date, status and
+  amount, in the register and in Review. API: a merge that would change them is
+  refused with 409 `reconciled_fields`, and one that would delete a reconciled
+  transaction with 409 `reconciled_transaction` (#999).
 
 ### Fixed
 
@@ -68,6 +82,13 @@ All notable changes to CloudBank are documented here. The format is based on
   it, and choosing an account from the title keeps it when the page reloads.
 - **Shift+Enter** in a new transaction saves it and starts the next one from
   **Account**, **Status** and **Payment** too. It used to open their list (#1021).
+- After two merges in a row, a bank sync could write a new payment over the merged
+  transaction, when the bank still gave the first one merged away and the new one
+  had the same day and amount. Both are kept now (#999).
+- Merging a transaction from a bank mail into the bank's own keeps its attachments.
+  They were deleted (#999).
+- **Undo merge** also brings back what the AI had flagged on the two transactions,
+  and works after you switch to another wallet (#999).
 
 ## [3.22.0] — 2026-12-25
 

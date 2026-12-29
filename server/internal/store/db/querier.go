@@ -358,6 +358,8 @@ type Querier interface {
 	ListAIReportUsers(ctx context.Context) ([]ListAIReportUsersRow, error)
 	ListAIReports(ctx context.Context, arg ListAIReportsParams) ([]ListAIReportsRow, error)
 	ListAISends(ctx context.Context, arg ListAISendsParams) ([]ListAISendsRow, error)
+	// The flags that go when a transaction does: its own, and those of its pairs.
+	ListAIUnusualFor(ctx context.Context, id int64) ([]AiUnusual, error)
 	// The people whose AI looks for unusual transactions (#700).
 	ListAIUnusualUsers(ctx context.Context) ([]ListAIUnusualUsersRow, error)
 	ListAIWalletsOff(ctx context.Context, userID int64) ([]int64, error)
@@ -418,6 +420,7 @@ type Querier interface {
 	ListImportRefDays(ctx context.Context, accountID int64) ([]ListImportRefDaysRow, error)
 	ListImportRefMetaForAccount(ctx context.Context, accountID int64) ([]ListImportRefMetaForAccountRow, error)
 	ListImportRefsForAccount(ctx context.Context, accountID int64) ([]string, error)
+	ListImportRefsMergedInto(ctx context.Context, transactionID sql.NullInt64) ([]string, error)
 	// Bank-imported transactions (they carry an import ref) that still have no
 	// category, so the review can prompt the user to complete them. Split
 	// transactions carry their categories on the splits, and a transfer's legs
@@ -596,8 +599,6 @@ type Querier interface {
 	// Some of the mails that wrote a transaction now point at another one: a
 	// merge moves them to the row it keeps, its undo moves them back (#786).
 	MoveMailMessagesByIDs(ctx context.Context, arg MoveMailMessagesByIDsParams) error
-	// The mails that wrote a transaction now point at the one it was merged into.
-	MoveMailMessagesToTransaction(ctx context.Context, arg MoveMailMessagesToTransactionParams) error
 	MoveTemplatesToPayee(ctx context.Context, arg MoveTemplatesToPayeeParams) error
 	// Undoing a merge: the transactions it moved, those still on the payee it
 	// moved them to.
@@ -659,6 +660,9 @@ type Querier interface {
 	// A feed whose user is still an active member of its wallet, with the wallet's
 	// title for the calendar's name.
 	ResolveCalendarFeed(ctx context.Context, id int64) (ResolveCalendarFeedRow, error)
+	// Puts a flag back as it was, under a new id (an undone merge, #999), unless its
+	// user or the other row of its pair is gone, or the row was flagged again.
+	RestoreAIUnusual(ctx context.Context, arg RestoreAIUnusualParams) error
 	// Puts a transaction back exactly as it was, every column, inserting it when
 	// it is gone (an undone merge, #786). An upsert, not INSERT OR REPLACE: a
 	// replace deletes the row first, and its tags and attachments cascade away.
@@ -708,6 +712,7 @@ type Querier interface {
 	SetMailboxIMAP(ctx context.Context, arg SetMailboxIMAPParams) error
 	SetMailboxPaused(ctx context.Context, arg SetMailboxPausedParams) error
 	SetMailboxSecret(ctx context.Context, arg SetMailboxSecretParams) error
+	SetMergedImportRefRow(ctx context.Context, arg SetMergedImportRefRowParams) error
 	SetNotificationChannelCode(ctx context.Context, arg SetNotificationChannelCodeParams) error
 	SetNotificationChannelError(ctx context.Context, arg SetNotificationChannelErrorParams) error
 	SetNotificationChannelOK(ctx context.Context, arg SetNotificationChannelOKParams) error

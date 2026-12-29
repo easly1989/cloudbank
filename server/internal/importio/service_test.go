@@ -551,7 +551,7 @@ func TestTheBankDayFollowsItsRef(t *testing.T) {
 	check("matched", found("2026-10-16"), found("2026-10-13"), row)
 
 	other := insert("2026-10-10")
-	token, err := txn.MergeRows(ctx, wid, other, row, nil)
+	token, err := txn.MergeRows(ctx, wid, other, row, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

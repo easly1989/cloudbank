@@ -111,6 +111,47 @@ func (q *Queries) InsertAIUnusual(ctx context.Context, arg InsertAIUnusualParams
 	return id, err
 }
 
+const listAIUnusualFor = `-- name: ListAIUnusualFor :many
+SELECT id, user_id, wallet_id, transaction_id, kind, other_id, amount, usual, payments, state, created_at FROM ai_unusual
+WHERE transaction_id = ?1 OR other_id = ?1
+`
+
+// The flags that go when a transaction does: its own, and those of its pairs.
+func (q *Queries) ListAIUnusualFor(ctx context.Context, id int64) ([]AiUnusual, error) {
+	rows, err := q.db.QueryContext(ctx, listAIUnusualFor, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AiUnusual{}
+	for rows.Next() {
+		var i AiUnusual
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.WalletID,
+			&i.TransactionID,
+			&i.Kind,
+			&i.OtherID,
+			&i.Amount,
+			&i.Usual,
+			&i.Payments,
+			&i.State,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAIUnusualUsers = `-- name: ListAIUnusualUsers :many
 SELECT s.user_id, u.locale
 FROM ai_settings s
@@ -365,6 +406,48 @@ func (q *Queries) ReopenAIUnusual(ctx context.Context, arg ReopenAIUnusualParams
 		arg.Payments,
 		arg.UserID,
 		arg.TransactionID,
+	)
+	return err
+}
+
+const restoreAIUnusual = `-- name: RestoreAIUnusual :exec
+INSERT INTO ai_unusual (user_id, wallet_id, transaction_id, kind, other_id, amount, usual, payments, state, created_at)
+SELECT u.id, ?1, ?2, ?3, ?4, ?5,
+    ?6, ?7, ?8, ?9
+FROM users u
+WHERE u.id = ?10
+  AND EXISTS (SELECT 1 FROM transactions t WHERE t.id = ?2)
+  AND (?4 IS NULL OR EXISTS (SELECT 1 FROM transactions o WHERE o.id = ?4))
+ON CONFLICT (user_id, transaction_id) DO NOTHING
+`
+
+type RestoreAIUnusualParams struct {
+	WalletID      int64
+	TransactionID int64
+	Kind          string
+	OtherID       sql.NullInt64
+	Amount        int64
+	Usual         int64
+	Payments      int64
+	State         string
+	CreatedAt     string
+	UserID        int64
+}
+
+// Puts a flag back as it was, under a new id (an undone merge, #999), unless its
+// user or the other row of its pair is gone, or the row was flagged again.
+func (q *Queries) RestoreAIUnusual(ctx context.Context, arg RestoreAIUnusualParams) error {
+	_, err := q.db.ExecContext(ctx, restoreAIUnusual,
+		arg.WalletID,
+		arg.TransactionID,
+		arg.Kind,
+		arg.OtherID,
+		arg.Amount,
+		arg.Usual,
+		arg.Payments,
+		arg.State,
+		arg.CreatedAt,
+		arg.UserID,
 	)
 	return err
 }
