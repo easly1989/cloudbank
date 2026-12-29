@@ -107,6 +107,12 @@ describe("merging two rows", () => {
       // A reminder and a void one are not more or less than cleared.
       for (const other of [3, 4]) expect(status(1, other, keep)).toBe(keep ?? 0);
     }
+    // Nor with another amount: the bank did not book that one.
+    const [held, booked] = [
+      { ...bank, status: 0, amount: -5000 },
+      { ...hand, status: 1, amount: -4800 },
+    ];
+    expect(defaultPicks([held, booked])).toMatchObject({ amount: 0, status: 0 });
     // The reader's own choice stays.
     expect(currentPicks([bank, hand], { status: 1 }).status).toBe(1);
   });

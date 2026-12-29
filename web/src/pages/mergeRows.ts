@@ -118,20 +118,24 @@ const filled = (t: Transaction, f: MergeField) => fieldKey(t, f) !== "";
  * row's: it says when and how much the bank moved. Payee, category, memo and
  * tags come from the more complete row, the one with more of the four filled
  * in; on a tie, from the other row, as what a person typed reads better than
- * the bank's text. Vehicle, info and payment mode follow them. With `keep`, the side to keep on Review, every field is that
- * row's. A word the chosen row leaves empty comes from the row that has it. When
- * only one of the two is cleared, so is the merged one: the other can be the bank's
- * pending form of it, which no sync would clear any more.
+ * the bank's text. Vehicle, info and payment mode follow them. With `keep`, the
+ * side to keep on Review, every field is that row's. A word the chosen row
+ * leaves empty comes from the row that has it. When only one of the two is
+ * cleared and the amounts are the same, so is the merged one: the other can be
+ * the bank's pending form of it, which no sync would clear any more. With
+ * another amount it would call cleared a figure that the bank did not book.
  */
 export function defaultPicks(rows: [Transaction, Transaction], keep?: Side): Picks {
   const count = (t: Transaction) => WORDS.filter((f) => filled(t, f)).length;
   const words: Side = keep ?? (count(rows[0]) > count(rows[1]) ? 0 : 1);
   const all: Side = keep ?? 0;
   const [a, b] = rows.map((r) => r.status);
+  const sameAmount = rows[0].amount === rows[1].amount;
   const picks: Picks = {
     date: all,
     amount: all,
-    status: a === CLEARED && b === 0 ? 0 : a === 0 && b === CLEARED ? 1 : all,
+    status:
+      sameAmount && a === CLEARED && b === 0 ? 0 : sameAmount && a === 0 && b === CLEARED ? 1 : all,
     payee: 0,
     category: 0,
     memo: 0,

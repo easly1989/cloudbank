@@ -166,7 +166,8 @@ With the list open, type part of a name to jump to the closest account, then pre
   by side and you pick each field (date, payee, category, memo, tags, status,
   amount) from one or the other, and vehicle, info and payment when the two differ
   in them. A vehicle comes with the memo that has its odometer and litres. When only
-  one of the two is cleared and the other has no status, cleared is chosen first. The
+  one of the two is cleared and the other has no status, cleared is chosen first if
+  the amounts are the same. The
   row that stays is the bank's (else the older one); it keeps the bank's reference, so
   a sync does not import the movement again, and the other row's attachments move
   to it. When only one of the two is reconciled, its date, status and amount stay:

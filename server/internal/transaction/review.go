@@ -524,8 +524,9 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 		return ErrMergeReconciled
 	}
 	// The kept row is as cleared as the two were: a pending one that takes in its
-	// booked form is no longer settled by a sync.
-	if keep.Status == 0 && drop.Status == StatusCleared {
+	// booked form is no longer settled by a sync. Not with another amount, which
+	// the bank did not book.
+	if keep.Status == 0 && drop.Status == StatusCleared && keep.Amount == drop.Amount {
 		if err := qtx.UpdateTransactionStatus(ctx, db.UpdateTransactionStatusParams{Status: drop.Status, ID: keepID}); err != nil {
 			return err
 		}

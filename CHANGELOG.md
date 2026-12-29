@@ -46,8 +46,9 @@ All notable changes to CloudBank are documented here. The format is based on
 - A transaction you had marked cleared stays cleared when a pending one from the
   bank matches it, or a row of a file import without a status. SimpleFIN, Pluggy
   and file imports used to take it back to no status.
-- Merging a cleared transaction with one that has no status leaves it cleared,
-  whichever side you keep. In the merge window you can still choose the other.
+- Merging a cleared transaction with one of the same amount that has no status
+  leaves it cleared, whichever side you keep. In the merge window you can still
+  choose the other.
 - Review keeps pairs that look alike for a known reason apart, in a closed group
   under the possible duplicates, **Probably fine**: two reconciled transactions,
   unless one came from the bank sync (#996), and two entries one schedule posted
