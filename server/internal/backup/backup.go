@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"strings"
 	"time"
 
 	"github.com/easly1989/cloudbank/server/internal/attachment"
@@ -20,6 +21,7 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/goal"
 	"github.com/easly1989/cloudbank/server/internal/provenance"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
+	"github.com/easly1989/cloudbank/server/internal/transaction"
 	"github.com/easly1989/cloudbank/server/internal/wallet"
 )
 
@@ -166,19 +168,22 @@ type Split struct {
 
 // Transaction is a backed-up transaction with its splits and tag names.
 type Transaction struct {
-	ID          int64    `json:"id"`
-	AccountID   int64    `json:"accountId"`
-	Date        string   `json:"date"`
-	Amount      int64    `json:"amount"`
-	PaymentMode int64    `json:"paymentMode"`
-	Status      int64    `json:"status"`
-	Info        string   `json:"info"`
-	PayeeID     *int64   `json:"payeeId,omitempty"`
-	CategoryID  *int64   `json:"categoryId,omitempty"`
-	Memo        string   `json:"memo"`
-	IsSplit     bool     `json:"isSplit"`
-	ImportRef   string   `json:"importRef,omitempty"`
-	BankDay     string   `json:"bankDay,omitempty"` // the bank's, when the date is not or was not
+	ID          int64  `json:"id"`
+	AccountID   int64  `json:"accountId"`
+	Date        string `json:"date"`
+	Amount      int64  `json:"amount"`
+	PaymentMode int64  `json:"paymentMode"`
+	Status      int64  `json:"status"`
+	Info        string `json:"info"`
+	PayeeID     *int64 `json:"payeeId,omitempty"`
+	CategoryID  *int64 `json:"categoryId,omitempty"`
+	Memo        string `json:"memo"`
+	IsSplit     bool   `json:"isSplit"`
+	ImportRef   string `json:"importRef,omitempty"`
+	BankDay     string `json:"bankDay,omitempty"` // the bank's, when the date is not or was not
+	// BankPending says whether the bank had not booked it yet. A backup from before
+	// it was recorded has none, and the status then says it (see Restore).
+	BankPending *bool    `json:"bankPending,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 	Splits      []Split  `json:"splits,omitempty"`
 	VehicleID   *int64   `json:"vehicleId,omitempty"`
@@ -538,6 +543,14 @@ func (s *Service) exportData(ctx context.Context, walletID int64) (*Document, er
 		for _, k := range kept {
 			bankDays[k.ImportRef] = k.Day
 		}
+		refs, err := q.ListPendingImportRefs(ctx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		pending := map[string]bool{}
+		for _, r := range refs {
+			pending[r] = true
+		}
 		for _, r := range rows {
 			txn := Transaction{
 				ID: r.ID, AccountID: r.AccountID, Date: r.Date, Amount: r.Amount,
@@ -545,6 +558,10 @@ func (s *Service) exportData(ctx context.Context, walletID int64) (*Document, er
 				PayeeID: dbconv.NullToPtr(r.PayeeID), CategoryID: dbconv.NullToPtr(r.CategoryID), Memo: r.Memo,
 				IsSplit: r.IsSplit != 0, ImportRef: r.ImportRef, VehicleID: dbconv.NullToPtr(r.VehicleID),
 				TemplateID: dbconv.NullToPtr(r.TemplateID), BankDay: bankDays[r.ImportRef],
+			}
+			if strings.HasPrefix(r.ImportRef, transaction.EnableBankingRefPrefix) {
+				p := pending[r.ImportRef]
+				txn.BankPending = &p
 			}
 			if txn.Tags, err = q.ListTransactionTags(ctx, r.ID); err != nil {
 				return nil, err
@@ -870,9 +887,22 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 		}
 		txnMap[t.ID] = row.ID
 		if _, err := time.Parse("2006-01-02", t.BankDay); err == nil && t.ImportRef != "" {
+			// As KeepImportRefDay has it. Without BankPending it counts as booked, as
+			// always: a new payment on the row's date could be lost otherwise.
+			unbooked := t.BankPending != nil && *t.BankPending && t.Status < transaction.StatusReconciled
 			if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{
-				AccountID: row.AccountID, ImportRef: t.ImportRef, Day: t.BankDay, Booked: 1,
+				AccountID: row.AccountID, ImportRef: t.ImportRef, Day: t.BankDay,
+				Booked: dbconv.B2i(!unbooked),
 			}); err != nil {
+				return 0, err
+			}
+		}
+		pending := t.Status < transaction.StatusReconciled
+		if t.BankPending != nil {
+			pending = *t.BankPending
+		}
+		if pending && strings.HasPrefix(t.ImportRef, transaction.EnableBankingRefPrefix) {
+			if err := q.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: row.AccountID, ImportRef: t.ImportRef}); err != nil {
 				return 0, err
 			}
 		}

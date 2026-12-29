@@ -153,8 +153,10 @@ SELECT import_ref FROM merged_import_refs WHERE transaction_id = ?;
 UPDATE merged_import_refs SET transaction_id = ? WHERE account_id = ? AND import_ref = ?;
 
 -- name: ListMergedImportRefs :many
--- With the row each was merged into and its status, when it is still there.
-SELECT m.import_ref, m.transaction_id, CAST(COALESCE(t.status, 0) AS INTEGER) AS status
+-- With the row each was merged into, its status and its own ref, when it is still
+-- there.
+SELECT m.import_ref, m.transaction_id, CAST(COALESCE(t.status, 0) AS INTEGER) AS status,
+  CAST(COALESCE(t.import_ref, '') AS TEXT) AS own_ref
 FROM merged_import_refs m
 LEFT JOIN transactions t ON t.id = m.transaction_id
 WHERE m.account_id = ?;

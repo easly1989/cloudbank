@@ -17,6 +17,7 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/money"
 	"github.com/easly1989/cloudbank/server/internal/secrets"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
+	"github.com/easly1989/cloudbank/server/internal/transaction"
 )
 
 // ebStoredAccount is an Enable Banking account captured from the POST /sessions
@@ -547,7 +548,7 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 			failures = append(failures, accountFetchError{ExternalID: a.UID, Name: name, Err: err})
 			continue
 		}
-		rows := ebRowsFromTxns(txns, a.Card)
+		rows := ebRowsFromTxns(txns, a.Card, c.BookedAsCleared != 0)
 		out[a.UID] = rows
 		txnsByAccount[linkByExt[a.UID]] = append(txnsByAccount[linkByExt[a.UID]], txns...)
 		if cut {
@@ -582,6 +583,9 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 		held[a.UID] = true
 	}
 	for accountID, txns := range txnsByAccount {
+		if err := s.ebBooked(ctx, c.WalletID, accountID, txns); err != nil {
+			return nil, nil, err
+		}
 		days, err := s.ebRefreshDays(ctx, c.WalletID, accountID, txns)
 		if err != nil {
 			return nil, nil, err
@@ -615,7 +619,7 @@ func (s *Service) ebFetchRows(ctx context.Context, c db.BankConnection, linkByEx
 
 // ebRefreshDays brings the bank days kept for an account's refs up to this
 // batch, and returns them: a pending transaction can book on another day, and
-// its row, reconciled already, is not written again. One that is not takes the
+// its row, when it is reconciled, is not written again. One that is not takes the
 // booked date after this, and loses its kept day (importio's Commit). As for any
 // other row, only a booked transaction counts, and only one of the row's amount:
 // a bank can give a reference to another payment. Of several, the first does,
@@ -665,6 +669,80 @@ func (s *Service) ebRefreshDays(ctx context.Context, walletID, accountID int64, 
 		days[k.ImportRef] = day
 	}
 	return days, nil
+}
+
+// ebBooked brings the pending refs up to this batch where no import does: one that
+// the bank still gives as pending is listed again if it was not known, and a
+// reconciled row that has booked is taken off. A row that is not reconciled stays
+// listed until the import settles it.
+//
+// A reconciled row keeps its own date, so the bank's day is kept when it booked on
+// another one: the bank can change its reference later.
+func (s *Service) ebBooked(ctx context.Context, walletID, accountID int64, txns []ebTxn) error {
+	booked := map[string][]ebTxn{}
+	for _, t := range txns {
+		if !strings.EqualFold(t.Status, "PDNG") {
+			booked[t.importRef()] = append(booked[t.importRef()], t)
+		}
+	}
+	for _, t := range txns {
+		if ref := t.importRef(); len(booked[ref]) == 0 {
+			if err := s.q.AddPendingImportRef(ctx, db.AddPendingImportRefParams{AccountID: accountID, ImportRef: ref}); err != nil {
+				return err
+			}
+		}
+	}
+	rows, err := s.q.ListPendingRefsOfReconciled(ctx, accountID)
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	frac, err := s.q.GetAccountFracDigits(ctx, db.GetAccountFracDigitsParams{ID: accountID, WalletID: walletID})
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if len(booked[r.BookedAs]) == 0 {
+			continue
+		}
+		// The day first: stopped halfway, the next sync finds the row pending still.
+		merged := r.BookedAs != r.ImportRef
+		if r.Own == 1 && (!merged || len(booked[r.ImportRef]) == 0) {
+			if err := s.ebKeepBookedDay(ctx, accountID, r, int(frac), booked[r.BookedAs]); err != nil {
+				return err
+			}
+		}
+		for _, ref := range []string{r.ImportRef, r.BookedAs} {
+			if err := s.q.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: accountID, ImportRef: ref}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// ebKeepBookedDay keeps, for a reconciled row, the day of the first booked
+// transaction of its amount.
+func (s *Service) ebKeepBookedDay(ctx context.Context, accountID int64, r db.ListPendingRefsOfReconciledRow, frac int, booked []ebTxn) error {
+	_, err := s.q.GetImportRefDay(ctx, db.GetImportRefDayParams{AccountID: accountID, ImportRef: r.ImportRef})
+	kept := err == nil
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if kept && r.BookedAs == r.ImportRef {
+		return nil // ebRefreshDays brings it up to date
+	}
+	for _, t := range booked {
+		amt, err := money.Parse(t.signedAmount(), 6, ".")
+		day := t.date()
+		if err != nil || day == "" || importio.RescaleAmount(amt, frac) != r.Amount {
+			continue
+		}
+		if day == r.Date && !kept {
+			return nil
+		}
+		return s.q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: accountID, ImportRef: r.ImportRef, Day: day, Booked: 1})
+	}
+	return nil
 }
 
 // ebAccountShared reports whether another live Enable Banking connection feeds
@@ -770,9 +848,10 @@ func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID in
 				if _, listed := batch[c.ImportRef]; listed || claimed[c.ID] || c.ByOwnDate != byOwnDate {
 					continue
 				}
-				// The kept day moves to the new reference first: stopped halfway, the
-				// row still has its old one and that one's day. A row without one must
-				// not find a day that a deleted transaction left there.
+				// The kept day moves to the new reference first, and so does what
+				// makes the row pending: stopped halfway, the row still has its old
+				// one and what is kept for that. A row without them must not find
+				// what a deleted transaction left there.
 				_, kept := days[c.ImportRef]
 				if kept {
 					err = s.q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{AccountID: accountID, ImportRef: ref, Day: t.date(), Booked: 1})
@@ -782,9 +861,18 @@ func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID in
 				if err != nil {
 					return err
 				}
+				if err := s.q.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: accountID, ImportRef: ref}); err != nil {
+					return err
+				}
+				if err := s.q.CarryPendingImportRef(ctx, db.CarryPendingImportRefParams{NewRef: ref, ID: c.ID}); err != nil {
+					return err
+				}
 				if err := s.q.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{
 					ImportRef: ref, ID: c.ID, WalletID: walletID,
 				}); err != nil {
+					return err
+				}
+				if err := s.q.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: accountID, ImportRef: c.ImportRef}); err != nil {
 					return err
 				}
 				if kept {
@@ -840,7 +928,8 @@ const (
 // ebRowsFromTxns maps Enable Banking transactions to import rows. The dedup key is
 // the provider entry reference (or a hash fallback). card selects the default
 // payment mode (credit card for a card account, else direct debit).
-func ebRowsFromTxns(txns []ebTxn, card bool) []importio.Row {
+// bookedAsCleared is the connection's choice to reconcile booked rows by hand.
+func ebRowsFromTxns(txns []ebTxn, card, bookedAsCleared bool) []importio.Row {
 	paymode := paymodeDirectDebit
 	if card {
 		paymode = paymodeCreditCard
@@ -856,10 +945,15 @@ func ebRowsFromTxns(txns []ebTxn, card bool) []importio.Row {
 			continue
 		}
 		// Booked at the bank → reconciled (final); pending → cleared (provisional).
-		// A pending row later settles up to reconciled when its booked form arrives.
-		status := 2 // booked → reconciled
-		if strings.EqualFold(tx.Status, "PDNG") {
-			status = 1 // pending → cleared
+		// A pending row later settles up to its booked form when that arrives. With
+		// bookedAsCleared one step less, as for the other providers.
+		pending := strings.EqualFold(tx.Status, "PDNG")
+		status := transaction.StatusReconciled
+		if pending {
+			status--
+		}
+		if bookedAsCleared {
+			status--
 		}
 		rows = append(rows, importio.Row{
 			Line:        i + 1,
@@ -869,6 +963,7 @@ func ebRowsFromTxns(txns []ebTxn, card bool) []importio.Row {
 			PaymentMode: paymode,
 			Status:      status,
 			FITID:       tx.importRef(),
+			Pending:     pending,
 		})
 	}
 	return rows

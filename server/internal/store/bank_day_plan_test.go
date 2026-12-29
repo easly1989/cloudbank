@@ -52,9 +52,10 @@ func (p *planner) ExecContext(ctx context.Context, query string, args ...any) (s
 func TestBankDayQueriesUseTheirIndexes(t *testing.T) {
 	ctx := context.Background()
 	const (
-		byDay  = "SEARCH d USING INDEX idx_import_ref_days_day (account_id=? AND day=?)"
-		byRef  = "SEARCH t USING INDEX idx_transactions_import_ref (account_id=? AND import_ref=?)"
-		byDate = "SEARCH t USING INDEX idx_transactions_account_date (account_id=? AND date=? AND amount=?)"
+		byDay     = "SEARCH d USING INDEX idx_import_ref_days_day (account_id=? AND day=?)"
+		byRef     = "SEARCH t USING INDEX idx_transactions_import_ref (account_id=? AND import_ref=?)"
+		byPending = "SEARCH p USING COVERING INDEX sqlite_autoindex_pending_import_refs_1 (account_id=? AND import_ref=?)"
+		byDate    = "SEARCH t USING INDEX idx_transactions_account_date (account_id=? AND date=? AND amount=?)"
 	)
 	for name, tc := range map[string]struct {
 		run  func(q *db.Queries) error
@@ -72,7 +73,7 @@ func TestBankDayQueriesUseTheirIndexes(t *testing.T) {
 		}, []string{byDate, byDay, byRef}},
 		"KeepImportRefDay": {func(q *db.Queries) error {
 			return q.KeepImportRefDay(ctx, db.KeepImportRefDayParams{ID: 1, Date: "2026-10-16"})
-		}, []string{"SEARCH transactions USING INTEGER PRIMARY KEY (rowid=?)"}},
+		}, []string{"SEARCH t USING INTEGER PRIMARY KEY (rowid=?)", byPending}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := &planner{DB: newTestStore(t).Write()}

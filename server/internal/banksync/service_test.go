@@ -6,7 +6,10 @@ import (
 	"encoding/base64"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -29,6 +32,39 @@ type mockDoer struct {
 	fetches int
 }
 
+// migrated is an empty database with every migration run. Each test starts from
+// a copy: running them again for each of the hundreds of cases took most of the
+// package's time, over ten minutes with the race detector.
+var migrated = sync.OnceValues(func() ([]byte, error) {
+	dir, err := os.MkdirTemp("", "banksync")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	st, err := store.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	// Closing writes everything into the one file.
+	if err := st.Close(); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(filepath.Join(dir, "cloudbank.db"))
+})
+
+func openStore(t *testing.T) (*store.Store, error) {
+	t.Helper()
+	data, err := migrated()
+	if err != nil {
+		return nil, err
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "cloudbank.db"), data, 0o600); err != nil {
+		return nil, err
+	}
+	return store.Open(dir)
+}
+
 func (m *mockDoer) Do(r *http.Request) (*http.Response, error) {
 	body := ""
 	switch {
@@ -43,7 +79,7 @@ func (m *mockDoer) Do(r *http.Request) (*http.Response, error) {
 
 func newFixture(t *testing.T) (*Service, *db.Queries, *store.Store, int64, int64) {
 	t.Helper()
-	st, err := store.Open(t.TempDir())
+	st, err := openStore(t)
 	if err != nil {
 		t.Fatalf("store.Open: %v", err)
 	}

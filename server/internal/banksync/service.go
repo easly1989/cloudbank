@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/easly1989/cloudbank/server/internal/account"
+	"github.com/easly1989/cloudbank/server/internal/dbconv"
 	"github.com/easly1989/cloudbank/server/internal/importio"
 	"github.com/easly1989/cloudbank/server/internal/money"
 	"github.com/easly1989/cloudbank/server/internal/provenance"
@@ -66,6 +67,9 @@ type Connection struct {
 	// per scheduled day.
 	SyncHour int   `json:"syncHour"`
 	SyncDays []int `json:"syncDays"`
+	// BookedAsCleared imports what the bank has booked as cleared, for the person
+	// to reconcile. Enable Banking only.
+	BookedAsCleared bool `json:"bookedAsCleared"`
 	// The most recent sync attempt (manual or background): its time, a status of
 	// "ok" / "partial" / "error", and a human message.
 	LastSyncAt      string `json:"lastSyncAt,omitempty"`
@@ -205,6 +209,7 @@ func toConnection(c db.BankConnection) Connection {
 		ID: c.ID, Provider: c.Provider, Name: c.Name, CreatedAt: c.CreatedAt,
 		Aspsp: c.AspspName, Country: c.AspspCountry, ValidUntil: c.ValidUntil,
 		AutoSync: c.AutoSync != 0, SyncHour: int(c.SyncHour), SyncDays: daysFromMask(int(c.SyncDays)),
+		BookedAsCleared: c.BookedAsCleared != 0,
 	}
 	if c.LastSyncedAt.Valid {
 		out.LastSyncedAt = c.LastSyncedAt.String
@@ -699,6 +704,21 @@ func (s *Service) SetAutoSync(ctx context.Context, walletID, connID int64, enabl
 	return nil
 }
 
+// SetBookedAsCleared chooses how an Enable Banking connection imports what the
+// bank has booked, from its next sync on: cleared, or reconciled.
+func (s *Service) SetBookedAsCleared(ctx context.Context, walletID, connID int64, enabled bool) error {
+	n, err := s.q.SetBankConnectionBookedAsCleared(ctx, db.SetBankConnectionBookedAsClearedParams{
+		BookedAsCleared: dbconv.B2i(enabled), ID: connID, WalletID: walletID,
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // SetSchedule sets a connection's auto-sync schedule: the hour of day (UTC, 0-23)
 // and the weekdays it may run on (0=Sunday .. 6=Saturday). Out-of-range values are
 // dropped; an empty day set falls back to every day.
@@ -861,7 +881,7 @@ func (s *Service) commitRows(ctx context.Context, walletID, accountID int64, row
 		cr := importio.CommitRow{
 			Date: r.Date, Amount: r.Amount, PaymentMode: r.PaymentMode, Info: r.Info,
 			Payee: r.Payee, Memo: r.Memo, Category: r.Category, Tags: r.Tags,
-			Status: r.Status, ImportRef: r.ImportRef,
+			Status: r.Status, ImportRef: r.ImportRef, Pending: r.Pending,
 		}
 		if r.Match == "update" && r.MatchID > 0 {
 			cr.UpdateID = r.MatchID

@@ -10,6 +10,10 @@ All notable changes to CloudBank are documented here. The format is based on
 
 - **Go to other side** in a transfer's row menu: the register opens the other
   account on the matching entry, and the browser's Back returns.
+- Each Enable Banking connection has the switch **Import as cleared, not
+  reconciled**, off by default: what the bank has booked arrives cleared, for you
+  to reconcile. It counts from the next sync, and what is already imported keeps
+  its status.
 
 ### Changed
 
@@ -36,6 +40,15 @@ All notable changes to CloudBank are documented here. The format is based on
   before. `POST /wallets/{id}/transactions/reconciled` counts them without
   changing anything.
 - Deleting several transactions at once is all or nothing.
+- An Enable Banking transaction that has booked stays as you left it when you take
+  it out of reconciled: the next sync used to reconcile it again, with the bank's
+  date and memo.
+- A transaction you had marked cleared stays cleared when a pending one from the
+  bank matches it, or a row of a file import without a status. SimpleFIN, Pluggy
+  and file imports used to take it back to no status.
+- Merging a cleared transaction with one of the same amount that has no status
+  leaves it cleared, whichever side you keep. In the merge window you can still
+  choose the other.
 - Review keeps pairs that look alike for a known reason apart, in a closed group
   under the possible duplicates, **Probably fine**: two reconciled transactions,
   unless one came from the bank sync (#996), and two entries one schedule posted
@@ -63,7 +76,8 @@ All notable changes to CloudBank are documented here. The format is based on
   took it out of reconciled. Now only the bank reference is added (#1030).
 - Bank sync recognises an Enable Banking transaction whose date you changed, or
   that you merged, when the bank gives it a new reference. It could come in twice,
-  or a new payment on your date could be left out (#1034).
+  or a new payment on your date could be left out (#1034). The same goes for one
+  you reconciled while it was pending, when it books on another day.
 - Review opens on a wallet with thousands of possible duplicates: it shows 50
   pairs at a time, with a button for more. It used to draw them all, and the
   browser froze (#993).

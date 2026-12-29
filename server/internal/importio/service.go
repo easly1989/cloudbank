@@ -24,11 +24,13 @@ const reconcileWindowDays = 4
 // Wider than reconcileWindowDays because hand-entered dates are often approximate.
 const bankReconcileWindowDays = 7
 
-// refInfo is an existing imported transaction's id and status, keyed by its
-// import ref, used to settle a still-pending bank import up to its booked form.
+// refInfo is an existing imported transaction's id, status and own import ref,
+// keyed by an import ref, used to settle a still-pending bank import up to its
+// booked form.
 type refInfo struct {
 	ID     int64
 	Status int
+	Ref    string
 }
 
 // Service previews and commits imports (CSV/QIF/OFX) and exports account data.
@@ -79,6 +81,7 @@ type PreviewRow struct {
 	Tags        []string `json:"tags"`
 	Status      int      `json:"status"`
 	ImportRef   string   `json:"importRef,omitempty"`
+	Pending     bool     `json:"-"` // see Row
 	// Match classifies a reconciliation outcome: "" (a plain new/duplicate row),
 	// "update" (this settled row is the posted form of the pending txn MatchID —
 	// it will update it, not add a duplicate), or "ambiguous" (several possible
@@ -214,14 +217,22 @@ func (s *Service) processRows(ctx context.Context, walletID, accountID int64, fr
 	// settle a still-pending import up to its booked form.
 	refSeen := map[string]bool{}
 	refMeta := map[string]refInfo{}
+	unbooked := map[string]bool{} // the refs the bank last gave as pending
 	if reconcileExisting {
+		refs, err := s.q.ListPendingImportRefs(ctx, accountID)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refs {
+			unbooked[r] = true
+		}
 		metas, err := s.q.ListImportRefMetaForAccount(ctx, accountID)
 		if err != nil {
 			return nil, err
 		}
 		for _, m := range metas {
 			refSeen[m.ImportRef] = true
-			refMeta[m.ImportRef] = refInfo{ID: m.ID, Status: int(m.Status)}
+			refMeta[m.ImportRef] = refInfo{ID: m.ID, Status: int(m.Status), Ref: m.ImportRef}
 		}
 	} else {
 		existingRefs, err := s.q.ListImportRefsForAccount(ctx, accountID)
@@ -241,7 +252,7 @@ func (s *Service) processRows(ctx context.Context, walletID, accountID int64, fr
 	for _, m := range merged {
 		refSeen[m.ImportRef] = true
 		if _, ok := refMeta[m.ImportRef]; !ok && reconcileExisting && m.TransactionID.Valid {
-			refMeta[m.ImportRef] = refInfo{ID: m.TransactionID.Int64, Status: int(m.Status)}
+			refMeta[m.ImportRef] = refInfo{ID: m.TransactionID.Int64, Status: int(m.Status), Ref: m.OwnRef}
 		}
 	}
 	matchedIDs := map[int64]bool{} // existing txns already claimed by an earlier row this batch
@@ -251,7 +262,7 @@ func (s *Service) processRows(ctx context.Context, walletID, accountID int64, fr
 		pr := PreviewRow{
 			Line: r.Line, Date: r.Date, PaymentMode: r.PaymentMode, Info: r.Info,
 			Payee: r.Payee, Memo: r.Memo, Category: r.Category, Tags: r.Tags, Status: r.Status,
-			ImportRef: r.FITID,
+			ImportRef: r.FITID, Pending: r.Pending,
 		}
 		// A row without tags is an empty list, never null: the contract says
 		// array, and the wizard's tag field reads it as one. A null there took
@@ -295,11 +306,13 @@ func (s *Service) processRows(ctx context.Context, walletID, accountID int64, fr
 			if refSeen[r.FITID] {
 				// When reconciling bank rows, a still-pending import that now arrives
 				// booked is settled up to its booked form instead of being dropped as
-				// a duplicate.
-				if reconcileExisting {
+				// a duplicate. What counts is what the bank last said of it, not its
+				// status, which a person can change. A ref merged into another row
+				// settles that one, unless it has a booked ref of its own.
+				if reconcileExisting && !r.Pending && isEnableBanking(r.FITID) {
 					if m, ok := refMeta[r.FITID]; ok &&
-						m.Status < transaction.StatusReconciled &&
-						pr.Status >= transaction.StatusReconciled && !matchedIDs[m.ID] {
+						m.Status < transaction.StatusReconciled && !matchedIDs[m.ID] &&
+						(unbooked[m.Ref] || (unbooked[r.FITID] && !isEnableBanking(m.Ref))) {
 						pr.Match = "update"
 						pr.MatchID = m.ID
 						matchedIDs[m.ID] = true
@@ -424,6 +437,10 @@ const MailRefPrefix = transaction.MailRefPrefix
 // hand, posted by a schedule, or read from a bank mail.
 func bankless(ref string) bool { return ref == "" || strings.HasPrefix(ref, MailRefPrefix) }
 
+func isEnableBanking(ref string) bool {
+	return strings.HasPrefix(ref, transaction.EnableBankingRefPrefix)
+}
+
 // CommitRow is a resolved row to persist (the wizard sends back only the rows
 // the user kept, with any edits applied).
 type CommitRow struct {
@@ -440,6 +457,7 @@ type CommitRow struct {
 	// UpdateID > 0 reconciles: update that existing transaction to this settled
 	// row instead of inserting a new one. A reconciled one takes only ImportRef.
 	UpdateID int64 `json:"updateId,omitempty"`
+	Pending  bool  `json:"-"` // see Row
 }
 
 // CommitResult reports how many transactions were created and reconciled.
@@ -593,15 +611,19 @@ func (s *Service) Commit(ctx context.Context, walletID, accountID int64, rows []
 			); err != nil {
 				return CommitResult{}, err
 			}
+			if err := setPending(ctx, qtx, accountID, r); err != nil {
+				return CommitResult{}, err
+			}
+			// A row the person had cleared does not go back to no status.
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE transactions SET import_ref = ?1,
 				   date         = CASE status WHEN ?2 THEN date         ELSE ?3 END,
 				   memo         = CASE status WHEN ?2 THEN memo         ELSE ?4 END,
 				   info         = CASE status WHEN ?2 THEN info         ELSE ?5 END,
 				   payment_mode = CASE status WHEN ?2 THEN payment_mode ELSE ?6 END,
-				   status       = CASE status WHEN ?2 THEN status       ELSE ?7 END
+				   status       = CASE status WHEN ?2 THEN status WHEN ?10 THEN max(status, ?7) ELSE ?7 END
 				 WHERE id = ?8 AND wallet_id = ?9`,
-				r.ImportRef, transaction.StatusReconciled, r.Date, r.Memo, r.Info, mode, status, r.UpdateID, walletID,
+				r.ImportRef, transaction.StatusReconciled, r.Date, r.Memo, r.Info, mode, status, r.UpdateID, walletID, transaction.StatusCleared,
 			); err != nil {
 				return CommitResult{}, err
 			}
@@ -637,6 +659,9 @@ func (s *Service) Commit(ctx context.Context, walletID, accountID int64, rows []
 				return CommitResult{}, err
 			}
 		}
+		if err := setPending(ctx, qtx, accountID, r); err != nil {
+			return CommitResult{}, err
+		}
 		if _, err := s.txn.CreateInTx(ctx, qtx, walletID, in); err != nil {
 			return CommitResult{}, err
 		}
@@ -647,6 +672,14 @@ func (s *Service) Commit(ctx context.Context, walletID, accountID int64, rows []
 		return CommitResult{}, err
 	}
 	return CommitResult{Created: created, Updated: updated}, nil
+}
+
+// setPending records whether the bank still gives a row's ref as pending.
+func setPending(ctx context.Context, qtx *db.Queries, accountID int64, r CommitRow) error {
+	if r.Pending && r.ImportRef != "" {
+		return qtx.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: accountID, ImportRef: r.ImportRef})
+	}
+	return qtx.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: accountID, ImportRef: r.ImportRef})
 }
 
 // exportContext loads an account, its transactions (oldest-first) and the

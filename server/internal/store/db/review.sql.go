@@ -413,7 +413,8 @@ func (q *Queries) ListMailMessageIDsForTransaction(ctx context.Context, transact
 }
 
 const listMergedImportRefs = `-- name: ListMergedImportRefs :many
-SELECT m.import_ref, m.transaction_id, CAST(COALESCE(t.status, 0) AS INTEGER) AS status
+SELECT m.import_ref, m.transaction_id, CAST(COALESCE(t.status, 0) AS INTEGER) AS status,
+  CAST(COALESCE(t.import_ref, '') AS TEXT) AS own_ref
 FROM merged_import_refs m
 LEFT JOIN transactions t ON t.id = m.transaction_id
 WHERE m.account_id = ?
@@ -423,9 +424,11 @@ type ListMergedImportRefsRow struct {
 	ImportRef     string
 	TransactionID sql.NullInt64
 	Status        int64
+	OwnRef        string
 }
 
-// With the row each was merged into and its status, when it is still there.
+// With the row each was merged into, its status and its own ref, when it is still
+// there.
 func (q *Queries) ListMergedImportRefs(ctx context.Context, accountID int64) ([]ListMergedImportRefsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listMergedImportRefs, accountID)
 	if err != nil {
@@ -435,7 +438,12 @@ func (q *Queries) ListMergedImportRefs(ctx context.Context, accountID int64) ([]
 	items := []ListMergedImportRefsRow{}
 	for rows.Next() {
 		var i ListMergedImportRefsRow
-		if err := rows.Scan(&i.ImportRef, &i.TransactionID, &i.Status); err != nil {
+		if err := rows.Scan(
+			&i.ImportRef,
+			&i.TransactionID,
+			&i.Status,
+			&i.OwnRef,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

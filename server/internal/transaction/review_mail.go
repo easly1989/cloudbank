@@ -16,6 +16,10 @@ import (
 // into it, which is how a mail row becomes confirmed.
 const MailRefPrefix = "mail:"
 
+// EnableBankingRefPrefix starts the import ref of a transaction from Enable
+// Banking, the one provider for which pending_import_refs is kept.
+const EnableBankingRefPrefix = "enablebanking:"
+
 const (
 	// unconfirmedAfterDays is how long the bank gets to book a mail row before
 	// the review asks about it (#660).
