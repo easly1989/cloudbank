@@ -230,6 +230,7 @@ type BankConnection struct {
 	SyncIntervalHours int64
 	SyncHour          int64
 	SyncDays          int64
+	BookedAsCleared   int64
 }
 
 type BankEbankingAuth struct {
@@ -658,6 +659,11 @@ type PayeeCleanup struct {
 	Rules     int64
 	Undo      string
 	CreatedAt string
+}
+
+type PendingImportRef struct {
+	AccountID int64
+	ImportRef string
 }
 
 type PushReminder struct {

@@ -170,6 +170,7 @@ var offlineRoutes = map[string]offlineMode{
 	"POST /wallets/{walletId}/bank/connections":                                                         offlineRefuse,
 	"DELETE /wallets/{walletId}/bank/connections/{connId}":                                              offlineRefuse,
 	"POST /wallets/{walletId}/bank/connections/{connId}/auto-sync":                                      offlineRefuse,
+	"POST /wallets/{walletId}/bank/connections/{connId}/booked-as-cleared":                              offlineRefuse,
 	"DELETE /wallets/{walletId}/bank/connections/{connId}/history":                                      offlineRefuse,
 	"POST /wallets/{walletId}/bank/connections/{connId}/links":                                          offlineRefuse,
 	"DELETE /wallets/{walletId}/bank/connections/{connId}/links/{externalId}":                           offlineRefuse,

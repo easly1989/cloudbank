@@ -12,6 +12,8 @@ export interface BankConnection {
   country?: string;
   validUntil?: string;
   autoSync?: boolean;
+  /** Enable Banking only: what the bank has booked arrives cleared, not reconciled. */
+  bookedAsCleared?: boolean;
   /** Hour of day background auto-sync runs, in UTC (0-23). */
   syncHour?: number;
   /** Weekdays background auto-sync may run on (0=Sunday .. 6=Saturday). */
@@ -203,6 +205,15 @@ export const clearBankConnectionSyncRuns = (walletId: number, connId: number) =>
 
 export const setBankConnectionAutoSync = (walletId: number, connId: number, enabled: boolean) =>
   api.post<void>(`/api/v1/wallets/${walletId}/bank/connections/${connId}/auto-sync`, { enabled });
+
+export const setBankConnectionBookedAsCleared = (
+  walletId: number,
+  connId: number,
+  enabled: boolean,
+) =>
+  api.post<void>(`/api/v1/wallets/${walletId}/bank/connections/${connId}/booked-as-cleared`, {
+    enabled,
+  });
 
 export const setBankConnectionSchedule = (
   walletId: number,

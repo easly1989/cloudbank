@@ -2017,6 +2017,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/bank/connections/{connId}/booked-as-cleared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                connId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose whether an Enable Banking connection imports booked transactions as cleared, from its next sync on; 404 for another provider */
+        post: operations["setBankConnectionBookedAsCleared"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/bank/connections/{connId}/schedule": {
         parameters: {
             query?: never;
@@ -5972,6 +5992,8 @@ export interface components {
             syncHour?: number;
             /** @description weekdays background auto-sync may run on (0=Sunday .. 6=Saturday) */
             syncDays?: number[];
+            /** @description booked transactions are imported as cleared, not reconciled (Enable Banking only) */
+            bookedAsCleared?: boolean;
             /** @description time of the last sync ATTEMPT (manual or background), RFC3339 */
             lastSyncAt?: string;
             /**
@@ -11880,6 +11902,34 @@ export interface operations {
         };
     };
     setBankConnectionAutoSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                connId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setBankConnectionBookedAsCleared: {
         parameters: {
             query?: never;
             header?: never;

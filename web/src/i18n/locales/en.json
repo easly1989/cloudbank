@@ -1280,6 +1280,8 @@
     },
     "autoSync": "Automatic sync",
     "autoSyncHint": "Keep this connection up to date in the background.",
+    "bookedAsCleared": "Import as cleared, not reconciled",
+    "bookedAsClearedHint": "Transactions the bank has booked arrive cleared, and you reconcile them. It counts from the next sync.",
     "schedule": {
       "time": "Sync time",
       "days": "On days",
@@ -1313,6 +1315,7 @@
     },
     "section": {
       "autoSync": "Automatic sync",
+      "imported": "Imported transactions",
       "accounts": "Accounts"
     },
     "confirmRemoveTitle": "Remove “{{name}}”?",

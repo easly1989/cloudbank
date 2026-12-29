@@ -2166,6 +2166,21 @@ paths:
       responses:
         "204": { description: Updated. }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/wallets/{walletId}/bank/connections/{connId}/booked-as-cleared:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: connId, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      operationId: setBankConnectionBookedAsCleared
+      summary: Choose whether an Enable Banking connection imports booked transactions as cleared, from its next sync on; 404 for another provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { enabled: { type: boolean } }, required: [enabled] }
+      responses:
+        "204": { description: Updated. }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/wallets/{walletId}/bank/connections/{connId}/schedule:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -6127,6 +6142,7 @@ components:
         autoSync: { type: boolean, description: "included in scheduled background sync" }
         syncHour: { type: integer, description: "hour of day background auto-sync runs, UTC (0-23)" }
         syncDays: { type: array, items: { type: integer }, description: "weekdays background auto-sync may run on (0=Sunday .. 6=Saturday)" }
+        bookedAsCleared: { type: boolean, description: "booked transactions are imported as cleared, not reconciled (Enable Banking only)" }
         lastSyncAt: { type: string, description: "time of the last sync ATTEMPT (manual or background), RFC3339" }
         lastSyncStatus: { type: string, enum: [ok, partial, error], description: "outcome of the last attempt" }
         lastSyncMessage: { type: string, description: "human summary or error of the last attempt" }

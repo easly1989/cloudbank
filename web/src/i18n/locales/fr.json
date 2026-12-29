@@ -1280,6 +1280,8 @@
     },
     "autoSync": "Synchronisation automatique",
     "autoSyncHint": "Tenir cette connexion à jour en arrière-plan.",
+    "bookedAsCleared": "Importer comme pointées, non rapprochées",
+    "bookedAsClearedHint": "Les opérations déjà comptabilisées par la banque arrivent pointées, et c’est vous qui les rapprochez. Valable dès la prochaine synchronisation.",
     "schedule": {
       "time": "Heure de synchro",
       "days": "Les jours",
@@ -1313,6 +1315,7 @@
     },
     "section": {
       "autoSync": "Synchronisation automatique",
+      "imported": "Opérations importées",
       "accounts": "Comptes"
     },
     "confirmRemoveTitle": "Retirer « {{name}} » ?",
