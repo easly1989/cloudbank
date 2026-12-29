@@ -3,6 +3,7 @@ package schedule
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -301,6 +302,7 @@ func TestScheduledTransfer(t *testing.T) {
 	ctx := context.Background()
 	tpl, _ := f.tpl.Create(ctx, f.wid, template.Input{
 		Name: "Move", IsTransfer: true, AccountID: &f.accA, ToAccountID: &f.accB, Amount: -5000,
+		Tags: []string{"salary", "pension"},
 	})
 	one := int64(1)
 	sc, _ := f.s.Create(ctx, f.wid, Input{TemplateID: tpl.ID, Unit: UnitMonth, EveryN: 1, NextDue: "2026-01-15", Remaining: &one, AutoPost: true})
@@ -317,6 +319,15 @@ func TestScheduledTransfer(t *testing.T) {
 	full, _ := f.q.GetTransaction(ctx, rowsA[0].ID)
 	if !full.TemplateID.Valid || full.TemplateID.Int64 != tpl.ID {
 		t.Fatalf("leg template_id = %+v", full.TemplateID)
+	}
+	// Both legs carry the template's tags (#1048).
+	for _, acc := range []int64{f.accA, f.accB} {
+		rows, _ := f.q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{AccountID: acc, Limit: 5})
+		tags, err := f.q.ListTransactionTags(ctx, rows[0].ID)
+		slices.Sort(tags)
+		if err != nil || !slices.Equal(tags, []string{"pension", "salary"}) {
+			t.Fatalf("account %d: tags %v err=%v", acc, tags, err)
+		}
 	}
 	if _, err := f.s.Get(ctx, sc.ID); err != ErrNotFound {
 		t.Fatalf("single-occurrence schedule should be gone, got %v", err)

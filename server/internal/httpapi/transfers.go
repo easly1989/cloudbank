@@ -33,12 +33,15 @@ type transferInput struct {
 	ToAmount      int64  `json:"toAmount"`
 	Memo          string `json:"memo"`
 	Status        int    `json:"status"`
+	// nil (left out) and empty differ on an update: see transfer.Input.
+	Tags []string `json:"tags"`
 }
 
 func (in transferInput) toServiceInput() transfer.Input {
 	return transfer.Input{
 		FromAccountID: in.FromAccountID, ToAccountID: in.ToAccountID, Date: in.Date,
 		FromAmount: in.FromAmount, ToAmount: in.ToAmount, Memo: in.Memo, Status: in.Status,
+		Tags: in.Tags,
 	}
 }
 

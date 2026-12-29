@@ -136,6 +136,57 @@ func TestDemoStartsWithOneButton(t *testing.T) {
 	}
 }
 
+// Only an Enable Banking connection of the wallet has the choice.
+func TestBookedAsCleared(t *testing.T) {
+	c, st := newDemoAPI(t, demoLimits())
+	_, wid := startDemo(t, c)
+	q, ctx := db.New(st.Write()), context.Background()
+	other, err := q.CreateWallet(ctx, db.CreateWalletParams{Title: "Other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(wallet int64) int64 {
+		t.Helper()
+		conn, err := q.InsertBankConnection(ctx, db.InsertBankConnectionParams{WalletID: wallet, Provider: "enablebanking", Name: "Bank"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return conn.ID
+	}
+	mine, theirs := add(wid), add(other.ID)
+	connections := fmt.Sprintf("/api/v1/wallets/%d/bank/connections", wid)
+	list := func() (out []banksync.Connection) {
+		t.Helper()
+		decodeInto(t, c.do(http.MethodGet, connections, nil, false), &out)
+		return out
+	}
+	set := func(id int64, enabled bool, want int) {
+		t.Helper()
+		resp := c.do(http.MethodPost, fmt.Sprintf("%s/%d/booked-as-cleared", connections, id), map[string]any{"enabled": enabled}, true)
+		defer resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("connection %d = %d, want %d", id, resp.StatusCode, want)
+		}
+	}
+	for _, conn := range list() {
+		if conn.BookedAsCleared {
+			t.Errorf("connection %+v is on from the start", conn)
+		}
+		if conn.ID != mine {
+			set(conn.ID, true, http.StatusNotFound) // the pretend bank
+		}
+	}
+	set(theirs, true, http.StatusNotFound)
+	for _, on := range []bool{true, false} {
+		set(mine, on, http.StatusNoContent)
+		for _, conn := range list() {
+			if conn.BookedAsCleared != (on && conn.ID == mine) {
+				t.Errorf("set %v: connection %+v", on, conn)
+			}
+		}
+	}
+}
+
 func TestDemoMountsNothingItSwitchedOff(t *testing.T) {
 	c, _ := newDemoAPI(t, demoLimits())
 	_, wid := startDemo(t, c)

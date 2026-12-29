@@ -238,6 +238,7 @@ export interface Transfer {
   status: number;
   txnFromId: number;
   txnToId: number;
+  tags: string[];
 }
 
 export interface TransferInput {
@@ -248,6 +249,7 @@ export interface TransferInput {
   toAmount?: number;
   memo?: string;
   status?: number;
+  tags?: string[];
 }
 
 export const createTransfer = (walletId: number, body: TransferInput) =>

@@ -7,6 +7,7 @@ import {
   NumberInput,
   Select,
   Switch,
+  TagsInput,
   Text,
   TextInput,
   UnstyledButton,
@@ -25,6 +26,7 @@ import {
   listAccounts,
   listCategories,
   listPayees,
+  listTags,
   listTemplates,
   updateSchedule,
   updateTemplate,
@@ -110,6 +112,8 @@ export function ScheduleSheet({
     queryKey: ["templates", walletId],
     queryFn: () => listTemplates(walletId),
     enabled: opened,
+    // A schedule made elsewhere comes in by itself, and Save waits for its template.
+    staleTime: 0,
   });
   const accountsQuery = useQuery({
     queryKey: ["accounts", walletId],
@@ -126,6 +130,11 @@ export function ScheduleSheet({
     queryFn: () => listCategories(walletId),
     enabled: opened,
   });
+  const tagsQuery = useQuery({
+    queryKey: ["tags", walletId],
+    queryFn: () => listTags(walletId),
+    enabled: opened,
+  });
   const templates = templatesQuery.data ?? [];
   const accounts = accountsQuery.data ?? [];
   const payees = payeesQuery.data ?? [];
@@ -139,6 +148,9 @@ export function ScheduleSheet({
   const [payeeId, setPayeeId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [memo, setMemo] = useState("");
+  // Not edited here, but a saved template brings its own.
+  const [info, setInfo] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [paymentMode, setPaymentMode] = useState("0");
   // A transfer: it leaves the account above and arrives in toAccountId.
   const [isTransfer, setIsTransfer] = useState(false);
@@ -179,6 +191,8 @@ export function ScheduleSheet({
     setPayeeId(tpl.payeeId != null ? String(tpl.payeeId) : null);
     setCategoryId(tpl.categoryId != null ? String(tpl.categoryId) : null);
     setMemo(tpl.memo);
+    setInfo(tpl.info);
+    setTags(tpl.tags);
     setPaymentMode(String(tpl.paymentMode));
     setIsTransfer(tpl.isTransfer);
     setToAccountId(tpl.toAccountId ?? null);
@@ -222,6 +236,8 @@ export function ScheduleSheet({
         setPayeeId(null);
         setCategoryId(null);
         setMemo("");
+        setInfo("");
+        setTags([]);
         setPaymentMode("0");
         setIsTransfer(false);
         setToAccountId(null);
@@ -303,14 +319,14 @@ export function ScheduleSheet({
       payeeId: payeeId ? Number(payeeId) : null,
       categoryId: isSplit ? null : categoryId ? Number(categoryId) : null,
       memo,
+      info,
+      tags,
       isTransfer: false,
       toAccountId: null,
       splits: isSplit && !isTransfer ? splits : undefined,
-      // Not edited here, and a save replaces the whole template: sent as they
-      // are, or they would be wiped (#560).
+      // Not edited here, and a save replaces the whole template: sent as it is,
+      // or it would be wiped (#560).
       status: editingTemplate?.status,
-      info: editingTemplate?.info,
-      tags: editingTemplate?.tags,
       ...(isTransfer ? transferTemplateFields(accountId, toId, magnitude) : {}),
     };
   };
@@ -369,7 +385,9 @@ export function ScheduleSheet({
     .join(", ");
   const toId = toAccountId != null ? String(toAccountId) : null;
   const transferError = isTransfer ? transferScheduleError(accounts, accountId, toId) : null;
+  // Until its template is here, the sheet may still hold the schedule opened before.
   const canSave =
+    (!editing || editingTemplate != null) &&
     !!accountId &&
     (parseAmount(amount, fd, dc) ?? 0) > 0 &&
     !!nextDue &&
@@ -530,6 +548,12 @@ export function ScheduleSheet({
           searchable
         />
       )}
+      <TagsInput
+        label={t("transactions.tags")}
+        data={tagsQuery.data ?? []}
+        value={tags}
+        onChange={setTags}
+      />
       <Group grow gap={ENTRY_SHEET.pairGap} align="flex-start">
         <NumberInput label={t("schedules.everyN")} min={1} value={everyN} onChange={setEveryN} />
         <Select

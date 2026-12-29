@@ -24,6 +24,11 @@ WHERE id = ?;
 -- name: SetBankConnectionAutoSync :execrows
 UPDATE bank_connections SET auto_sync = ? WHERE id = ? AND wallet_id = ?;
 
+-- name: SetBankConnectionBookedAsCleared :execrows
+-- Only Enable Banking has the choice: the other providers always import cleared.
+UPDATE bank_connections SET booked_as_cleared = ?
+WHERE id = ? AND wallet_id = ? AND provider = 'enablebanking';
+
 -- name: SetBankConnectionSchedule :execrows
 UPDATE bank_connections SET sync_hour = ?, sync_days = ? WHERE id = ? AND wallet_id = ?;
 

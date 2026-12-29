@@ -145,12 +145,14 @@ test("asks about a reconciled transaction the page does not show", async ({
   await expect(page.getByText("Bakery bread").first()).toBeVisible();
   expect(await now()).toBe(2);
 
-  // After a no, the button that was pressed has the focus again.
+  // After a no, the button that was pressed has the focus again. Two reconciled
+  // rows: with one, the merge keeps what is reconciled and does not ask.
   const twin = await api(page, "POST", `${w}/transactions`, {
     accountId: here,
     date: "2026-01-11",
     amount: -1000,
     memo: "Bakery twin",
+    status: 2,
   });
   expect(twin.status).toBe(201);
   await page.reload();

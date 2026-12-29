@@ -543,7 +543,7 @@ func (s *Service) materialize(ctx context.Context, qtx *db.Queries, sc db.Schedu
 		}
 		fromID, toID, err := s.transfers.CreateInTx(ctx, qtx, sc.WalletID, transfer.Input{
 			FromAccountID: tpl.AccountID.Int64, ToAccountID: tpl.ToAccountID.Int64, Date: date,
-			FromAmount: -tpl.Amount, Memo: tpl.Memo, Status: postStatus,
+			FromAmount: -tpl.Amount, Memo: tpl.Memo, Status: postStatus, Tags: splitTags(tpl.Tags),
 		})
 		if err != nil {
 			return err

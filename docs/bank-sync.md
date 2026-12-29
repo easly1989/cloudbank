@@ -256,10 +256,26 @@ pipeline as a file import, with extra reconciliation:
   Review shows the two if they are at most 14 days apart. Rarely, a new payment of
   the same amount on the date you typed is taken for the old one and left out. A
   pending transaction that you have not reconciled takes the bank's date when it
-  books, also if you changed it.
-- **Right status.** A **booked** bank transaction is imported as **reconciled**, a
-  **pending** one as **cleared**; when a pending row later books, it is **settled
-  up** to reconciled instead of duplicated.
+  books, also if you changed it. Once it has booked, a sync no longer changes it.
+- **Right status.** It depends on the provider:
+
+  | | Booked by the bank | Still pending |
+  | --- | --- | --- |
+  | **Enable Banking** | reconciled | cleared |
+  | **Enable Banking**, imported as cleared | cleared | no status |
+  | **SimpleFIN**, **Pluggy** | cleared | no status |
+
+  When a pending Enable Banking transaction books, it is **settled up** to the
+  booked status instead of duplicated. A pending transaction from any provider, or
+  a row of a file import without a status, never takes one you had marked cleared
+  back to no status.
+- **Reconcile Enable Banking yourself.** Each Enable Banking connection has the
+  switch **Import as cleared, not reconciled**, off by default. Turn it on to check
+  what the bank has booked against your statement before you reconcile it. It counts
+  from the next sync: what is already imported keeps its status, whichever way you
+  turn it. A transaction still pending gets the status of the choice in force when
+  it books. The choice belongs to the connection: a wallet backup does not hold it,
+  **Reconnect** keeps it, and a new connection starts with it off.
 - **A default payment mode** by account type: an **IBAN** account's rows default to
   **direct debit**, a **card** account's to **credit card** (your import rules still
   win when they match).
@@ -268,11 +284,10 @@ pipeline as a file import, with extra reconciliation:
 
 ## Reviewing imports
 
-Because imported rows arrive reconciled but the bank supplies no CloudBank
-category, the **Review** page helps you finish the job. It has no place in the sidebar:
-the register of a linked account shows "N to review" when there is something to
-look at, and the button opens Review on that account alone ("Show all accounts"
-widens it again).
+Because the bank supplies no CloudBank category, the **Review** page helps you
+finish the job. It has no place in the sidebar: the register of a linked account
+shows "N to review" when there is something to look at, and the button opens
+Review on that account alone ("Show all accounts" widens it again).
 
 - **Needs a category** lists imported transactions that still have none — pick one
   inline, or let **Propose categories** fill payee and category in from your
@@ -282,9 +297,9 @@ widens it again).
   account and amount, close dates) that reconciliation didn't catch — for example a
   manual entry whose date was well off. The two are compared field by field —
   payee, category, the whole memo, info, payment, status, tags — with what they
-  share dimmed, so the differences stand out. For each pair you can **merge** (keep one,
-  carrying the bank reference over), **edit** or **delete** a row, or mark it **"not
-  a duplicate"** so it is never shown again. Pairs that look alike for a known
+  share dimmed, so the differences stand out. For each pair you can **merge** them field
+  by field (the bank reference is carried over), **edit** or **delete** a row, or mark it
+  **"not a duplicate"** so it is never shown again. Pairs that look alike for a known
   reason wait apart, under [Probably fine](pages.md#review).
 - **Not confirmed by the bank** lists transactions read from [bank mails](bank-mails.md)
   that the bank has not booked five days on, to merge into the bank's row or delete,
@@ -305,10 +320,10 @@ widens it again).
 
 Many banks' PSD2 (open banking) interfaces expose **only booked** transactions —
 pending ones are frequently unavailable — so it's normal for an auto-sync to
-import only booked rows (as *reconciled*) even though you can see pending charges
+import only booked rows even though you can see pending charges
 in the bank's own app. CloudBank's default transactions call already asks for
 everything the bank will return, so whatever pending the ASPSP exposes is
-imported (as *cleared*).
+imported, with [the status for pending ones](#how-imported-transactions-are-reconciled).
 
 If you expect pending rows and none arrive, you can find out **why** without
 guessing. Set `CB_BANK_SYNC_DEBUG_PENDING=1`, restart, run one **Sync now**, then
@@ -329,5 +344,5 @@ account, which eats into the small PSD2 daily budget.
 `booked` rows (`pending=0`) and the explicit probe returned `PDNG probe … count=0`
 (a successful call with nothing to give) — so Intesa does not expose pending
 transactions over PSD2 at all. There is no sync-side workaround; the charges
-import as *reconciled* once the bank books them. Until then, CloudBank's balance
+import once the bank books them. Until then, CloudBank's balance
 is higher than the bank's *available* balance by the sum of those pending charges.

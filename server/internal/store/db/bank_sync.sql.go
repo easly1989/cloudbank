@@ -60,7 +60,7 @@ func (q *Queries) DeletePluggyConfig(ctx context.Context, walletID int64) error 
 }
 
 const getBankConnection = `-- name: GetBankConnection :one
-SELECT id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days FROM bank_connections WHERE id = ? LIMIT 1
+SELECT id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days, booked_as_cleared FROM bank_connections WHERE id = ? LIMIT 1
 `
 
 func (q *Queries) GetBankConnection(ctx context.Context, id int64) (BankConnection, error) {
@@ -85,6 +85,7 @@ func (q *Queries) GetBankConnection(ctx context.Context, id int64) (BankConnecti
 		&i.SyncIntervalHours,
 		&i.SyncHour,
 		&i.SyncDays,
+		&i.BookedAsCleared,
 	)
 	return i, err
 }
@@ -109,7 +110,7 @@ func (q *Queries) GetPluggyConfig(ctx context.Context, walletID int64) (BankPlug
 const insertBankConnection = `-- name: InsertBankConnection :one
 INSERT INTO bank_connections (wallet_id, provider, access_url, name)
 VALUES (?, ?, ?, ?)
-RETURNING id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days
+RETURNING id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days, booked_as_cleared
 `
 
 type InsertBankConnectionParams struct {
@@ -146,6 +147,7 @@ func (q *Queries) InsertBankConnection(ctx context.Context, arg InsertBankConnec
 		&i.SyncIntervalHours,
 		&i.SyncHour,
 		&i.SyncDays,
+		&i.BookedAsCleared,
 	)
 	return i, err
 }
@@ -227,7 +229,7 @@ func (q *Queries) ListAutoSyncConnections(ctx context.Context) ([]ListAutoSyncCo
 }
 
 const listBankConnectionsForWallet = `-- name: ListBankConnectionsForWallet :many
-SELECT id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days FROM bank_connections WHERE wallet_id = ? ORDER BY created_at DESC, id
+SELECT id, wallet_id, provider, access_url, name, created_at, last_synced_at, aspsp_name, aspsp_country, valid_until, accounts_json, auto_sync, last_sync_at, last_sync_status, last_sync_message, sync_interval_hours, sync_hour, sync_days, booked_as_cleared FROM bank_connections WHERE wallet_id = ? ORDER BY created_at DESC, id
 `
 
 func (q *Queries) ListBankConnectionsForWallet(ctx context.Context, walletID int64) ([]BankConnection, error) {
@@ -258,6 +260,7 @@ func (q *Queries) ListBankConnectionsForWallet(ctx context.Context, walletID int
 			&i.SyncIntervalHours,
 			&i.SyncHour,
 			&i.SyncDays,
+			&i.BookedAsCleared,
 		); err != nil {
 			return nil, err
 		}
@@ -439,6 +442,26 @@ type SetBankConnectionAutoSyncParams struct {
 
 func (q *Queries) SetBankConnectionAutoSync(ctx context.Context, arg SetBankConnectionAutoSyncParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setBankConnectionAutoSync, arg.AutoSync, arg.ID, arg.WalletID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setBankConnectionBookedAsCleared = `-- name: SetBankConnectionBookedAsCleared :execrows
+UPDATE bank_connections SET booked_as_cleared = ?
+WHERE id = ? AND wallet_id = ? AND provider = 'enablebanking'
+`
+
+type SetBankConnectionBookedAsClearedParams struct {
+	BookedAsCleared int64
+	ID              int64
+	WalletID        int64
+}
+
+// Only Enable Banking has the choice: the other providers always import cleared.
+func (q *Queries) SetBankConnectionBookedAsCleared(ctx context.Context, arg SetBankConnectionBookedAsClearedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setBankConnectionBookedAsCleared, arg.BookedAsCleared, arg.ID, arg.WalletID)
 	if err != nil {
 		return 0, err
 	}

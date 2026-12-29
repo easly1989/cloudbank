@@ -16,6 +16,10 @@ import (
 // into it, which is how a mail row becomes confirmed.
 const MailRefPrefix = "mail:"
 
+// EnableBankingRefPrefix starts the import ref of a transaction from Enable
+// Banking, the one provider for which pending_import_refs is kept.
+const EnableBankingRefPrefix = "enablebanking:"
+
 const (
 	// unconfirmedAfterDays is how long the bank gets to book a mail row before
 	// the review asks about it (#660).
@@ -211,8 +215,8 @@ func (s *Service) Unsnooze(ctx context.Context, walletID, id int64) error {
 // MergeMail folds an unconfirmed mail row into the bank row that booked it
 // (#660): the bank row keeps its amount, date, ref and status, and takes the
 // mail row's memo, category, payee and tags where the mail row has them. The
-// mails that wrote the mail row then point at the bank row, and the mail row
-// is deleted.
+// mail row's mails, attachments and merged import refs go to the bank row, and
+// the mail row is deleted.
 func (s *Service) MergeMail(ctx context.Context, walletID, mailID, bankID int64) error {
 	get := func(id int64) (db.Transaction, error) {
 		row, err := s.rq.GetTransaction(ctx, id)
@@ -272,9 +276,7 @@ func (s *Service) MergeMail(ctx context.Context, walletID, mailID, bankID int64)
 			return err
 		}
 	}
-	if err := qtx.MoveMailMessagesToTransaction(ctx, db.MoveMailMessagesToTransactionParams{
-		ToID: sql.NullInt64{Int64: bank.ID, Valid: true}, FromID: sql.NullInt64{Int64: mail.ID, Valid: true},
-	}); err != nil {
+	if _, _, _, err := moveLinks(ctx, qtx, mail.AccountID, bank.ID, mail.ID); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

@@ -10,9 +10,13 @@ All notable changes to CloudBank are documented here. The format is based on
 
 - **Go to other side** in a transfer's row menu: the register opens the other
   account on the matching entry, and the browser's Back returns.
-- **For the Android app:** the phone's own backup to Google keeps the newest
-  backup file, up to 25 MB, and only when the phone has a screen lock. A new phone
-  offers it at the first start. **Settings › App** says when Google gets nothing.
+- A transfer has the **Tags** field of an expense: its tags go on both entries,
+  and a copy or a template keeps them. In the API, transfers take and return
+  `tags`.
+- Each Enable Banking connection has the switch **Import as cleared, not
+  reconciled**, off by default: what the bank has booked arrives cleared, for you
+  to reconcile. It counts from the next sync, and what is already imported keeps
+  its status.
 
 ### Changed
 
@@ -28,8 +32,8 @@ All notable changes to CloudBank are documented here. The format is based on
   bulk edit that includes reconciled ones. The bulk delete question says how many
   are reconciled.
 - CloudBank also asks before it edits or deletes a transfer whose side in another
-  account is reconciled, and names that account; before it merges a reconciled
-  transaction in the register; and before the integrity check changes reconciled
+  account is reconciled, and names that account; before a merge that changes a
+  reconciled transaction; and before the integrity check changes reconciled
   ones, saying how many. It asks as well when a transaction was reconciled
   somewhere else after the page showed it. Deleting a reconciled transaction asks
   once, no longer twice.
@@ -39,10 +43,33 @@ All notable changes to CloudBank are documented here. The format is based on
   before. `POST /wallets/{id}/transactions/reconciled` counts them without
   changing anything.
 - Deleting several transactions at once is all or nothing.
+- An Enable Banking transaction that has booked stays as you left it when you take
+  it out of reconciled: the next sync used to reconcile it again, with the bank's
+  date and memo.
+- A transaction you had marked cleared stays cleared when a pending one from the
+  bank matches it, or a row of a file import without a status. SimpleFIN, Pluggy
+  and file imports used to take it back to no status.
+- Merging a cleared transaction with one of the same amount that has no status
+  leaves it cleared, whichever side you keep. In the merge window you can still
+  choose the other.
 - Review keeps pairs that look alike for a known reason apart, in a closed group
   under the possible duplicates, **Probably fine**: two reconciled transactions,
   unless one came from the bank sync (#996), and two entries one schedule posted
   about an interval apart (#995). They no longer count as something to review.
+- **Keep this** on a possible duplicate in Review opens the register's merge
+  window with that side chosen, and the merge can be undone. For a transfer or a
+  split it asks before it deletes the other one, and it is off when that would
+  delete a reconciled transaction. The pencil and the bin ask about reconciled
+  ones too (#999).
+- The merge window also lets you choose the vehicle, the info and the payment, when
+  the two differ in them. They were always those of the bank's row, and the other's
+  were lost. API: `take` accepts `vehicle`, `info` and `paymentMode`, and `keep`
+  names what stays; a request that names neither when both rows have a value is
+  refused with 409 `fields_differ` (#999).
+- Merging a reconciled transaction with one that is not keeps its date, status and
+  amount, in the register and in Review. API: a merge that would change them is
+  refused with 409 `reconciled_fields`, and one that would delete a reconciled
+  transaction with 409 `reconciled_transaction` (#999).
 
 ### Fixed
 
@@ -52,7 +79,8 @@ All notable changes to CloudBank are documented here. The format is based on
   took it out of reconciled. Now only the bank reference is added (#1030).
 - Bank sync recognises an Enable Banking transaction whose date you changed, or
   that you merged, when the bank gives it a new reference. It could come in twice,
-  or a new payment on your date could be left out (#1034).
+  or a new payment on your date could be left out (#1034). The same goes for one
+  you reconciled while it was pending, when it books on another day.
 - Review opens on a wallet with thousands of possible duplicates: it shows 50
   pairs at a time, with a button for more. It used to draw them all, and the
   browser froze (#993).
@@ -71,6 +99,16 @@ All notable changes to CloudBank are documented here. The format is based on
   it, and choosing an account from the title keeps it when the page reloads.
 - **Shift+Enter** in a new transaction saves it and starts the next one from
   **Account**, **Status** and **Payment** too. It used to open their list (#1021).
+- A scheduled transfer gives its tags to both entries, and the schedule sheet has a
+  **Tags** field. A schedule filled in from a saved template keeps that template's
+  tags and info (#1048).
+- After two merges in a row, a bank sync could write a new payment over the merged
+  transaction, when the bank still gave the first one merged away and the new one
+  had the same day and amount. Both are kept now (#999).
+- Merging a transaction from a bank mail into the bank's own keeps its attachments.
+  They were deleted (#999).
+- **Undo merge** also brings back what the AI had flagged on the two transactions,
+  and works after you switch to another wallet (#999).
 
 ## [3.22.0] — 2026-12-25
 
