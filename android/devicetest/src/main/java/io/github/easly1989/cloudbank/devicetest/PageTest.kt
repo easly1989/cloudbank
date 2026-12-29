@@ -177,7 +177,16 @@ abstract class PageTest : PhoneTest() {
 
     protected fun centre(node: AccessibilityNodeInfo) = Rect().apply(node::getBoundsInScreen).run { centerX() to centerY() }
 
-    protected fun press(node: AccessibilityNodeInfo) = centre(node).let { (x, y) -> sh("input tap $x $y") }
+    /**
+     * Not by a touch where the node or what holds it takes a click: near the edge of a small screen
+     * the launcher gets the touch too, and brings back the app from before. Android's file picker
+     * takes clicks on rows that it does not call clickable.
+     */
+    protected fun press(node: AccessibilityNodeInfo) {
+        val click = AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK
+        val takes = generateSequence(node) { it.parent }.find { click in it.actionList }
+        if (takes?.performAction(click.id) != true) centre(node).let { (x, y) -> sh("input tap $x $y") }
+    }
 
     /** Has the app do something about its backups, as the page of its settings does. */
     protected fun ask(what: String) = js("""cloudbankApp.postMessage('{"do":"backup","what":"$what"}')""")
