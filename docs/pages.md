@@ -136,7 +136,10 @@ With the list open, type part of a name to jump to the closest account, then pre
   **Transfer** the payee and category give way to **From** (the open account) and
   **To**, with a button between them that swaps the two; with different
   currencies, give the amount sent and the amount received. It creates one entry
-  in each account, and deleting either deletes both. Editing or duplicating a
+  in each account, and deleting either deletes both. Its **Tags** go on both
+  entries. When the two have different tags, the sheet shows the tags of both,
+  and saving leaves them as they are unless you change the field, which then
+  gives both entries the same tags. Editing or duplicating a
   transfer opens the same sheet on **Transfer**, and an existing entry keeps its
   kind: a transaction does not become a transfer, nor the other way round.
 - **Editing.**

@@ -7,10 +7,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 
 	"github.com/easly1989/cloudbank/server/internal/provenance"
 	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
+	"github.com/easly1989/cloudbank/server/internal/transaction"
 )
 
 // paymodeInternalTransfer is HomeBank PAYMODE 5.
@@ -37,6 +39,8 @@ type Transfer struct {
 	Status        int    `json:"status"`
 	TxnFromID     int64  `json:"txnFromId"`
 	TxnToID       int64  `json:"txnToId"`
+	// Tags are those of both legs together, which may differ.
+	Tags []string `json:"tags"`
 }
 
 // Input carries the editable fields of a transfer (positive magnitudes).
@@ -48,17 +52,20 @@ type Input struct {
 	ToAmount      int64 // 0 → same as FromAmount (same-currency transfer)
 	Memo          string
 	Status        int
+	// Tags go on both legs. On Update, nil leaves each leg's tags alone.
+	Tags []string
 }
 
 // Service implements transfer management.
 type Service struct {
-	db *sql.DB
-	q  *db.Queries
+	db   *sql.DB
+	q    *db.Queries
+	txns *transaction.Service // writes the legs' tags
 }
 
 // NewService builds a Service backed by the write connection pool.
 func NewService(write *sql.DB) *Service {
-	return &Service{db: write, q: db.New(write)}
+	return &Service{db: write, q: db.New(write), txns: transaction.NewService(write)}
 }
 
 func (s *Service) validate(ctx context.Context, walletID int64, in *Input) error {
@@ -104,7 +111,7 @@ func (s *Service) Create(ctx context.Context, walletID int64, in Input) (Transfe
 	defer func() { _ = tx.Rollback() }()
 	qtx := s.q.WithTx(tx)
 
-	fromID, toID, err := s.CreateInTx(ctx, qtx, walletID, in)
+	fromID, _, err := s.CreateInTx(ctx, qtx, walletID, in)
 	if err != nil {
 		return Transfer{}, err
 	}
@@ -115,11 +122,7 @@ func (s *Service) Create(ctx context.Context, walletID int64, in Input) (Transfe
 	if err := tx.Commit(); err != nil {
 		return Transfer{}, err
 	}
-	return Transfer{
-		ID: tr.ID, FromAccountID: in.FromAccountID, ToAccountID: in.ToAccountID, Date: in.Date,
-		FromAmount: in.FromAmount, ToAmount: in.ToAmount, Memo: in.Memo, Status: in.Status,
-		TxnFromID: fromID, TxnToID: toID,
-	}, nil
+	return s.Get(ctx, walletID, tr.ID)
 }
 
 // CreateInTx inserts both transfer legs and the pairing row using the supplied
@@ -140,6 +143,11 @@ func (s *Service) CreateInTx(ctx context.Context, qtx *db.Queries, walletID int6
 	}
 	if _, err := qtx.InsertTransfer(ctx, db.InsertTransferParams{TxnFromID: from.ID, TxnToID: to.ID}); err != nil {
 		return 0, 0, err
+	}
+	for _, id := range []int64{from.ID, to.ID} {
+		if err := s.txns.AddTagsInTx(ctx, qtx, walletID, id, in.Tags); err != nil {
+			return 0, 0, err
+		}
 	}
 	return from.ID, to.ID, nil
 }
@@ -164,15 +172,26 @@ func (s *Service) Get(ctx context.Context, walletID, transferID int64) (Transfer
 	if err != nil {
 		return Transfer{}, err
 	}
+	tags := []string{}
+	for _, id := range []int64{from.ID, to.ID} {
+		names, err := s.q.ListTransactionTags(ctx, id)
+		if err != nil {
+			return Transfer{}, err
+		}
+		tags = append(tags, names...)
+	}
+	slices.Sort(tags)
 	return Transfer{
-		ID: tr.ID, FromAccountID: from.AccountID, ToAccountID: to.AccountID, Date: from.Date,
+		Tags: slices.Compact(tags),
+		ID:   tr.ID, FromAccountID: from.AccountID, ToAccountID: to.AccountID, Date: from.Date,
 		FromAmount: -from.Amount, ToAmount: to.Amount, Memo: from.Memo, Status: int(from.Status),
 		TxnFromID: from.ID, TxnToID: to.ID,
 	}, nil
 }
 
-// Update changes a transfer's date, amounts and memo on both legs. Per-account
-// status is left untouched (reconciled state is independent per account).
+// Update changes a transfer's date, amounts, memo and, when given, tags on both
+// legs. Per-account status is left untouched (reconciled state is independent
+// per account).
 func (s *Service) Update(ctx context.Context, walletID, transferID int64, in Input) (Transfer, error) {
 	existing, err := s.Get(ctx, walletID, transferID)
 	if err != nil {
@@ -202,6 +221,16 @@ func (s *Service) Update(ctx context.Context, walletID, transferID int64, in Inp
 	}
 	if err := s.updateLeg(ctx, qtx, existing.TxnToID, in.ToAmount, in); err != nil {
 		return Transfer{}, err
+	}
+	if in.Tags != nil {
+		for _, id := range []int64{existing.TxnFromID, existing.TxnToID} {
+			if err := qtx.DeleteTransactionTags(ctx, id); err != nil {
+				return Transfer{}, err
+			}
+			if err := s.txns.AddTagsInTx(ctx, qtx, walletID, id, in.Tags); err != nil {
+				return Transfer{}, err
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Transfer{}, err

@@ -495,6 +495,9 @@ export function TransactionForm({
       ? `${editingTransferId != null ? "edit" : "dup"}:${loadedTransfer.id}`
       : null;
   const [transferSeeded, setTransferSeeded] = useState<string | null>(null);
+  // The tags the sheet showed when the transfer filled in: those of both
+  // entries, which may differ, so they are sent back only once changed.
+  const [seededTags, setSeededTags] = useState<string[]>([]);
   if (transferKey !== transferSeeded) {
     setTransferSeeded(transferKey);
     if (transferKey !== null && loadedTransfer) {
@@ -507,10 +510,12 @@ export function TransactionForm({
         toAmount: seed.toAmount,
         status: seed.status,
         memo: seed.memo,
+        tags: seed.tags,
       };
       applyValues(init);
+      setSeededTags(seed.tags);
       setBaseline(fingerprint(init));
-      setMoreOpen(init.memo !== "");
+      setMoreOpen(init.memo !== "" || (place.tags === "more" && seed.tags.length > 0));
     }
   }
   // With the AI's quick entry on, shared text is read at once: the fields fill
@@ -558,7 +563,18 @@ export function TransactionForm({
   const save = useMutation({
     mutationFn: async () => {
       if (isTransfer) {
-        const tbody = transferBody(accountId, toId, date, figures, memo, status);
+        const keepTags =
+          editingTransferId != null &&
+          JSON.stringify([...tags].sort()) === JSON.stringify([...seededTags].sort());
+        const tbody = transferBody(
+          accountId,
+          toId,
+          date,
+          figures,
+          memo,
+          status,
+          keepTags ? undefined : tags,
+        );
         const tr =
           editingTransferId != null
             ? await sendEdit((known) => updateTransfer(walletId, editingTransferId, tbody, known))
@@ -698,8 +714,11 @@ export function TransactionForm({
   // True once the form differs from how it opened — drives the discard
   // confirmation on ✕ and Escape.
   const dirty = opened && snapshot() !== baseline;
+  // Until the transfer has arrived, the fields are not its own.
   const canSave = isTransfer
-    ? !transferInvalid(date, accountId, toId, figures) && !save.isPending
+    ? (editingTransferId == null || transferKey !== null) &&
+      !transferInvalid(date, accountId, toId, figures) &&
+      !save.isPending
     : !!date && totalMinor !== 0 && !splitMismatch && !save.isPending;
 
   // The amount's sign is a switch, but a + or − typed in front of the figure
@@ -751,8 +770,9 @@ export function TransactionForm({
       setToAmount(shown(to));
       setMemo(tpl.memo);
       setStatus(String(tpl.status));
+      setTags(tpl.tags);
       setTemplateId(null);
-      if (tpl.memo) setMoreOpen(true);
+      if (tpl.memo || (place.tags === "more" && tpl.tags.length > 0)) setMoreOpen(true);
       return;
     }
     // A template has no date or vehicle: those stay as they are.
@@ -805,6 +825,7 @@ export function TransactionForm({
               amount: -figures.fromMinor,
               memo,
               status: Number(status),
+              tags,
             }
           : {
               name,
@@ -993,6 +1014,10 @@ export function TransactionForm({
       (f) => place[f.id] === "more" && (f.id !== "vehicle" || vehicleOptions.length > 0),
     ).map((f) => t(`transactions.moreList.${f.id}`)),
     t("transactions.moreList.split"),
+  ].join(", ");
+  const transferMoreList = [
+    t("transactions.moreList.memo"),
+    ...(place.tags === "more" ? [t("transactions.moreList.tags")] : []),
   ].join(", ");
 
   // Every movable field, drawn wherever the reader's layout puts it. The
@@ -1370,10 +1395,13 @@ export function TransactionForm({
               </Alert>
             )}
             {isTransfer ? (
-              <Group grow gap={ENTRY_SHEET.pairGap} align="flex-start" wrap="nowrap">
-                {fieldEl.date}
-                {fieldEl.status}
-              </Group>
+              <>
+                <Group grow gap={ENTRY_SHEET.pairGap} align="flex-start" wrap="nowrap">
+                  {fieldEl.date}
+                  {fieldEl.status}
+                </Group>
+                {place.tags === "base" && fieldEl.tags}
+              </>
             ) : (
               fieldRows("base")
             )}
@@ -1400,7 +1428,7 @@ export function TransactionForm({
               {t("transactions.moreDetails")}
               {!moreOpen && (
                 <Text component="span" className="cb-more-list" c="dimmed" fz="sm" fw={400}>
-                  {isTransfer ? t("transactions.moreList.memo") : moreList}
+                  {isTransfer ? transferMoreList : moreList}
                 </Text>
               )}
             </Button>
@@ -1409,6 +1437,7 @@ export function TransactionForm({
                 {isTransfer && (
                   <WrapText label={t("transactions.memo")} value={memo} onChange={setMemo} />
                 )}
+                {isTransfer && place.tags === "more" && fieldEl.tags}
                 {!isTransfer && fieldRows("more")}
                 {!isTransfer && (
                   <Switch

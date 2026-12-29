@@ -7,6 +7,8 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import {
   ApiError,
   createTransaction,
+  createTransfer,
+  getTransfer,
   updateTransaction,
   updateTransfer,
   type Account,
@@ -62,9 +64,11 @@ vi.mock(import("../api/client"), async (original) => ({
       status: 0,
       txnFromId: 7,
       txnToId: 8,
+      tags: ["holiday", "shared"],
     } as never),
   ),
   createTransaction: vi.fn(),
+  createTransfer: vi.fn(),
   updateTransaction: vi.fn(),
   updateTransfer: vi.fn(),
 }));
@@ -85,6 +89,9 @@ beforeEach(() => {
   vi.mocked(createTransaction)
     .mockReset()
     .mockResolvedValue({ id: 8 } as never);
+  vi.mocked(createTransfer)
+    .mockReset()
+    .mockResolvedValue({ id: 9, txnFromId: 7, txnToId: 8, fromAccountId: 1 } as never);
   vi.mocked(updateTransaction)
     .mockReset()
     .mockImplementation((_w, _id, _b, known) => refuse(known));
@@ -94,7 +101,10 @@ beforeEach(() => {
 });
 
 /** Opens the real sheet; `yes` is the answer to the register's question. */
-function open(yes: boolean | null, { transfer = false, asking = false, fresh = false } = {}) {
+function open(
+  yes: boolean | null,
+  { transfer = false, copy = false, asking = false, fresh = false } = {},
+) {
   const unreconciles = vi.fn();
   const onClose = vi.fn();
   const sendEdit: SendEdit = (edit, picked) =>
@@ -113,8 +123,9 @@ function open(yes: boolean | null, { transfer = false, asking = false, fresh = f
                 onClose={onClose}
                 walletId={1}
                 account={account}
-                editing={transfer || fresh ? null : listed}
+                editing={transfer || copy || fresh ? null : listed}
                 editingTransferId={transfer ? 9 : null}
+                duplicateTransferId={copy ? 9 : null}
                 onSaved={() => {}}
                 templates={[]}
                 onTemplateSaved={() => {}}
@@ -252,4 +263,79 @@ it("takes a split's amount typed one key at a time", async () => {
     fireEvent.change(amount, { target: { value } });
     expect(amount).toHaveValue(value);
   }
+});
+
+/** The Tags field, under More details unless the transfer opened it. */
+async function tagsField() {
+  const more = await screen.findByRole("button", { name: /More details/ });
+  if (more.getAttribute("aria-expanded") === "false") fireEvent.click(more);
+  const field = await screen.findByLabelText("Tags", { selector: "input" });
+  // It takes the focus only once More details has opened.
+  await waitFor(() => {
+    field.focus();
+    expect(field).toHaveFocus();
+  });
+  return field;
+}
+
+// The field takes typing only while it has the focus, which tagsField gave it.
+const addTag = (field: HTMLElement, name: string) => {
+  fireEvent.change(field, { target: { value: name } });
+  fireEvent.keyDown(field, enter);
+};
+
+it("sends a new transfer's tags", async () => {
+  open(null, { fresh: true });
+  await screen.findByRole("radio", { name: "Transfer" });
+  // Again until the accounts have arrived and To is filled in.
+  await waitFor(() => {
+    fireEvent.click(screen.getByRole("radio", { name: "Expense" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Transfer" }));
+    expect(screen.getByRole("combobox", { name: /^To/ })).toHaveValue("Savings");
+  });
+  fireEvent.change(await screen.findByRole("textbox", { name: /^Amount/ }), {
+    target: { value: "5" },
+  });
+  addTag(await tagsField(), "holiday");
+  await save();
+  await waitFor(() => expect(createTransfer).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createTransfer).mock.calls[0][1].tags).toEqual(["holiday"]);
+});
+
+it.each([
+  ["another field", null, undefined],
+  ["the tags", "rent", ["holiday", "shared", "rent"]],
+])("sends a transfer's tags only when changed: %s", async (_, tag, sentTags) => {
+  open(null, { transfer: true });
+  await screen.findByText("shared");
+  if (tag) addTag(await tagsField(), tag);
+  else
+    fireEvent.change(screen.getByRole("textbox", { name: /^Amount/ }), { target: { value: "6" } });
+  await save();
+  await waitFor(() => expect(updateTransfer).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(updateTransfer).mock.calls[0][2].tags).toEqual(sentTags);
+});
+
+it("keeps the tags in a copy of a transfer", async () => {
+  open(null, { copy: true });
+  await screen.findByText("shared");
+  await save();
+  await waitFor(() => expect(createTransfer).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createTransfer).mock.calls[0][1].tags).toEqual(["holiday", "shared"]);
+});
+
+it("does not save an edit before the transfer has arrived", async () => {
+  vi.mocked(getTransfer).mockReturnValueOnce(new Promise(() => {}));
+  open(null, { transfer: true });
+  fireEvent.change(await screen.findByRole("textbox", { name: /^Amount/ }), {
+    target: { value: "5" },
+  });
+  const to = screen.getByRole("combobox", { name: /^To/ });
+  fireEvent.click(to);
+  // The list of From, still there, has the same name first.
+  fireEvent.click(
+    (await screen.findAllByRole("option", { name: "Savings", hidden: true })).at(-1)!,
+  );
+  expect(to).toHaveValue("Savings");
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });

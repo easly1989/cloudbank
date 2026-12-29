@@ -10,6 +10,9 @@ All notable changes to CloudBank are documented here. The format is based on
 
 - **Go to other side** in a transfer's row menu: the register opens the other
   account on the matching entry, and the browser's Back returns.
+- A transfer has the **Tags** field of an expense: its tags go on both entries,
+  and a copy or a template keeps them. In the API, transfers take and return
+  `tags`.
 - Each Enable Banking connection has the switch **Import as cleared, not
   reconciled**, off by default: what the bank has booked arrives cleared, for you
   to reconcile. It counts from the next sync, and what is already imported keeps
