@@ -114,7 +114,7 @@ internal class Backup(private val context: Context, private val server: LocalSer
         // A start that is cut off would use up one of the tries of a restore.
         if (on && !restoring(data)) it.make(always = false)
         // Backups are turned off in the settings, which only a phone with accounts has.
-        if (!on) tryAside()
+        if (!on) moveAside()
     }
 
     fun now() = ask { it.make(always = true) }
@@ -276,16 +276,16 @@ internal class Backup(private val context: Context, private val server: LocalSer
      * a backup" finds it, and is not on the list of the backups that go. What fails stays: the next start offers it again.
      */
     fun putAside() = put({}) {
-        tryAside()
+        moveAside()
         changed()
     }
 
-    private fun tryAside() = try {
-        moveAside()
-    } catch (_: Exception) {
+    private fun moveAside() = brought.files().forEach {
+        try {
+            move(it)
+        } catch (_: Exception) {
+        }
     }
-
-    private fun moveAside() = brought.files().forEach(::move)
 
     private fun move(file: File) {
         val place = Downloads(context.contentResolver)

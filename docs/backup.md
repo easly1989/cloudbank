@@ -147,7 +147,8 @@ gives it the live data, the app's secret or its settings.
   in it. **Restore these accounts** puts them back. **Start from scratch** moves
   the file to `Download/CloudBank`, where **I have a backup** finds it. If that fails,
   as on a full phone, CloudBank keeps the file and tries again. Nothing comes back by
-  itself, and until you choose, each start asks again.
+  itself, and until you choose, each start asks again. A phone without room for the
+  file does not get it.
 - **On a phone that has accounts already,** they stay as they are when Android puts
   the file back. It goes to `Download/CloudBank` too, beside your backups.
 - **From phone to phone.** When you copy the old phone to the new one directly, the
