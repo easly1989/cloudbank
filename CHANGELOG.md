@@ -96,6 +96,9 @@ All notable changes to CloudBank are documented here. The format is based on
   it, and choosing an account from the title keeps it when the page reloads.
 - **Shift+Enter** in a new transaction saves it and starts the next one from
   **Account**, **Status** and **Payment** too. It used to open their list (#1021).
+- A scheduled transfer gives its tags to both entries, and the schedule sheet has a
+  **Tags** field. A schedule filled in from a saved template keeps that template's
+  tags and info (#1048).
 - After two merges in a row, a bank sync could write a new payment over the merged
   transaction, when the bank still gave the first one merged away and the new one
   had the same day and amount. Both are kept now (#999).

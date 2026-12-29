@@ -308,8 +308,14 @@ func (s *Service) writeSplitsAndTags(ctx context.Context, qtx *db.Queries, walle
 			return err
 		}
 	}
+	return s.AddTagsInTx(ctx, qtx, walletID, txID, in.Tags)
+}
+
+// AddTagsInTx puts tags on a transaction, creating the ones the wallet does not
+// have, through the supplied querier and without committing.
+func (s *Service) AddTagsInTx(ctx context.Context, qtx *db.Queries, walletID, txID int64, tags []string) error {
 	seen := map[string]bool{}
-	for _, name := range in.Tags {
+	for _, name := range tags {
 		name = strings.TrimSpace(name)
 		if name == "" || seen[name] {
 			continue
