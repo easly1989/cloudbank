@@ -116,7 +116,9 @@ test("a pair waits for its choice, then leaves before the review has loaded", as
   await expect(cards).toHaveCount(2);
   await page.unroute(/\/duplicates|\/dismiss/);
 
-  // A double click takes one pair, not the one that moves into its place.
+  // A double click takes one pair, not the one that moves into its place. Clicks
+  // in the half second after a pair has left are ignored, so this one waits.
+  await page.waitForTimeout(600);
   await not(second).dblclick();
   await expect(second).toHaveCount(0);
   await expect(third).toBeVisible();
