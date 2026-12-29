@@ -121,12 +121,36 @@ every wallet, setting and attachment. **Settings → App** has it:
 - **Send a copy** gives the newest file to an app you pick, such as your mail.
   **A lost phone takes its own backups with it**, so do this now and then: after
   30 days the page asks for another one.
+- **Google's copy** is for a new phone, see below.
 
-The file has no password: whoever has it can read your accounts. Nothing leaves
-the phone unless you send it. CloudBank never deletes a file that it did not
+The file has no password: whoever has it can read your accounts. Apart from
+Google's copy, nothing leaves the phone unless you send it. CloudBank never deletes a file that it did not
 make, nor one that you renamed or moved: that one is yours. After the app was
 installed again it leaves the earlier files alone, and they do not count among
 the seven.
+
+#### Google's copy, for a new phone
+
+Android can keep a copy of an app's data in the phone's Google account, and put it
+back on a new phone. CloudBank gives it one file: the newest backup. It never
+gives it the live data, the app's secret or its settings.
+
+- **When Google gets it.** Android decides, usually at night. The backup must be
+  turned on in the phone's settings. CloudBank cannot see whether it is, or whether
+  a copy has arrived, so it gives no date. In the phone's settings, under Google's
+  backup, you can look.
+- **Google gets nothing** while the phone has no screen lock, because only with one
+  is the copy encrypted before it leaves; while the newest file is larger than
+  25 MB; and while **Automatic backup** is off. **Settings → App** says so. CloudBank
+  cannot know what Google then does with an older copy, so send one yourself.
+- **On a new phone,** CloudBank finds the file at its first start and shows what is
+  in it. **Restore these accounts** puts them back. **Start from scratch** moves
+  the file to `Download/CloudBank`, where **I have a backup** finds it. Nothing
+  comes back by itself, and until you choose, each start asks again.
+- **From phone to phone.** When you copy the old phone to the new one directly, the
+  same file goes along, and nothing else. For this it needs no screen lock.
+- **After you started from scratch,** the first backup of the new accounts takes
+  the place of the old copy at Google. The old file in `Download/CloudBank` stays.
 
 ## A routine that works
 

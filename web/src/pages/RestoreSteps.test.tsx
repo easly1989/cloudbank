@@ -1,6 +1,6 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BrowserRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,6 +60,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  sessionStorage.clear();
   await act(() => i18n.changeLanguage("en"));
 });
 
@@ -171,9 +172,9 @@ describe("a file that is of no use", () => {
 
   it("leads to the store when the app is too old", async () => {
     const postMessage = vi.fn();
-    vi.stubGlobal("cloudbankApp", { postMessage });
     server["PUT /restore"] = no(422, "newer");
     open();
+    vi.stubGlobal("cloudbankApp", { postMessage });
     pick();
     await title("Update CloudBank first");
     press("Update CloudBank");
@@ -262,6 +263,136 @@ describe("a restore that does not go through", () => {
     await title(says);
     expect(buttons()).toEqual(want);
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("a backup that Google has brought", () => {
+  let told: string[];
+  let late: (answer: { status: number; said: string }) => void;
+  const said = (status: number, body: unknown) => ({ status, said: JSON.stringify(body) });
+  const code = (status: number, code: string) => said(status, { error: { code, message: code } });
+
+  /** The app's side of the page. It gives these answers of its server, and then waits for late(). */
+  function shell(brought: boolean, ...answers: { status: number; said: string }[]) {
+    const hearing = new Set<(e: object) => void>();
+    const tell = (what: object) => {
+      for (const hear of [...hearing]) hear({ data: JSON.stringify(what) });
+    };
+    told = [];
+    vi.stubGlobal("cloudbankApp", {
+      postMessage: (m: string) => {
+        const wish = JSON.parse(m) as { id: number; do: string; what?: string };
+        told.push(wish.what ?? wish.do);
+        if (wish.what === "state") tell({ backup: { brought } });
+        if (wish.do !== "google") return;
+        late = (answer) => act(() => tell({ id: wish.id, ...answer }));
+        const answer = answers.shift();
+        if (answer) setTimeout(() => late(answer));
+      },
+      addEventListener: (_: string, hear: (e: object) => void) => hearing.add(hear),
+      removeEventListener: (_: string, hear: (e: object) => void) => hearing.delete(hear),
+    });
+  }
+  const first = "Where do you want to keep your accounts?";
+
+  it("is looked at, and restored only when the person says so", async () => {
+    shell(true, said(200, backup));
+    server["POST /restore/apply"] = done;
+    server["GET /restore"] = ok({ outcome: "done" });
+    open();
+    await title("We found your backup");
+    screen.getByText("Google put it back on this phone.");
+    screen.getByText("Backup of December 24, 2026");
+    screen.getByText(/^If you start from scratch, the file goes to the folder/);
+    expect(screen.queryByText(/so you lose nothing/)).toBeNull();
+    expect(buttons()).toEqual(["Restore these accounts", "Start from scratch"]);
+    expect(told).toEqual(["state", "google"]);
+    expect(asked).toEqual([]);
+    press("Restore these accounts");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(told).not.toContain("aside"); // it stays until there is a new one
+  });
+
+  it("goes to the folder when the person starts from scratch, and is not offered again", async () => {
+    shell(true, said(200, backup));
+    open();
+    await title("We found your backup");
+    press("Start from scratch");
+    await title(first);
+    expect(told).toEqual(["state", "google", "aside"]);
+    await waitFor(() => expect(asked).toEqual(["DELETE /restore"]));
+    pick();
+    await title("Is this the right backup?");
+    expect(buttons()).toEqual(["Restore these accounts", "Choose another file"]);
+  });
+
+  it("is not offered again after Continue while it is on its way to the folder", async () => {
+    shell(true, said(200, backup)); // the app says all along that it is there
+    open();
+    await title("We found your backup");
+    press("Start from scratch");
+    await title(first);
+    cleanup(); // the page for somebody who is signed in is another one
+    open();
+    await title(first);
+    expect(told.filter((what) => what === "google")).toHaveLength(1);
+  });
+
+  it("is forgotten by the server only after that has looked at it", async () => {
+    shell(true);
+    open();
+    await title("Checking the file…");
+    press("Start from scratch");
+    await title(first);
+    expect(asked).toEqual([]);
+    late(said(200, backup));
+    await waitFor(() => expect(asked).toEqual(["DELETE /restore"]));
+    await title(first);
+  });
+
+  it("is not there on most phones", async () => {
+    shell(false);
+    open();
+    await title(first);
+    expect(told).toEqual(["state"]);
+  });
+
+  it("waits for a restore that was undone to be seen, and can be tried again", async () => {
+    shell(true, said(200, backup));
+    open("undone");
+    await title("Your accounts did not come back");
+    expect(buttons()).toEqual(["Try again", "Start from scratch"]);
+    press("Try again");
+    await title("We found your backup");
+  });
+
+  const [again, other, scratch] = ["Try again", "Choose another file", "Start from scratch"];
+  it.each<[string, { status: number; said: string }, string, RegExp, string[]]>([
+    ["a full phone", code(507, "disk_full"), "The phone is full", /then try again/, [again]],
+    [
+      "no answer",
+      { status: 0, said: "" },
+      "The check did not finish",
+      /^Try again: the file/,
+      [again],
+    ],
+    [
+      "a newer one",
+      code(422, "newer"),
+      "Update CloudBank first",
+      /it offers your accounts again/,
+      ["Update CloudBank"],
+    ],
+    ["a damaged one", code(422, "damaged"), "This file cannot be used", /damaged/, [other]],
+  ])("says what is wrong: %s", async (_, answer, says, body, want) => {
+    shell(true, answer, said(200, backup));
+    open();
+    await title(says);
+    screen.getByText(body);
+    expect(buttons()).toEqual([...want, scratch]);
+    if (want[0] !== again) return;
+    press(again);
+    await title("We found your backup");
   });
 });
 

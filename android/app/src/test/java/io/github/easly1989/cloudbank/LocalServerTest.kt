@@ -156,6 +156,16 @@ class LocalServerTest {
         assertThrows(IOException::class.java) { Running(running.url, "wrong").catchUp() }
     }
 
+    @Test fun `the server looks at a backup and says what it is, also when it is of no use`() {
+        val running = server("works").start("test")
+        val file = folder.newFile().apply { writeText("half") }
+        assertEquals(422 to "damaged", running.check(file))
+        file.writeText("a zip")
+        assertEquals(200 to "a backup", running.check(file))
+        server.stop("test")
+        assertThrows(IOException::class.java) { running.check(file) }
+    }
+
     @Test fun `a file is copied whole or not at all`() {
         val running = server("works").start("test")
         val out = ByteArrayOutputStream()

@@ -4513,6 +4513,15 @@
       "chooseFolder": "Choose folder",
       "useUsual": "Use CloudBank",
       "ifLost": "If you lose the phone",
+      "google": {
+        "title": "Google’s copy",
+        "hint": "The newest backup, for a new phone.",
+        "on": "Updates by itself, usually at night. It holds only the newest file, up to 25 MB. Backup must be turned on in the phone’s settings.",
+        "off": "Stopped: automatic backup is off.",
+        "noLock": "Stopped: the phone has no screen lock. Without one, Google could read the copy.",
+        "tooLarge": "Stopped: the file is {{size}}, and Google takes up to 25 MB.",
+        "old": "Do not count on an older copy at Google. Send one yourself."
+      },
       "sentCopy": "Copy sent by you",
       "sentCopyHint": "A backup to keep away from the phone.",
       "sentNever": "Never",
@@ -4552,6 +4561,15 @@
       "open": "Open CloudBank",
       "unchanged": "Nothing on this phone has changed.",
       "update": "Update CloudBank",
+      "google": {
+        "found": "We found your backup",
+        "by": "Google put it back on this phone.",
+        "aside": "If you start from scratch, the file goes to the folder Download/CloudBank: “I have a backup” finds it there.",
+        "scratch": "Start from scratch",
+        "newer": "The backup comes from a newer version than this one. Update the app: then it offers your accounts again.",
+        "disk_full": "Your accounts need more space than there is. Free some, then try again.",
+        "stopped": "Try again: the file is still on the phone."
+      },
       "why": {
         "damaged": {
           "title": "This file cannot be used",

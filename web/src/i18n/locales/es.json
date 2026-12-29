@@ -4513,6 +4513,15 @@
       "chooseFolder": "Elegir carpeta",
       "useUsual": "Usar CloudBank",
       "ifLost": "Si pierdes el teléfono",
+      "google": {
+        "title": "Copia de Google",
+        "hint": "La copia más reciente, para un teléfono nuevo.",
+        "on": "Se actualiza sola, casi siempre de noche. Guarda solo el archivo más reciente, hasta 25 MB. La copia de seguridad debe estar activada en los ajustes del teléfono.",
+        "off": "Parada: la copia de seguridad automática está desactivada.",
+        "noLock": "Parada: el teléfono no tiene bloqueo de pantalla. Sin él, Google podría leer la copia.",
+        "tooLarge": "Parada: el archivo es de {{size}} y Google admite hasta 25 MB.",
+        "old": "No cuentes con una copia antigua en Google. Envía una tú."
+      },
       "sentCopy": "Copia enviada por ti",
       "sentCopyHint": "Una copia para guardar fuera del teléfono.",
       "sentNever": "Nunca",
@@ -4552,6 +4561,15 @@
       "open": "Abrir CloudBank",
       "unchanged": "En este teléfono no ha cambiado nada.",
       "update": "Actualizar CloudBank",
+      "google": {
+        "found": "Hemos encontrado tu copia de seguridad",
+        "by": "Google la ha devuelto a este teléfono.",
+        "aside": "Si empiezas de cero, el archivo pasa a la carpeta Download/CloudBank: allí lo encuentras con «Tengo una copia de seguridad».",
+        "scratch": "Empezar de cero",
+        "newer": "La copia viene de una versión más nueva que esta. Actualiza la app: después te ofrecerá de nuevo tus cuentas.",
+        "disk_full": "Tus cuentas necesitan más espacio del que hay. Libera un poco y vuelve a intentarlo.",
+        "stopped": "Inténtalo de nuevo: el archivo sigue en el teléfono."
+      },
       "why": {
         "damaged": {
           "title": "Este archivo no se puede usar",

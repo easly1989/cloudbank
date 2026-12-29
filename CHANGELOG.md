@@ -10,6 +10,9 @@ All notable changes to CloudBank are documented here. The format is based on
 
 - **Go to other side** in a transfer's row menu: the register opens the other
   account on the matching entry, and the browser's Back returns.
+- **For the Android app:** the phone's own backup to Google keeps the newest
+  backup file, up to 25 MB, and only when the phone has a screen lock. A new phone
+  offers it at the first start. **Settings › App** says when Google gets nothing.
 
 ### Changed
 

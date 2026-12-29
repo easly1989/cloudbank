@@ -28,7 +28,12 @@ phone, on an address that only the phone can reach. It shows that server's own p
   again when it opens, for a job that did not come. `Shelf.kt` decides which file comes and which goes. It deletes
   only what is on its own list and still has the name and the SHA-256 that it wrote, and only after the new file was
   written, read back and shown. `Places.kt` has the two kinds of folder: Download/CloudBank, and one that the person
-  chose. `Line.kt` runs the tasks. A folder that never answers blocks its line, so another choice of folder begins a
+  chose. Google's backup of the phone, and the move to a new phone, get `files/google/cloudbank.zip` and nothing
+  else (`res/xml/google_copy.xml`, and `google_copy_old.xml` for Android 10 and 11). `copyForGoogle` in `Backup.kt`
+  is the one place that decides what is in it. Android checks before each upload that the copy will be encrypted,
+  which needs a screen lock. On a new phone the file comes back before the first start. The app knows it by a
+  preference that is missing, asks the person, and never deletes it without a copy in Download/CloudBank.
+  `Line.kt` runs the tasks. A folder that never answers blocks its line, so another choice of folder begins a
   new one.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
@@ -73,7 +78,9 @@ bash emulator-tests.sh apk
 
 `StartOnPhoneTest.kt` and then `BackupOnPhoneTest.kt` run after the others, each in a call of its own with its own
 time limit: a hang in one leaves the others to run. The end counts all of them. The tests set the day of a backup,
-and the pictures its state, through `PageProbe` of the debug build.
+and the pictures its state, through `PageProbe` of the debug build. In the place of Google they put Android's own
+`LocalTransport`. It can only say that it encrypts from Android 12 on, so on Android 10 they check just that nothing
+leaves the phone without a screen lock.
 
 `emulator-tests.sh bundle` installs from the app bundle instead, as Google Play does. The workflow
 `android.yml` runs the first on pull requests. On `main` it also runs the second, on Android 10, on Android 12L,

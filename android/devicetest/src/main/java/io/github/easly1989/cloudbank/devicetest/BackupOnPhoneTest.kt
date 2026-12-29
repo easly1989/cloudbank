@@ -416,7 +416,132 @@ class BackupOnPhoneTest : PageTest() {
         untilSaid("Is this the right backup?")
     }
 
+    /**
+     * Android's own backup of the app now, by the program that Android has in the place of Google's for tests.
+     * How the phone stands is one of that program's options, which it has from Android 12 on: before, the
+     * phone always has no screen lock. Returns whether the app gave something.
+     */
+    private fun androidTakes(phone: String = ""): Boolean {
+        goHome()
+        sh("settings put secure backup_local_transport_parameters ${phone.ifEmpty { "none=true" }}")
+        val said = sh("bmgr backupnow $APP")
+        assertTrue(said, "Package $APP with result: " in said)
+        return "Package $APP with result: Success" in said
+    }
+
+    /** With another program in Google's place, which is empty. */
+    private fun withoutGoogle(test: () -> Unit) {
+        val usual = sh("bmgr list transports").lines().firstOrNull { "* " in it }?.substringAfter("* ")?.trim()
+        val enabled = "enabled" in sh("bmgr enabled")
+        sh("bmgr enable true")
+        assertTrue("Android has no such program", "Selected transport" in sh("bmgr transport $TRANSPORT"))
+        sh("bmgr wipe $TRANSPORT $APP")
+        try {
+            test()
+        } finally {
+            sh("bmgr wipe $TRANSPORT $APP")
+            sh("settings delete secure backup_local_transport_parameters")
+            if (usual != null) sh("bmgr transport $usual")
+            if (!enabled) sh("bmgr enable false")
+        }
+    }
+
+    @Test fun onlyTheNewestBackupLeavesThePhoneAndOnlyEncrypted() = withoutGoogle {
+        open()
+        if (chrome() >= OLDEST_CHROME) waitForPage()
+        val account = Account(running()).apply { save(running(), "first") }
+        leave()
+        untilOnly(today)
+        untilTrue("the copy for Google") { sumOf(COPY) == sumOf(MADE) }
+        assertFalse("without a screen lock", androidTakes())
+        assertEquals("something has left", "", sumOf(TAKEN))
+        if (Build.VERSION.SDK_INT < 31) return@withoutGoogle
+
+        assertTrue("with a screen lock", androidTakes("is_encrypted=true"))
+        fun taken() = sh("su 0 tar -tf $TAKEN").lines().filter { it.isNotEmpty() && !it.endsWith("/_manifest") }
+        assertEquals(listOf("apps/$APP/f/google/cloudbank.zip"), taken())
+        val first = sumOf(TAKEN)
+        val old = sumOf(COPY)
+        open()
+        account.save(running(), "second")
+        leave()
+        untilTrue("the next copy") { sumOf(COPY).let { it != old && it == sumOf(MADE) } }
+        assertFalse("the screen lock is gone", androidTakes())
+        assertTrue("the second has left", sumOf(TAKEN) in setOf("", first)) // Android's program drops the older one
+        assertTrue("to the next phone", androidTakes("is_device_transfer=true"))
+        assertEquals(listOf("apps/$APP/f/google/cloudbank.zip"), taken())
+
+        val last = sumOf(TAKEN)
+        open()
+        if (chrome() >= OLDEST_CHROME) {
+            waitForPage()
+            ask("off")
+            untilTrue("the copy is gone") { sumOf(COPY).isEmpty() }
+            assertFalse("with backups off", androidTakes("is_encrypted=true"))
+            assertTrue("something has left", sumOf(TAKEN) in setOf("", last))
+        }
+    }
+
+    @Test fun aBackupThatIsTooLargeForGoogleLeavesNoOlderOne() {
+        val account = openPages()
+        account.save(running(), "first")
+        goHome()
+        untilOnly(today)
+        untilTrue("the copy for Google") { sumOf(COPY) == sumOf(MADE) }
+        openAgain()
+        repeat(3) { attach(account, running(), "part-$it.bin", "application/octet-stream", Random.nextBytes(9_000_000)) }
+        goHome()
+        untilTrue("the larger backup", 120_000) { size(MADE) > 25_000_000 && whole(today) }
+        untilTrue("no older copy") { sumOf(COPY).isEmpty() }
+    }
+
+    /** The app on a new phone, where Google has brought its backup back. The test also gets the sum of that. */
+    private fun brought(test: (Account, String) -> Unit) = withoutGoogle {
+        assumeTrue("the program for tests cannot encrypt", Build.VERSION.SDK_INT >= 31)
+        val account = openPages()
+        account.save(running(), "first")
+        goHome()
+        untilOnly(today)
+        untilTrue("the copy for Google") { sumOf(COPY) == sumOf(MADE) }
+        assertTrue("it was not taken", androidTakes("is_encrypted=true"))
+        val old = sumOf(COPY)
+        sh("pm clear $APP")
+        emptyFolders()
+        val said = sh("bmgr restore 1 $APP")
+        assertEquals(said, old, sumOf(COPY))
+        assertEquals("more than the copy came back", listOf(COPY), sh("su 0 find $FILES -type f").lines().filter { "/files/" in it })
+        openAgain()
+        untilSaid("We found your backup")
+        untilSaid("1 transaction")
+        assertTrue("it began by itself", call(running(), "GET", "/api/v1/setup/status").getBoolean("needsSetup"))
+        test(account, old)
+    }
+
+    @Test fun whatGoogleBringsBackIsRestored() = brought { account, _ ->
+        goHome()
+        openAgain() // nobody has decided yet
+        untilSaid("We found your backup")
+        click("Restore these accounts")
+        untilSaid("Your accounts are back")
+        assertEquals(listOf("first"), account.saved(running()))
+    }
+
+    @Test fun whatGoogleBringsBackStaysWhenThePersonStartsFromScratch() = brought { _, old ->
+        click("Start from scratch")
+        untilSaid("Where do you want to keep your accounts?")
+        untilTrue("it is in the folder") { files().size == 1 && sumsIn(USUAL).values.toList() == listOf(old) }
+        untilTrue("Google's copy is still offered") { sumOf(COPY).isEmpty() }
+        Account(running()).save(running(), "another")
+        openAgain()
+        goHome()
+        untilTrue("the new backup beside the old one") { sumOf(MADE).let { it != old && sumsIn(USUAL).values.toSet() == setOf(old, it) } }
+        untilTrue("the new copy for Google") { sumOf(COPY) == sumOf(MADE) }
+    }
+
     private companion object {
+        const val COPY = "$FILES/google/cloudbank.zip"
+        const val TRANSPORT = "com.android.localtransport/.LocalTransport"
+        const val TAKEN = "/data/data/com.android.localtransport/files/1/_full/$APP"
         const val RESTORE = "$FILES/cloudbank/restore"
         const val LISTED = "content://media/external/downloads?includePending=1 --where relative_path='Download/CloudBank/'"
         const val USUAL = "$DOWNLOADS/CloudBank"

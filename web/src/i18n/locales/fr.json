@@ -4513,6 +4513,15 @@
       "chooseFolder": "Choisir un dossier",
       "useUsual": "Utiliser CloudBank",
       "ifLost": "Si vous perdez le téléphone",
+      "google": {
+        "title": "Copie de Google",
+        "hint": "La sauvegarde la plus récente, pour un nouveau téléphone.",
+        "on": "Elle se met à jour toute seule, en général la nuit. Elle garde seulement le fichier le plus récent, jusqu’à 25 Mo. La sauvegarde doit être activée dans les réglages du téléphone.",
+        "off": "Arrêtée : la sauvegarde automatique est désactivée.",
+        "noLock": "Arrêtée : le téléphone n’a pas de verrouillage d’écran. Sans lui, Google pourrait lire la copie.",
+        "tooLarge": "Arrêtée : le fichier fait {{size}} et Google accepte jusqu’à 25 Mo.",
+        "old": "Ne comptez pas sur une ancienne copie chez Google. Envoyez-en une vous-même."
+      },
       "sentCopy": "Copie envoyée par vous",
       "sentCopyHint": "Une sauvegarde à garder hors du téléphone.",
       "sentNever": "Jamais",
@@ -4552,6 +4561,15 @@
       "open": "Ouvrir CloudBank",
       "unchanged": "Rien n’a changé sur ce téléphone.",
       "update": "Mettre à jour CloudBank",
+      "google": {
+        "found": "Nous avons trouvé votre sauvegarde",
+        "by": "Google l’a remise sur ce téléphone.",
+        "aside": "Si vous repartez de zéro, le fichier va dans le dossier Download/CloudBank : « J’ai une sauvegarde » l’y retrouve.",
+        "scratch": "Repartir de zéro",
+        "newer": "La sauvegarde vient d’une version plus récente que celle-ci. Mettez l’app à jour : elle vous proposera à nouveau vos comptes.",
+        "disk_full": "Vos comptes demandent plus de place qu’il n’y en a. Libérez-en un peu, puis réessayez.",
+        "stopped": "Réessayez : le fichier est toujours sur le téléphone."
+      },
       "why": {
         "damaged": {
           "title": "Ce fichier est inutilisable",
