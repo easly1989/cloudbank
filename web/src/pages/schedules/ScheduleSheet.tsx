@@ -112,6 +112,8 @@ export function ScheduleSheet({
     queryKey: ["templates", walletId],
     queryFn: () => listTemplates(walletId),
     enabled: opened,
+    // A schedule made elsewhere comes in by itself, and Save waits for its template.
+    staleTime: 0,
   });
   const accountsQuery = useQuery({
     queryKey: ["accounts", walletId],

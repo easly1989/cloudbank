@@ -7773,6 +7773,8 @@ export interface components {
             txnFromId: number;
             /** Format: int64 */
             txnToId: number;
+            /** @description the tags of both entries together, sorted by name */
+            tags: string[];
         };
         TransferInput: {
             /** Format: int64 */
@@ -7794,6 +7796,8 @@ export interface components {
             memo?: string;
             /** @description 0 none, 1 cleared, 2 reconciled, 3 remind, 4 void */
             status?: number;
+            /** @description put on both entries; on an update, omit to leave the tags of each entry as they are, or send a list (also empty) to give both exactly these */
+            tags?: string[];
         };
         ImportResult: {
             /**

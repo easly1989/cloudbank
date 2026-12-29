@@ -60,6 +60,7 @@ export function transferBody(
   f: TransferFigures,
   memo: string,
   status: string,
+  tags: string[] | undefined,
 ): TransferInput {
   return {
     fromAccountId: Number(fromId),
@@ -69,6 +70,7 @@ export function transferBody(
     toAmount: f.crossCurrency ? f.toMinor : undefined,
     memo,
     status: Number(status),
+    tags,
   };
 }
 
@@ -87,6 +89,7 @@ export function transferSeed(loaded: Transfer, accounts: Account[], copy: boolea
       ? minorToInput(loaded.toAmount, to.currencyFracDigits, to.currencyDecimalChar)
       : "",
     memo: loaded.memo,
+    tags: loaded.tags,
     status: copy ? "0" : String(loaded.status),
   };
 }

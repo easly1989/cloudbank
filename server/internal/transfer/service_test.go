@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"testing"
 
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store"
 	"github.com/easly1989/cloudbank/server/internal/transaction"
 
@@ -234,4 +236,83 @@ func TestGetWrongWalletIsolation(t *testing.T) {
 	if _, err := f.s.Get(ctx, other.ID, tr.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-wallet Get = %v, want ErrNotFound", err)
 	}
+}
+
+func TestTagsOnBothLegs(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	// Another wallet's tag of the same name must not be the one used.
+	other, err := f.q.CreateWallet(ctx, db.CreateWalletParams{Title: "Other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := f.q.InsertTag(ctx, db.InsertTagParams{WalletID: other.ID, Name: "trip"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	in := Input{FromAccountID: f.accA, ToAccountID: f.accB, Date: "2026-01-15", FromAmount: 5000, Tags: []string{"trip", " trip ", ""}}
+	tr, err := f.s.Create(ctx, f.wallet, in)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	check := func(what string, got Transfer, from, to, both []string) {
+		t.Helper()
+		for id, want := range map[int64][]string{got.TxnFromID: from, got.TxnToID: to} {
+			names, err := f.q.ListTransactionTags(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(names, want) {
+				t.Errorf("%s: leg %d tags = %q, want %q", what, id, names, want)
+			}
+		}
+		if !slices.Equal(got.Tags, both) {
+			t.Errorf("%s: Transfer.Tags = %q, want %q", what, got.Tags, both)
+		}
+	}
+	trip := []string{"trip"}
+	check("create", tr, trip, trip, trip)
+	mine, err := f.q.GetTagByName(ctx, db.GetTagByNameParams{WalletID: f.wallet, Name: "trip"})
+	if err != nil || mine.ID == theirs.ID {
+		t.Fatalf("own tag = %+v, %v", mine, err)
+	}
+	var uses int
+	if err := f.write.QueryRow(`SELECT COUNT(*) FROM transaction_tags WHERE tag_id = ?`, theirs.ID).Scan(&uses); err != nil || uses != 0 {
+		t.Fatalf("other wallet's tag uses = %d, %v", uses, err)
+	}
+
+	// The legs come to differ, as after a bulk edit of one of them.
+	if _, err := transaction.NewService(f.write).BulkSetTags(ctx, f.wallet, []int64{tr.TxnToID}, []string{"alone"}, false); err != nil {
+		t.Fatalf("BulkSetTags: %v", err)
+	}
+	in.Tags, in.Memo = nil, "changed"
+	got, err := f.s.Update(ctx, f.wallet, tr.ID, in)
+	if err != nil {
+		t.Fatalf("Update without tags: %v", err)
+	}
+	check("without tags", got, trip, []string{"alone", "trip"}, []string{"alone", "trip"})
+
+	// A change of tags alone asks about a reconciled leg, as any other does.
+	if _, err := f.write.Exec(`UPDATE transactions SET status = 2 WHERE id = ?`, tr.TxnToID); err != nil {
+		t.Fatal(err)
+	}
+	in.Tags = []string{"new"}
+	var refused *reconciled.Refused
+	if _, err := f.s.Update(reconciled.WithLimit(ctx, f.wallet, 0), f.wallet, tr.ID, in); !errors.As(err, &refused) {
+		t.Fatalf("Update of a reconciled leg = %v, want refused", err)
+	}
+
+	got, err = f.s.Update(ctx, f.wallet, tr.ID, in)
+	if err != nil {
+		t.Fatalf("Update with tags: %v", err)
+	}
+	check("with tags", got, in.Tags, in.Tags, in.Tags)
+
+	in.Tags = []string{}
+	got, err = f.s.Update(ctx, f.wallet, tr.ID, in)
+	if err != nil {
+		t.Fatalf("Update with no tag: %v", err)
+	}
+	check("empty", got, []string{}, []string{}, []string{})
 }

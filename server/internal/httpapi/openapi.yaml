@@ -7579,7 +7579,8 @@ components:
         status: { type: integer }
         txnFromId: { type: integer, format: int64 }
         txnToId: { type: integer, format: int64 }
-      required: [id, fromAccountId, toAccountId, date, fromAmount, toAmount, memo, status, txnFromId, txnToId]
+        tags: { type: array, items: { type: string }, description: "the tags of both entries together, sorted by name" }
+      required: [id, fromAccountId, toAccountId, date, fromAmount, toAmount, memo, status, txnFromId, txnToId, tags]
     TransferInput:
       type: object
       properties:
@@ -7590,6 +7591,7 @@ components:
         toAmount: { type: integer, format: int64, description: "positive minor units in the destination currency; defaults to fromAmount" }
         memo: { type: string }
         status: { type: integer, description: "0 none, 1 cleared, 2 reconciled, 3 remind, 4 void" }
+        tags: { type: array, items: { type: string }, description: "put on both entries; on an update, omit to leave the tags of each entry as they are, or send a list (also empty) to give both exactly these" }
       required: [fromAccountId, toAccountId, date, fromAmount]
     ImportResult:
       type: object

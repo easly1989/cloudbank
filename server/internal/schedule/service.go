@@ -543,15 +543,12 @@ func (s *Service) materialize(ctx context.Context, qtx *db.Queries, sc db.Schedu
 		}
 		fromID, toID, err := s.transfers.CreateInTx(ctx, qtx, sc.WalletID, transfer.Input{
 			FromAccountID: tpl.AccountID.Int64, ToAccountID: tpl.ToAccountID.Int64, Date: date,
-			FromAmount: -tpl.Amount, Memo: tpl.Memo, Status: postStatus,
+			FromAmount: -tpl.Amount, Memo: tpl.Memo, Status: postStatus, Tags: splitTags(tpl.Tags),
 		})
 		if err != nil {
 			return err
 		}
 		for _, id := range []int64{fromID, toID} {
-			if err := s.txns.AddTagsInTx(ctx, qtx, sc.WalletID, id, splitTags(tpl.Tags)); err != nil {
-				return err
-			}
 			if err := qtx.SetTransactionTemplate(ctx, db.SetTransactionTemplateParams{
 				TemplateID: sql.NullInt64{Int64: tpl.ID, Valid: true}, ID: id,
 			}); err != nil {

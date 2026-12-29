@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"testing"
@@ -39,7 +40,7 @@ func TestTransferCrud(t *testing.T) {
 
 	resp := c.do(http.MethodPost, transfers, map[string]any{
 		"fromAccountId": accA, "toAccountId": accB, "date": "2026-01-15",
-		"fromAmount": 5000, "memo": "savings",
+		"fromAmount": 5000, "memo": "savings", "tags": []string{"trip"},
 	}, true)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create transfer = %d, want 201", resp.StatusCode)
@@ -77,8 +78,15 @@ func TestTransferCrud(t *testing.T) {
 	if uresp.StatusCode != http.StatusOK {
 		t.Fatalf("update transfer = %d", uresp.StatusCode)
 	}
-	if u := decodeTxn(t, uresp); int64(u["fromAmount"].(float64)) != 7000 {
-		t.Fatalf("updated fromAmount = %v", u["fromAmount"])
+	// The update left tags out, so they stay; an empty list takes them off.
+	if u := decodeTxn(t, uresp); int64(u["fromAmount"].(float64)) != 7000 || fmt.Sprint(u["tags"]) != "[trip]" {
+		t.Fatalf("updated fromAmount/tags = %v/%v", u["fromAmount"], u["tags"])
+	}
+	cleared := c.do(http.MethodPatch, transfers+"/"+strconv.FormatInt(id, 10), map[string]any{
+		"date": "2026-02-01", "fromAmount": 7000, "tags": []string{},
+	}, true)
+	if u := decodeTxn(t, cleared); fmt.Sprint(u["tags"]) != "[]" {
+		t.Fatalf("cleared tags = %v", u["tags"])
 	}
 
 	// Delete removes both legs.
