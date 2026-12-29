@@ -239,3 +239,17 @@ it("picks the option on Shift+Enter in an open list, and saves nothing", async (
   expect(list).toHaveValue("Cleared");
   expect(createTransaction).not.toHaveBeenCalled();
 });
+
+it("takes a split's amount typed one key at a time", async () => {
+  open(null, { fresh: true });
+  await screen.findByRole("button", { name: "Save" });
+  const more = screen.getByRole("button", { name: /More details/ });
+  if (more.getAttribute("aria-expanded") === "false") fireEvent.click(more);
+  fireEvent.click(await screen.findByRole("switch", { name: /Split/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add split line" }));
+  const amount = await screen.findByPlaceholderText("Amount");
+  for (const value of ["2", "20", "205", "205.", "205.4", "205.40"]) {
+    fireEvent.change(amount, { target: { value } });
+    expect(amount).toHaveValue(value);
+  }
+});
