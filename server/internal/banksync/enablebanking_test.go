@@ -23,7 +23,6 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/assignment"
 	"github.com/easly1989/cloudbank/server/internal/importio"
 	"github.com/easly1989/cloudbank/server/internal/secrets"
-	"github.com/easly1989/cloudbank/server/internal/store"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 	"github.com/easly1989/cloudbank/server/internal/transaction"
 	"github.com/easly1989/cloudbank/server/internal/transfer"
@@ -152,7 +151,7 @@ func (m *ebMockDoer) Do(r *http.Request) (*http.Response, error) {
 
 func newEBFixture(t *testing.T) (*Service, *db.Queries, int64, int64, string) {
 	t.Helper()
-	st, err := store.Open(t.TempDir())
+	st, err := openStore(t)
 	if err != nil {
 		t.Fatalf("store.Open: %v", err)
 	}
