@@ -205,6 +205,8 @@ function MergeChoices({
     void whole.refetch();
   };
   const merge = useMutation({
+    // Offline it fails at once, instead of waiting for the network.
+    networkMode: "always",
     mutationFn: () =>
       askReconciled(
         (known) =>

@@ -10,6 +10,7 @@ import {
   Text,
   Tooltip,
   UnstyledButton,
+  VisuallyHidden,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
@@ -28,7 +29,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { useConfirm } from "../components/confirmContext";
@@ -39,6 +40,7 @@ import {
   type FinePair,
   type ReviewTxn,
   type Transaction,
+  type ReviewResult,
   dismissAllDuplicatePairs,
   dismissDuplicatePair,
   getTransactionReview,
@@ -48,7 +50,7 @@ import {
   listTemplates,
   mergeTransactions,
 } from "../api/client";
-import { aiUnusualKey } from "../api/ai";
+import { aiUnusualKey, type AIUnusual, type AIUnusualRow } from "../api/ai";
 import { TransactionForm } from "../components/TransactionForm";
 import { useDateFormat } from "../dates";
 import { formatMinor, type MoneyFormat } from "../money";
@@ -63,6 +65,7 @@ import { notifyError } from "../notifyError";
 import { MergeRowsModal } from "./MergeRowsModal";
 import { hideMergedMessage, useMergedMessage } from "./useMergedMessage";
 import { RECONCILED, useReconciledRows } from "./useReconciledRows";
+import { REVIEW_END, anchorOf, usePairLocks, withRow } from "./usePairLocks";
 import { ReviewUnconfirmed } from "./ReviewUnconfirmed";
 import { ReviewNeedsCategory } from "./ReviewNeedsCategory";
 import { useCategoryProposals } from "./reviewProposals";
@@ -83,6 +86,12 @@ const FIELD_LABEL: Record<CompareField, string> = {
   status: "transactions.status",
   tags: "transactions.tags",
 };
+
+// The pair of a double charge the AI flagged. Only which rows they are counts.
+const pairOf = (r: AIUnusualRow): DuplicatePair => ({
+  a: { id: r.otherId ?? 0 } as ReviewTxn,
+  b: { id: r.transactionId } as ReviewTxn,
+});
 
 // How many possible duplicates are drawn at a time: a long history can hold
 // thousands of pairs, and drawing them all freezes the browser.
@@ -247,31 +256,74 @@ export function ReviewPage() {
   const [merging, setMerging] = useState<[ReviewTxn, ReviewTxn] | null>(null);
   const [formOpen, form] = useDisclosure(false);
 
-  const onError = (err: unknown) => notifyError(err);
+  /** Reads again what a change here moves; done when the pairs are here. */
   const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ["review", walletId] });
     void qc.invalidateQueries({ queryKey: ["register", walletId] });
     void qc.invalidateQueries({ queryKey: ["dashboard", walletId] });
     void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
     void qc.invalidateQueries({ queryKey: aiUnusualKey(walletId) });
+    // Replaces a reload under way, which may have been answered before the change.
+    return qc.invalidateQueries({ queryKey: ["review", walletId] });
   };
 
   const showMerged = useMergedMessage(walletId, refresh);
   const { openEdit, sendEdit, deleteRow } = useReconciledRows(walletId, refresh);
-  // A transfer or a split: the other row goes, and nothing puts it back.
-  const merge = useMutation({
-    mutationFn: (v: { keepId: number; dropId: number }) =>
-      mergeTransactions(walletId, v.keepId, v.dropId),
-    onSuccess: () => {
-      // The last merge can no longer be undone either.
-      hideMergedMessage();
-      notifications.show({ color: "green", message: t("review.merged"), autoClose: 1600 });
-    },
-    onError,
-    // Refused too: the page had the rows wrong.
-    onSettled: refresh,
+  const { lock, isLocked, isSending, anyLocked, ignoreStray } = usePairLocks();
+  // One for every choice: each call is a mutation of its own.
+  const { mutateAsync: send } = useMutation({
+    // Offline it fails at once, instead of waiting for the network with its pair.
+    // In the Android app the server is on the phone, and it works.
+    networkMode: "always",
+    mutationFn: (choice: () => Promise<unknown>) => choice(),
   });
+  // Takes the pairs out of what the page has read, and the AI's flags on them.
+  const dropPairs = (gone: (p: DuplicatePair) => boolean) => {
+    qc.setQueryData<ReviewResult>(
+      ["review", walletId],
+      (r) =>
+        r && {
+          ...r,
+          duplicates: r.duplicates.filter((p) => !gone(p)),
+          probablyFine: r.probablyFine.filter((p) => !gone(p)),
+        },
+    );
+    qc.setQueryData<AIUnusual>(
+      aiUnusualKey(walletId),
+      (u) => u && { ...u, rows: u.rows.filter((r) => r.kind !== "double" || !gone(pairOf(r))) },
+    );
+  };
+  // The server has said yes: the pairs leave at once. What waited with them goes
+  // on waiting until the page has read the rest again.
+  const settled = async (unlock: () => void, gone: (p: DuplicatePair) => boolean) => {
+    dropPairs(gone);
+    await refresh();
+    unlock();
+  };
+  /** Sends a choice while its pairs wait; not when they wait for another one. */
+  const choose = async (
+    button: string,
+    pairs: DuplicatePair[],
+    holds: (p: DuplicatePair) => boolean,
+    choice: () => Promise<unknown>,
+    gone: (p: DuplicatePair) => boolean,
+    done: () => string,
+  ) => {
+    const unlock = lock(button, pairs, holds);
+    if (!unlock) return;
+    try {
+      await send(choice);
+    } catch (err) {
+      notifyError(err);
+      unlock();
+      // The page may have the rows wrong: one that is gone takes its pairs along.
+      void refresh();
+      return;
+    }
+    notifications.show({ color: "green", message: done(), autoClose: 2000 });
+    await settled(unlock, gone);
+  };
   const unmergeable = (tx: ReviewTxn) => tx.isSplit || tx.transferId != null;
+  const keepButton = (tx: ReviewTxn, other: ReviewTxn) => `keep:${tx.id}:${other.id}`;
   const keepThis = async (tx: ReviewTxn, other: ReviewTxn) => {
     if (!unmergeable(tx) && !unmergeable(other)) return setMerging([tx, other]);
     const what = other.transferId != null ? "Transfer" : other.isSplit ? "Split" : "Plain";
@@ -295,34 +347,58 @@ export function ReviewPage() {
       confirmLabel: t("review.keepAskAction"),
       danger: true,
     });
-    if (ok) merge.mutate({ keepId: tx.id, dropId: other.id });
+    if (!ok) return;
+    // A transfer or a split: the other row goes, and nothing puts it back.
+    await choose(
+      keepButton(tx, other),
+      [{ a: tx, b: other }],
+      (p) => withRow(tx)(p) || withRow(other)(p),
+      () => mergeTransactions(walletId, tx.id, other.id),
+      withRow(other),
+      () => {
+        // The last merge can no longer be undone either.
+        hideMergedMessage();
+        return t("review.merged");
+      },
+    );
   };
-  const dismiss = useMutation({
-    mutationFn: (v: { aId: number; bId: number }) => dismissDuplicatePair(walletId, v.aId, v.bId),
-    onSuccess: refresh,
-    onError,
-  });
+  const dismissButton = (p: DuplicatePair) => `dismiss:${anchorOf(p)}`;
+  const dismiss = (p: DuplicatePair) => {
+    const same = (q: DuplicatePair) => anchorOf(q) === anchorOf(p);
+    return choose(
+      dismissButton(p),
+      [p],
+      same,
+      () => dismissDuplicatePair(walletId, p.a.id, p.b.id),
+      same,
+      () => t("review.dismissed"),
+    );
+  };
   // Every pair in the wallet, or — when the page is narrowed to one account —
   // only that account's pairs, the ones under "Show more" too: "all" is the
   // number the title and the question give. The probably fine pairs have a
   // button of their own, and each leaves the other's alone.
-  const dismissAll = useMutation({
-    mutationFn: async (group: "list" | "fine") => {
-      if (!onlyAccount) return dismissAllDuplicatePairs(walletId, group === "fine");
-      const pairs = group === "fine" ? fine : dups;
-      for (const p of pairs) await dismissDuplicatePair(walletId, p.a.id, p.b.id);
-      return { dismissed: pairs.length };
-    },
-    onSuccess: (res) => {
-      refresh();
-      notifications.show({
-        color: "green",
-        message: t("review.dismissedAll", { count: res.dismissed }),
-        autoClose: 2000,
-      });
-    },
-    onError,
-  });
+  const dismissAll = (group: "list" | "fine") => {
+    const pairs: DuplicatePair[] = group === "fine" ? fine : dups;
+    const all = new Set(pairs.map(anchorOf));
+    const among = (p: DuplicatePair) => all.has(anchorOf(p));
+    let dismissed = pairs.length;
+    return choose(
+      `all:${group}`,
+      pairs,
+      among,
+      async () => {
+        if (!onlyAccount)
+          ({ dismissed } = await dismissAllDuplicatePairs(walletId, group === "fine"));
+        else for (const p of pairs) await dismissDuplicatePair(walletId, p.a.id, p.b.id);
+      },
+      among,
+      () => t("review.dismissedAll", { count: dismissed }),
+    );
+  };
+  // Not while a choice on one of its pairs is on its way.
+  const listWaits = anyLocked && dups.some(isLocked);
+  const fineWaits = anyLocked && fine.some(isLocked);
   const askDismissAll = async (group: "list" | "fine") => {
     const ok = await confirm({
       title: t("review.confirmDismissAllTitle", {
@@ -331,14 +407,47 @@ export function ReviewPage() {
       body: t("review.confirmDismissAllBody"),
       confirmLabel: t("review.dismissAll"),
     });
-    if (ok) dismissAll.mutate(group);
+    if (ok) await dismissAll(group);
   };
-  const editRow = async (row: ReviewTxn) => {
+  // The pair waits while its row is read and its form is open, and after a save
+  // until the page knows whether it is still a possible duplicate.
+  const editing = useRef<{ unlock: () => void; saved?: Promise<void> } | null>(null);
+  const editButton = (tx: ReviewTxn, other: ReviewTxn) => `edit:${tx.id}:${other.id}`;
+  const editRow = async (row: ReviewTxn, other: ReviewTxn) => {
     const account = accountById.get(row.accountId);
-    const opens = account && (await openEdit(row));
-    if (!opens) return;
+    if (!account) return;
+    const p = { a: row, b: other };
+    const unlock = lock(editButton(row, other), [p], (q) => anchorOf(q) === anchorOf(p));
+    if (!unlock) return;
+    const opens = await openEdit(row);
+    if (!opens) return unlock();
+    editing.current = { unlock };
     setEditTx({ account, tx: opens.whole, transferId: opens.transferId });
     form.open();
+  };
+  const closeEdit = async () => {
+    form.close();
+    setEditTx(null);
+    const was = editing.current;
+    editing.current = null;
+    await was?.saved;
+    was?.unlock();
+  };
+  // Locked once the answer is yes, with the other pairs the row is in.
+  const deleteButton = (tx: ReviewTxn, other: ReviewTxn) => `delete:${tx.id}:${other.id}`;
+  const removeRow = async (tx: ReviewTxn, other: ReviewTxn) => {
+    let unlock: (() => void) | null = null;
+    const gone = await deleteRow(tx, () => {
+      unlock = lock(deleteButton(tx, other), [{ a: tx, b: other }], withRow(tx));
+    });
+    const free = () => unlock?.();
+    if (!gone) {
+      // Asked and refused, or failed: the page may have the rows wrong.
+      if (unlock) void refresh();
+      return free();
+    }
+    notifications.show({ color: "green", message: t("review.deleted"), autoClose: 2000 });
+    await settled(free, withRow(tx));
   };
 
   if (!currentWallet) return null;
@@ -442,6 +551,7 @@ export function ReviewPage() {
   const actions = (tx: ReviewTxn, other: ReviewTxn) => {
     const lost = wouldLose(tx, other);
     const noticeId = `keep-off-${tx.id}-${other.id}`;
+    const locked = isLocked({ a: tx, b: other });
     return (
       <>
         <Group gap={4} wrap="nowrap">
@@ -450,7 +560,8 @@ export function ReviewPage() {
             variant="light"
             leftSection={<IconGitMerge size={14} />}
             onClick={lost ? undefined : () => void keepThis(tx, other)}
-            loading={merge.isPending}
+            loading={isSending(keepButton(tx, other))}
+            disabled={locked}
             // Off, it stays focusable, so the notice under it is read out.
             data-disabled={lost ? true : undefined}
             aria-disabled={lost ? true : undefined}
@@ -463,7 +574,9 @@ export function ReviewPage() {
               variant="subtle"
               size="sm"
               aria-label={t("review.edit")}
-              onClick={() => void editRow(tx)}
+              loading={isSending(editButton(tx, other))}
+              disabled={locked}
+              onClick={() => void editRow(tx, other)}
             >
               <IconPencil size={15} />
             </ActionIcon>
@@ -474,7 +587,9 @@ export function ReviewPage() {
               size="sm"
               color="red"
               aria-label={t("review.delete")}
-              onClick={() => void deleteRow(tx)}
+              loading={isSending(deleteButton(tx, other))}
+              disabled={locked}
+              onClick={() => void removeRow(tx, other)}
             >
               <IconTrash size={15} />
             </ActionIcon>
@@ -594,41 +709,57 @@ export function ReviewPage() {
   };
 
   // One pair, with its buttons; a probably fine one says why it is.
-  const pairCard = (p: DuplicatePair, reason?: FinePair["reason"]) => (
-    <Card
-      key={`${p.a.id}:${p.b.id}`}
-      id={pairAnchor(p.a.id, p.b.id)}
-      withBorder
-      padding="sm"
-      bg="var(--mantine-color-body)"
-    >
-      {reason && (
-        <Group gap={6} mb="xs" wrap="nowrap">
-          {reason === "schedule" ? (
-            <IconCalendarRepeat size={15} style={FINE_ICON} />
-          ) : (
-            <IconLock size={15} style={FINE_ICON} />
+  const pairCard = (p: DuplicatePair, reason?: FinePair["reason"]) => {
+    const locked = isLocked(p);
+    return (
+      <Card
+        key={`${p.a.id}:${p.b.id}`}
+        id={anchorOf(p)}
+        withBorder
+        padding="sm"
+        bg="var(--mantine-color-body)"
+        // It takes the focus when the pair before it leaves.
+        tabIndex={-1}
+        role="group"
+        aria-label={t("review.pair", { a: fmtDate(p.a.date), b: fmtDate(p.b.date) })}
+        aria-busy={locked || undefined}
+        onClickCapture={ignoreStray}
+      >
+        {reason && (
+          <Group gap={6} mb="xs" wrap="nowrap">
+            {reason === "schedule" ? (
+              <IconCalendarRepeat size={15} style={FINE_ICON} />
+            ) : (
+              <IconLock size={15} style={FINE_ICON} />
+            )}
+            <Text size="sm" fw={600}>
+              {t(`review.fineReason.${reason}`)}
+            </Text>
+          </Group>
+        )}
+        <Box style={locked ? { opacity: 0.55 } : undefined}>{comparison(p.a, p.b)}</Box>
+        <Divider my="xs" />
+        <Group justify="flex-end" gap="xs">
+          {/* Said in words too, not by the dimming alone. */}
+          {locked && (
+            <Text size="sm" c="dimmed">
+              {t("review.waiting")}
+            </Text>
           )}
-          <Text size="sm" fw={600}>
-            {t(`review.fineReason.${reason}`)}
-          </Text>
+          <Button
+            size="xs"
+            variant="subtle"
+            color="gray"
+            onClick={() => void dismiss(p)}
+            loading={isSending(dismissButton(p))}
+            disabled={locked}
+          >
+            {t("review.notDuplicate")}
+          </Button>
         </Group>
-      )}
-      {comparison(p.a, p.b)}
-      <Divider my="xs" />
-      <Group justify="flex-end">
-        <Button
-          size="xs"
-          variant="subtle"
-          color="gray"
-          onClick={() => dismiss.mutate({ aId: p.a.id, bId: p.b.id })}
-          loading={dismiss.isPending}
-        >
-          {t("review.notDuplicate")}
-        </Button>
-      </Group>
-    </Card>
-  );
+      </Card>
+    );
+  };
 
   const fineGroup = fine.length > 0 && (
     <Box pt="sm" style={{ borderTop: ROW_RULE }} data-testid="review-probably-fine">
@@ -668,7 +799,8 @@ export function ReviewPage() {
               h={phone ? 44 : undefined}
               variant="light"
               color="gray"
-              loading={dismissAll.isPending && dismissAll.variables === "fine"}
+              loading={isSending("all:fine")}
+              disabled={fineWaits}
               onClick={() => void askDismissAll("fine")}
             >
               {t("review.dismissAll")}
@@ -767,7 +899,7 @@ export function ReviewPage() {
               dups.length > 0 && {
                 label: t("review.dismissAll"),
                 icon: IconChecks,
-                disabled: dismissAll.isPending,
+                disabled: listWaits,
                 onClick: () => void askDismissAll("list"),
               },
             ],
@@ -795,8 +927,18 @@ export function ReviewPage() {
       )}
 
       {unusual && unusualRows.length > 0 && (
-        <UnusualBox walletId={walletId} unusual={{ ...unusual, rows: unusualRows }} />
+        <UnusualBox
+          walletId={walletId}
+          unusual={{ ...unusual, rows: unusualRows }}
+          pairs={{
+            dismiss: (r) => void dismiss(pairOf(r)),
+            isSending: (r) => isSending(dismissButton(pairOf(r))),
+            isLocked: (r) => isLocked(pairOf(r)),
+          }}
+        />
       )}
+      {/* Always here, so a screen reader hears it change. */}
+      <VisuallyHidden role="status">{anyLocked ? t("review.waiting") : ""}</VisuallyHidden>
 
       {review.isError && <Text c={errorColor}>{t("review.error")}</Text>}
 
@@ -805,6 +947,8 @@ export function ReviewPage() {
       {done && (
         <Box
           data-testid="review-done"
+          tabIndex={-1}
+          {...{ [REVIEW_END]: "" }}
           maw={640}
           p={28}
           style={{
@@ -854,14 +998,17 @@ export function ReviewPage() {
           <Stack gap="sm">
             {/* Wraps on a phone, where the title and the button do not fit one line. */}
             <Group justify="space-between" gap="xs">
-              <Text fw={600}>{t("review.duplicates", { count: dups.length })}</Text>
+              <Text fw={600} tabIndex={-1} {...{ [REVIEW_END]: "" }}>
+                {t("review.duplicates", { count: dups.length })}
+              </Text>
               {/* On a phone it is in More. */}
               {dups.length > 0 && !phone && (
                 <Button
                   size="xs"
                   variant="light"
                   color="gray"
-                  loading={dismissAll.isPending && dismissAll.variables === "list"}
+                  loading={isSending("all:list")}
+                  disabled={listWaits}
                   onClick={() => void askDismissAll("list")}
                 >
                   {t("review.dismissAll")}
@@ -916,10 +1063,17 @@ export function ReviewPage() {
           fmt={fmtFor(accountById.get(merging[0].accountId))}
           accountName={accountName(merging[0].accountId)}
           onClose={() => setMerging(null)}
-          onMerged={(token, _, kept) => {
+          onMerged={(token, keptId, kept) => {
+            const [tx, other] = merging;
+            // The window kept the pair from another choice until now.
+            const unlock = lock(
+              keepButton(tx, other),
+              [{ a: tx, b: other }],
+              (p) => withRow(tx)(p) || withRow(other)(p),
+            );
             setMerging(null);
-            refresh();
             showMerged(token, kept);
+            void settled(() => unlock?.(), withRow(keptId === tx.id ? other : tx));
           }}
         />
       )}
@@ -928,15 +1082,15 @@ export function ReviewPage() {
         <TransactionForm
           sendEdit={sendEdit}
           opened={formOpen}
-          onClose={() => {
-            form.close();
-            setEditTx(null);
-          }}
+          onClose={() => void closeEdit()}
           walletId={walletId}
           account={editTx.account}
           editing={editTx.tx}
           editingTransferId={editTx.transferId}
-          onSaved={refresh}
+          onSaved={() => {
+            const reading = refresh();
+            if (editing.current) editing.current.saved = reading;
+          }}
           templates={(templatesQuery.data ?? []).filter((tpl) => !tpl.isTransfer)}
           onTemplateSaved={() => void qc.invalidateQueries({ queryKey: ["templates", walletId] })}
         />

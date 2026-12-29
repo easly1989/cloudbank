@@ -30,9 +30,16 @@ export function UnusualBox({
   walletId,
   unusual,
   short,
+  pairs,
 }: {
   walletId: number;
   unusual: AIUnusual;
+  /** Review's: a double charge's "Not a duplicate" is its pair's, and waits with it. */
+  pairs?: {
+    dismiss: (r: AIUnusualRow) => void;
+    isSending: (r: AIUnusualRow) => boolean;
+    isLocked: (r: AIUnusualRow) => boolean;
+  };
   /** The overview's form: no rows, a link to Review. */
   short?: boolean;
 }) {
@@ -208,8 +215,13 @@ export function UnusualBox({
                         ? t("unusual.notDuplicateLabel", { payee: r.payee })
                         : t("unusual.fineLabel", { payee: r.payee, amount: amount(r) })
                     }
-                    loading={fine.isPending && fine.variables?.id === r.id}
-                    onClick={() => fine.mutate(r)}
+                    loading={
+                      double && pairs
+                        ? pairs.isSending(r)
+                        : fine.isPending && fine.variables?.id === r.id
+                    }
+                    disabled={double && pairs?.isLocked(r)}
+                    onClick={() => (double && pairs ? pairs.dismiss(r) : fine.mutate(r))}
                   >
                     {double ? t("review.notDuplicate") : t("unusual.fine")}
                   </Button>

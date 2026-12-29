@@ -73,6 +73,11 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Fixed
 
+- A possible duplicate in Review waits, with its buttons off, until your choice has
+  been saved, then says so and leaves at once. It used to look untouched until the
+  whole review had loaded again, and the spinner showed on every pair. Without a
+  network, **Not a duplicate**, **Keep this**, **Merge** and **Delete** fail at once
+  instead of waiting, and **Merge** and **Delete** do so in the register too (#1044).
 - Typing the amount of a split line no longer crashes the page (#1052).
 - Bank sync and file imports no longer change a transaction you have reconciled.
   A matching bank row used to replace its date, memo and info, and a pending one
