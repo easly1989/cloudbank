@@ -383,7 +383,9 @@ export function ScheduleSheet({
     .join(", ");
   const toId = toAccountId != null ? String(toAccountId) : null;
   const transferError = isTransfer ? transferScheduleError(accounts, accountId, toId) : null;
+  // Until its template is here, the sheet may still hold the schedule opened before.
   const canSave =
+    (!editing || editingTemplate != null) &&
     !!accountId &&
     (parseAmount(amount, fd, dc) ?? 0) > 0 &&
     !!nextDue &&
