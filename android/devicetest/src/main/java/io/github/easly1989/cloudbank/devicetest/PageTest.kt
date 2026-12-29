@@ -18,6 +18,7 @@ import org.json.JSONTokener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 
 /** The oldest Chrome that the pages are built for; the app has the same number. */
@@ -86,13 +87,24 @@ abstract class PageTest : PhoneTest() {
 
     protected fun word(text: String) = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
 
-    /** Puts a link over the whole page, set up by a script that calls it a, and touches it. */
+    /**
+     * Puts a link over the whole page, set up by a script that calls it a, and touches it. A page
+     * that has not drawn yet drops a touch: one that has not come to the link is done again.
+     */
     protected fun touch(link: String) {
-        js("var a=document.createElement('a');a.id='way';a.style='position:fixed;inset:0;z-index:99999';$link;document.body.append(a)")
-        val page = pageBounds()
-        tap(page.width() / 2, page.height() / 2)
-        Thread.sleep(1_000)
-        js("document.getElementById('way')?.remove()")
+        js("var a=document.createElement('a');a.id='way';a.style='position:fixed;inset:0;z-index:99999';" +
+            "a.onpointerdown=e=>{e.target.dataset.touched=1};$link;document.body.append(a)")
+        var touches = 0
+        untilTrue("the touch comes to the page") {
+            // More than a few would hide an app that drops them.
+            if (++touches > 4) throw AssertionError("The page got none of ${touches - 1} touches")
+            if (touches > 1) answer("touch $touches: the page did not get the one before")
+            val page = pageBounds()
+            tap(page.width() / 2, page.height() / 2)
+            Thread.sleep(1_000)
+            // Nothing is said while the link loads another page.
+            js("(way=>!way||!!way.dataset.touched&&(way.remove(),true))(document.getElementById('way'))") != false
+        }
     }
 
     /**
@@ -171,6 +183,21 @@ abstract class PageTest : PhoneTest() {
         saved += name
     }
 
+    /**
+     * The phone's picker opens where this app was last, also after the app has lost its data:
+     * without its own memory, and after this, in Download.
+     */
+    protected fun goInDownloads() {
+        val picker = sh("cmd package resolve-activity --brief -a android.intent.action.CREATE_DOCUMENT -c android.intent.category.OPENABLE -t text/plain")
+            .lines().last().substringBefore('/')
+        assertTrue("the picker is $picker", "documentsui" in picker)
+        sh("pm clear $picker")
+        js("""cloudbankApp.postMessage('{"do":"save","id":1,"name":"first.txt","data":"eA=="}')""")
+        val name = saveAs("first.txt")
+        untilTrue("the first file") { sum(name).isNotEmpty() }
+        waitForPage()
+    }
+
     protected fun title(name: String) = find { it.viewIdResourceName == "android:id/title" && "${it.text}" == name }
 
     protected fun pick(name: String) = press(until(name) { title(name) })
@@ -182,10 +209,11 @@ abstract class PageTest : PhoneTest() {
      * the launcher gets the touch too, and brings back the app from before. Android's file picker
      * takes clicks on rows that it does not call clickable.
      */
-    protected fun press(node: AccessibilityNodeInfo) {
-        val click = AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK
-        val takes = generateSequence(node) { it.parent }.find { click in it.actionList }
-        if (takes?.performAction(click.id) != true) centre(node).let { (x, y) -> sh("input tap $x $y") }
+    protected fun press(node: AccessibilityNodeInfo, long: Boolean = false) {
+        val click = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
+        val takes = generateSequence(node) { it.parent }.find { up -> up.actionList.any { it.id == click } }
+        if (takes?.performAction(click) == true) return
+        centre(node).let { (x, y) -> sh(if (long) "input swipe $x $y $x $y 1200" else "input tap $x $y") }
     }
 
     /** Has the app do something about its backups, as the page of its settings does. */

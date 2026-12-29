@@ -10,8 +10,15 @@ import { AuthCard } from "../components/AuthCard";
 import { ErrorMessage } from "../components/ErrorMessage";
 
 // Creates a wallet. Used both as the first-run gate (firstRun) and from the
-// in-app "new wallet" route.
-export function CreateWalletPage({ firstRun = false }: { firstRun?: boolean }) {
+// in-app "new wallet" route. In the Android app the first one can come from a
+// backup instead: restore has the person choose it.
+export function CreateWalletPage({
+  firstRun = false,
+  restore,
+}: {
+  firstRun?: boolean;
+  restore?: () => void;
+}) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -69,6 +76,15 @@ export function CreateWalletPage({ firstRun = false }: { firstRun?: boolean }) {
       >
         {t("wallet.create")}
       </Button>
+      {restore && (
+        <Button
+          variant="subtle"
+          onClick={restore}
+          disabled={mutation.isPending || mutation.isSuccess}
+        >
+          {t("inApp.restore.have")}
+        </Button>
+      )}
     </>
   );
 

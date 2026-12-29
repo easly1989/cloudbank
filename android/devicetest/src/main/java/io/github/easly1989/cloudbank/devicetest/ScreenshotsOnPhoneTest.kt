@@ -204,6 +204,59 @@ class ScreenshotsOnPhoneTest : PageTest() {
         }
     }
 
+    /** The way from a file to its accounts. The server's answers are the test's own, up to the last page. */
+    @Test fun restore() {
+        open()
+        waitForPage()
+        val backup = """{createdAt:'2026-12-24T20:40:00Z',version:'3',size:3200000,attachments:14,missingAttachments:0,retype:[],
+            wallets:[{title:'Casa',transactions:1240},{title:'Vacanze',transactions:86}],lastTransaction:{date:'2026-12-24',payee:'Panificio Rossi',memo:''}}"""
+        fun no(status: Int, code: String) = "PUT:()=>say($status,{error:{code:'$code'}})"
+        fun put(answer: String) = "PUT:()=>say(200,$answer)"
+        val states = mapOf(
+            "first" to null, "seen" to put(backup), "missing" to put("{...$backup,missingAttachments:2}"),
+            "checking" to "PUT:()=>new Promise(()=>{})", "damaged" to no(422, "damaged"), "newer" to no(422, "newer"),
+            "not-phone" to no(422, "not_phone"), "no-accounts" to no(422, "no_accounts"), "full" to no(507, "disk_full"), "stopped" to no(408, "too_slow"),
+            "restoring" to "${put(backup)},GET:()=>say(200,{outcome:'waiting'})", "undone" to "${put(backup)},GET:()=>say(200,{outcome:'undone'})",
+            "nothing-checked" to "${put(backup)},GET:()=>say(200,{outcome:'none'})", "in-use" to "${put(backup)},POST:()=>say(409,{error:{code:'in_use'}})",
+        )
+        for (look in Look.entries) {
+            dress(look)
+            for ((name, answers) in states) {
+                js("localStorage.setItem('i18nextLng','${look.language.take(2)}')")
+                goTo("/setup")
+                page("the first page, $look", "document.querySelectorAll('button').length==2&&document.documentElement.lang=='${look.language.take(2)}'")
+                if (answers != null) js("""var say=(status,body)=>Promise.resolve(new Response(JSON.stringify(body),{status})),real=fetch,
+                    mine={POST:()=>Promise.resolve(new Response(null,{status:204})),$answers};
+                    window.fetch=(url,o)=>`${'$'}{url}`.includes('/app/restore')?mine[o?.method??'GET']():real(url,o);
+                    var files=new DataTransfer(),field=document.querySelector('input[type=file]');files.items.add(new File(['x'],'a.zip'));
+                    field.files=files.files;field.dispatchEvent(new Event('change',{bubbles:true}));0""")
+                if (answers != null && ("GET" in answers || "POST" in answers)) {
+                    click(if (look == Look.EN_LIGHT) "Restore these accounts" else "Riprendi questi conti")
+                    Thread.sleep(500)
+                }
+                picture("restore-$name-$look".lowercase())
+            }
+        }
+        // A key that this phone cannot read: the next one has another.
+        val account = Account(running()).apply { save(running(), "Pane") }
+        val key = JSONObject().put("enabled", true).put("baseUrl", "http://127.0.0.1:1/v1").put("model", "m").put("apiKey", "typed-by-hand")
+        call(running(), "PUT", "/api/v1/ai/settings", key)
+        call(running(), "POST", "/api/v1/app/backup")
+        val zip = raw("su 0 cat $FILES/cloudbank/backup/cloudbank.zip").use { it.readBytes() }
+        sh("pm clear $APP")
+        open()
+        waitForPage()
+        val (server, _) = restore(running(), zip)
+        assertEquals(listOf("Pane"), account.saved(server))
+        for (look in Look.entries) {
+            dress(look)
+            call(server, "PATCH", "/api/v1/auth/me", JSONObject().put("locale", look.language.take(2)))
+            goTo("/")
+            page("the end, $look", "document.body.innerText.includes('${if (look == Look.EN_LIGHT) "are back" else "sono tornati"}')")
+            picture("restore-done-$look".lowercase())
+        }
+    }
+
     private companion object {
         const val SHOTS = "/data/local/tmp/shots"
     }

@@ -4542,6 +4542,72 @@
       "nobodyTakes": "Nenhum app deste celular aceita o arquivo.",
       "sendCopy": "Enviar uma cópia",
       "whoHasFile": "Quem tem o arquivo pode ler suas contas: guarde-o em um lugar seguro."
+    },
+    "restore": {
+      "have": "Tenho um backup",
+      "checking": "Verificando o arquivo…",
+      "restoring": "Trazendo suas contas de volta…",
+      "takes": "Pode levar alguns minutos: deixe o CloudBank aberto.",
+      "right": "Este é o backup certo?",
+      "of": "Backup de {{day}}",
+      "at": "{{time}}, {{size}}",
+      "transactions_one": "{{n}} transação",
+      "transactions_other": "{{n}} transações",
+      "last": "Última transação",
+      "attachments": "Anexos",
+      "good": "O arquivo está em ordem. Aqui ainda não há contas, então você não perde nada.",
+      "missing_one": "Falta {{count}} anexo: ele já não existia quando o backup foi feito.",
+      "missing_other": "Faltam {{count}} anexos: eles já não existiam quando o backup foi feito.",
+      "take": "Recuperar estas contas",
+      "chooseOther": "Escolher outro arquivo",
+      "chooseAgain": "Escolher o arquivo de novo",
+      "toStart": "Voltar ao início",
+      "back": "Suas contas voltaram",
+      "found": "{{wallets}} e {{transactions}}.",
+      "foundUntil": "{{wallets}} e {{transactions}}, até {{day}}.",
+      "backupOn": "O backup automático já está ligado.",
+      "ai": "Se você usava a IA, digite a chave dela de novo nas Configurações: ela não está no backup.",
+      "open": "Abrir o CloudBank",
+      "unchanged": "Nada mudou neste celular.",
+      "update": "Atualizar o CloudBank",
+      "why": {
+        "damaged": {
+          "title": "Este arquivo não pode ser usado",
+          "body": "Ele está incompleto ou danificado. Tente com o backup de outro dia."
+        },
+        "newer": {
+          "title": "Primeiro atualize o CloudBank",
+          "body": "O backup vem de uma versão mais nova que esta. Atualize o app e depois escolha o arquivo de novo."
+        },
+        "no_accounts": {
+          "title": "Não há contas neste backup",
+          "body": "Ele foi feito quando o CloudBank ainda estava vazio. Tente com o backup de outro dia."
+        },
+        "not_phone": {
+          "title": "Este backup vem de um servidor",
+          "body": "Aqui só dá para recuperar um backup feito pelo app em um celular."
+        },
+        "disk_full": {
+          "title": "O celular está cheio",
+          "body": "Suas contas precisam de mais espaço do que há. Libere um pouco e depois escolha o arquivo de novo."
+        },
+        "stopped": {
+          "title": "A verificação não terminou",
+          "body": "Escolha o arquivo de novo. Se ele está na nuvem, baixe-o antes para o celular."
+        },
+        "nothing_checked": {
+          "title": "Escolha o arquivo de novo",
+          "body": "Enquanto isso o CloudBank foi fechado, então o arquivo precisa ser verificado de novo."
+        },
+        "in_use": {
+          "title": "Já há contas aqui",
+          "body": "Um backup só pode ser recuperado em um celular sem contas."
+        },
+        "undone": {
+          "title": "Suas contas não voltaram",
+          "body": "O CloudBank não conseguiu abrir o que há no backup. Tente de novo, ou tente com o backup de outro dia."
+        }
+      }
     }
   }
 }

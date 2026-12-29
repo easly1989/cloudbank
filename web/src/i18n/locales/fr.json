@@ -4542,6 +4542,72 @@
       "nobodyTakes": "Aucune app de ce téléphone n’accepte le fichier.",
       "sendCopy": "Envoyer une copie",
       "whoHasFile": "Qui a le fichier peut lire vos comptes : gardez-le en lieu sûr."
+    },
+    "restore": {
+      "have": "J’ai une sauvegarde",
+      "checking": "Vérification du fichier…",
+      "restoring": "Remise en place de vos comptes…",
+      "takes": "Cela peut prendre quelques minutes : gardez CloudBank ouvert.",
+      "right": "Est-ce la bonne sauvegarde ?",
+      "of": "Sauvegarde du {{day}}",
+      "at": "{{time}}, {{size}}",
+      "transactions_one": "{{n}} opération",
+      "transactions_other": "{{n}} opérations",
+      "last": "Dernière opération",
+      "attachments": "Pièces jointes",
+      "good": "Le fichier est en ordre. Il n’y a pas encore de comptes ici, vous ne perdez donc rien.",
+      "missing_one": "Il manque {{count}} pièce jointe : elle n’était déjà plus là au moment de la sauvegarde.",
+      "missing_other": "Il manque {{count}} pièces jointes : elles n’étaient déjà plus là au moment de la sauvegarde.",
+      "take": "Reprendre ces comptes",
+      "chooseOther": "Choisir un autre fichier",
+      "chooseAgain": "Choisir à nouveau le fichier",
+      "toStart": "Revenir au début",
+      "back": "Vos comptes sont de retour",
+      "found": "{{wallets}} et {{transactions}}.",
+      "foundUntil": "{{wallets}} et {{transactions}}, jusqu’au {{day}}.",
+      "backupOn": "La sauvegarde automatique est déjà activée.",
+      "ai": "Si vous utilisiez l’IA, saisissez à nouveau sa clé dans les Paramètres : elle n’est pas dans la sauvegarde.",
+      "open": "Ouvrir CloudBank",
+      "unchanged": "Rien n’a changé sur ce téléphone.",
+      "update": "Mettre à jour CloudBank",
+      "why": {
+        "damaged": {
+          "title": "Ce fichier est inutilisable",
+          "body": "Il est incomplet ou abîmé. Essayez avec la sauvegarde d’un autre jour."
+        },
+        "newer": {
+          "title": "Mettez d’abord CloudBank à jour",
+          "body": "La sauvegarde vient d’une version plus récente que celle-ci. Mettez l’app à jour, puis choisissez à nouveau le fichier."
+        },
+        "no_accounts": {
+          "title": "Cette sauvegarde ne contient aucun compte",
+          "body": "Elle a été faite quand CloudBank était encore vide. Essayez avec la sauvegarde d’un autre jour."
+        },
+        "not_phone": {
+          "title": "Cette sauvegarde vient d’un serveur",
+          "body": "Ici, on ne peut reprendre qu’une sauvegarde faite par l’app sur un téléphone."
+        },
+        "disk_full": {
+          "title": "Le téléphone est plein",
+          "body": "Vos comptes demandent plus de place qu’il n’y en a. Libérez-en un peu, puis choisissez à nouveau le fichier."
+        },
+        "stopped": {
+          "title": "La vérification n’est pas allée au bout",
+          "body": "Choisissez à nouveau le fichier. S’il est dans le cloud, téléchargez-le d’abord sur le téléphone."
+        },
+        "nothing_checked": {
+          "title": "Choisissez à nouveau le fichier",
+          "body": "CloudBank s’est fermé entre-temps : il faut vérifier le fichier à nouveau."
+        },
+        "in_use": {
+          "title": "Il y a déjà des comptes ici",
+          "body": "Une sauvegarde ne peut être reprise que sur un téléphone sans comptes."
+        },
+        "undone": {
+          "title": "Vos comptes ne sont pas revenus",
+          "body": "CloudBank n’a pas pu ouvrir le contenu de la sauvegarde. Réessayez, ou essayez avec la sauvegarde d’un autre jour."
+        }
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -39,8 +39,9 @@ function mockFetch(routes: Routes) {
   );
 }
 
-function renderApp(route = "/") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function renderApp(route = "/", client = newClient()) {
   return render(
     <MantineProvider>
       <QueryClientProvider client={client}>
@@ -99,6 +100,7 @@ describe("App routing", () => {
   it("asks the app's person where the accounts are, and starts on the phone", async () => {
     const routes: Routes = {
       "/api/v1/setup/status": { body: { needsSetup: true, app: true } },
+      "/api/v1/app/restore": { body: { outcome: "none", retype: [] } },
       "/api/v1/auth/me": { status: 401, body: { error: { code: "unauthorized", message: "no" } } },
       "/api/v1/app/start": { body: null },
     };
@@ -123,10 +125,106 @@ describe("App routing", () => {
   it("asks again in the app when a start stopped halfway", async () => {
     mockFetch({
       "/api/v1/setup/status": { body: { needsSetup: false, app: true } },
+      "/api/v1/app/restore": { body: { outcome: "none", retype: [] } },
       "/api/v1/auth/me": { status: 401, body: { error: { code: "unauthorized", message: "no" } } },
     });
     renderApp("/transactions");
     expect(await screen.findByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  // Also when the app was closed before it could say so (#1043).
+  it("says in the app that the accounts are back, once", async () => {
+    const routes: Routes = {
+      "/api/v1/setup/status": { body: { needsSetup: false, app: true } },
+      "/api/v1/auth/me": { body: { ...admin, locale: "it" } },
+      "/api/v1/wallets": { body: [] },
+      "/api/v1/catalog/currencies": { body: [] },
+      "/api/v1/app/restore": { body: { outcome: "done", retype: [] } },
+    };
+    mockFetch(routes);
+    renderApp("/setup");
+    expect(await screen.findByText("I tuoi conti sono tornati")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Apri CloudBank" }));
+    expect(await screen.findByText("Crea il tuo primo portafoglio")).toBeInTheDocument();
+    const asked = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/v1/app/restore");
+    expect(asked.map(([, init]) => init?.method ?? "GET")).toEqual(["GET", "DELETE"]);
+    await i18n.changeLanguage("en");
+  });
+
+  it("shows no page of before while a restore waits for its server", async () => {
+    mockFetch({
+      "/api/v1/setup/status": { body: { needsSetup: false, app: true } },
+      "/api/v1/auth/me": { body: admin },
+      "/api/v1/app/restore": { body: { outcome: "waiting", retype: [] } },
+    });
+    renderApp("/transactions");
+    expect(await screen.findByText("Putting your accounts back…")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  describe("in the app, with someone in and no wallet (#1043)", () => {
+    const backup = {
+      createdAt: "2026-12-24T20:40:00Z",
+      version: "3.22.0",
+      size: 1,
+      attachments: 0,
+      missingAttachments: 0,
+      wallets: [{ title: "Casa", transactions: 2 }],
+      lastTransaction: null,
+      retype: [],
+    };
+    const phone = (outcome: string): Routes => ({
+      "/api/v1/setup/status": { body: { needsSetup: false, app: true } },
+      "/api/v1/auth/me": { body: admin },
+      "/api/v1/wallets": { body: [] },
+      "/api/v1/catalog/currencies": { body: [] },
+      "/api/v1/app/restore": { body: { outcome, retype: [] } },
+    });
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    const pick = () =>
+      fireEvent.change(document.querySelector("input[type=file]")!, {
+        target: { files: [new File(["zip"], "a.zip")] },
+      });
+
+    it("restores from the first-wallet page, whatever the next server answers meanwhile", async () => {
+      const routes = phone("none");
+      mockFetch(routes);
+      const qc = newClient();
+      renderApp("/", qc);
+      await screen.findByText("Create your first wallet");
+      expect(screen.getByRole("button", { name: "I have a backup" })).toBeEnabled();
+      routes["/api/v1/app/restore"] = { body: backup };
+      pick();
+      await screen.findByText("Is this the right backup?");
+      routes["/api/v1/app/restore/apply"] = { body: null };
+      routes["/api/v1/app/restore"] = { body: { outcome: "waiting", retype: [] } };
+      press("Restore these accounts");
+      await screen.findByText("Putting your accounts back…");
+      await waitFor(() =>
+        expect(qc.getQueryData(["app-restore"])).toMatchObject({ outcome: "waiting" }),
+      );
+      // The person comes back to the app: the pages ask who is in, and for the wallets.
+      act(() => qc.setQueryData(["wallets"], [{ id: 1, title: "Casa" }]));
+      expect(screen.getByText("Putting your accounts back…")).toBeInTheDocument();
+
+      act(() => qc.setQueryData(["wallets"], []));
+      routes["/api/v1/app/restore"] = { body: { outcome: "undone", retype: [] } };
+      await screen.findByText("Your accounts did not come back", {}, { timeout: 3_000 });
+      press("Back to the start");
+      await waitFor(() =>
+        expect(qc.getQueryData(["app-restore"])).toMatchObject({ outcome: "none" }),
+      );
+      expect(await screen.findByText("Create your first wallet")).toBeVisible();
+    });
+
+    it("goes back to the first-wallet page, also when the app was closed meanwhile", async () => {
+      mockFetch(phone("undone"));
+      renderApp("/");
+      await screen.findByText("Your accounts did not come back");
+      press("Back to the start");
+      expect(await screen.findByText("Create your first wallet")).toBeInTheDocument();
+      expect(screen.queryByRole("radio")).toBeNull();
+    });
   });
 
   it("shows the login page when not authenticated", async () => {
@@ -150,6 +248,8 @@ describe("App routing", () => {
     });
     renderApp("/");
     expect(await screen.findByText("Create your first wallet")).toBeInTheDocument();
+    // Only the Android app has a backup to restore here (#1043).
+    expect(screen.queryByRole("button", { name: "I have a backup" })).toBeNull();
   });
 
   it("shows the dashboard when authenticated with a wallet", async () => {

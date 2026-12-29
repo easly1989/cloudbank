@@ -23,9 +23,11 @@ var (
 
 // shape lists every table with its columns, and every index, trigger and view
 // with what it does. A table's own text depends on how it got its columns.
+// SQLite lets nobody make a trigger with a name of its own, but runs one that
+// was written into the file.
 const shape = `SELECT m.type || ' ' || m.name || ' ' || COALESCE(c.name, iif(m.type = 'table', '', m.sql), '')
 	FROM sqlite_master m LEFT JOIN pragma_table_xinfo(m.name) c ON m.type = 'table'
-	WHERE m.name NOT LIKE 'sqlite\_%' ESCAPE '\' ORDER BY 1`
+	WHERE m.type NOT IN ('table', 'index') OR m.name NOT LIKE 'sqlite\_%' ESCAPE '\' ORDER BY 1`
 
 // Inspect looks at the database in dataDir, which can come from anywhere (#1013):
 // it must be sound, and have exactly the tables of a version that this build can

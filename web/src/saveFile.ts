@@ -72,6 +72,11 @@ export function openInPhone(path: string, name: string): boolean {
   return !!app;
 }
 
+/** In the Android app, opens CloudBank's page in the phone's store. The shell says so when there is none. */
+export function openStore() {
+  shell()?.postMessage(JSON.stringify({ do: "store" }));
+}
+
 /** How the app's automatic backup stands (Backup.kt). */
 export interface PhoneBackup {
   on: boolean;

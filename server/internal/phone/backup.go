@@ -125,7 +125,7 @@ type Data struct {
 	dir    string
 	limits limits
 	mu     sync.Mutex // one backup or restore at a time
-	staged bool       // restore/new is whole and good, and waits for Apply
+	staged *Contents  // what restore/new has. It is whole and good, and waits for Apply
 	// step comes before each thing done to a file. Only tests set it, to stop or
 	// fail there.
 	step func(string) error
@@ -432,8 +432,9 @@ func (d *Data) readBack(f *zip.File) error {
 type archive struct {
 	*os.File
 	manifest
-	size  int64
-	files []*zip.File
+	size     int64
+	unpacked int64
+	files    []*zip.File
 }
 
 // open looks at a zip without unpacking anything. The caller closes it.
@@ -491,6 +492,7 @@ func (d *Data) open(path string) (_ *archive, err error) {
 	if !a.Raw && stored != a.Attachments {
 		return nil, refuse("damaged", "%d attachments, and it had %d", stored, a.Attachments)
 	}
+	a.unpacked = total
 	return a, nil
 }
 
@@ -549,6 +551,10 @@ func contents(ctx context.Context, q *sql.DB, made time.Time) (Contents, []saved
 	}
 	if err := rows.Err(); err != nil {
 		return c, nil, err
+	}
+	// Such a backup would also take the place of the day's good one.
+	if len(c.Wallets) == 0 {
+		return c, nil, refuse("no_accounts", "it has no wallet")
 	}
 	last := TransactionBrief{}
 	err = q.QueryRowContext(ctx, `SELECT t.date, COALESCE(p.name, ''), t.memo FROM transactions t

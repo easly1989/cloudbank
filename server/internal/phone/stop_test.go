@@ -127,7 +127,7 @@ func copied(t *testing.T, dir string) string {
 // for each of them.
 func which(t *testing.T, dir string, old, fresh map[string]string) string {
 	t.Helper()
-	found := ""
+	whose := ""
 	for i := range maxTries + 2 {
 		d, st, err := begin(t, dir)
 		if err != nil {
@@ -135,7 +135,11 @@ func which(t *testing.T, dir string, old, fresh map[string]string) string {
 		}
 		mark, _ := d.mark()
 		_ = st.Close()
-		if left := names(t, filepath.Join(dir, "restore")); len(left) > 1 || len(left) == 1 && left[0] != mark {
+		left := names(t, filepath.Join(dir, "restore"))
+		if mark == markDone { // and what was in it
+			left = slices.DeleteFunc(left, func(name string) bool { return name == found })
+		}
+		if len(left) > 1 || len(left) == 1 && left[0] != mark {
 			t.Errorf("left in restore/: %v", left)
 		}
 		if left, _ := exists(d.path("backup/work")); left {
@@ -152,12 +156,12 @@ func which(t *testing.T, dir string, old, fresh map[string]string) string {
 		default:
 			t.Fatalf("start %d: mark %q, and neither: not the old for %v, not the new for %v", i+1, mark, a, b)
 		}
-		if i > 0 && now != found {
-			t.Fatalf("start %d has the %s data, and the one before the %s", i+1, now, found)
+		if i > 0 && now != whose {
+			t.Fatalf("start %d has the %s data, and the one before the %s", i+1, now, whose)
 		}
-		found = now
+		whose = now
 	}
-	return found
+	return whose
 }
 
 // count runs work whole on a copy, and returns the steps it took.

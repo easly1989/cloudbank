@@ -258,7 +258,7 @@ class FilesOnPhoneTest : PageTest() {
         // A page that is not told of the cancel would never ask again.
         chooseIn(ATTACH)
         val (first, second) = files.keys.map { name -> until(name) { title(name) } }
-        centre(first).let { (x, y) -> sh("input swipe $x $y $x $y 1200") }
+        press(first, long = true)
         until("the first is marked") { find { "${it.viewIdResourceName}".endsWith("action_menu_select") } }
         press(second)
         until("the button that takes both") { find { "${it.viewIdResourceName}".endsWith("action_menu_select") } }.let(::press)
@@ -401,14 +401,6 @@ class FilesOnPhoneTest : PageTest() {
         tap(x, y)
         page("all the fields", "var b=[...document.querySelectorAll('[role=dialog] button')]" +
             ".find(b=>b.textContent.startsWith('More details'));!!b&&(b.ariaExpanded=='true'||(b.click(),false))")
-    }
-
-    /** The phone's picker opens where this app was last: after this, in Download. */
-    private fun goInDownloads() {
-        js("""cloudbankApp.postMessage('{"do":"save","id":1,"name":"first.txt","data":"eA=="}')""")
-        val name = saveAs("first.txt")
-        untilTrue("the first file") { sum(name).isNotEmpty() }
-        waitForPage()
     }
 
     /** With an open keyboard the first Back only closes that. */

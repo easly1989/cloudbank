@@ -180,6 +180,8 @@ export const api = {
   postForm: <T>(path: string, form: FormData) => write<T>(path, { method: "POST", body: form }),
   /** Sends a JSON file as it is, without reading it into the page's memory. */
   postFile: <T>(path: string, file: File) => write<T>(path, { method: "POST", body: file }),
+  putFile: <T>(path: string, file: File, type: string, signal: AbortSignal) =>
+    write<T>(path, { method: "PUT", body: file, headers: { "Content-Type": type }, signal }),
 };
 
 export interface Health {

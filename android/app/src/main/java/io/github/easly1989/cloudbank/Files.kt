@@ -188,6 +188,11 @@ internal class Files(
         when (wish.optString("do")) {
             "save" -> save(wish.optInt("id"), name, path, wish.optString("data"), answer)
             "open" -> if (path != null) open(name, path)
+            "store" -> try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${activity.packageName}")))
+            } catch (_: ActivityNotFoundException) {
+                say(R.string.no_store)
+            }
             "backup" -> {
                 watching = answer
                 backup.onChange = tellBackup

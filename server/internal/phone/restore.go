@@ -3,6 +3,7 @@
 package phone
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -33,8 +34,11 @@ import (
 // so changing it needs no space on a full phone.
 const (
 	markApply  = "apply-" // and how many starts have tried
-	markDone   = "done"
+	markDone   = "done"   // this one and the next stay until Discard: the person has seen how it ended
 	markUndone = "undone"
+	// found has what was in the restored backup. When the restored data has opened,
+	// a schedule may have added to it already.
+	found = "contents.json"
 	// maxTries is how many starts may fail or be killed before the old data
 	// comes back.
 	maxTries = 3
@@ -48,6 +52,7 @@ var (
 	errWaiting = errors.New("a restore waits for the next start")
 	errNothing = errors.New("no checked backup to restore")
 	errBusy    = errors.New("attachments were deleted during each try")
+	errInUse   = errors.New("there are wallets here already")
 )
 
 // mark is the name of the mark in restore/, or "" for none.
@@ -85,11 +90,11 @@ func (d *Data) Stage(ctx context.Context, file io.Reader) (Contents, error) {
 	if err != nil {
 		return c, errors.Join(err, d.clean())
 	}
-	d.staged = true
+	d.staged = &c
 	return c, nil
 }
 
-// Discard forgets what Stage made.
+// Discard forgets what Stage made, and how the last restore ended.
 func (d *Data) Discard() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -102,7 +107,12 @@ func (d *Data) unstage() error {
 	} else if waiting {
 		return errWaiting
 	}
-	d.staged = false
+	d.staged = nil
+	for _, name := range []string{markDone, markUndone, found} {
+		if err := os.Remove(d.path("restore/" + name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
 	return d.clean()
 }
 
@@ -128,6 +138,9 @@ func (d *Data) unpack(ctx context.Context, file io.Reader) (Contents, error) {
 		return Contents{}, err
 	}
 	defer func() { _ = a.Close() }()
+	if err := d.room(fresh, a.unpacked); err != nil {
+		return Contents{}, err
+	}
 
 	folders := map[string]bool{filepath.Join(fresh, "attachments"): true}
 	for _, e := range a.files {
@@ -235,13 +248,18 @@ func (d *Data) Apply() error {
 	if waiting, err := d.waiting(); err != nil || waiting {
 		return err // asked twice
 	}
-	if !d.staged {
+	if d.staged == nil {
 		return errNothing
 	}
-	for _, old := range []string{markDone, markUndone} {
-		if err := os.Remove(d.path("restore/" + old)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
+	seen, err := json.Marshal(d.staged)
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(d.path("restore/" + found)); err != nil { // of a try that failed below
+		return err
+	}
+	if err := d.save(d.path("restore/"+found), bytes.NewReader(seen), "note what is in it"); err != nil {
+		return err
 	}
 	if err := d.nameRestore(); err != nil {
 		return err
@@ -256,7 +274,7 @@ func (d *Data) Apply() error {
 	if err := d.sync(d.path("restore")); err != nil {
 		return errors.Join(err, os.Remove(mark))
 	}
-	d.staged = false
+	d.staged = nil
 	close(d.Restart)
 	return nil
 }
@@ -367,7 +385,11 @@ func (d *Data) undo(mark string) error {
 // tidy removes what is left when nothing waits. It only takes space, so failing
 // is no reason not to start.
 func (d *Data) tidy() {
-	if err := errors.Join(d.clean(), os.RemoveAll(d.path("backup/work"))); err != nil {
+	mark, err := d.mark()
+	if err == nil && mark != markDone {
+		err = os.RemoveAll(d.path("restore/" + found))
+	}
+	if err := errors.Join(err, d.clean(), os.RemoveAll(d.path("backup/work"))); err != nil {
 		slog.Warn("could not remove what a backup or a restore left", "error", err)
 	}
 }
@@ -455,6 +477,8 @@ func codeOf(err error) (int, string) {
 		return http.StatusConflict, "nothing_checked"
 	case errors.Is(err, errBusy):
 		return http.StatusConflict, "busy"
+	case errors.Is(err, errInUse):
+		return http.StatusConflict, "in_use"
 	}
 	return http.StatusInternalServerError, "internal"
 }
@@ -470,7 +494,15 @@ func (d *Data) postBackup(ctx context.Context, _ http.ResponseWriter, r *http.Re
 
 func (d *Data) putRestore(ctx context.Context, w http.ResponseWriter, r *http.Request) (any, error) {
 	body := http.MaxBytesReader(w, &sent{r.Body, http.NewResponseController(w), d.limits.silence}, d.limits.size)
-	c, err := d.Stage(ctx, body)
+	// The one checked before takes space, and is not needed any more.
+	err := d.Discard()
+	if err == nil {
+		err = d.room(d.dir, max(r.ContentLength, 0))
+	}
+	var c Contents
+	if err == nil {
+		c, err = d.Stage(ctx, body)
+	}
 	if err != nil {
 		// An app that is still sending would fail there, and never read the answer.
 		_, _ = io.Copy(io.Discard, body)
@@ -496,7 +528,16 @@ func (d *Data) deleteRestore(context.Context, http.ResponseWriter, *http.Request
 	return nil, d.Discard()
 }
 
-func (d *Data) applyRestore(context.Context, http.ResponseWriter, *http.Request) (any, error) {
+func (d *Data) applyRestore(ctx context.Context, _ http.ResponseWriter, r *http.Request) (any, error) {
+	if r.URL.Query().Get("ifEmpty") == "true" {
+		var wallets int
+		if err := d.Store.Read().QueryRowContext(ctx, `SELECT COUNT(*) FROM wallets`).Scan(&wallets); err != nil {
+			return nil, err
+		}
+		if wallets > 0 {
+			return nil, errInUse
+		}
+	}
 	return nil, d.Apply()
 }
 
@@ -513,5 +554,12 @@ func (d *Data) getRestore(ctx context.Context, _ http.ResponseWriter, _ *http.Re
 		mark = "none"
 	}
 	again, err := retype(ctx, d.Store.Read())
-	return map[string]any{"outcome": mark, "retype": again}, err
+	out := map[string]any{"outcome": mark, "retype": again}
+	if mark == markDone {
+		// Without it the page says less.
+		if seen, err := os.ReadFile(d.path("restore/" + found)); err == nil && json.Valid(seen) {
+			out["restored"] = json.RawMessage(seen)
+		}
+	}
+	return out, err
 }

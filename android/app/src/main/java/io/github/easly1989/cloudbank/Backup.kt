@@ -164,7 +164,7 @@ internal class Backup(private val context: Context, private val server: LocalSer
         return fresh
     }
 
-    /** Has the server bring [file] up to date. False when nobody has begun to use the app. */
+    /** Has the server bring [file] up to date. False when there is no wallet yet. */
     private fun Line.refresh(always: Boolean): Boolean {
         val made = saved.getString("made", null).takeIf { !always && file.exists() }
         try {
@@ -180,7 +180,7 @@ internal class Backup(private val context: Context, private val server: LocalSer
                     return true
                 }
                 when (code(answer)) {
-                    "no_accounts" -> return false
+                    "no_accounts", "restarting" -> return false // nothing yet, or a restore that puts all of it there soon
                     "disk_full" -> throw NoBackup("full")
                     "busy" -> throw NoBackup("busy")
                     else -> throw NoBackup("failed")

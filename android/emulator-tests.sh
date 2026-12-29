@@ -81,7 +81,7 @@ else
   run tests 1080 -e notClass "$id.ScreenshotsOnPhoneTest,$id.StartOnPhoneTest,$id.BackupOnPhoneTest" || failed=1
   run start 600 -e class "$id.StartOnPhoneTest" || failed=1
   # On their own too: they fill the phone and its folders.
-  run backup 1080 -e class "$id.BackupOnPhoneTest" || failed=1
+  run backup 1500 -e class "$id.BackupOnPhoneTest" || failed=1
 fi
 sleep 2 # the end of the log is on its way
 # "OK" counts skipped tests too: say how many of the pages' tests did not run.

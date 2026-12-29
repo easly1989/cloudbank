@@ -179,7 +179,7 @@ export interface paths {
          */
         put: operations["checkAppRestore"];
         post?: never;
-        /** Forget the checked backup (Android app only) */
+        /** Forget the checked backup, and how the last restore ended (Android app only) */
         delete: operations["discardAppRestore"];
         options?: never;
         head?: never;
@@ -8314,7 +8314,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description damaged: the database itself is; no_accounts: nobody has used the app yet; too_large: a restore would refuse it. */
+            /** @description damaged: the database itself is; no_accounts: there is no wallet yet; too_large: a restore would refuse it. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8351,11 +8351,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         /**
-                         * @description waiting: the server has yet to start again. done: the data is the restored one. undone: the restored data did not open, and the data from before is back.
+                         * @description waiting: the server has yet to start again. done: the data is the restored one. undone: the restored data did not open, and the data from before is back. These two stay until a DELETE or the next PUT.
                          * @enum {string}
                          */
                         outcome: "none" | "waiting" | "done" | "undone";
                         retype: components["schemas"]["AppRetype"];
+                        /** @description What the restored backup had in it; only with done. */
+                        restored?: components["schemas"]["AppBackup"];
                     };
                 };
             };
@@ -8419,7 +8421,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The file cannot be used, and nothing changed. damaged: incomplete or broken. newer: from a later version of CloudBank. not_backup: not a backup of CloudBank. not_phone: the data of a server, with more people or an administrator. no_accounts: nobody had used it yet. unsafe: it holds something that no backup has. too_large: it unpacks to far more than its size, or has too many files. */
+            /** @description The file cannot be used, and nothing changed. damaged: incomplete or broken. newer: from a later version of CloudBank. not_backup: not a backup of CloudBank. not_phone: the data of a server, with more people or an administrator. no_accounts: it has no wallet. unsafe: it holds something that no backup has. too_large: it unpacks to far more than its size, or has too many files. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8477,7 +8479,10 @@ export interface operations {
     };
     applyAppRestore: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Refuse when there are wallets here, which the backup would replace. */
+                ifEmpty?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8500,7 +8505,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description nothing_checked: no file was checked since the server started. */
+            /** @description nothing_checked: no file was checked since the server started. in_use: with ifEmpty, there are wallets here. */
             409: {
                 headers: {
                     [name: string]: unknown;
