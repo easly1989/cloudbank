@@ -67,6 +67,9 @@ All notable changes to CloudBank are documented here. The format is based on
   it, and choosing an account from the title keeps it when the page reloads.
 - **Shift+Enter** in a new transaction saves it and starts the next one from
   **Account**, **Status** and **Payment** too. It used to open their list (#1021).
+- A scheduled transfer gives its tags to both entries, and the schedule sheet has a
+  **Tags** field. A schedule filled in from a saved template keeps that template's
+  tags and info (#1048).
 
 ## [3.22.0] — 2026-12-25
 

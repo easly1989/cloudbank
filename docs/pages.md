@@ -447,12 +447,12 @@ only money coming in.
     the wallet's base currency.
 - **Adding and editing.** **New schedule** opens a sheet beside the page: the
   name, **Expense**, **Income** or **Transfer**, the amount, the payee, the
-  account, how often and from when, and whether it posts itself. **More
+  account, tags, how often and from when, and whether it posts itself. **More
   details** holds the category, memo, payment mode, the weekend handling, **Post
   days early** and a limit on the number of occurrences.
 - **A recurring transfer.** On **Transfer** the sheet asks for **From** and
   **To** instead of a payee and a category, and posts both entries on each due
-  date. For now the two accounts must be in the same currency: with different
+  date, each with the schedule's tags. For now the two accounts must be in the same currency: with different
   ones the sheet says so and cannot be saved, and the server refuses it too.
 - **The payee is required** for every schedule except a transfer.
   - Schedules saved without one, such as imported ones, are counted in a banner
