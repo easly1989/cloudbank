@@ -28,6 +28,10 @@ type Querier interface {
 	AccountBalanceDeltas(ctx context.Context, arg AccountBalanceDeltasParams) ([]AccountBalanceDeltasRow, error)
 	AddAIWalletOff(ctx context.Context, arg AddAIWalletOffParams) error
 	AddAssignmentTag(ctx context.Context, arg AddAssignmentTagParams) error
+	// A ref the bank gives as pending, for a transaction that carries it or that it
+	// was merged into. Not for one with a booked form merged into it: that one says
+	// the movement has booked, whatever the bank still gives of the other.
+	AddPendingImportRef(ctx context.Context, arg AddPendingImportRefParams) error
 	AddSyncAlias(ctx context.Context, arg AddSyncAliasParams) error
 	AddSyncReceipt(ctx context.Context, arg AddSyncReceiptParams) error
 	AddTransactionTag(ctx context.Context, arg AddTransactionTagParams) error
@@ -36,6 +40,9 @@ type Querier interface {
 	AttachmentBytesForWallet(ctx context.Context, walletID int64) (int64, error)
 	// The server started: see 0086. Nothing to do while no phone is linked.
 	BeginSyncEpoch(ctx context.Context) error
+	// Before a transaction gets a new ref: that one is as pending as its own. Not for
+	// a reconciled one, whose new ref the bank has booked and no sync settles.
+	CarryPendingImportRef(ctx context.Context, arg CarryPendingImportRefParams) error
 	// What each category holds, per account currency: its lines dated in
 	// [from_date, to_date], their sum, and the latest line on or before to_date.
 	// Plain transactions and split lines are summed apart, so a category and
@@ -85,6 +92,7 @@ type Querier interface {
 	CountPayeeTransactions(ctx context.Context, walletID int64) ([]CountPayeeTransactionsRow, error)
 	CountPayeesInWallet(ctx context.Context, arg CountPayeesInWalletParams) (int64, error)
 	CountPayeesWithCategory(ctx context.Context, defaultCategoryID sql.NullInt64) (int64, error)
+	CountPendingImportRef(ctx context.Context, arg CountPendingImportRefParams) (int64, error)
 	CountSubcategories(ctx context.Context, parentID sql.NullInt64) (int64, error)
 	CountTemplateSchedules(ctx context.Context, templateID int64) (int64, error)
 	CountTemplatesInWallet(ctx context.Context, arg CountTemplatesInWalletParams) (int64, error)
@@ -146,6 +154,7 @@ type Querier interface {
 	DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (int64, error)
 	DeletePayee(ctx context.Context, id int64) error
 	DeletePayeeCleanup(ctx context.Context, walletID int64) error
+	DeletePendingImportRef(ctx context.Context, arg DeletePendingImportRefParams) error
 	DeletePluggyConfig(ctx context.Context, walletID int64) error
 	DeletePushSubscription(ctx context.Context, arg DeletePushSubscriptionParams) error
 	DeletePushSubscriptionByEndpoint(ctx context.Context, endpoint string) error
@@ -312,6 +321,7 @@ type Querier interface {
 	InsertPayee(ctx context.Context, arg InsertPayeeParams) (Payee, error)
 	// A payee back with its own id: undoing a cleanup's merge (#708).
 	InsertPayeeWithID(ctx context.Context, arg InsertPayeeWithIDParams) error
+	InsertPendingImportRef(ctx context.Context, arg InsertPendingImportRefParams) error
 	InsertRecoveryCode(ctx context.Context, arg InsertRecoveryCodeParams) error
 	InsertRecurringIgnored(ctx context.Context, arg InsertRecurringIgnoredParams) error
 	InsertReminderIfNew(ctx context.Context, arg InsertReminderIfNewParams) (int64, error)
@@ -331,10 +341,9 @@ type Querier interface {
 	// can change the date, and before a merge moves the ref. date is the one the ref
 	// will be on. A day kept before stays, being the bank's. One that the date came
 	// back to, or that an undone merge put back, says the same as none: only whether
-	// it had booked is brought up to date. The sync reconciles what has
-	// booked, so the status now says whether this one had. A person can change it:
-	// a pending one they reconciled can then come in twice, and a booked one they
-	// set back can be taken for a new payment on its date.
+	// it had booked is brought up to date. A pending one that is reconciled counts as
+	// booked: its own date then says nothing of the bank's, and a new payment on it
+	// would be left out. It can come in twice instead.
 	KeepImportRefDay(ctx context.Context, arg KeepImportRefDayParams) error
 	// The month's largest expenses for a report (#696): date, amount in the
 	// account's currency, payee. Transfers and categories kept out of the reports
@@ -358,6 +367,8 @@ type Querier interface {
 	ListAIReportUsers(ctx context.Context) ([]ListAIReportUsersRow, error)
 	ListAIReports(ctx context.Context, arg ListAIReportsParams) ([]ListAIReportsRow, error)
 	ListAISends(ctx context.Context, arg ListAISendsParams) ([]ListAISendsRow, error)
+	// The flags that go when a transaction does: its own, and those of its pairs.
+	ListAIUnusualFor(ctx context.Context, id int64) ([]AiUnusual, error)
 	// The people whose AI looks for unusual transactions (#700).
 	ListAIUnusualUsers(ctx context.Context) ([]ListAIUnusualUsersRow, error)
 	ListAIWalletsOff(ctx context.Context, userID int64) ([]int64, error)
@@ -418,6 +429,7 @@ type Querier interface {
 	ListImportRefDays(ctx context.Context, accountID int64) ([]ListImportRefDaysRow, error)
 	ListImportRefMetaForAccount(ctx context.Context, accountID int64) ([]ListImportRefMetaForAccountRow, error)
 	ListImportRefsForAccount(ctx context.Context, accountID int64) ([]string, error)
+	ListImportRefsMergedInto(ctx context.Context, transactionID sql.NullInt64) ([]string, error)
 	// Bank-imported transactions (they carry an import ref) that still have no
 	// category, so the review can prompt the user to complete them. Split
 	// transactions carry their categories on the splits, and a transfer's legs
@@ -452,7 +464,8 @@ type Querier interface {
 	ListMailPatterns(ctx context.Context, sourceID sql.NullInt64) ([]MailPattern, error)
 	ListMailSources(ctx context.Context, mailboxID int64) ([]MailSource, error)
 	ListMailboxesForWallet(ctx context.Context, walletID int64) ([]Mailbox, error)
-	// With the row each was merged into and its status, when it is still there.
+	// With the row each was merged into, its status and its own ref, when it is still
+	// there.
 	ListMergedImportRefs(ctx context.Context, accountID int64) ([]ListMergedImportRefsRow, error)
 	ListNotificationChannels(ctx context.Context, userID int64) ([]NotificationChannel, error)
 	ListNotificationPrefs(ctx context.Context, userID int64) ([]ListNotificationPrefsRow, error)
@@ -483,6 +496,11 @@ type Querier interface {
 	// are ListWalletTransactionsForRules's.
 	ListPayeeTransactionsSince(ctx context.Context, arg ListPayeeTransactionsSinceParams) ([]ListPayeeTransactionsSinceRow, error)
 	ListPayeesForWallet(ctx context.Context, walletID int64) ([]Payee, error)
+	ListPendingImportRefs(ctx context.Context, accountID int64) ([]string, error)
+	// The pending refs of reconciled transactions, each with every ref that the bank
+	// may book it under: its own, and those merged into it. No sync settles these.
+	// own is 0 for a ref merged into a transaction of another provider.
+	ListPendingRefsOfReconciled(ctx context.Context, accountID int64) ([]ListPendingRefsOfReconciledRow, error)
 	ListPushSubscriptionsForUser(ctx context.Context, userID int64) ([]ListPushSubscriptionsForUserRow, error)
 	ListPushUserIDs(ctx context.Context) ([]int64, error)
 	// The wallet's reconciled rows the bank sync created (origin) or only matched,
@@ -596,8 +614,6 @@ type Querier interface {
 	// Some of the mails that wrote a transaction now point at another one: a
 	// merge moves them to the row it keeps, its undo moves them back (#786).
 	MoveMailMessagesByIDs(ctx context.Context, arg MoveMailMessagesByIDsParams) error
-	// The mails that wrote a transaction now point at the one it was merged into.
-	MoveMailMessagesToTransaction(ctx context.Context, arg MoveMailMessagesToTransactionParams) error
 	MoveTemplatesToPayee(ctx context.Context, arg MoveTemplatesToPayeeParams) error
 	// Undoing a merge: the transactions it moved, those still on the payee it
 	// moved them to.
@@ -659,6 +675,9 @@ type Querier interface {
 	// A feed whose user is still an active member of its wallet, with the wallet's
 	// title for the calendar's name.
 	ResolveCalendarFeed(ctx context.Context, id int64) (ResolveCalendarFeedRow, error)
+	// Puts a flag back as it was, under a new id (an undone merge, #999), unless its
+	// user or the other row of its pair is gone, or the row was flagged again.
+	RestoreAIUnusual(ctx context.Context, arg RestoreAIUnusualParams) error
 	// Puts a transaction back exactly as it was, every column, inserting it when
 	// it is gone (an undone merge, #786). An upsert, not INSERT OR REPLACE: a
 	// replace deletes the row first, and its tags and attachments cascade away.
@@ -683,6 +702,8 @@ type Querier interface {
 	SetAppConfig(ctx context.Context, arg SetAppConfigParams) error
 	SetAssignmentPosition(ctx context.Context, arg SetAssignmentPositionParams) error
 	SetBankConnectionAutoSync(ctx context.Context, arg SetBankConnectionAutoSyncParams) (int64, error)
+	// Only Enable Banking has the choice: the other providers always import cleared.
+	SetBankConnectionBookedAsCleared(ctx context.Context, arg SetBankConnectionBookedAsClearedParams) (int64, error)
 	SetBankConnectionSchedule(ctx context.Context, arg SetBankConnectionScheduleParams) (int64, error)
 	SetChildrenIncome(ctx context.Context, arg SetChildrenIncomeParams) error
 	SetCurrencyBase(ctx context.Context, id int64) error
@@ -708,6 +729,7 @@ type Querier interface {
 	SetMailboxIMAP(ctx context.Context, arg SetMailboxIMAPParams) error
 	SetMailboxPaused(ctx context.Context, arg SetMailboxPausedParams) error
 	SetMailboxSecret(ctx context.Context, arg SetMailboxSecretParams) error
+	SetMergedImportRefRow(ctx context.Context, arg SetMergedImportRefRowParams) error
 	SetNotificationChannelCode(ctx context.Context, arg SetNotificationChannelCodeParams) error
 	SetNotificationChannelError(ctx context.Context, arg SetNotificationChannelErrorParams) error
 	SetNotificationChannelOK(ctx context.Context, arg SetNotificationChannelOKParams) error

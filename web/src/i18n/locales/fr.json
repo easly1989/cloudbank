@@ -1101,6 +1101,15 @@
     "showMore_one": "Afficher {{count}} de plus",
     "showMore_other": "Afficher {{count}} de plus",
     "keepThis": "Garder celle-ci",
+    "keepAskTitle": "Garder celle-ci et supprimer l’autre ?",
+    "keepAskTransfer": "Le virement du {{date}} de <amt>{{amount}}</amt> sera supprimé, ainsi que son autre côté, dans {{account}}.",
+    "keepAskSplit": "L’opération ventilée du {{date}} de <amt>{{amount}}</amt> sera supprimée.",
+    "keepAskPlain": "L’opération du {{date}} de <amt>{{amount}}</amt> sera supprimée.",
+    "keepAskFinal": "Cette action est irréversible.",
+    "keepAskAction": "Supprimer l’autre",
+    "keepOff": "Cela supprimerait l’autre, qui est rapprochée.",
+    "keepOffSide": "Cela supprimerait aussi l’autre côté du virement, dans {{account}}, qui est rapproché.",
+    "keepOffOpen": "Ouvrir dans les opérations",
     "notDuplicate": "Pas un doublon",
     "dismissAll": "Tout marquer comme non-doublons",
     "dismissedAll": "{{count}} paire(s) écartée(s)",
@@ -1271,6 +1280,8 @@
     },
     "autoSync": "Synchronisation automatique",
     "autoSyncHint": "Tenir cette connexion à jour en arrière-plan.",
+    "bookedAsCleared": "Importer comme pointées, non rapprochées",
+    "bookedAsClearedHint": "Les opérations déjà comptabilisées par la banque arrivent pointées, et c’est vous qui les rapprochez. Valable dès la prochaine synchronisation.",
     "schedule": {
       "time": "Heure de synchro",
       "days": "Les jours",
@@ -1304,6 +1315,7 @@
     },
     "section": {
       "autoSync": "Synchronisation automatique",
+      "imported": "Opérations importées",
       "accounts": "Comptes"
     },
     "confirmRemoveTitle": "Retirer « {{name}} » ?",
@@ -4124,7 +4136,8 @@
     "ai_temperature": "Le fournisseur a refusé la requête. Si le modèle n’accepte pas de température (les modèles Claude récents), videz-la dans Paramètres › IA.",
     "phone_limit": "Vous avez déjà 20 téléphones associés : dissociez-en d’abord un dans Paramètres › Compte.",
     "occurrence_moved": "Cette opération récurrente a changé entre-temps, rien n’a donc été fait. La page l’affiche maintenant telle qu’elle est.",
-    "older_server": "Le serveur utilise une version de CloudBank plus ancienne que cette page : rien n’a été modifié. Rechargez la page et réessayez."
+    "older_server": "Le serveur utilise une version de CloudBank plus ancienne que cette page : rien n’a été modifié. Rechargez la page et réessayez.",
+    "reconciled_transaction": "Cette fusion supprimerait une opération rapprochée : rien n’a été modifié."
   },
   "insights": {
     "title": "Analyses IA",
@@ -4335,6 +4348,9 @@
     },
     "added": "ajoutée le {{date}}",
     "same": "identiques",
+    "lockedRow": "car cette ligne est rapprochée",
+    "lockedStatus": "car l’une des deux l’est",
+    "fuelTogether": "Le compteur et les litres sont dans la note : le véhicule et la note viennent de la même ligne.",
     "result": "Résultat",
     "keepsRef": "Elle reste liée à la banque : la synchronisation ne la réimporte pas",
     "amountsDiffer": "Montants différents : {{a}} et {{b}}",
@@ -4347,7 +4363,9 @@
     },
     "undoMerge": "Annuler la fusion",
     "undoStale": "Une fusion plus récente a pris la place de celle-ci, et seule la dernière peut être annulée.",
-    "gone": "L'une des lignes n'existe plus. Le registre la montre maintenant telle qu'elle est.",
+    "gone": "L'une des lignes n'existe plus. La page la montre maintenant telle qu'elle est.",
+    "nowReconciled": "L’une des deux a été rapprochée entre-temps : sa date, son montant et son statut restent. Vérifiez le résultat, puis fusionnez à nouveau.",
+    "changed": "Les deux lignes ont changé entre-temps. Vérifiez le résultat, puis fusionnez à nouveau.",
     "loadFailed": "Impossible de charger les deux lignes.",
     "retry": "Réessayer"
   },

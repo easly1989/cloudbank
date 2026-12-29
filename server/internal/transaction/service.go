@@ -383,23 +383,29 @@ func (s *Service) Get(ctx context.Context, id int64) (Transaction, error) {
 // transferInfo returns the transfer id and the counterpart leg's account id when
 // txnID is one leg of an internal transfer; (nil, nil) otherwise.
 func (s *Service) transferInfo(ctx context.Context, txnID int64) (*int64, *int64, error) {
+	id, other, err := s.otherLeg(ctx, txnID)
+	if id == nil || err != nil {
+		return nil, nil, err
+	}
+	return id, &other.AccountID, nil
+}
+
+// otherLeg returns the internal transfer txnID is one leg of, with its other leg;
+// a nil id when it is none.
+func (s *Service) otherLeg(ctx context.Context, txnID int64) (*int64, db.Transaction, error) {
 	tr, err := s.rq.GetTransferByTransaction(ctx, db.GetTransferByTransactionParams{TxnFromID: txnID, TxnToID: txnID})
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil, nil
+		return nil, db.Transaction{}, nil
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, db.Transaction{}, err
 	}
 	otherTxn := tr.TxnToID
 	if otherTxn == txnID {
 		otherTxn = tr.TxnFromID
 	}
 	other, err := s.rq.GetTransaction(ctx, otherTxn)
-	if err != nil {
-		return nil, nil, err
-	}
-	id, acc := tr.ID, other.AccountID
-	return &id, &acc, nil
+	return &tr.ID, other, err
 }
 
 // WalletOf returns the wallet id a transaction belongs to (for ownership
@@ -919,6 +925,20 @@ func (s *Service) delete(ctx context.Context, ids []int64) error {
 	if err := reconciled.Check(ctx, tx, ids, true); err != nil {
 		return err
 	}
+	files, err := deleteRows(ctx, qtx, ids)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.purge(files)
+	return nil
+}
+
+// deleteRows deletes transactions, each with its transfer leg, and returns the
+// attachments that went with them: purge their files once it is committed.
+func deleteRows(ctx context.Context, qtx *db.Queries, ids []int64) ([]db.Attachment, error) {
 	var files []db.Attachment
 	for _, id := range ids {
 		legs := []int64{id}
@@ -926,28 +946,29 @@ func (s *Service) delete(ctx context.Context, ids []int64) error {
 		if err == nil {
 			legs = []int64{tr.TxnFromID, tr.TxnToID}
 		} else if !errors.Is(err, sql.ErrNoRows) {
-			return err
+			return nil, err
 		}
 		for _, leg := range legs {
 			// Read before the delete cascades away their rows.
 			atts, err := qtx.ListAttachmentsForTransaction(ctx, leg)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			files = append(files, atts...)
 			if err := qtx.DeleteTransaction(ctx, leg); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	// Only now: a delete that is refused or fails must keep its files.
+	return files, nil
+}
+
+// purge removes the files of deleted attachments. Only after the commit: a delete
+// that is refused or fails must keep its files.
+func (s *Service) purge(files []db.Attachment) {
 	if s.purgeAttachments != nil {
 		s.purgeAttachments(files)
 	}
-	return nil
 }
 
 // SetStatus updates only a transaction's reconciliation status (used by the

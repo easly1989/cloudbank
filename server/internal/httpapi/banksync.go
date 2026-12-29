@@ -31,6 +31,7 @@ func (h *bankSyncHandlers) walletRoutes(r chi.Router) {
 		r.Get("/history", h.history)
 		r.Delete("/history", h.clearHistory)
 		r.Post("/auto-sync", h.setAutoSync)
+		r.Post("/booked-as-cleared", h.setBookedAsCleared)
 		r.Post("/schedule", h.setSchedule)
 		if !h.demo {
 			r.Post("/reauth", h.ebReauth)
@@ -232,6 +233,25 @@ func (h *bankSyncHandlers) setAutoSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.SetAutoSync(r.Context(), wl.ID, id, body.Enabled); err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *bankSyncHandlers) setBookedAsCleared(w http.ResponseWriter, r *http.Request) {
+	wl, _ := walletFromContext(r.Context())
+	id, ok := h.connID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if err := h.svc.SetBookedAsCleared(r.Context(), wl.ID, id, body.Enabled); err != nil {
 		h.writeErr(w, err)
 		return
 	}

@@ -154,11 +154,12 @@ With the list open, type part of a name to jump to the closest account, then pre
 - **Status.** Click a row's status to cycle it, or press **C** or **R** to mark
   it cleared or reconciled. While you reconcile, neither changes anything: use
   the row's menu.
-- **Reconciled rows.** CloudBank asks before you edit, delete or merge one, take
-  it out of reconciled, or change several rows that include one. Editing or
-  deleting a transfer changes both of its sides, so it also asks when only the
-  side in the other account is reconciled, and names that account. A row that was
-  reconciled after the page showed it, on another device say, asks too.
+- **Reconciled rows.** CloudBank asks before you edit or delete one, merge one in a
+  way that changes it, take one out of reconciled, or change several rows that
+  include one. Editing or deleting a transfer changes both of its sides, so it
+  also asks when only the side in the other account is reconciled, and names that
+  account. A row that was reconciled after the page showed it, on another device
+  say, asks too.
 - **Several rows at once.** Tick rows to select them, then **Edit** sets a
   category, payee, payment mode, tags or status on all of them. **Delete**
   removes them.
@@ -166,11 +167,17 @@ With the list open, type part of a name to jump to the closest account, then pre
   makes them one: the same movement entered by hand and brought in by the bank,
   say. Transfers and split rows cannot be merged. The dialog shows the two side
   by side and you pick each field (date, payee, category, memo, tags, status,
-  amount) from one or the other. The row that stays is the bank's (else the
-  older one); it keeps the bank's reference, so a sync does not import the
-  movement again, and the other row's attachments move to it. **Undo merge**
-  in the message that follows puts both rows back, for the wallet's last merge
-  only, and only while the merged row has not changed.
+  amount) from one or the other, and vehicle, info and payment when the two differ
+  in them. A vehicle comes with the memo that has its odometer and litres. When only
+  one of the two is cleared and the other has no status, cleared is chosen first if
+  the amounts are the same. The
+  row that stays is the bank's (else the older one); it keeps the bank's reference, so
+  a sync does not import the movement again, and the other row's attachments move
+  to it. When only one of the two is reconciled, its date, status and amount stay:
+  the dialog shows them with a lock instead of a choice. It asks before it merges
+  when anything else of that row would change, or when both are reconciled.
+  **Undo merge** in the message that follows puts both rows back, for the wallet's
+  last merge only, and only while the merged row has not changed.
 - **Filters.**
   - The **Filters** button opens a panel beside the register (a sheet on a
     phone) that narrows it by:
@@ -731,14 +738,24 @@ you:
   rows ticked, and nothing is saved before.
 - **Possible duplicates.** Pairs that look like the same movement entered twice,
   one from the bank and one by hand.
-  - **Keep this** merges the pair into the side you chose.
+  - **Keep this** opens the register's merge dialog with that side chosen for
+    every field; you can still change each one. What that side leaves empty comes
+    from the other, and so does **Cleared** when that side has no status. A
+    vehicle brings the memo with its odometer and litres along. Nothing is written
+    before **Merge**, and **Undo merge** in the message that follows puts both
+    rows back.
+  - A transfer or a split cannot be merged. **Keep this** then asks before it
+    deletes the other one, with the other side of a transfer, and that cannot be
+    undone. It is off when a reconciled row would go, and links to that row.
+  - The pencil and the bin ask before they touch a reconciled row, as the
+    register does.
   - **Not a duplicate** keeps both and stops asking.
   - **Probably fine**, closed at the foot, holds the pairs that look alike for a
     known reason, and each says which. They are not counted as something to
     review, and have their own **Mark all as not duplicates**.
     - **Both reconciled**: you checked both against a statement. A pair with a
       transaction from the bank sync stays in the list above, since the sync
-      reconciles by itself. So does a double charge the AI found.
+      can reconcile by itself. So does a double charge the AI found.
     - **Same schedule**: one schedule posted both, at least one of its
       intervals apart, less 2 days for the weekend rule (5 days when the
       schedule was deleted). Closer entries stay in the list above, reconciled or not.

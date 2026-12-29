@@ -64,6 +64,7 @@ import {
   reauthEnableBankingConnection,
   removeBankConnection,
   setBankConnectionAutoSync,
+  setBankConnectionBookedAsCleared,
   setBankConnectionSchedule,
   setEnableBankingConfig,
   setPluggyConfig,
@@ -305,6 +306,12 @@ function ConnectionCard({
   });
   const autoSync = useMutation({
     mutationFn: (enabled: boolean) => setBankConnectionAutoSync(walletId, connection.id, enabled),
+    onSuccess: refreshConns,
+    onError,
+  });
+  const bookedAsCleared = useMutation({
+    mutationFn: (enabled: boolean) =>
+      setBankConnectionBookedAsCleared(walletId, connection.id, enabled),
     onSuccess: refreshConns,
     onError,
   });
@@ -571,6 +578,19 @@ function ConnectionCard({
           </Group>
         )}
       </Stack>
+
+      {connection.provider === "enablebanking" && (
+        <>
+          <Divider my="md" label={t("banksync.section.imported")} labelPosition="left" />
+          <Switch
+            size="sm"
+            checked={connection.bookedAsCleared ?? false}
+            onChange={(e) => bookedAsCleared.mutate(e.currentTarget.checked)}
+            label={t("banksync.bookedAsCleared")}
+            description={t("banksync.bookedAsClearedHint")}
+          />
+        </>
+      )}
 
       <Divider my="md" label={t("banksync.section.accounts")} labelPosition="left" />
 

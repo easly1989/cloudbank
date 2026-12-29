@@ -2017,6 +2017,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/bank/connections/{connId}/booked-as-cleared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                connId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose whether an Enable Banking connection imports booked transactions as cleared, from its next sync on; 404 for another provider */
+        post: operations["setBankConnectionBookedAsCleared"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/bank/connections/{connId}/schedule": {
         parameters: {
             query?: never;
@@ -3440,7 +3460,7 @@ export interface paths {
         put?: never;
         /**
          * Merge a duplicate pair — keep one row (inheriting the other's import ref), delete the other
-         * @description With `take`, it is the register's merge (#786), all or nothing: the kept row takes the named fields from the dropped one and keeps its own others, keeps its import ref (or inherits the dropped row's when it has none or only a mail's), and takes the dropped row's attachments and mails; then the dropped row is deleted. Without `take` (Review), the attachments and mails move too, and the register's last merge can no longer be undone. A ref no row keeps (both rows came from the bank) still counts as imported, so sync does not bring the dropped row back. Both rows must be on one account, and neither a transfer leg nor a split. The merge replaces the wallet's last one, which DELETE undoes.
+         * @description With `take`, it is the register's merge (#786), all or nothing: the kept row takes the named fields from the dropped one and keeps its own others, keeps its import ref (or inherits the dropped row's when it has none or only a mail's), and takes the dropped row's attachments and mails; then the dropped row is deleted. Without `take` (Review), the attachments and mails move too, and the register's last merge can no longer be undone. A ref no row keeps (both rows came from the bank) still counts as imported, so sync does not bring the dropped row back. Both rows must be on one account, and neither a transfer leg nor a split. When exactly one of them is reconciled, the kept row has to end up with its date, amount and status. The merge replaces the wallet's last one, which DELETE undoes. Without `take`, a dropped transfer leg goes with its other leg, and a dropped row that is reconciled, or whose other leg is, refuses the merge.
          */
         post: operations["mergeTransactions"];
         /**
@@ -5972,6 +5992,8 @@ export interface components {
             syncHour?: number;
             /** @description weekdays background auto-sync may run on (0=Sunday .. 6=Saturday) */
             syncDays?: number[];
+            /** @description booked transactions are imported as cleared, not reconciled (Enable Banking only) */
+            bookedAsCleared?: boolean;
             /** @description time of the last sync ATTEMPT (manual or background), RFC3339 */
             lastSyncAt?: string;
             /**
@@ -7243,9 +7265,19 @@ export interface components {
             tags?: string[];
             /**
              * Format: int64
+             * @description the transfer this is one leg of; duplicate pairs only
+             */
+            transferId?: number | null;
+            /**
+             * Format: int64
              * @description the other leg's account, when this is one leg of a transfer; duplicate pairs only
              */
             transferAccountId?: number | null;
+            /**
+             * Format: int64
+             * @description the other leg's transaction, only when it is reconciled; duplicate pairs only
+             */
+            transferReconciledId?: number | null;
         };
         /** @description Two transactions that look like the same movement. */
         DuplicatePair: {
@@ -11901,6 +11933,34 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    setBankConnectionBookedAsCleared: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                connId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     setBankConnectionSchedule: {
         parameters: {
             query?: never;
@@ -14739,7 +14799,9 @@ export interface operations {
                     /** Format: int64 */
                     dropId: number;
                     /** @description The fields the kept row takes from the dropped one. */
-                    take?: ("date" | "amount" | "status" | "payee" | "category" | "memo" | "tags")[];
+                    take?: ("date" | "amount" | "status" | "payee" | "category" | "memo" | "tags" | "info" | "paymentMode" | "vehicle")[];
+                    /** @description With `take`: the fields the kept row keeps although the dropped one's differ. Only info, paymentMode and vehicle need it. When they differ and neither list names one, the only value filled in stays, and two are refused with `fields_differ`. */
+                    keep?: ("date" | "amount" | "status" | "payee" | "category" | "memo" | "tags" | "info" | "paymentMode" | "vehicle")[];
                 };
             };
         };
@@ -14772,7 +14834,15 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
-            409: components["responses"]["TouchesReconciled"];
+            /** @description Nothing was changed. With `take`: `reconciled_fields`, the merge would not keep the date, amount and status of the only reconciled row; `fields_differ`, both rows have a value for info, paymentMode or vehicle and the request does not say which one stays, or it parts a vehicle from its odometer and litres, which are in the memo; or `touches_reconciled`, it touches more reconciled transactions than X-Reconciled-Limit (only for a request with that header). Two reconciled rows count as two; one counts when its payee, category, memo, tags, info, payment mode or vehicle would change. Without `take`: `reconciled_transaction`, the dropped row, or its other leg when it is a transfer, is reconciled (#999). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciledRefusal"];
+                };
+            };
         };
     };
     undoTransactionMerge: {
