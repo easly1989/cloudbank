@@ -1441,13 +1441,11 @@ export function TransactionForm({
                           placeholder={t("transactions.amount")}
                           aria-label={t("transactions.amount")}
                           value={s.amount}
-                          onChange={(e) =>
-                            setSplits((arr) =>
-                              arr.map((x, j) =>
-                                j === i ? { ...x, amount: e.currentTarget.value } : x,
-                              ),
-                            )
-                          }
+                          onChange={(e) => {
+                            // Read now: React clears currentTarget before a queued update runs.
+                            const amount = e.currentTarget.value;
+                            setSplits((arr) => arr.map((x, j) => (j === i ? { ...x, amount } : x)));
+                          }}
                           w={110}
                         />
                         <ActionIcon

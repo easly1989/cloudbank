@@ -43,6 +43,7 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ### Fixed
 
+- Typing the amount of a split line no longer crashes the page (#1052).
 - Bank sync and file imports no longer change a transaction you have reconciled.
   A matching bank row used to replace its date, memo and info, and a pending one
   took it out of reconciled. Now only the bank reference is added (#1030).
