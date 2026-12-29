@@ -86,6 +86,23 @@ SELECT transaction_id, CAST(other_id AS INTEGER) AS other_id
 FROM ai_unusual
 WHERE wallet_id = ? AND kind = 'double' AND state = 'open' AND other_id IS NOT NULL;
 
+-- name: ListAIUnusualFor :many
+-- The flags that go when a transaction does: its own, and those of its pairs.
+SELECT * FROM ai_unusual
+WHERE transaction_id = sqlc.arg(id) OR other_id = sqlc.arg(id);
+
+-- name: RestoreAIUnusual :exec
+-- Puts a flag back as it was, under a new id (an undone merge, #999), unless its
+-- user or the other row of its pair is gone, or the row was flagged again.
+INSERT INTO ai_unusual (user_id, wallet_id, transaction_id, kind, other_id, amount, usual, payments, state, created_at)
+SELECT u.id, sqlc.arg(wallet_id), sqlc.arg(transaction_id), sqlc.arg(kind), sqlc.narg(other_id), sqlc.arg(amount),
+    sqlc.arg(usual), sqlc.arg(payments), sqlc.arg(state), sqlc.arg(created_at)
+FROM users u
+WHERE u.id = sqlc.arg(user_id)
+  AND EXISTS (SELECT 1 FROM transactions t WHERE t.id = sqlc.arg(transaction_id))
+  AND (sqlc.narg(other_id) IS NULL OR EXISTS (SELECT 1 FROM transactions o WHERE o.id = sqlc.narg(other_id)))
+ON CONFLICT (user_id, transaction_id) DO NOTHING;
+
 -- name: SetAIUnusualFine :execrows
 UPDATE ai_unusual SET state = 'fine'
 WHERE id = ? AND user_id = ? AND wallet_id = ? AND state = 'open';

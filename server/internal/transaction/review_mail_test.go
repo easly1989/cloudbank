@@ -172,9 +172,24 @@ func TestMergingAMailRowKeepsTheBankRowWithTheMailsWords(t *testing.T) {
 	if _, err := raw.ExecContext(ctx, `INSERT INTO mail_messages (mailbox_id, uid, message_id, received_at, transaction_id) VALUES (1, 1, '<1@example.net>', ?, ?)`, daysAgo(7), mail.ID); err != nil {
 		t.Fatal(err)
 	}
+	// A receipt, and a bank's row merged into it before.
+	if _, err := q.InsertAttachment(ctx, db.InsertAttachmentParams{
+		WalletID: wid, TransactionID: mail.ID, Filename: "receipt.jpg", ContentType: "image/jpeg", Size: 1, StorageKey: "k1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{AccountID: acc, ImportRef: "eb:old", TransactionID: nullID(&mail.ID)}); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := s.MergeMail(ctx, wid, mail.ID, bank.ID); err != nil {
 		t.Fatal(err)
+	}
+	if atts, err := q.ListAttachmentsForTransaction(ctx, bank.ID); err != nil || len(atts) != 1 {
+		t.Errorf("attachments of the bank row = %+v (%v), want the mail row's", atts, err)
+	}
+	if refs, err := q.ListMergedImportRefs(ctx, acc); err != nil || len(refs) != 1 || refs[0].TransactionID != nullID(&bank.ID) {
+		t.Errorf("merged refs = %+v (%v), want it on the bank row", refs, err)
 	}
 	if _, err := s.Get(ctx, mail.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("the mail row is still there: %v", err)

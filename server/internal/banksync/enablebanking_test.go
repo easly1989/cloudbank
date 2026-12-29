@@ -1208,7 +1208,9 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 		}, 2, day(-4), "b1"},
 		{"merged on Review", func(s steps) {
 			s.sync(booked("p1", -1))
-			s.review(s.enter(day(-4)), s.row().ID)
+			p1 := s.row().ID
+			s.status(p1, 1) // Review's merge never drops a reconciled one
+			s.review(s.enter(day(-4)), p1)
 			s.sync(booked("b1", -1))
 		}, 1, day(-4), "b1"},
 		// The kept day is out of date, and the row's own is the bank's.
@@ -1226,6 +1228,7 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 		{"pending and booked merged on Review, then dated", func(s steps) {
 			s.sync(pending("p1", -2))
 			s.sync(booked("b1", -1))
+			s.status(s.nth(1).ID, 1)
 			s.review(s.nth(0).ID, s.nth(1).ID)
 			s.edit(day(-1))
 			s.sync(booked("b2", -1))
@@ -1267,6 +1270,8 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 		}, 1, day(-1), "p3"},
 		{"merged with the date and status of a pending one", func(s steps) {
 			s.sync(booked("p1", -3), pending("p2", -1))
+			s.edit(day(-4))
+			s.status(s.row().ID, 1) // reconciled, it would keep its own
 			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
 			s.sync(booked("p3", -3))
 		}, 1, day(-3), "p3"},
@@ -1339,7 +1344,8 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 			s.sync(booked("p1", -1))
 			hand := s.enter(day(-4))
 			s.status(hand, 1)
-			s.merge(hand, s.row().ID, "status")
+			s.merge(hand, s.row().ID, "date", "status") // the reconciled one's stay
+			s.edit(day(-4))
 			s.sync(booked("b1", -1))
 		}, 1, day(-4), "b1"},
 		{"that merge, undone", func(s steps) {
@@ -1397,12 +1403,14 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 			s.edit(day(-1))
 			s.sync(booked("y", -1))
 		}, 2, day(-1), "p1"},
-		{"dated, merged with the booked one's status only", func(s steps) {
+		{"dated, merged with a booked one no longer reconciled", func(s steps) {
 			s.sync(pending("p1", -20))
 			p1 := s.row().ID
 			s.edit(day(-1))
 			s.sync(booked("b1", -5))
-			s.merge(p1, s.nth(1).ID, "status")
+			s.set(s.nth(1).ID, day(-6))
+			s.status(s.nth(1).ID, 1)
+			s.merge(p1, s.nth(1).ID)
 			s.sync(booked("y", -1))
 		}, 2, day(-1), "p1"},
 		{"merged while not reconciled, undone, reconciled, then edited", func(s steps) {
@@ -1419,6 +1427,8 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 			p1 := s.row().ID
 			s.edit(day(-1))
 			s.sync(booked("b1", -5))
+			s.set(s.nth(1).ID, day(-6))
+			s.status(s.nth(1).ID, 1)
 			s.review(p1, s.nth(1).ID)
 			s.sync(booked("y", -1))
 		}, 2, day(-1), "p1"},
@@ -1490,6 +1500,22 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 			s.sync(pending("p1", -2))
 			s.sync(booked("b1", -1))
 			s.merge(s.nth(0).ID, s.nth(1).ID, "date", "status")
+			s.sync(booked("b1", -1), booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"merged twice, and the bank still gives the first one dropped", func(s steps) {
+			s.sync(booked("p1", -1), booked("p2", -1), booked("b1", -1))
+			p1, p2, b1 := s.nth(0).ID, s.nth(1).ID, s.nth(2).ID
+			s.merge(p2, b1)
+			s.merge(p1, p2)
+			s.sync(booked("b1", -1), booked("y", -1))
+		}, 2, day(-1), "p1"},
+		{"merged twice on Review, and the bank still gives the first one dropped", func(s steps) {
+			s.sync(booked("p1", -1), booked("p2", -1), booked("b1", -1))
+			p1, p2, b1 := s.nth(0).ID, s.nth(1).ID, s.nth(2).ID
+			s.status(b1, 1) // Review's merge never drops a reconciled one
+			s.status(p2, 1)
+			s.review(p2, b1)
+			s.review(p1, p2)
 			s.sync(booked("b1", -1), booked("y", -1))
 		}, 2, day(-1), "p1"},
 		{"merged, and the bank still gives the pending one", func(s steps) {
@@ -1572,7 +1598,7 @@ func TestEnableBankingFindsARowWhoseDateChanged(t *testing.T) {
 					ok(err)
 				},
 				merge: func(keep, drop int64, take ...string) string {
-					token, err := txns.MergeRows(ctx, wid, keep, drop, take)
+					token, err := txns.MergeRows(ctx, wid, keep, drop, take, []string{"info", "paymentMode", "vehicle"})
 					ok(err)
 					return token
 				},

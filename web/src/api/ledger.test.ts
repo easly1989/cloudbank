@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { errorText } from "../errorText";
 import i18n from "../i18n";
-import { countReconciled, dismissAllDuplicatePairs } from "./ledger";
+import { countReconciled, dismissAllDuplicatePairs, mergeRows } from "./ledger";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -37,4 +37,17 @@ it.each([
   vi.stubGlobal("fetch", fetch);
   await dismissAllDuplicatePairs(1, probablyFine);
   expect(fetch.mock.calls[0][0]).toBe(`/api/v1/wallets/1/transactions/duplicates/${route}`);
+});
+
+// A server before `keep` refuses a body with a field it does not know.
+it.each([
+  [[], { keepId: 2, dropId: 3, take: ["memo"] }],
+  [["info"], { keepId: 2, dropId: 3, take: ["memo"], keep: ["info"] }],
+])("sends what a merge keeps only when it says something: %j", async (keep, body) => {
+  const fetch = vi.fn<typeof globalThis.fetch>(() =>
+    Promise.resolve(new Response('{"token":"t"}', { status: 200 })),
+  );
+  vi.stubGlobal("fetch", fetch);
+  await mergeRows(1, 2, 3, ["memo"], keep);
+  expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toEqual(body);
 });

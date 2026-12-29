@@ -70,6 +70,7 @@ const TRANSLATED = new Set([
   "phone_limit",
   "occurrence_moved",
   "older_server",
+  "reconciled_transaction",
 ]);
 
 /**

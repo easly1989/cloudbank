@@ -9,6 +9,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/easly1989/cloudbank/server/internal/dbconv"
 	"github.com/easly1989/cloudbank/server/internal/reconciled"
@@ -24,8 +25,17 @@ import (
 var (
 	ErrMergeAccounts = errors.New("transaction: the rows are on different accounts")
 	// ErrMergeKind means one of the rows is a transfer leg or a split.
-	ErrMergeKind   = errors.New("transaction: a transfer or a split cannot be merged")
-	ErrMergeField  = errors.New("transaction: unknown merge field")
+	ErrMergeKind  = errors.New("transaction: a transfer or a split cannot be merged")
+	ErrMergeField = errors.New("transaction: unknown merge field")
+	// ErrMergeUnsettled means the rows differ in info, payment mode or vehicle and
+	// the request does not say which one stays.
+	ErrMergeUnsettled = errors.New("transaction: the merge does not say which value stays")
+	// ErrMergeLocked means the merge would not keep the date, amount and status of
+	// the only reconciled row of the two.
+	ErrMergeLocked = errors.New("transaction: the merge changes what is reconciled")
+	// ErrMergeReconciled means Review's merge would delete a reconciled row.
+	ErrMergeReconciled = errors.New("transaction: a reconciled transaction cannot be merged away")
+
 	ErrNoMerge     = errors.New("transaction: no merge to undo")
 	ErrUndoChanged = errors.New("transaction: the merged rows changed since")
 	// ErrUndoStale means the merge asked about is no longer the wallet's last.
@@ -33,7 +43,7 @@ var (
 )
 
 // MergeFields are the fields a merge can take from the dropped row.
-var MergeFields = []string{"date", "amount", "status", "payee", "category", "memo", "tags"}
+var MergeFields = []string{"date", "amount", "status", "payee", "category", "memo", "tags", "info", "paymentMode", "vehicle"}
 
 // mergeUndo is what undoing a merge needs: both rows as they were, every
 // column, and the attachments and mails that moved from the dropped one.
@@ -59,6 +69,11 @@ type mergeUndo struct {
 	Waiting    string                             `json:"waiting,omitempty"`
 	Dismissals []db.ListDuplicateDismissalsForRow `json:"dismissals,omitempty"`
 	Ignored    []string                           `json:"ignored,omitempty"`
+	// The AI's flags, on the dropped row or on a pair it is in.
+	Unusual []db.AiUnusual `json:"unusual,omitempty"`
+	// The import refs an earlier merge recorded as merged into the dropped row:
+	// they moved as well.
+	Refs []string `json:"refs,omitempty"`
 }
 
 type mergedRow struct {
@@ -67,27 +82,81 @@ type mergedRow struct {
 }
 
 // MergeRows folds dropID into keepID. The kept row takes the fields named in
-// take from the dropped one and keeps its own others; it keeps its import ref,
+// take from the dropped one and keeps its own others, info, payment mode and
+// vehicle only when keep names them (settle); it keeps its import ref,
 // or inherits the dropped row's when it has none or only a mail's, so sync
 // does not import the movement again. Both rows must be the wallet's, on one
-// account, and neither a transfer leg nor a split.
+// account, and neither a transfer leg nor a split. When one of them is reconciled
+// and the other is not, the kept row has to end up with that one's date, amount
+// and status (ErrMergeLocked).
 // It returns the token that undoes it.
-func (s *Service) MergeRows(ctx context.Context, walletID, keepID, dropID int64, take []string) (string, error) {
+func (s *Service) MergeRows(ctx context.Context, walletID, keepID, dropID int64, take, keep []string) (string, error) {
 	b := make([]byte, 12)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
 	token := hex.EncodeToString(b)
-	return token, s.mergeRows(ctx, walletID, keepID, dropID, take, token)
+	return token, s.mergeRows(ctx, walletID, keepID, dropID, take, keep, token)
 }
 
-func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64, take []string, token string) error {
-	from := map[string]bool{}
-	for _, f := range take {
+// trimmed is a text as JavaScript's trim leaves it, so that a memo or an info
+// equal in the merge window is equal here: a byte order mark goes, a next line
+// character stays.
+func trimmed(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool { return r == '\uFEFF' || unicode.IsSpace(r) && r != '\u0085' })
+}
+
+// settle completes from, the fields taken from d, for a request that names info,
+// payment mode or vehicle neither there nor in stay, though k and d differ: an
+// older page, which does not show them. The one filled in stays; with both it is
+// ErrMergeUnsettled, as one would be lost unseen. So is a fill's figures parted
+// from its vehicle: they are in the memo.
+func settle(from, stay map[string]bool, k, d db.Transaction) error {
+	info, dInfo := trimmed(k.Info), trimmed(d.Info)
+	for _, f := range []struct {
+		name               string
+		differ, kHas, dHas bool
+	}{
+		{"info", info != dInfo, info != "", dInfo != ""},
+		{"paymentMode", k.PaymentMode != d.PaymentMode, k.PaymentMode != 0, d.PaymentMode != 0},
+		{"vehicle", k.VehicleID != d.VehicleID, k.VehicleID.Valid, d.VehicleID.Valid},
+	} {
+		if !f.differ || from[f.name] || stay[f.name] {
+			continue
+		}
+		if f.kHas && f.dHas {
+			return ErrMergeUnsettled
+		}
+		from[f.name] = f.dHas
+	}
+	fill := func(r db.Transaction) bool { return r.VehicleID.Valid && FuelToken.MatchString(r.Memo) }
+	if k.VehicleID != d.VehicleID && trimmed(k.Memo) != trimmed(d.Memo) &&
+		(fill(k) || fill(d)) && from["vehicle"] != from["memo"] {
+		return ErrMergeUnsettled
+	}
+	return nil
+}
+
+// editsRow says whether a merge that leaves res and tags changes what a person
+// wrote on one: its date, amount and status are not compared, nor its import ref.
+func editsRow(one mergedRow, res db.Transaction, tags []string) bool {
+	r := one.Row
+	return r.PayeeID != res.PayeeID || r.CategoryID != res.CategoryID || r.VehicleID != res.VehicleID ||
+		r.PaymentMode != res.PaymentMode || trimmed(r.Memo) != trimmed(res.Memo) ||
+		trimmed(r.Info) != trimmed(res.Info) || !slices.Equal(one.Tags, tags)
+}
+
+func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64, take, stays []string, token string) error {
+	from, stay := map[string]bool{}, map[string]bool{}
+	for i, f := range slices.Concat(take, stays) {
 		if !slices.Contains(MergeFields, f) {
 			return ErrMergeField
 		}
-		from[f] = true
+		if i < len(take) {
+			from[f] = true
+		} else {
+			stay[f] = true
+		}
 	}
 	if keepID == dropID {
 		return ErrNotFound
@@ -127,11 +196,62 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	if keep.Row.AccountID != drop.Row.AccountID {
 		return ErrMergeAccounts
 	}
-	if err := reconciled.Check(ctx, tx, []int64{keepID, dropID}, false); err != nil {
+	res, k, d := keep.Row, keep.Row, drop.Row
+	if err := settle(from, stay, k, d); err != nil {
+		return err
+	}
+	if from["date"] {
+		res.Date = d.Date
+	}
+	if from["amount"] {
+		res.Amount = d.Amount
+	}
+	if from["status"] {
+		res.Status = d.Status
+	}
+	if from["payee"] {
+		res.PayeeID = d.PayeeID
+	}
+	if from["category"] {
+		res.CategoryID = d.CategoryID
+	}
+	if from["memo"] {
+		res.Memo = d.Memo
+	}
+	if from["info"] {
+		res.Info = d.Info
+	}
+	if from["paymentMode"] {
+		res.PaymentMode = d.PaymentMode
+	}
+	if from["vehicle"] {
+		res.VehicleID = d.VehicleID
+	}
+	tags := keep.Tags
+	if from["tags"] {
+		tags = drop.Tags
+	}
+	touched := []int64{keepID, dropID}
+	// The values, not the fields named: the merge window leaves out one equal in
+	// both. Before the limit, which asks about a merge that can be made.
+	if (k.Status == StatusReconciled) != (d.Status == StatusReconciled) {
+		one := keep
+		if d.Status == StatusReconciled {
+			one = drop
+		}
+		if res.Date != one.Row.Date || res.Amount != one.Row.Amount || res.Status != one.Row.Status {
+			return ErrMergeLocked
+		}
+		// It counts as an edit of the reconciled one, when it is one.
+		if !editsRow(one, res, tags) {
+			touched = nil
+		}
+	}
+	if err := reconciled.Check(ctx, tx, touched, false); err != nil {
 		return err
 	}
 	undo := mergeUndo{Token: token, Keep: keep, Drop: drop}
-	if undo.Attachments, undo.Mails, err = moveLinks(ctx, qtx, keepID, dropID); err != nil {
+	if undo.Attachments, undo.Mails, undo.Refs, err = moveLinks(ctx, qtx, d.AccountID, keepID, dropID); err != nil {
 		return err
 	}
 	optional := func(v string, err error) (string, error) {
@@ -152,30 +272,10 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 	if undo.Ignored, err = qtx.ListIntegrityIgnoredFor(ctx, dropID); err != nil {
 		return err
 	}
+	if undo.Unusual, err = qtx.ListAIUnusualFor(ctx, dropID); err != nil {
+		return err
+	}
 
-	res, k, d := keep.Row, keep.Row, drop.Row
-	if from["date"] {
-		res.Date = d.Date
-	}
-	if from["amount"] {
-		res.Amount = d.Amount
-	}
-	if from["status"] {
-		res.Status = d.Status
-	}
-	if from["payee"] {
-		res.PayeeID = d.PayeeID
-	}
-	if from["category"] {
-		res.CategoryID = d.CategoryID
-	}
-	if from["memo"] {
-		res.Memo = d.Memo
-	}
-	tags := keep.Tags
-	if from["tags"] {
-		tags = drop.Tags
-	}
 	mail := func(ref string) bool { return strings.HasPrefix(ref, MailRefPrefix) }
 	ref, refRow := k.ImportRef, keepID
 	if d.ImportRef != "" && (k.ImportRef == "" || (mail(k.ImportRef) && !mail(d.ImportRef))) {
@@ -190,9 +290,9 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 		}
 	}
 	if err := qtx.UpdateTransaction(ctx, db.UpdateTransactionParams{
-		Date: res.Date, Amount: res.Amount, PaymentMode: k.PaymentMode, Status: res.Status,
-		Info: k.Info, PayeeID: res.PayeeID, CategoryID: res.CategoryID, Memo: res.Memo,
-		IsSplit: k.IsSplit, VehicleID: k.VehicleID, ID: keepID,
+		Date: res.Date, Amount: res.Amount, PaymentMode: res.PaymentMode, Status: res.Status,
+		Info: res.Info, PayeeID: res.PayeeID, CategoryID: res.CategoryID, Memo: res.Memo,
+		IsSplit: k.IsSplit, VehicleID: res.VehicleID, ID: keepID,
 	}); err != nil {
 		return err
 	}
@@ -281,31 +381,42 @@ func setBankDay(ctx context.Context, qtx *db.Queries, r db.Transaction, day db.G
 }
 
 // moveLinks moves the attachments and mails of a row about to be dropped to
-// the row it merges into, and returns their ids.
-func moveLinks(ctx context.Context, qtx *db.Queries, keepID, dropID int64) (atts, mails []int64, err error) {
+// the row it merges into, and returns their ids. So do the import refs merged into
+// it before: a bank sync must find which row a movement it still gives is in, or a
+// new payment of the same day and amount takes that row for its own.
+func moveLinks(ctx context.Context, qtx *db.Queries, accountID, keepID, dropID int64) (atts, mails []int64, refs []string, err error) {
+	keep, drop := sql.NullInt64{Int64: keepID, Valid: true}, sql.NullInt64{Int64: dropID, Valid: true}
 	rows, err := qtx.ListAttachmentsForTransaction(ctx, dropID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for _, a := range rows {
 		atts = append(atts, a.ID)
 	}
-	if mails, err = qtx.ListMailMessageIDsForTransaction(ctx, sql.NullInt64{Int64: dropID, Valid: true}); err != nil {
-		return nil, nil, err
+	if mails, err = qtx.ListMailMessageIDsForTransaction(ctx, drop); err != nil {
+		return nil, nil, nil, err
 	}
 	if len(atts) > 0 {
 		if err := qtx.MoveAttachmentsByIDs(ctx, db.MoveAttachmentsByIDsParams{ToID: keepID, FromID: dropID, Ids: atts}); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 	if len(mails) > 0 {
 		if err := qtx.MoveMailMessagesByIDs(ctx, db.MoveMailMessagesByIDsParams{
-			ToID: sql.NullInt64{Int64: keepID, Valid: true}, FromID: sql.NullInt64{Int64: dropID, Valid: true}, Ids: mails,
+			ToID: keep, FromID: drop, Ids: mails,
 		}); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
-	return atts, mails, nil
+	if refs, err = qtx.ListImportRefsMergedInto(ctx, drop); err != nil {
+		return nil, nil, nil, err
+	}
+	for _, r := range refs {
+		if err := qtx.SetMergedImportRefRow(ctx, db.SetMergedImportRefRowParams{TransactionID: keep, AccountID: accountID, ImportRef: r}); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	return atts, mails, refs, nil
 }
 
 // UndoMerge puts back the wallet's last merge, the one token names: both rows
@@ -414,6 +525,21 @@ func (s *Service) UndoMerge(ctx context.Context, walletID int64, token string) e
 	}
 	for _, typ := range undo.Ignored {
 		if err := qtx.InsertIntegrityIgnored(ctx, db.InsertIntegrityIgnoredParams{WalletID: walletID, TransactionID: dropID, Type: typ}); err != nil {
+			return err
+		}
+	}
+	for _, f := range undo.Unusual {
+		if err := qtx.RestoreAIUnusual(ctx, db.RestoreAIUnusualParams{
+			UserID: f.UserID, WalletID: walletID, TransactionID: f.TransactionID, Kind: f.Kind, OtherID: f.OtherID,
+			Amount: f.Amount, Usual: f.Usual, Payments: f.Payments, State: f.State, CreatedAt: f.CreatedAt,
+		}); err != nil {
+			return err
+		}
+	}
+	for _, r := range undo.Refs {
+		if err := qtx.SetMergedImportRefRow(ctx, db.SetMergedImportRefRowParams{
+			TransactionID: sql.NullInt64{Int64: dropID, Valid: true}, AccountID: undo.Drop.Row.AccountID, ImportRef: r,
+		}); err != nil {
 			return err
 		}
 	}
