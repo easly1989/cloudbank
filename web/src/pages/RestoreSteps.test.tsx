@@ -150,12 +150,6 @@ describe("a file that is of no use", () => {
     ["newer", no(422, "newer"), "Update CloudBank first", ["Update CloudBank", other]],
     ["of a server", no(422, "not_phone"), "This backup comes from a server", [other, start]],
     ["of nobody", no(422, "no_accounts"), "This backup has no accounts in it", [other, start]],
-    [
-      "without a wallet",
-      ok({ ...backup, wallets: [] }),
-      "This backup has no accounts in it",
-      [other, start],
-    ],
     ["for a full phone", no(507, "disk_full"), "The phone is full", [again, start]],
     ["too slow", no(408, "too_slow"), "The check did not finish", [again, start]],
     ["cut off", dead, "The check did not finish", [again, start]],

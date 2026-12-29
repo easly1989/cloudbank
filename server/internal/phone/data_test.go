@@ -624,6 +624,7 @@ func TestBadFilesAreRefused(t *testing.T) {
 		"two people":                 {database(`INSERT INTO users (username, password_hash) VALUES ('b', 'x')`), "not_phone"},
 		"an administrator":           {database(`UPDATE users SET is_admin = 1`), "not_phone"},
 		"nobody":                     {database(`DELETE FROM users`), "no_accounts"},
+		"no wallet":                  {database(`DELETE FROM wallets`), "no_accounts"},
 		"a row that leads out":       {database(`UPDATE attachments SET storage_key = '../../cloudbank.db' WHERE id = 2`), "unsafe"},
 		"a path up":                  {add(named("../evil", "x")), "unsafe"},
 		"a path up from inside":      {add(named("attachments/1/../../../evil", "x")), "unsafe"},

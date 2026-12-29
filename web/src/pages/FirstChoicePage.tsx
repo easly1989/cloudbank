@@ -114,8 +114,7 @@ function useRestore(outcome?: AppRestore["outcome"]) {
       await letGo;
       const backup = await checkAppRestore(file, signal);
       if (signal.aborted) return;
-      if (backup.wallets.length > 0) setStep({ at: "seen", backup });
-      else fail("no_accounts"); // made by a person who had begun, but had no wallet yet
+      setStep({ at: "seen", backup });
     } catch (e) {
       if (signal.aborted) return;
       if (codeOf(e) !== "restarting") return fail(WHY[codeOf(e)] ?? "stopped");

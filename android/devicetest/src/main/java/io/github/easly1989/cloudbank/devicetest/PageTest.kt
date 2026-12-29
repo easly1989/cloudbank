@@ -94,7 +94,11 @@ abstract class PageTest : PhoneTest() {
     protected fun touch(link: String) {
         js("var a=document.createElement('a');a.id='way';a.style='position:fixed;inset:0;z-index:99999';" +
             "a.onpointerdown=e=>{e.target.dataset.touched=1};$link;document.body.append(a)")
+        var touches = 0
         untilTrue("the touch comes to the page") {
+            // More than a few would hide an app that drops them.
+            if (++touches > 4) throw AssertionError("The page got none of ${touches - 1} touches")
+            if (touches > 1) answer("touch $touches: the page did not get the one before")
             val page = pageBounds()
             tap(page.width() / 2, page.height() / 2)
             Thread.sleep(1_000)

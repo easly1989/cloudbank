@@ -8278,7 +8278,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description damaged: the database itself is; no_accounts: nobody has used the app yet; too_large: a restore would refuse it. */
+            /** @description damaged: the database itself is; no_accounts: there is no wallet yet; too_large: a restore would refuse it. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8385,7 +8385,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The file cannot be used, and nothing changed. damaged: incomplete or broken. newer: from a later version of CloudBank. not_backup: not a backup of CloudBank. not_phone: the data of a server, with more people or an administrator. no_accounts: nobody had used it yet. unsafe: it holds something that no backup has. too_large: it unpacks to far more than its size, or has too many files. */
+            /** @description The file cannot be used, and nothing changed. damaged: incomplete or broken. newer: from a later version of CloudBank. not_backup: not a backup of CloudBank. not_phone: the data of a server, with more people or an administrator. no_accounts: it has no wallet. unsafe: it holds something that no backup has. too_large: it unpacks to far more than its size, or has too many files. */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -552,6 +552,10 @@ func contents(ctx context.Context, q *sql.DB, made time.Time) (Contents, []saved
 	if err := rows.Err(); err != nil {
 		return c, nil, err
 	}
+	// Such a backup would also take the place of the day's good one.
+	if len(c.Wallets) == 0 {
+		return c, nil, refuse("no_accounts", "it has no wallet")
+	}
 	last := TransactionBrief{}
 	err = q.QueryRowContext(ctx, `SELECT t.date, COALESCE(p.name, ''), t.memo FROM transactions t
 		LEFT JOIN payees p ON p.id = t.payee_id
