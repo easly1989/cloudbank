@@ -221,7 +221,7 @@ func (h *importDataHandlers) commit(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	res, err := h.svc.Commit(provenance.WithOrigin(r.Context(), provenance.Import), wl.ID, body.AccountID, body.Rows)
+	res, err := h.svc.Commit(provenance.WithOrigin(r.Context(), provenance.File), wl.ID, body.AccountID, body.Rows)
 	if err != nil {
 		notFoundOr(w, err, "internal", "could not import the rows", http.StatusInternalServerError)
 		return

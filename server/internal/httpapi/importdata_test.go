@@ -68,6 +68,9 @@ func TestCSVImportExportEndpoints(t *testing.T) {
 	if commit.Created != 2 {
 		t.Fatalf("created = %d, want 2", commit.Created)
 	}
+	if n := sqlInt(t, c, `SELECT COUNT(*) FROM transactions WHERE origin = 'file'`); n != 2 {
+		t.Errorf("rows marked as from a file = %d, want 2", n)
+	}
 
 	// Export the account as HomeBank CSV.
 	eresp := c.do(http.MethodGet, base+"/export/csv?accountId="+strconv.FormatInt(acc, 10), nil, false)

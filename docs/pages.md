@@ -178,7 +178,8 @@ With the list open, type part of a name to jump to the closest account, then pre
     left, and a pending one is still updated when the bank books it.
   - A CSV or QIF file has no references: importing it again into the account that
     a transaction left would add that transaction again. The dialog says so when
-    the transaction may have come from such a file.
+    the transaction came from such a file, but not for a wallet made from a
+    HomeBank file or a backup.
 - **Merging two rows.** With two rows of the same account selected, **Merge**
   makes them one: the same movement entered by hand and brought in by the bank,
   say. Transfers and split rows cannot be merged. The dialog shows the two side

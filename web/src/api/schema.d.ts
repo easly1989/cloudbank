@@ -6809,7 +6809,7 @@ export interface components {
             attachmentCount?: number;
             /** @description the bank's or a mail's (mail:…) reference of an imported row; on a single transaction only */
             importRef?: string;
-            /** @description written by a file import, or a restored backup, without a reference: importing the file into another account than the one it is on adds it again; on a single transaction only */
+            /** @description written by a file import without a reference: importing the file into another account than the one it is on adds it again; on a single transaction only */
             fromFile?: boolean;
             createdAt?: string;
             updatedAt?: string;

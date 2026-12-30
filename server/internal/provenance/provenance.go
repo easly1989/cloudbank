@@ -13,7 +13,11 @@ const (
 	Bank     = "bank"
 	Mail     = "mail"
 	Schedule = "schedule"
-	Import   = "import"
+	// Import is a whole wallet: a HomeBank file, or a restored backup.
+	Import = "import"
+	// File is an import page's file, into an account that exists already. Rows
+	// from before the two were told apart have Import.
+	File = "file"
 )
 
 type userKey struct{}

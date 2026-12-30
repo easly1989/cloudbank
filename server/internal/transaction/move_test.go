@@ -242,8 +242,9 @@ func TestOnlyAFilesRowWithoutARefIsFromFile(t *testing.T) {
 		origin, ref string
 		want        bool
 	}{
-		{provenance.Import, "", true},
-		{provenance.Import, "FIT1", false},
+		{provenance.File, "", true},
+		{provenance.File, "FIT1", false},
+		{provenance.Import, "", false}, // a HomeBank file or a backup: always a wallet of its own
 		{provenance.Bank, "", false},
 		{"", "", false},
 	} {

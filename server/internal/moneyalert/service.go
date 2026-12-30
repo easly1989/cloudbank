@@ -149,7 +149,7 @@ func (w *sweep) text(ctx context.Context, userID int64) alertText {
 // file imports and rows from before CloudBank kept track are not.
 func tells(origin string, createdBy sql.NullInt64, reader int64) bool {
 	switch origin {
-	case provenance.Import:
+	case provenance.Import, provenance.File:
 		return false
 	case "":
 		return createdBy.Valid && createdBy.Int64 != reader

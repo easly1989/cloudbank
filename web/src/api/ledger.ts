@@ -31,7 +31,7 @@ export interface Transaction {
   attachmentCount?: number;
   /** The bank's or a mail's ("mail:…") reference of an imported row; single transaction only. */
   importRef?: string;
-  /** Written by a file import or a restored backup, without a reference; single transaction only. */
+  /** Written by a file import, without a reference; single transaction only. */
   fromFile?: boolean;
   createdAt: string;
   updatedAt: string;
