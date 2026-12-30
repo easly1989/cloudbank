@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same as google_copy.xml for Android 10 and 11. -->
+<full-backup-content>
+    <include domain="file" path="google/cloudbank.zip" requireFlags="clientSideEncryption" />
+    <include domain="file" path="google/cloudbank.zip" requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

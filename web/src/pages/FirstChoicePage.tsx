@@ -9,12 +9,14 @@ import {
   type AppRestore,
   applyAppRestore,
   checkAppRestore,
+  checkGoogleCopy,
   discardAppRestore,
   getAppRestore,
 } from "../api/appRestore";
 import { startApp } from "../api/client";
 import { ApiError } from "../api/core";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { changeBackup, inShell, watchBackup } from "../saveFile";
 import classes from "./FirstChoicePage.module.css";
 import { CreateWalletPage } from "./CreateWalletPage";
 import { RestoreStep, StartFrame, type Step, type Why } from "./RestoreSteps";
@@ -43,6 +45,9 @@ const WHY: Record<string, Why> = {
   nothing_checked: "nothing_checked",
   in_use: "in_use",
 };
+/** Set once the person has left what Google has brought. The next start of the app may offer it again. */
+const LEFT = "cb-google-left";
+
 /** A file that is let go goes before the next one comes, or it would take that one along. */
 let letGo: Promise<unknown> = Promise.resolve();
 
@@ -63,7 +68,11 @@ function useRestore(outcome?: AppRestore["outcome"]) {
         ? { at: "failed", why: "undone" }
         : null,
   );
+  // Whether the backup is the one that Google has brought. Undefined until the app has said if there is one.
+  const [google, setGoogle] = useState(inShell() ? undefined : false);
   const task = useRef<AbortController>(undefined);
+  // The app sends that one by itself, and nothing stops it: what comes next has to wait.
+  const looking = useRef<Promise<unknown>>(undefined);
   // Whether the phone's Back leads to the page from before the steps, and not out of the app.
   const pushed = useRef(false);
 
@@ -79,7 +88,14 @@ function useRestore(outcome?: AppRestore["outcome"]) {
   const leave = () => {
     if (step?.at === "restoring") return; // nothing stops it any more
     begin();
-    letGo = discardAppRestore().catch(() => {}); // the next start of the server does it
+    const discard = () => discardAppRestore().catch(() => {}); // the next start of the server does it
+    letGo = looking.current ? looking.current.then(discard) : discard();
+    looking.current = undefined;
+    if (google) {
+      sessionStorage.setItem(LEFT, "1"); // the page may open again before the file is in the folder
+      changeBackup("aside");
+    }
+    setGoogle(false);
     setStep(null);
     tellApp("none");
   };
@@ -102,17 +118,22 @@ function useRestore(outcome?: AppRestore["outcome"]) {
     }
   };
 
-  const check = async (file: File) => {
+  /** Without a file it is what Google has brought. Then Back leaves the app: the next start offers it again. */
+  const check = async (file?: File) => {
     const signal = begin();
-    if (!pushed.current) {
+    if (file && !pushed.current) {
       pushed.current = true;
       void navigate("/setup");
     }
-    if (file.size > MOST) return fail("damaged");
+    setGoogle(!file);
+    if (file && file.size > MOST) return fail("damaged");
     setStep({ at: "checking" });
     try {
-      await letGo;
-      const backup = await checkAppRestore(file, signal);
+      await Promise.all([letGo, looking.current]);
+      if (signal.aborted) return;
+      const answer = file ? checkAppRestore(file, signal) : checkGoogleCopy();
+      if (!file) looking.current = answer.catch(() => {});
+      const backup = await answer;
       if (signal.aborted) return;
       setStep({ at: "seen", backup });
     } catch (e) {
@@ -143,6 +164,16 @@ function useRestore(outcome?: AppRestore["outcome"]) {
     // Only for what the page finds when it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const hearOfGoogle = useEffectEvent((brought: boolean) => {
+    if (google !== undefined) return;
+    // After a restore that was undone the person sees that first.
+    if (brought && !step) void check();
+    else setGoogle(brought);
+  });
+  useEffect(
+    () => watchBackup(({ brought }) => hearOfGoogle(brought && !sessionStorage.getItem(LEFT))),
+    [],
+  );
   // One listener for good: the router hears Back first and draws the page again, and one that is
   // changed then misses it.
   const back = useEffectEvent(() => {
@@ -156,7 +187,7 @@ function useRestore(outcome?: AppRestore["outcome"]) {
   }, []);
 
   const toStart = () => (pushed.current ? history.back() : leave());
-  return { step, check, apply: () => void apply(), toStart };
+  return { step, google, check, apply: () => void apply(), toStart };
 }
 
 /**
@@ -170,7 +201,7 @@ export function FirstChoicePage({
   outcome?: AppRestore["outcome"];
   signedIn?: boolean;
 }) {
-  const { step, check, apply, toStart } = useRestore(outcome);
+  const { step, google, check, apply, toStart } = useRestore(outcome);
   const file = useRef<HTMLInputElement>(null);
   const choose = () => file.current?.click();
   const chosen = (e: ChangeEvent<HTMLInputElement>) => {
@@ -183,8 +214,15 @@ export function FirstChoicePage({
       {/* An ending, and not a kind of file: Android would hide a zip that another app calls something else. */}
       <input ref={file} type="file" accept=".zip" hidden onChange={chosen} />
       {step ? (
-        <RestoreStep step={step} choose={choose} apply={apply} toStart={toStart} />
-      ) : signedIn ? (
+        <RestoreStep
+          step={step}
+          google={google}
+          choose={choose}
+          again={google ? () => void check() : choose}
+          apply={apply}
+          toStart={toStart}
+        />
+      ) : google === undefined ? null : signedIn ? (
         <CreateWalletPage firstRun restore={choose} />
       ) : (
         <Choice restore={choose} />

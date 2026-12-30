@@ -4531,6 +4531,15 @@
       "chooseFolder": "Escolher pasta",
       "useUsual": "Usar CloudBank",
       "ifLost": "Se você perder o celular",
+      "google": {
+        "title": "Cópia do Google",
+        "hint": "O backup mais recente, para um celular novo.",
+        "on": "Ela se atualiza sozinha, em geral à noite. Guarda só o arquivo mais recente, até 25 MB. O backup precisa estar ligado nas configurações do celular.",
+        "off": "Parada: o backup automático está desligado.",
+        "noLock": "Parada: o celular não tem bloqueio de tela. Sem ele, o Google poderia ler a cópia.",
+        "tooLarge": "Parada: o arquivo tem {{size}} e o Google aceita até 25 MB.",
+        "old": "Não conte com uma cópia antiga no Google. Envie uma você."
+      },
       "sentCopy": "Cópia enviada por você",
       "sentCopyHint": "Um backup para guardar fora do celular.",
       "sentNever": "Nunca",
@@ -4570,6 +4579,15 @@
       "open": "Abrir o CloudBank",
       "unchanged": "Nada mudou neste celular.",
       "update": "Atualizar o CloudBank",
+      "google": {
+        "found": "Encontramos seu backup",
+        "by": "O Android o trouxe de volta para este celular.",
+        "aside": "Se você começar do zero, o arquivo vai para Download/CloudBank: lá você o encontra com “Tenho um backup”. Se não der certo, o CloudBank o guarda e tenta de novo.",
+        "scratch": "Começar do zero",
+        "newer": "O backup vem de uma versão mais nova que esta. Atualize o app: depois ele oferece suas contas de novo.",
+        "disk_full": "Suas contas precisam de mais espaço do que há. Libere um pouco e tente de novo.",
+        "stopped": "Tente de novo: o arquivo ainda está no celular."
+      },
       "why": {
         "damaged": {
           "title": "Este arquivo não pode ser usado",

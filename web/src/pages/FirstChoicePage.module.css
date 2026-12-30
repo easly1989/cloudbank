@@ -1,4 +1,4 @@
-/* Drawings 1B (#1012) and 3A to 3G (#1043): their numbers and its two palettes; text in rem, so it
+/* Drawings 1B (#1012) and 3A to 3H (#1043): their numbers and its two palettes; text in rem, so it
    follows a larger one. A wider screen keeps the drawing's column, centred. */
 .start {
   --line: #e2e6ec;
@@ -72,6 +72,9 @@
   font-size: 0.9375rem;
   line-height: 1.5;
   color: var(--dim);
+}
+.under {
+  margin-top: -8px;
 }
 .bad,
 .good {

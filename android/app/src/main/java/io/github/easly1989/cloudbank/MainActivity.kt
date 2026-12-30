@@ -43,8 +43,8 @@ import kotlin.concurrent.thread
 
 /** Shows the pages of the server that the app contains. */
 class MainActivity : Activity() {
-    private val server by lazy { (application as App).server }
-    private val backup by lazy { (application as App).backup }
+    private val server by lazy { App.of(this).server }
+    private val backup by lazy { App.of(this).backup }
     private lateinit var root: FrameLayout
     private lateinit var files: Files
 
@@ -185,7 +185,7 @@ class MainActivity : Activity() {
                 ready = server.start(user, anew = anew)
             } catch (_: StillStarting) {
                 // It goes on, and its page takes the place of the failure screen when it is ready after all.
-                if (++waits >= patience((application as App).data)) runOnUiThread { fail(Trouble.SLOW) }
+                if (++waits >= patience(App.of(this).data)) runOnUiThread { fail(Trouble.SLOW) }
             } catch (_: IOException) {
                 failed = true
             }
@@ -274,7 +274,7 @@ class MainActivity : Activity() {
         if (trouble == now) return
         trouble = now
         val saved = try {
-            hasData((application as App).data)
+            hasData(App.of(this).data)
         } catch (_: IOException) {
             false
         }
@@ -300,7 +300,7 @@ class MainActivity : Activity() {
     }
 
     private fun tryAgain() {
-        val data = (application as App).data
+        val data = App.of(this).data
         // While a restore waits, ending a start that has only just begun would waste one of its tries.
         val end = trouble == Trouble.SLOW || waits >= patience(data) || !restoring(data)
         waits = 0
@@ -313,7 +313,7 @@ class MainActivity : Activity() {
     private fun saveCopy(why: Trouble) {
         copying = true
         starting(R.string.copying)
-        val app = application as App
+        val app = App.of(this)
         files.save("cloudbank-${LocalDate.now()}.zip", { server.withoutServer { packData(app.data, version(), it) } }) {
             copying = false
             fail(why)

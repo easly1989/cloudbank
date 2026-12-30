@@ -1,6 +1,7 @@
 package io.github.easly1989.cloudbank
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -16,7 +17,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -52,6 +57,11 @@ internal class Backup(private val context: Context, private val server: LocalSer
     /** The newest file with everything. Only the server writes it, and replaces it only with a whole one. */
     val file = File(data, "backup/cloudbank.zip")
 
+    private val forGoogle = forGoogle(context.filesDir)
+
+    /** On a phone without accounts it is offered, and stays until [putAside]. Beside others it goes to them. */
+    val brought = Brought.on(context.filesDir, context.noBackupFilesDir)
+
     private val on get() = saved.getBoolean("on", true)
     private val tree get() = saved.getString("tree", null)
 
@@ -59,7 +69,15 @@ internal class Backup(private val context: Context, private val server: LocalSer
     fun state(): JSONObject = JSONObject()
         .put("on", on).put("folder", saved.getString("folder", null)).put("running", line.asked.get() > 0) // not what runs by itself
         .put("last", time("last")).put("missing", saved.getInt("missing", 0)).put("trouble", saved.getString("trouble", null))
-        .put("sent", time("sent")).put("nobody", nobody)
+        .put("sent", time("sent")).put("nobody", nobody).put("google", google()).put("size", file.length()).put("brought", brought.newest != null)
+
+    /** Why Google gets no copy. Nobody can know whether it takes one: the person may have turned that off in the phone. */
+    private fun google() = when {
+        !on -> "off"
+        !context.getSystemService(KeyguardManager::class.java).isDeviceSecure -> "noLock"
+        file.length() > GOOGLE_TAKES -> "tooLarge"
+        else -> "on"
+    }
 
     private fun time(name: String) = saved.getLong(name, 0).takeIf { it > 0 }
 
@@ -78,7 +96,10 @@ internal class Backup(private val context: Context, private val server: LocalSer
 
     private fun Line.noteThat(change: SharedPreferences.Editor.() -> Unit) = note { this@Backup.note(change) }
 
-    fun turn(on: Boolean) = note { putBoolean("on", on) }
+    fun turn(on: Boolean) {
+        note { putBoolean("on", on) }
+        if (!on) forGoogle.delete()
+    }
 
     /** The person leaves the app. Soon Android holds it still, unless a job of its own runs. */
     fun leave() {
@@ -89,8 +110,11 @@ internal class Backup(private val context: Context, private val server: LocalSer
 
     /** Makes a backup if anything has changed since the last, or that one is gone. */
     fun check(done: () -> Unit = {}) = put(done) {
+        brought.tidy()
         // A start that is cut off would use up one of the tries of a restore.
         if (on && !restoring(data)) it.make(always = false)
+        // Backups are turned off in the settings, which only a phone with accounts has.
+        if (!on) moveAside()
     }
 
     fun now() = ask { it.make(always = true) }
@@ -153,7 +177,11 @@ internal class Backup(private val context: Context, private val server: LocalSer
             shelf.repair() // first of all: half a file can be what fills the phone
             fresh = refresh(always)
             if (!fresh) return false
-            keep(place, shelf, always)
+            try {
+                keep(place, shelf, always)
+            } finally { // Google's copy does not need the folder
+                copyForGoogle()
+            }
             null
         } catch (e: NoBackup) {
             e.word
@@ -219,8 +247,64 @@ internal class Backup(private val context: Context, private val server: LocalSer
         noteThat { putString("kept", made).putLong("last", System.currentTimeMillis()) }
     }
 
+    /**
+     * Brings [forGoogle] up to date. Only here is decided what may leave the phone by itself: the newest backup, and
+     * nothing when backups are off or it is too large. An older one would pass for the newest. A phone whose
+     * accounts are on a server, once there are any, has to give nothing here.
+     */
+    private fun Line.copyForGoogle() = synchronized(forGoogle) {
+        moveAside()
+        val made = saved.getString("made", null)
+        if (!on || file.length() > GOOGLE_TAKES) {
+            forGoogle.delete()
+            return
+        }
+        if (saved.getString("google", null) == made && forGoogle.exists()) return
+        val part = File(context.noBackupFilesDir, "for-google")
+        part.delete() // of a killed app: it takes the space that is needed
+        if (free(context.filesDir) < file.length() + spare(file.length())) throw full()
+        val sum = FileOutputStream(part).use { to -> sum(file.inputStream(), to).also { to.fd.sync() } }
+        if (sum(part.inputStream()) != sum) throw IOException("The copy is not what was written")
+        forGoogle.parentFile!!.mkdirs()
+        if (!part.renameTo(forGoogle)) throw IOException("The copy has no place")
+        noteThat { putString("google", made) }
+        if (!on) forGoogle.delete() // turned off meanwhile
+    }
+
+    /**
+     * The person does not want what Android has put back, or not now. It goes to Download/CloudBank, where "I have
+     * a backup" finds it, and is not on the list of the backups that go. What fails stays: the next start offers it again.
+     */
+    fun putAside() = put({}) {
+        moveAside()
+        changed()
+    }
+
+    private fun moveAside() = brought.files().forEach {
+        try {
+            move(it)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun move(file: File) {
+        val place = Downloads(context.contentResolver)
+        val day = Instant.ofEpochMilli(file.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate()
+        val name = backupName("$day")
+        val there = place.create(name)
+        try {
+            if (place.write(there, file) != sum(place.read(there))) throw IOException("The copy is not what was written")
+            place.show(there, name)
+        } catch (e: Exception) {
+            place.delete(there)
+            throw e
+        }
+        file.delete()
+    }
+
     private companion object {
         const val JOB = 2 // 1 is the tests'
+        const val GOOGLE_TAKES = 25_000_000L // of one app. Android counts in 1024s, and adds a little to the file
         const val ACCESS = FLAG_GRANT_READ_URI_PERMISSION or FLAG_GRANT_WRITE_URI_PERMISSION
     }
 }
@@ -228,7 +312,7 @@ internal class Backup(private val context: Context, private val server: LocalSer
 /** Runs after the person has left: without a job Android holds the app still after ten seconds. */
 class BackupJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        (application as App).backup.check { jobFinished(params, false) }
+        App.of(this).backup.check { jobFinished(params, false) }
         return true
     }
 
@@ -238,5 +322,5 @@ class BackupJob : JobService() {
 
 /** Hears from Android that the person has picked an app for the copy. */
 class CopySent : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = (context.applicationContext as App).backup.sent()
+    override fun onReceive(context: Context, intent: Intent) = App.of(context).backup.sent()
 }

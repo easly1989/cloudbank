@@ -62,7 +62,15 @@ describe("the backups", () => {
     asked = [];
     tell = (backup) =>
       act(() => {
-        const all = { on: true, running: false, missing: 0, nobody: false, ...backup };
+        const all = {
+          on: true,
+          running: false,
+          missing: 0,
+          nobody: false,
+          google: "on",
+          size: 3_200_000,
+          ...backup,
+        };
         for (const hear of hearing) {
           hear({ data: JSON.stringify({ backup: all }) } as MessageEvent<string>);
         }
@@ -165,6 +173,48 @@ describe("the backups", () => {
     );
     expect(buttons("auto-backup")).toEqual(pressed);
     expect(buttons("sent-copy")).toEqual([state.running ? "Send a copy off" : "Send a copy"]);
+  });
+
+  it.each<[string, Partial<PhoneBackup>, string[], string]>([
+    [
+      "gets the newest file",
+      {},
+      [
+        "Updates by itself, usually at night. It holds only the newest file, up to 25 MB. Backup must be turned on in the phone’s settings.",
+      ],
+      "Send a copy",
+    ],
+    [
+      "does not take a large file",
+      { google: "tooLarge", size: 31_000_000 },
+      [
+        "Stopped: the file is 31 MB, and Google takes up to 25 MB.",
+        "Do not count on an older copy at Google. Send one yourself.",
+      ],
+      "Send a copy*",
+    ],
+    [
+      "gets nothing without a screen lock",
+      { google: "noLock" },
+      [
+        "Stopped: the phone has no screen lock. Without one, Google could read the copy.",
+        "Do not count on an older copy at Google. Send one yourself.",
+      ],
+      "Send a copy*",
+    ],
+    [
+      "gets nothing when backups are off",
+      { google: "off", on: false },
+      [
+        "Stopped: automatic backup is off.",
+        "Do not count on an older copy at Google. Send one yourself.",
+      ],
+      "Send a copy",
+    ],
+  ])("say that Google %s", (_, state, lines, send) => {
+    backups(state);
+    expect(words("google-copy")).toEqual(lines);
+    expect(buttons("sent-copy")).toEqual([send]);
   });
 
   it("ask for another copy after 30 days", () => {

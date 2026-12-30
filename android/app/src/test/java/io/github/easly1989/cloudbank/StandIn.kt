@@ -31,12 +31,18 @@ fun main() {
     }
     var silent = false
     while (true) socket.accept().use { call ->
-        val head = generateSequence(call.getInputStream().bufferedReader()::readLine).takeWhile { it != "" }.toList()
+        val from = call.getInputStream().bufferedReader()
+        val head = generateSequence(from::readLine).takeWhile { it != "" }.toList()
         when {
             silent -> answer(call, 500)
             "Cookie: cb_app=$secret" !in head -> answer(call, 403)
             head[0].startsWith("POST /api/v1/app/catch-up ") ->
                 answer(call, if ("Connection: close" in head) 204 else 400)
+            head[0].startsWith("PUT /api/v1/app/restore ") -> {
+                val size = head.first { it.startsWith("Content-Length: ") }.substringAfter(": ").toInt()
+                val good = String(CharArray(size) { from.read().toChar() }) == "a zip"
+                if (good) answer(call, 200, "a backup") else answer(call, 422, "damaged")
+            }
             head[0].startsWith("GET /die ") -> exitProcess(1)
             head[0].startsWith("GET /panic ") -> exitProcess(2)
             head[0].startsWith("GET /file ") -> answer(call, 200, "a file")
