@@ -42,10 +42,11 @@ const highlightedIn = (input: HTMLInputElement) =>
 // whether the name exists (#876).
 //
 // With `pickTop`, typing highlights the top match: the exact name first (a main
-// category before a subcategory), then names that start with the text. Enter picks what is highlighted. Tab picks it on the way out, but
-// a top match only when its name starts with the text, so that nobody takes a
-// wrong name by accident. The create option is never highlighted by itself, and
-// Tab never picks it (#1045).
+// category before a subcategory), then names that start with the text. Enter
+// picks what is highlighted. Tab picks it on the way out, but a top match only
+// when its name starts with the text, so that nobody takes a wrong name by
+// accident. The create option is never highlighted by itself, and Tab never
+// picks it (#1045).
 export function CreatableSelect({
   names,
   createLabel,
