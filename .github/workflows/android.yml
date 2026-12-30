@@ -116,6 +116,8 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           ram-size: ${{ matrix.ram }}
+          # The default graphics, swiftshader_indirect, end the emulator on pages with the switches of Mantine 9.9.2.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           profile: ${{ inputs.screenshots && 'pixel_6' || '' }}
           script: bash android/emulator-tests.sh ${{ matrix.install }} ${{ inputs.screenshots && 'screenshots' || '' }}
       - name: Upload the pictures
