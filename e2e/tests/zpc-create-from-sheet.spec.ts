@@ -191,6 +191,8 @@ test("the entry sheet picks a payee and categories from the keyboard", async ({
       ).json();
     await make("payees", { name: "Old quince shop" });
     await make("payees", { name: "Quince market" });
+    await make("payees", { name: "Quince market hall" });
+    await make("payees", { name: "QUINCE" });
     const parent = await make("categories", { name: "Quarry probe" });
     await make("categories", { name: "Zinnia probe", parentId: parent.id });
   }, walletId);
@@ -204,13 +206,24 @@ test("the entry sheet picks a payee and categories from the keyboard", async ({
 
   await test.step("Tab picks the name that starts with the text, and moves on", async () => {
     await payee.focus();
-    await page.keyboard.type("quin");
-    await expect(page.locator("[data-combobox-selected]")).toHaveText(
-      "Quince market",
+    await page.keyboard.type("quince m");
+    const top = page.locator("[data-combobox-selected]");
+    await expect(top).toHaveText("Quince market");
+    // What a screen reader is told is the highlighted one.
+    await expect(payee).toHaveAttribute(
+      "aria-activedescendant",
+      (await top.getAttribute("id"))!,
     );
     await page.keyboard.press("Tab");
     await expect(payee).toHaveValue("Quince market");
     await expect(payee).not.toBeFocused();
+  });
+
+  await test.step("an exact name comes before a longer one", async () => {
+    await payee.fill("quince");
+    await expect(page.locator("[data-combobox-selected]")).toHaveText("QUINCE");
+    await page.keyboard.press("Tab");
+    await expect(payee).toHaveValue("QUINCE");
   });
 
   await test.step("Tab leaves a name that only contains the text", async () => {
@@ -219,7 +232,7 @@ test("the entry sheet picks a payee and categories from the keyboard", async ({
       "Old quince shop",
     );
     await page.keyboard.press("Tab");
-    await expect(payee).toHaveValue("Quince market");
+    await expect(payee).toHaveValue("QUINCE");
   });
 
   await test.step("Enter picks a subcategory by its own name, and saves nothing", async () => {

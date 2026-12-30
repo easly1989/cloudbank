@@ -368,6 +368,28 @@ it("picks the payee, the category and a split line's category with Tab", async (
   fireEvent.click(await screen.findByRole("switch", { name: /Split/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Add split line" }));
   const lines = await screen.findAllByRole("combobox", { name: "Category" });
-  await pick(lines.at(-1)!, "foo", /^\s*Food/);
+  await pick(lines.at(-1)!, "foo", /^Food$/);
   expect(createTransaction).not.toHaveBeenCalled();
+});
+
+it("picks with Enter in the open list without saving, and saves with the next Enter", async () => {
+  vi.mocked(listPayees).mockResolvedValueOnce([{ id: 3, name: "Corner shop" }] as never);
+  await openNew("Payee");
+  const payee = screen.getByRole("combobox", { name: "Payee" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  // Nothing matches, so nothing is highlighted: the list is still open.
+  fireEvent.change(payee, { target: { value: "corx" } });
+  expect(payee).toHaveAttribute("aria-expanded", "true");
+  fireEvent.keyDown(payee, enter);
+  fireEvent.change(payee, { target: { value: "cor" } });
+  await waitFor(() =>
+    expect(document.querySelector("[data-combobox-selected]")).toHaveTextContent("Corner shop"),
+  );
+  fireEvent.keyDown(payee, enter);
+  await waitFor(() => expect(payee).toHaveValue("Corner shop"));
+  expect(payee).toHaveAttribute("aria-expanded", "false");
+  expect(createTransaction).not.toHaveBeenCalled();
+  fireEvent.keyDown(payee, enter);
+  await waitFor(() => expect(createTransaction).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createTransaction).mock.calls[0][1].payeeId).toBe(3);
 });

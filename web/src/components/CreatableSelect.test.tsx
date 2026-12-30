@@ -131,6 +131,63 @@ describe("CreatableSelect with pickTop", () => {
     expect(highlighted()).toBe("Food › Groceries");
   });
 
+  // A longer name that is higher in the list must not win over the typed one.
+  it.each(["Enter", "Tab"])("picks an exact name before a longer one with %s", (key) => {
+    const payees = [
+      { value: "1", label: "My Ikea" },
+      { value: "2", label: "IKEA Family" },
+      { value: "3", label: "Ikea" },
+    ];
+    render(<Picker data={payees} />);
+    type("ikea");
+    expect(shown()).toEqual(["Ikea", "IKEA Family", "My Ikea"]);
+    expect(highlighted()).toBe("Ikea");
+    press(key);
+    expect(picked()).toBe("3");
+  });
+
+  it.each(["Enter", "Tab"])("picks a main category before a subcategory with %s", (key) => {
+    const data = [
+      { value: "1", label: "Food court", name: "Food court" },
+      { value: "2", label: "Travel", name: "Travel" },
+      { value: "3", label: "   Travel › Food", name: "Food" },
+      { value: "4", label: "Food", name: "Food" },
+      { value: "5", label: "   Food › Groceries", name: "Groceries" },
+    ];
+    render(<Picker data={data} />);
+    type("food");
+    expect(shown()).toEqual(["Food", "Travel › Food", "Food court", "Food › Groceries"]);
+    press(key);
+    expect(picked()).toBe("4");
+  });
+
+  it("tells a screen reader which option is highlighted", () => {
+    const announced = () => {
+      const id = input().getAttribute("aria-activedescendant");
+      return id && document.getElementById(id)?.textContent.trim();
+    };
+    render(<Picker />);
+    type("gro");
+    expect(announced()).toBe("Food › Groceries");
+    press("ArrowDown");
+    expect(announced()).toBe("Big Groceries");
+    // Typing moves the highlight away from the arrows' option, and back to it.
+    type("groc");
+    expect(announced()).toBe("Food › Groceries");
+    press("ArrowDown");
+    expect(announced()).toBe("Big Groceries");
+    type("grox");
+    expect(announced()).toBeNull();
+    type("gro");
+    expect(announced()).toBe("Food › Groceries");
+    press("Escape");
+    expect(announced()).toBeNull();
+    type("tra");
+    press("Enter");
+    expect(picked()).toBe("4");
+    expect(announced()).toBeNull();
+  });
+
   it("does not count the parent's name as the start of a subcategory's", () => {
     render(<Picker />);
     type("foo");

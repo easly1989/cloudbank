@@ -7,8 +7,9 @@ import {
   type OptionsFilter,
   type SelectProps,
 } from "@mantine/core";
+import { useMergedRef } from "@mantine/hooks";
 import { IconPlus } from "@tabler/icons-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { sameName } from "../sameName";
@@ -21,6 +22,18 @@ type Option = ComboboxItem & { name?: string };
 const startsWith = (o: Option, typed: string) =>
   (o.name ?? o.label).trim().toLowerCase().startsWith(typed.toLowerCase());
 
+/** The lower, the closer: the exact name, a subcategory's own, its start, the rest. */
+const rank = (o: Option, typed: string) => {
+  if (sameName(o.label, typed)) return 0;
+  if (o.name !== undefined && sameName(o.name, typed)) return 1;
+  return startsWith(o, typed) ? 2 : 3;
+};
+
+const highlightedIn = (input: HTMLInputElement) =>
+  document
+    .getElementById(input.getAttribute("aria-controls") ?? "")
+    ?.querySelector<HTMLElement>("[data-combobox-selected]");
+
 // CreatableSelect is a searchable Select that offers to create what was typed
 // when it matches nothing (#531): "+ Create «Coffee»" as the last option. It is
 // not offered for a name that already exists, whatever its case — that one is
@@ -28,8 +41,8 @@ const startsWith = (o: Option, typed: string) =>
 // loading the field says so, and offers to create nothing: it cannot tell yet
 // whether the name exists (#876).
 //
-// With `pickTop`, typing highlights the top match, names that start with the
-// text first. Enter picks what is highlighted. Tab picks it on the way out, but
+// With `pickTop`, typing highlights the top match: the exact name first (a main
+// category before a subcategory), then names that start with the text. Enter picks what is highlighted. Tab picks it on the way out, but
 // a top match only when its name starts with the text, so that nobody takes a
 // wrong name by accident. The create option is never highlighted by itself, and
 // Tab never picks it (#1045).
@@ -82,17 +95,31 @@ export function CreatableSelect({
     if (highlight) setWanted(false);
   }, [highlight]);
 
+  // Mantine tells a screen reader about the highlight only when the arrows move
+  // it, and takes no value from here. So it is written on the field after every
+  // render, by when Mantine has highlighted; what else moves it asks for one.
+  const field = useRef<HTMLInputElement>(null);
+  const ref = useMergedRef(field, props.ref);
+  const [, announce] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!pickTop || !field.current) return;
+    const id = highlightedIn(field.current)?.id;
+    if (id) field.current.setAttribute("aria-activedescendant", id);
+    else field.current.removeAttribute("aria-activedescendant");
+  });
+
   // The arrows moved the highlight in the open list, so it was chosen.
   const moved = useRef(false);
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     props.onKeyDown?.(e);
     const open = e.currentTarget.getAttribute("aria-expanded") === "true";
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") moved.current = open;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      moved.current = open;
+      announce();
+    }
     if (!pickTop || !open || e.key !== "Tab") return;
     if (e.ctrlKey || e.altKey || e.metaKey || e.nativeEvent.isComposing) return;
-    const marked = document
-      .getElementById(e.currentTarget.getAttribute("aria-controls") ?? "")
-      ?.querySelector<HTMLElement>("[data-combobox-selected]");
+    const marked = highlightedIn(e.currentTarget);
     const option = data.find((o) => o.value === marked?.getAttribute("value"));
     if (option && (moved.current || (searching && startsWith(option, typed)))) marked?.click();
   };
@@ -102,8 +129,8 @@ export function CreatableSelect({
     const rest = input.options.filter((o) => !("value" in o && o.value === CREATE));
     const found = defaultOptionsFilter({ ...input, options: rest }) as ComboboxItem[];
     if (pickTop && searching) {
-      const first = new Set(data.filter((o) => startsWith(o, typed)).map((o) => o.value));
-      found.sort((a, b) => Number(first.has(b.value)) - Number(first.has(a.value)));
+      const ranks = new Map(data.map((o) => [o.value, rank(o, typed)]));
+      found.sort((a, b) => ranks.get(a.value)! - ranks.get(b.value)!);
     }
     return isNew ? [...found, { value: CREATE, label: createLabel(typed) }] : found;
   };
@@ -113,6 +140,15 @@ export function CreatableSelect({
       // Picking the selected one again keeps it: clearing is the × button's.
       allowDeselect={false}
       {...props}
+      ref={ref}
+      onDropdownOpen={() => {
+        props.onDropdownOpen?.();
+        announce();
+      }}
+      onDropdownClose={() => {
+        props.onDropdownClose?.();
+        announce();
+      }}
       nothingFoundMessage={loading ? t("transactions.listLoading") : props.nothingFoundMessage}
       data={options}
       searchable
