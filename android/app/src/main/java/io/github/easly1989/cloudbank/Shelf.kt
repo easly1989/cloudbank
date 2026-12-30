@@ -178,6 +178,27 @@ internal class Shelf(
     }
 }
 
+/**
+ * Moves [file] here as [name]. [begun] is the copy that a killed app has left: half of one, or a whole one beside
+ * [file], which goes last. [save] keeps the address of the new one until then.
+ */
+internal fun Place.move(file: File, name: String, begun: String?, save: (String?) -> Unit) {
+    if (begun != null) try {
+        delete(begun)
+    } catch (_: Exception) { // one more file is better than none
+    }
+    val there = create(name)
+    save(there)
+    try {
+        if (write(there, file) != sum(read(there))) throw IOException("The copy is not what was written")
+        show(there, name)
+    } catch (e: Exception) {
+        delete(there)
+        throw e
+    }
+    if (file.delete()) save(null)
+}
+
 /** SHA-256 of a stream, which is closed. What comes also goes [to] another. */
 internal fun sum(from: InputStream, to: OutputStream? = null): String {
     val digest = MessageDigest.getInstance("SHA-256")

@@ -280,26 +280,19 @@ internal class Backup(private val context: Context, private val server: LocalSer
         changed()
     }
 
-    private fun moveAside() = brought.files().forEach {
-        try {
-            move(it)
-        } catch (_: Exception) {
+    private fun moveAside() = synchronized(forGoogle) { // a line that was left can still be at it
+        brought.files().forEach {
+            try {
+                move(it)
+            } catch (_: Exception) {
+            }
         }
     }
 
     private fun move(file: File) {
-        val place = Downloads(context.contentResolver)
         val day = Instant.ofEpochMilli(file.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate()
-        val name = backupName("$day")
-        val there = place.create(name)
-        try {
-            if (place.write(there, file) != sum(place.read(there))) throw IOException("The copy is not what was written")
-            place.show(there, name)
-        } catch (e: Exception) {
-            place.delete(there)
-            throw e
-        }
-        file.delete()
+        val begun = "aside ${sum(file.inputStream())}" // so that only the same backup ever takes a copy's place
+        Downloads(context.contentResolver).move(file, backupName("$day"), saved.getString(begun, null)) { note { putString(begun, it) } }
     }
 
     private companion object {
