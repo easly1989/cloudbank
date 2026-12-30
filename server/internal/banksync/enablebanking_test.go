@@ -333,7 +333,8 @@ func TestEnableBankingAuthSyncDedup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoteAccounts: %v", err)
 	}
-	if len(remotes) != 2 || remotes[0].ExternalID != "acc-uid-1" || remotes[0].Balance != "500.00" {
+	if len(remotes) != 2 || remotes[0].ExternalID != "acc-uid-1" || remotes[0].Balance != "500.00" ||
+		remotes[0].Number != "IT60X0542811101000000123456" {
 		t.Fatalf("remotes: %+v", remotes)
 	}
 
@@ -2361,5 +2362,27 @@ func TestEBSessionDecodesOtherAccountID(t *testing.T) {
 	}
 	if got := card.label(); got != "5398********7465" {
 		t.Errorf("card label = %q, want the CPAN (it has no name/iban)", got)
+	}
+}
+
+// A card's full number never reaches the page, and a number that already stands
+// as the name is not repeated (#1064).
+func TestShownNumber(t *testing.T) {
+	for _, tc := range []struct {
+		number, name string
+		card         bool
+		want         string
+	}{
+		{"DE89370400440532013000", "Pocket", false, "DE89370400440532013000"},
+		{"DE89370400440532013000", "DE89370400440532013000", false, ""},
+		{"5398********7465", "Carta", true, "•••• 7465"},
+		{"5398000011117465", "Carta", true, "•••• 7465"},
+		{"465", "Carta", true, "•••• 465"},
+		{" ", "Carta", true, ""},
+		{"", "Pocket", false, ""},
+	} {
+		if got := shownNumber(tc.number, tc.name, tc.card); got != tc.want {
+			t.Errorf("shownNumber(%q, %q, %v) = %q, want %q", tc.number, tc.name, tc.card, got, tc.want)
+		}
 	}
 }

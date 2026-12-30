@@ -134,7 +134,7 @@ func (s *Service) ConnectPluggy(ctx context.Context, walletID int64, itemID, nam
 	out := make([]RemoteAccount, 0, len(accounts))
 	for _, a := range accounts {
 		out = append(out, RemoteAccount{
-			ExternalID: a.ID, Name: a.displayName(),
+			ExternalID: a.ID, Name: a.displayName(), Number: a.shownNumber(),
 			Currency: a.CurrencyCode, Balance: a.Balance.String(),
 		})
 	}
@@ -161,6 +161,7 @@ func (s *Service) pluggyRemoteAccounts(ctx context.Context, c db.BankConnection)
 		ra := RemoteAccount{
 			ExternalID: a.ID,
 			Name:       a.displayName(),
+			Number:     a.shownNumber(),
 			Currency:   a.CurrencyCode,
 			Balance:    a.Balance.String(),
 		}

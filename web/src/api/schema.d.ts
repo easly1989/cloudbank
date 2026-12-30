@@ -6051,6 +6051,8 @@ export interface components {
         BankRemoteAccount: {
             externalId: string;
             name: string;
+            /** @description the account's IBAN or other number; of a card only the last four digits. Absent when the bank gives none or the name is the number */
+            number?: string;
             currency: string;
             balance: string;
             /** Format: int64 */

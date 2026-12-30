@@ -25,11 +25,11 @@ const demoLookbackDays = 10
 
 // The pretend bank's two accounts, their balances in cents.
 var demoAccounts = []struct {
-	ext, name string
-	balance   int64
+	ext, name, number string
+	balance           int64
 }{
-	{"demo-checking", "Everyday account", 248136},
-	{"demo-card", "Credit card", -31240},
+	{"demo-checking", "Everyday account", "DE89370400440532013000", 248136}, // the usual example IBAN
+	{"demo-card", "Credit card", "•••• 4417", -31240},
 }
 
 // demoFactors sizes the pretend bank's amounts to a currency worth less than
@@ -104,7 +104,7 @@ func (s *Service) demoRemoteAccounts(ctx context.Context, c db.BankConnection) (
 	iso, factor := s.demoCurrency(ctx, c.WalletID)
 	out := make([]RemoteAccount, 0, len(demoAccounts))
 	for _, d := range demoAccounts {
-		a := RemoteAccount{ExternalID: d.ext, Name: d.name, Currency: iso, Balance: demoAmount(d.balance * factor)}
+		a := RemoteAccount{ExternalID: d.ext, Name: d.name, Number: d.number, Currency: iso, Balance: demoAmount(d.balance * factor)}
 		if id, ok := linked[a.ExternalID]; ok {
 			a.LinkedAccountID = &id
 		}

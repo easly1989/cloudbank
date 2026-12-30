@@ -497,7 +497,10 @@ func (s *Service) ebRemoteAccounts(ctx context.Context, c db.BankConnection) ([]
 		if name == "" {
 			name = a.UID
 		}
-		ra := RemoteAccount{ExternalID: a.UID, Name: name, Currency: cur, Balance: a.Balance}
+		ra := RemoteAccount{
+			ExternalID: a.UID, Name: name, Number: shownNumber(a.IBAN, name, a.Card),
+			Currency: cur, Balance: a.Balance,
+		}
 		if id, ok := linked[a.UID]; ok {
 			ra.LinkedAccountID = &id
 		}

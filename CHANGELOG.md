@@ -17,6 +17,8 @@ All notable changes to CloudBank are documented here. The format is based on
   reconciled**, off by default: what the bank has booked arrives cleared, for you
   to reconcile. It counts from the next sync, and what is already imported keeps
   its status.
+- **Bank sync** shows the IBAN of each account under its name, and the last four
+  digits of a card, so accounts with the same name can be told apart (#1064).
 
 ### Changed
 

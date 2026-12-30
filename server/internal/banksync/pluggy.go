@@ -110,6 +110,11 @@ type pluggyAccount struct {
 	CurrencyCode  string      `json:"currencyCode"`
 }
 
+// shownNumber is the number for the accounts page.
+func (a pluggyAccount) shownNumber() string {
+	return shownNumber(a.Number, a.displayName(), a.Type == "CREDIT")
+}
+
 // displayName prefers the bank's marketing name, which is what the user sees in
 // their banking app, and falls back to the plain name and then the number.
 func (a pluggyAccount) displayName() string {
