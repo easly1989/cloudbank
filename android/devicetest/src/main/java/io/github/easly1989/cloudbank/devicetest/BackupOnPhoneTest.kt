@@ -614,12 +614,18 @@ class BackupOnPhoneTest : PageTest() {
     @Test fun anAppKilledDuringARestoreKeepsItsAccounts() = overAccounts(2) { account, old ->
         val key = running().key
         val restore = thread(isDaemon = true) { restoring().use { it.readBytes() } }
-        assertEquals("the restore was over", "killed", soon("[ ! -s /data/data/$APP/no_backup/brought ]", "kill -9 $(pidof $APP) && echo killed"))
+        val said = soon("[ ! -s /data/data/$APP/no_backup/brought ]", "kill -9 $(pidof $APP) && echo killed && ls $BROUGHT").lines()
+        assertEquals("the restore was over", "killed", said.first())
         restore.join(120_000) // Android can wait a minute for the app
         assertAllAreThere(account, key)
         leave()
-        untilTrue("the new backup") { sumOf(MADE).let { it != old && it in sumsIn(USUAL).values } }
-        assertEquals("half a file", emptySet<String>(), sumsIn(USUAL).values.toSet() - setOf(old, sumOf(MADE)))
+        // The old one is there again only if all of it had come back before the kill. For a moment there can be more:
+        // the app may have made a backup before the kill too, which goes when the new one is whole.
+        val back = if (said.size > 1) listOf(old) else emptyList()
+        untilTrue("only the new backup, and what came back whole", 120_000) {
+            val new = sumOf(MADE)
+            new != old && sumsIn(USUAL).values.sorted() == (back + new).sorted()
+        }
     }
 
     /** Android then starts a process of the app that has only a part of it. */
