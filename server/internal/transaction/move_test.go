@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/easly1989/cloudbank/server/internal/provenance"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -231,5 +232,35 @@ func TestTakingARowOutOfReconciledPutsAnotherInItsPlace(t *testing.T) {
 	spare := addTxn(t, s, wid, Input{AccountID: here, Amount: -100})
 	if err := s.ReplaceReconciled(ctx, wid, locked, StatusNone, spare); !errors.Is(err, ErrReplacement) || status(spare) != StatusNone {
 		t.Errorf("not reconciled any more: err = %v, spare = %d", err, status(spare))
+	}
+}
+
+// Importing the file again into the account it left would add such a row again.
+func TestOnlyAFilesRowWithoutARefIsFromFile(t *testing.T) {
+	s, _, _, wid, here, there := moveFixture(t)
+	for _, c := range []struct {
+		origin, ref string
+		want        bool
+	}{
+		{provenance.Import, "", true},
+		{provenance.Import, "FIT1", false},
+		{provenance.Bank, "", false},
+		{"", "", false},
+	} {
+		ctx := provenance.WithOrigin(context.Background(), c.origin)
+		row, err := s.Create(ctx, wid, Input{AccountID: here, Date: "2026-03-01", Amount: -100, ImportRef: c.ref})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.MoveToAccount(ctx, wid, row.ID, there); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Get(ctx, row.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.FromFile != c.want {
+			t.Errorf("origin %q, ref %q: from a file = %v, want %v", c.origin, c.ref, got.FromFile, c.want)
+		}
 	}
 }

@@ -162,21 +162,23 @@ With the list open, type part of a name to jump to the closest account, then pre
   say, asks too.
 - **Several rows at once.** Tick rows to select them, then **Edit** sets a
   category, payee, payment mode, tags or status on all of them. **Delete**
-  removes them. **Move to account…** moves them, one at a time.
+  removes them.
 - **Moving a transaction to another account.** **Move to account…** is in a row's
-  menu (right click, or a long press on a phone) and in the bar under selected
-  rows. It offers the open accounts of the same currency, and shows what the
-  move changes: the account and both balances. Everything else stays, the
-  attachments too. Of a transfer only this side moves, and the two stay linked;
-  the other side may be reconciled.
+  menu (right click, or a long press on a phone), for one transaction at a time.
+  It offers the open accounts of the same currency, and shows what the move
+  changes: the account and both balances. Everything else stays, the attachments
+  too. Of a transfer only this side moves, and the two stay linked; the other
+  side may be reconciled.
   - A reconciled transaction does not move. The dialog first takes it out of
     reconciled and, so that the reconciled balance stays what your statement
     says, offers to reconcile another of the same account and amount in its
-    place.
-  - Several are shown one at a time: **Move**, **Skip**, or **Stop here**, which
-    keeps the moves already made.
+    place. The one moved arrives as cleared, for you to check against the
+    statement of its new account.
   - A row that came from the bank is not imported again into the account it
     left, and a pending one is still updated when the bank books it.
+  - A CSV or QIF file has no references: importing it again into the account that
+    a transaction left would add that transaction again. The dialog says so when
+    the transaction may have come from such a file.
 - **Merging two rows.** With two rows of the same account selected, **Merge**
   makes them one: the same movement entered by hand and brought in by the bank,
   say. Transfers and split rows cannot be merged. The dialog shows the two side

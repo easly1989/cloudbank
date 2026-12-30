@@ -65,7 +65,6 @@ export interface RegisterPhoneListProps {
   onSaveTemplate: (row: RegisterRow) => void;
   onMove: (row: RegisterRow) => void;
   onBulkMerge?: () => void;
-  onBulkMove?: () => void;
   onBulkEdit?: () => void;
   onBulkDelete?: () => void;
   /** The Columns panel's choices that a card can follow. */
@@ -95,7 +94,6 @@ export function RegisterPhoneList({
   onSaveTemplate,
   onMove,
   onBulkMerge,
-  onBulkMove,
   onBulkEdit,
   onBulkDelete,
   showCategory,
@@ -296,7 +294,6 @@ export function RegisterPhoneList({
         onSaveTemplate={onSaveTemplate}
         onMove={onMove}
         onBulkMerge={onBulkMerge}
-        onBulkMove={onBulkMove}
         onBulkEdit={onBulkEdit}
         onBulkDelete={onBulkDelete}
       />

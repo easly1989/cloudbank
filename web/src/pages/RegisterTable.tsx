@@ -174,7 +174,6 @@ export interface RegisterTableProps {
   onMove: (row: RegisterRow) => void;
   /** Merge the two selected rows (#786); only when they can be (#886). */
   onBulkMerge?: () => void;
-  onBulkMove?: () => void;
   // Bulk actions on the current multi-selection (also on the selection bar);
   // shown in the right-click menu when more than one row is selected.
   onBulkEdit?: () => void;
@@ -230,7 +229,6 @@ export function RegisterTable({
   onSaveTemplate,
   onMove,
   onBulkMerge,
-  onBulkMove,
   onBulkEdit,
   onBulkDelete,
   fillRef,
@@ -1604,7 +1602,6 @@ export function RegisterTable({
             onSaveTemplate={onSaveTemplate}
             onMove={onMove}
             onBulkMerge={onBulkMerge}
-            onBulkMove={onBulkMove}
             onBulkEdit={onBulkEdit}
             onBulkDelete={onBulkDelete}
           />

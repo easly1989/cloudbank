@@ -6855,6 +6855,7 @@ components:
         transferAccountId: { type: integer, format: int64, description: "the counterpart leg's account" }
         attachmentCount: { type: integer, description: "number of files attached (populated on register rows)" }
         importRef: { type: string, description: "the bank's or a mail's (mail:…) reference of an imported row; on a single transaction only" }
+        fromFile: { type: boolean, description: "written by a file import, or a restored backup, without a reference: importing the file into another account than the one it is on adds it again; on a single transaction only" }
         createdAt: { type: string }
         updatedAt: { type: string }
       required: [id, accountId, date, amount, paymentMode, status, info, memo, isSplit, tags]

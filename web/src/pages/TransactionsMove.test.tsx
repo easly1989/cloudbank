@@ -85,7 +85,6 @@ vi.mock("./RegisterTable", () => ({
     selected: Set<number>;
     onToggleSelect: (id: number) => void;
     onMove: (r: RegisterRow) => void;
-    onBulkMove?: () => void;
     bulkBar?: React.ReactNode;
   }) => (
     <div>
@@ -100,7 +99,6 @@ vi.mock("./RegisterTable", () => ({
           <button onClick={() => p.onMove(r)}>{`Move ${r.id}`}</button>
         </div>
       ))}
-      <button onClick={p.onBulkMove}>Move picked</button>
       {p.bulkBar}
     </div>
   ),
@@ -154,28 +152,9 @@ it("moves a row, says where it went, and opens that account", async () => {
   await waitFor(() => expect(shown()).toEqual(["tick 2"]));
 });
 
-it("moves the picked rows in the order of the page, and then nothing is picked", async () => {
+it("does not offer to move the picked rows", async () => {
   await open();
-  for (const id of [3, 1]) fireEvent.click(screen.getByLabelText(`tick ${id}`));
-  await click("Move to account…");
-  expect(await screen.findByText("Move transaction (1 of 2)")).toBeInTheDocument();
-  await toSavings();
-  await click("Move");
-  expect(await screen.findByText("Move transaction (2 of 2)")).toBeInTheDocument();
-  await click("Skip");
-  expect(await screen.findByText("Moved to Savings: 1. Skipped: 1.")).toBeInTheDocument();
-  expect(vi.mocked(moveTransaction).mock.calls).toEqual([[1, 1, 2]]);
-  await waitFor(() => expect(shown()).toEqual(["tick 2", "tick 3"]));
-  expect(screen.getByLabelText("tick 3")).not.toBeChecked();
-});
-
-it("keeps the rows picked when none is moved", async () => {
-  await open();
-  fireEvent.click(screen.getByLabelText("tick 1"));
-  fireEvent.click(screen.getByLabelText("tick 2"));
-  await click("Move picked");
-  await click("Stop here");
-  await waitFor(() => expect(screen.queryByText(/Move transaction/)).toBeNull());
-  expect(screen.getByLabelText("tick 1")).toBeChecked();
-  expect(screen.queryByText(/Skipped/)).toBeNull();
+  for (const id of [1, 2]) fireEvent.click(screen.getByLabelText(`tick ${id}`));
+  expect(await screen.findByRole("button", { name: "Edit…" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Move to account…" })).toBeNull();
 });

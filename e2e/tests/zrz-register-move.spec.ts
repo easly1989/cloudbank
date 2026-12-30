@@ -154,21 +154,22 @@ test("the wrong side of a transfer moves, and a reconciled row after another tak
   );
   expect(status).toMatchObject({ Fuel: 2, Books: 0, Lunch: 0 });
   expect(status).not.toHaveProperty("Groceries");
+  // Nobody has checked it against the statement of its new account.
+  expect(await rows(page, s.wid, s.savings)).toMatchObject([
+    { memo: "Groceries", status: 1 },
+  ]);
 });
 
-test("several move one at a time, each with its own answer, on a phone", async ({
+test("on a phone the buttons are at the foot, and picked rows cannot be moved", async ({
   page,
 }) => {
   const s = await seed(page);
   await page.goto(`/transactions?account=${s.checking}`);
-  for (const memo of ["Books", "Lunch"])
-    await rowOf(page, memo).locator(".cb-row-select").click();
+  await rowOf(page, "Books").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to account…" }).click();
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole("button", { name: "Move to account…" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("(1 of 2)");
-  // The buttons are at the foot of the screen and all in it.
-  for (const name of ["Stop here", "Skip", "Move"]) {
+  for (const name of ["Cancel", "Move"]) {
     const box = await dialog
       .getByRole("button", { name, exact: true })
       .boundingBox();
@@ -177,16 +178,16 @@ test("several move one at a time, each with its own answer, on a phone", async (
     expect(box!.y + box!.height).toBeGreaterThan(740);
     expect(box!.y + box!.height).toBeLessThanOrEqual(812);
   }
-  await pick(page, dialog, s.names.savings);
-  await dialog.getByRole("button", { name: "Move", exact: true }).click();
-  await expect(dialog).toContainText("(2 of 2)");
-  // The account picked is still there.
-  await expect(dialog.getByRole("combobox", { name: "Move to" })).toHaveValue(
-    s.names.savings,
-  );
-  await dialog.getByRole("button", { name: "Skip" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await rows(page, s.wid, s.savings)).toHaveLength(1);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const memo of ["Books", "Lunch"])
+    await rowOf(page, memo).locator(".cb-row-select").click();
+  await rowOf(page, "Books").click({ button: "right" });
   await expect(
-    page.getByText(`Moved to ${s.names.savings}: 1. Skipped: 1.`),
+    page.getByRole("menuitem", { name: "Duplicate" }),
   ).toBeVisible();
-  expect(await rows(page, s.wid, s.savings)).toHaveLength(2);
+  await expect(page.getByText("Move to account…")).toHaveCount(0);
 });

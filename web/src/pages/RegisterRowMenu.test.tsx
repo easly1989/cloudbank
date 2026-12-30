@@ -52,7 +52,7 @@ it("does not offer it where the page has none, as while reconciling", async () =
 
 const row = { id: 7, status: 0, payeeName: "Shop" } as RegisterRow;
 function open(selected: number[]) {
-  const calls = { move: vi.fn(), bulkMove: vi.fn() };
+  const move = vi.fn();
   render(
     <MantineProvider env="test">
       <RegisterRowMenu
@@ -64,26 +64,24 @@ function open(selected: number[]) {
         onDelete={() => {}}
         onToggleStatus={() => {}}
         onSaveTemplate={() => {}}
-        onMove={calls.move}
-        onBulkMove={calls.bulkMove}
+        onMove={move}
+        onBulkEdit={() => {}}
       />
     </MantineProvider>,
   );
-  return calls;
+  return move;
 }
-const items = () => screen.getAllByRole("menuitem", { name: "Move to account…" });
+const items = () => screen.queryAllByRole("menuitem", { name: "Move to account…" });
 
-it("moves the row it is about", () => {
-  const { move } = open([]);
+it.each([[[]], [[7]]])("moves the row it is about, with %j picked", (picked) => {
+  const move = open(picked);
   expect(items()).toHaveLength(1);
   fireEvent.click(items()[0]);
   expect(move).toHaveBeenCalledWith(row);
 });
 
-it("moves all the picked rows from the part about them", () => {
-  const { move, bulkMove } = open([7, 8]);
-  expect(items()).toHaveLength(2);
-  fireEvent.click(items()[0]);
-  expect(bulkMove).toHaveBeenCalledTimes(1);
-  expect(move).not.toHaveBeenCalled();
+it("does not offer to move while several rows are picked", () => {
+  open([7, 8]);
+  expect(screen.getByRole("menuitem", { name: "Duplicate" })).toBeInTheDocument();
+  expect(items()).toHaveLength(0);
 });

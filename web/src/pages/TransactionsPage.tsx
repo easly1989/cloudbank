@@ -79,7 +79,7 @@ import { RegisterTable } from "./RegisterTable";
 import phoneClasses from "./RegisterPhone.module.css";
 import { useBankLine } from "./useBankLine";
 import { MergeRowsModal } from "./MergeRowsModal";
-import { MoveModal, type MoveEnd } from "./MoveModal";
+import { MoveModal } from "./MoveModal";
 import { mergeBlock, type MergeRow } from "./mergeRows";
 import { clearedFacets, registerChips } from "./registerChips";
 import { noPanels, type PanelId, type RegisterPanels } from "./registerPanels";
@@ -766,34 +766,13 @@ export function TransactionsPage() {
       notifyError(err);
     }
   };
-  // The transactions being moved to another account, one at a time, and whether
-  // they are the picked ones.
-  const [moving, setMoving] = useState<{ ids: number[]; picked: boolean } | null>(null);
-  const moveSelected = async () => {
-    try {
-      // In the order of the page; a picked row the filters hide comes last.
-      const shown = selected.size > 1 ? ((await pages.everyRow())?.ids ?? []) : [];
-      const place = new Map(shown.map((id, i) => [id, i]));
-      const at = (id: number) => place.get(id) ?? Infinity;
-      setMoving({
-        ids: [...selected].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b))),
-        picked: true,
-      });
-    } catch (err) {
-      notifyError(err);
-    }
-  };
-  const endMove = ({ moved, skipped, to }: MoveEnd) => {
-    const was = moving;
+  // The transaction being moved to another account.
+  const [moving, setMoving] = useState<number | null>(null);
+  const endMove = (movedTo: number | null) => {
+    if (moving != null && movedTo != null && selected.has(moving)) toggleAll([moving], false);
     setMoving(null);
-    if (!was || moved === 0) return;
-    if (was.picked) {
-      clearSelection();
-      setSelectMode(false);
-    } else if (was.ids.some((id) => selected.has(id))) toggleAll(was.ids, false);
-    const last = to[to.length - 1];
-    const name = accounts.find((a) => a.id === last)?.name ?? "";
-    const oneAccount = to.every((id) => id === last);
+    if (movedTo == null) return;
+    const name = accounts.find((a) => a.id === movedTo)?.name ?? "";
     const id = `move-${Date.now()}`;
     notifications.show({
       id,
@@ -802,16 +781,7 @@ export function TransactionsPage() {
       closeButtonProps: { "aria-label": t("common.close") },
       message: (
         <Group justify="space-between" wrap="nowrap" gap="sm">
-          <Text fz="sm">
-            {t(
-              was.ids.length === 1
-                ? "move.done"
-                : oneAccount
-                  ? "move.doneMany"
-                  : "move.doneAccounts",
-              { account: name, moved, skipped },
-            )}
-          </Text>
+          <Text fz="sm">{t("move.done", { account: name })}</Text>
           <Button
             size="compact-sm"
             variant="subtle"
@@ -819,7 +789,7 @@ export function TransactionsPage() {
             style={{ flexShrink: 0, maxWidth: "60%" }}
             onClick={() => {
               notifications.hide(id);
-              navigate(`/transactions?account=${last}`);
+              navigate(`/transactions?account=${movedTo}`);
             }}
           >
             {t("move.open", { account: name })}
@@ -1046,7 +1016,6 @@ export function TransactionsPage() {
       onDelete={deleteSelected}
       onClear={phone ? endSelecting : clearSelection}
       onMerge={canMerge ? () => void openMerge() : undefined}
-      onMove={() => void moveSelected()}
       mergeLabel={t("merge.action")}
       mergeWhy={
         mergeWhy ? t(mergeWhy === "accounts" ? "merge.why.accounts" : "merge.why.kind") : undefined
@@ -1375,9 +1344,8 @@ export function TransactionsPage() {
           onToggleStatus={changeStatus}
           reconciling={reconciling}
           onSaveTemplate={templateFromRow}
-          onMove={(r) => setMoving({ ids: [r.id], picked: false })}
+          onMove={(r) => setMoving(r.id)}
           onBulkMerge={canMerge && !mergeWhy ? () => void openMerge() : undefined}
-          onBulkMove={() => void moveSelected()}
           onBulkEdit={() => setBulkEditOpen(true)}
           onBulkDelete={deleteSelected}
           panels={panels}
@@ -1440,9 +1408,8 @@ export function TransactionsPage() {
           onDelete={deleteRow}
           onToggleStatus={changeStatus}
           onSaveTemplate={templateFromRow}
-          onMove={(r) => setMoving({ ids: [r.id], picked: false })}
+          onMove={(r) => setMoving(r.id)}
           onBulkMerge={canMerge && !mergeWhy ? () => void openMerge() : undefined}
-          onBulkMove={() => void moveSelected()}
           onBulkEdit={() => setBulkEditOpen(true)}
           onBulkDelete={deleteSelected}
           showCategory={shownColumn("category")}
@@ -1529,10 +1496,10 @@ export function TransactionsPage() {
         />
       )}
 
-      {moving && (
+      {moving != null && (
         <MoveModal
           walletId={walletId}
-          ids={moving.ids}
+          id={moving}
           accounts={accounts}
           payees={payeesQuery.data ?? []}
           categories={categoriesQuery.data ?? []}
@@ -1662,7 +1629,6 @@ function BulkBar({
   onDelete,
   onClear,
   onMerge,
-  onMove,
   mergeLabel,
   mergeWhy,
 }: {
@@ -1674,7 +1640,6 @@ function BulkBar({
   onClear: () => void;
   /** One or two rows are picked: they can be merged into one (#786). */
   onMerge?: () => void;
-  onMove: () => void;
   mergeLabel?: string;
   /** Why the rows cannot be merged, when they cannot. */
   mergeWhy?: string;
@@ -1738,9 +1703,6 @@ function BulkBar({
         )}
         <Button variant="default" disabled={count === 0} onClick={onEdit}>
           {t("bulk.edit")}
-        </Button>
-        <Button variant="default" disabled={count === 0} onClick={onMove}>
-          {t("move.action")}
         </Button>
         <Button
           variant="default"

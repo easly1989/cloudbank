@@ -14,7 +14,7 @@ import {
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconArrowRight, IconLock, IconTransfer } from "@tabler/icons-react";
+import { IconArrowRight, IconFileImport, IconLock, IconTransfer } from "@tabler/icons-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,11 +40,10 @@ import { Foot } from "./MergeRowsModal";
 
 const RECONCILED = 2;
 const INNER_RADIUS = "var(--mantine-radius-sm)";
+// What a reconciled one becomes: nobody has checked it against another statement.
+const CLEARED = 1;
 // The replacement choice that is no transaction.
 const NONE = "none";
-
-/** What came of it: the accounts moved to are in the order they were used. */
-export type MoveEnd = { moved: number; skipped: number; to: number[] };
 
 // The row, the account or the replacement is not what the dialog showed: it is
 // read again rather than refused in the server's words.
@@ -72,13 +71,13 @@ const figures = async (walletId: number, accountId: number, amount: number) => {
 };
 
 /**
- * Moves transactions to another account, one at a time: each is shown with what
- * its move changes, and moved, skipped or left. A reconciled one is first taken
- * out of reconciled, with another of the same amount in its place if one fits.
+ * Moves a transaction to another account, and shows first what that changes. A
+ * reconciled one is first taken out of reconciled, and is then cleared, with
+ * another of the same amount in its place if one fits.
  */
 export function MoveModal({
   walletId,
-  ids,
+  id,
   accounts,
   payees,
   categories,
@@ -87,32 +86,26 @@ export function MoveModal({
   onEnd,
 }: {
   walletId: number;
-  /** In the order they are shown on the page. */
-  ids: number[];
+  id: number;
   accounts: Account[];
   payees: Payee[];
   categories: Category[];
   fmt: MoneyFormat;
   /** Something was saved. */
   onChanged: () => void;
-  onEnd: (end: MoveEnd) => void;
+  /** The account it was moved to, or null when it was not. */
+  onEnd: (movedTo: number | null) => void;
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const fmtDate = useDateFormat();
-  const [at, setAt] = useState(0);
-  // The accounts moved to so far, one for each move.
-  const [moves, setMoves] = useState<number[]>([]);
   const [target, setTarget] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
-  const id = ids[at];
-  const many = ids.length > 1;
 
   const found = useQuery({
     // Shows its own error, so a failure does not replace the page (queryClient.ts).
     throwOnError: false,
-    // Each move changes the balances the next one starts from.
-    queryKey: ["move", walletId, id, moves.length],
+    queryKey: ["move", walletId, id],
     queryFn: async () => {
       const tx = await getTransaction(walletId, id);
       const [from, both] = await Promise.all([
@@ -125,7 +118,7 @@ export function MoveModal({
         otherReconciled: !!both?.accounts.some((a) => a.id === tx.transferAccountId),
         // The nearest in time first: the likeliest to be on the same statement.
         replacements: from.rows
-          .filter((r) => r.id !== id && !ids.includes(r.id))
+          .filter((r) => r.id !== id)
           .sort((a, b) => daysApart(a.date, tx.date) - daysApart(b.date, tx.date)),
       };
     },
@@ -144,20 +137,12 @@ export function MoveModal({
   const to = options.find((a) => String(a.id) === target);
   const there = useQuery({
     throwOnError: false,
-    queryKey: ["move-to", walletId, to?.id, moves.length],
+    queryKey: ["move-to", walletId, to?.id],
     enabled: !!tx && !!to && !locked,
     queryFn: () => figures(walletId, to!.id, tx!.amount),
     gcTime: 0,
   });
 
-  const end = (done: number[]) =>
-    onEnd({ moved: done.length, skipped: ids.length - done.length, to: done });
-  const next = (done: number[]) => {
-    setMoves(done);
-    setPick(null);
-    if (at === ids.length - 1) end(done);
-    else setAt(at + 1);
-  };
   const refused = (err: Error) => {
     if (err instanceof ApiError && CHANGED.has(err.code ?? "")) {
       notifications.show({ color: "yellow", message: t("move.changed") });
@@ -170,13 +155,13 @@ export function MoveModal({
     mutationFn: (accountId: number) => moveTransaction(walletId, id, accountId),
     onSuccess: (_res, accountId) => {
       onChanged();
-      next([...moves, accountId]);
+      onEnd(accountId);
     },
     onError: refused,
   });
   const takeOut = useMutation({
     mutationFn: () =>
-      setTransactionStatus(walletId, id, 0, 1, pick === NONE ? undefined : Number(pick)),
+      setTransactionStatus(walletId, id, CLEARED, 1, pick === NONE ? undefined : Number(pick)),
     onSuccess: async () => {
       onChanged();
       await found.refetch();
@@ -333,6 +318,11 @@ export function MoveModal({
             })}
           </Alert>
         )}
+        {tx!.fromFile && (
+          <Alert variant="light" color="yellow" icon={<IconFileImport size={18} />} p="sm">
+            {t("move.fileAgain", { account: from?.name })}
+          </Alert>
+        )}
         <Text fz={12} c="dimmed">
           {t("move.rest")}
         </Text>
@@ -340,14 +330,13 @@ export function MoveModal({
     );
   };
 
-  const title = t(locked ? "move.lockedTitle" : "move.title");
   return (
     <Modal
       opened
-      onClose={() => end(moves)}
+      onClose={() => onEnd(null)}
       size={560}
       fullScreen={phone}
-      title={many ? t("move.step", { title, at: at + 1, count: ids.length }) : title}
+      title={t(locked ? "move.lockedTitle" : "move.title")}
       closeButtonProps={{ "aria-label": t("common.close") }}
       // On a phone the buttons are at the foot of the screen, however little is
       // above them.
@@ -380,33 +369,16 @@ export function MoveModal({
         )}
       </Stack>
       <Foot>
-        {many && (
-          <Button
-            variant="subtle"
-            color="gray"
-            mr="auto"
-            disabled={busy}
-            onClick={() => end(moves)}
-          >
-            {t("move.stop")}
-          </Button>
-        )}
-        {many ? (
-          <Button variant="default" disabled={busy} onClick={() => next(moves)}>
-            {t("move.skip")}
-          </Button>
-        ) : (
-          <Button variant="default" disabled={busy} onClick={() => end(moves)}>
-            {t("common.cancel")}
-          </Button>
-        )}
+        <Button variant="default" disabled={busy} onClick={() => onEnd(null)}>
+          {t("common.cancel")}
+        </Button>
         {locked ? (
           <Button
             disabled={!pick || found.isFetching}
             loading={takeOut.isPending}
             onClick={() => takeOut.mutate()}
           >
-            {t(phone && many ? "move.takeOutShort" : "move.takeOut")}
+            {t("move.takeOut")}
           </Button>
         ) : (
           <Button
