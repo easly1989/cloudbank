@@ -250,6 +250,14 @@ class PagesOnPhoneTest : PageTest() {
             assertStillTyped("typed before")
             answer("The width of a text in the page: $usual, and ${js(width)} with the phone's text at 130 %")
 
+            // Android also changes what an app looks like when a package comes or the colours of the phone change.
+            for (change in listOf("enable", "disable")) {
+                sh("cmd overlay $change $CORNER")
+                assertEquals(change == "enable", "[x] $CORNER" in sh("cmd overlay list"))
+                Thread.sleep(3_000)
+                assertStillTyped("typed before")
+            }
+
             sh("settings put secure show_ime_with_hard_keyboard 1")
             val tall = js("document.querySelector('[role=dialog] .cb-amount input').scrollIntoView({block:'center'});innerHeight") as Int
             val field = js("(r=>[r.left+r.width/2,r.top+r.height/2].map(x=>x*devicePixelRatio).join())" +
@@ -262,6 +270,7 @@ class PagesOnPhoneTest : PageTest() {
             sh("settings put system user_rotation 0")
             sh("cmd uimode night no")
             sh("settings put system font_scale 1.0")
+            sh("cmd overlay disable $CORNER")
         }
     }
 
@@ -388,5 +397,8 @@ class PagesOnPhoneTest : PageTest() {
     private companion object {
         const val SAVE = "document.querySelector('[role=dialog] button[aria-keyshortcuts=Enter]').click()"
         const val MEMO = "[...document.querySelectorAll('[role=dialog] label')].find(l=>l.textContent=='Memo').control"
+
+        /** A part of Android itself, for trying out screens with a cut corner. */
+        const val CORNER = "com.android.internal.display.cutout.emulation.corner"
     }
 }
