@@ -45,7 +45,7 @@ class ProbeReceiver : BroadcastReceiver() {
  */
 class PageProbe : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val backup = (context.applicationContext as App).backup
+        val backup = App.of(context).backup
         if (intent.hasExtra("check")) return backup.check()
         intent.getStringExtra("day")?.let { day -> return backup.run { today = { LocalDate.parse(day) } } }
         text(intent, "backup")?.let {
@@ -97,7 +97,7 @@ class PageProbe : BroadcastReceiver() {
 class ProbeJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
-            val server = (application as App).server
+            val server = App.of(this).server
             val outcome = try {
                 server.start("job")
                 Thread.sleep(2_000)

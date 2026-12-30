@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { localDay } from "../../dates";
+import { fileSize } from "../../fileSize";
 import { changeBackup, watchBackup, type PhoneBackup } from "../../saveFile";
 import { SettingRow, SettingsGroup } from "./SettingRow";
 import classes from "./Settings.module.css";
@@ -37,7 +38,17 @@ export function AppBackups() {
   const { t, i18n } = useTranslation();
   const backup = useBackup();
   if (!backup) return null;
-  const { on, running, last, sent, missing, trouble, nobody, folder = "CloudBank" } = backup;
+  const {
+    on,
+    running,
+    last,
+    sent,
+    missing,
+    trouble,
+    nobody,
+    google,
+    folder = "CloudBank",
+  } = backup;
 
   const when = (ms: number) => {
     const at = new Date(ms);
@@ -72,6 +83,8 @@ export function AppBackups() {
 
   const days = sent ? daysSince(sent) : null;
   const late = days !== null && days >= SEND_AGAIN_DAYS;
+  // Nothing leaves the phone by itself, and the person has not asked for that.
+  const left = google === "noLock" || google === "tooLarge";
   let sentLine;
   if (days === null) sentLine = t("inApp.backups.sentNever");
   else if (late) sentLine = t("inApp.backups.sentLongAgo", { count: days });
@@ -128,6 +141,19 @@ export function AppBackups() {
       </SettingsGroup>
       <SettingsGroup title={t("inApp.backups.ifLost")}>
         <SettingRow
+          id="google-copy"
+          description={
+            <div role="status">
+              <div data-tone={left ? "warn" : undefined}>
+                {t(`inApp.backups.google.${google}`, {
+                  size: fileSize(i18n.language, backup.size),
+                })}
+              </div>
+              {google !== "on" && <div>{t("inApp.backups.google.old")}</div>}
+            </div>
+          }
+        />
+        <SettingRow
           id="sent-copy"
           description={
             <div role="status">
@@ -139,7 +165,7 @@ export function AppBackups() {
         >
           <Button
             size="md"
-            variant={late ? "filled" : "outline"}
+            variant={late || left ? "filled" : "outline"}
             disabled={running}
             onClick={() => changeBackup("send")}
           >

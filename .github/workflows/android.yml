@@ -40,7 +40,7 @@ jobs:
   emulator:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 68
+    timeout-minutes: 76
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +107,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test on the emulator
-        timeout-minutes: 60 # less than the job has left, or its logs would not be saved
+        timeout-minutes: 68 # less than the job has left, or its logs would not be saved
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           PAGE_SIZE: ${{ matrix.page }}
@@ -116,6 +116,8 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           ram-size: ${{ matrix.ram }}
+          # The default graphics, swiftshader_indirect, end the emulator on pages with the switches of Mantine 9.9.2.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           profile: ${{ inputs.screenshots && 'pixel_6' || '' }}
           script: bash android/emulator-tests.sh ${{ matrix.install }} ${{ inputs.screenshots && 'screenshots' || '' }}
       - name: Upload the pictures

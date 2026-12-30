@@ -193,6 +193,7 @@ internal class Files(
             } catch (_: ActivityNotFoundException) {
                 say(R.string.no_store)
             }
+            "google" -> check(wish.optInt("id"), answer)
             "backup" -> {
                 watching = answer
                 backup.onChange = tellBackup
@@ -206,6 +207,7 @@ internal class Files(
             "on", "off" -> backup.turn(what == "on")
             "now" -> backup.now()
             "usual" -> backup.moveTo(null)
+            "aside" -> backup.putAside()
             "folder" -> if (!ask(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)) say(R.string.not_opened)
             "send" -> {
                 backup.nobody = false
@@ -213,6 +215,16 @@ internal class Files(
             }
             else -> tellBackup()
         }
+    }
+
+    /** Has the server look at what Google has brought back. Status 0: it gave no answer. */
+    private fun check(id: Int, answer: JavaScriptReplyProxy) = thread {
+        val (status, said) = try {
+            withServer { it.check(backup.brought.newest ?: throw IOException("It is gone")) }
+        } catch (_: IOException) {
+            0 to ""
+        }
+        activity.runOnUiThread { tell(answer, JSONObject().put("id", id).put("status", status).put("said", said)) }
     }
 
     /**

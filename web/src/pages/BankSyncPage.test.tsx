@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import {
   type BankConnection,
   listBankConnections,
+  listBankRemoteAccounts,
   setBankConnectionBookedAsCleared,
 } from "../api/banksync";
 import { ConfirmContext } from "../components/confirmContext";
@@ -93,4 +94,25 @@ it("goes back when the choice is not saved", async () => {
   fireEvent.click(sw);
   await waitFor(() => expect(notifyError).toHaveBeenCalled());
   expect(sw).toBeChecked();
+});
+
+it("shows the number that tells accounts with the same name apart", async () => {
+  const pocket = { name: "Pocket", currency: "EUR", balance: "0.00" };
+  vi.mocked(listBankRemoteAccounts).mockImplementation((_w, conn) =>
+    Promise.resolve(
+      conn === 7
+        ? [
+            { ...pocket, externalId: "a", number: "DE89370400440532013000" },
+            { ...pocket, externalId: "b", number: "•••• 4417" },
+            { ...pocket, externalId: "c" },
+          ]
+        : [],
+    ),
+  );
+  show();
+  expect(await screen.findByText("DE89 3704 0044 0532 0130 00")).toBeInTheDocument();
+  expect(screen.getByText("•••• 4417")).toBeInTheDocument();
+  expect(
+    screen.getByRole("combobox", { name: /Pocket DE89 3704 0044 0532 0130 00$/ }),
+  ).toBeInTheDocument();
 });

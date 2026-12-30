@@ -99,8 +99,21 @@ abstract class PhoneTest {
     /** The test before may have failed anywhere, or have left another app in front. */
     @Before fun freshApp() {
         began = now()
-        sh("pm clear $APP")
+        sh("am force-stop $picker") // one that is still open keeps the old task of the app
         goHome()
+        clearApp()
+    }
+
+    /** One second after Android has removed a task it kills all that the app then runs, also what has just begun. */
+    protected fun clearApp() {
+        sh("pm clear $APP")
+        Thread.sleep(1_500)
+    }
+
+    /** The phone's own screen for files. */
+    protected val picker by lazy {
+        sh("cmd package resolve-activity --brief -a android.intent.action.CREATE_DOCUMENT -c android.intent.category.OPENABLE -t text/plain")
+            .lines().last().substringBefore('/').also { assertTrue("the picker is $it", "documentsui" in it) }
     }
 
     @After fun closeApp() {

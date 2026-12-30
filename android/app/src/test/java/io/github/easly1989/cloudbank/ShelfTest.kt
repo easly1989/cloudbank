@@ -324,6 +324,34 @@ class ShelfTest {
         }
     }
 
+    /** At every step at once: the next start ends the move, and nothing stays beside the file. */
+    @Test fun `a move of an app that is killed is ended by the next`() {
+        var at = 1
+        do {
+            folder.listFiles()!!.forEach(File::delete)
+            val old = temp.newFile().apply { writeText("old") }
+            var begun: String? = null
+            fun move() = Folder().move(old, "CloudBank-2026-12-18.zip", begun) {
+                step()
+                begun = it
+            }
+            steps = 0
+            dies = at++
+            val killed = try {
+                move()
+                false
+            } catch (_: Killed) {
+                true
+            }
+            dies = Int.MAX_VALUE
+            if (old.exists()) move()
+            // Killed before it could write down the address, it leaves an empty file.
+            assertEquals("step $at", mapOf("CloudBank-2026-12-18.zip" to "old"), files().filterValues { it.isNotEmpty() })
+            assertFalse(old.exists())
+        } while (killed)
+        assertTrue("no step was looked at", at > 8)
+    }
+
     @Test fun `a full or failing folder keeps what it has`() {
         add("2026-12-18", "good")
         for (broken in listOf(

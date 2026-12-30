@@ -147,11 +147,13 @@ class FilesOnPhoneTest : PageTest() {
         js("window.mark='here'")
         // Space for a part of our own copy, then for that but not for the file in its place.
         for (left in listOf(60_000_000, 160_000_000)) {
+            click("Download backup")
+            saveField()
+            // Only now: a phone that has just started writes a lot, and with nothing left the picker itself cannot make the file.
             val before = free()
             said.clear()
             try {
                 sh("su 0 fallocate -l ${before - left} $FILLER")
-                click("Download backup")
                 val name = saveAs("wallet-1-backup.json")
                 untilSaid("no space left")
                 assertEquals("a part of the file is left", "", sum(name))
