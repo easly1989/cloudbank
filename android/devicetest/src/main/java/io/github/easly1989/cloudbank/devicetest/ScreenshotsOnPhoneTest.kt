@@ -180,6 +180,16 @@ class ScreenshotsOnPhoneTest : PageTest() {
     }
 
     @Test fun backups() {
+        val pin = 1234 // without a screen lock the phone has nothing for Google
+        sh("locksettings set-pin $pin")
+        try {
+            backups(pin)
+        } finally {
+            sh("locksettings clear --old $pin")
+        }
+    }
+
+    private fun backups(pin: Int) {
         openPages()
         val server = running()
         val hour = 3_600_000L
@@ -191,16 +201,25 @@ class ScreenshotsOnPhoneTest : PageTest() {
             "full" to old + ("trouble" to "full"), "busy" to old + ("trouble" to "busy"), "failed" to mapOf("trouble" to "failed"),
             "missing" to good + ("missing" to 2), "off" to good + ("on" to false), "nobody" to good + ("nobody" to true),
         ) + listOf("gone", "access", "card", "folderFull").associateWith { old + mapOf("trouble" to it, "folder" to "Backup") }
+        fun show(name: String, look: Look, state: Map<String, Any>) {
+            sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es backup ${word("${JSONObject(state)}")}")
+            goTo("/settings/app")
+            val words = if (look == Look.EN_LIGHT) "Automatic backup" else "Backup automatico"
+            page("$name, $look", "document.body.innerText.includes('$words')")
+            picture("backup-$name-$look".lowercase())
+        }
         for (look in Look.entries) {
             dress(look)
             call(server, "PATCH", "/api/v1/auth/me", JSONObject().put("locale", look.language.take(2)))
-            for ((name, state) in states) {
-                sh("am broadcast --receiver-foreground -n $APP/$CODE.PageProbe --es backup ${word("${JSONObject(state)}")}")
-                goTo("/settings/app")
-                val words = if (look == Look.EN_LIGHT) "Automatic backup" else "Backup automatico"
-                page("$name, $look", "document.body.innerText.includes('$words')")
-                picture("backup-$name-$look".lowercase())
-            }
+            for ((name, state) in states) show(name, look, state)
+            // Too large for Google, and then a phone without a screen lock.
+            sh("run-as $APP mkdir -p files/cloudbank/backup")
+            sh("run-as $APP truncate -s 31000000 files/cloudbank/backup/cloudbank.zip")
+            show("google-large", look, good)
+            sh("run-as $APP rm files/cloudbank/backup/cloudbank.zip")
+            sh("locksettings clear --old $pin")
+            show("google-nolock", look, good)
+            sh("locksettings set-pin $pin")
         }
     }
 
@@ -243,9 +262,22 @@ class ScreenshotsOnPhoneTest : PageTest() {
         call(running(), "PUT", "/api/v1/ai/settings", key)
         call(running(), "POST", "/api/v1/app/backup")
         val zip = raw("su 0 cat $FILES/cloudbank/backup/cloudbank.zip").use { it.readBytes() }
-        sh("pm clear $APP")
+        // As when Google has brought it to a new phone.
+        sh("su 0 cp $FILES/cloudbank/backup/cloudbank.zip /data/local/tmp/google.zip")
+        sh("su 0 chmod 644 /data/local/tmp/google.zip")
+        clearApp()
+        sh("run-as $APP mkdir -p files/brought")
+        sh("run-as $APP cp /data/local/tmp/google.zip files/brought/1.zip")
+        sh("su 0 rm /data/local/tmp/google.zip")
         open()
         waitForPage()
+        for (look in Look.entries) {
+            dress(look)
+            js("localStorage.setItem('i18nextLng','${look.language.take(2)}')")
+            goTo("/setup")
+            page("Google's copy, $look", "document.body.innerText.includes('${if (look == Look.EN_LIGHT) "We found your backup" else "Abbiamo trovato"}')")
+            picture("restore-google-$look".lowercase())
+        }
         val (server, _) = restore(running(), zip)
         assertEquals(listOf("Pane"), account.saved(server))
         for (look in Look.entries) {

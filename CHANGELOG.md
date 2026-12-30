@@ -6,6 +6,19 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.23.0] — 2026-12-30
+
+CloudBank asks before anything you have reconciled changes, bank sync no longer
+touches it, and possible duplicates in Review are merged instead of deleted.
+
+### Upgrading
+
+- Migrations 0088 to 0090 run by themselves at startup. No `CB_*` change.
+- **API:** merging two transactions can now be refused with 409 when the merge
+  would lose a value or change a reconciled transaction. The codes are under
+  *Changed*. Everything else works as before for requests that send nothing new.
+- The Android app is not out yet.
+
 ### Added
 
 - **Go to other side** in a transfer's row menu: the register opens the other
@@ -109,6 +122,9 @@ All notable changes to CloudBank are documented here. The format is based on
   had the same day and amount. Both are kept now (#999).
 - Merging a transaction from a bank mail into the bank's own keeps its attachments.
   They were deleted (#999).
+- Downloading a wallet's backup no longer takes several times the size of its
+  attachments in memory. A backup that cannot be read to the end is cut off,
+  so a partial file is never mistaken for a whole one.
 - **Undo merge** also brings back what the AI had flagged on the two transactions,
   and works after you switch to another wallet (#999).
 
@@ -1989,7 +2005,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.22.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.23.0...HEAD
+[3.23.0]: https://github.com/easly1989/cloudbank/compare/v3.22.0...v3.23.0
 [3.22.0]: https://github.com/easly1989/cloudbank/compare/v3.21.2...v3.22.0
 [3.21.2]: https://github.com/easly1989/cloudbank/compare/v3.21.1...v3.21.2
 [3.21.1]: https://github.com/easly1989/cloudbank/compare/v3.21.0...v3.21.1

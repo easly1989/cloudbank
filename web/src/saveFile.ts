@@ -12,19 +12,22 @@ const shell = () => (window as { cloudbankApp?: Shell }).cloudbankApp;
 
 let last = 0;
 
-// Resolves once the file is written, or not: then the shell has told the person.
-const ask = (app: Shell, wish: { name: string; path?: string; data?: string }) =>
-  new Promise<boolean>((resolve) => {
+const request = <T>(app: Shell, wish: object) =>
+  new Promise<T>((resolve) => {
     const id = ++last;
     const hear = (e: MessageEvent<string>) => {
-      const answer = JSON.parse(e.data) as { id: number; saved: boolean };
+      const answer = JSON.parse(e.data) as { id: number } & T;
       if (answer.id !== id) return;
       app.removeEventListener("message", hear);
-      resolve(answer.saved);
+      resolve(answer);
     };
     app.addEventListener("message", hear);
-    app.postMessage(JSON.stringify({ do: "save", id, ...wish }));
+    app.postMessage(JSON.stringify({ id, ...wish }));
   });
+
+// Resolves once the file is written, or not: then the shell has told the person.
+const ask = async (app: Shell, wish: { name: string; path?: string; data?: string }) =>
+  (await request<{ saved: boolean }>(app, { do: "save", ...wish })).saved;
 
 const dataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -93,10 +96,25 @@ export interface PhoneBackup {
   trouble?: "full" | "gone" | "access" | "card" | "folderFull" | "busy" | "failed";
   /** No app on the phone takes the file. */
   nobody: boolean;
+  /** Whether Google may have the newest backup, or why not. Whether it has one nobody can know. */
+  google: "on" | "off" | "noLock" | "tooLarge";
+  /** Of the newest backup, in bytes. */
+  size: number;
+  /** Google has brought a backup to this new phone, and the person has not decided yet. */
+  brought: boolean;
 }
 
+/** Whether the page is in the Android app, which then tells how its backup stands. */
+export const inShell = () => !!shell();
+
+/** In the Android app, has the server look at what Google has brought. The answer is the server's own. */
+export const checkBrought = () =>
+  request<{ status: number; said: string }>(shell()!, { do: "google" });
+
 /** Asks the Android app for something about its backup. The answer comes through watchBackup. */
-export function changeBackup(what: "on" | "off" | "now" | "folder" | "usual" | "send" | "state") {
+export function changeBackup(
+  what: "on" | "off" | "now" | "folder" | "usual" | "send" | "aside" | "state",
+) {
   shell()?.postMessage(JSON.stringify({ do: "backup", what }));
 }
 

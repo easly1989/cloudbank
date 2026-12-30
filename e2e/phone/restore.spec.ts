@@ -126,6 +126,98 @@ test("a backup comes back on a new phone, and the page says so once", async ({
   await expect(page.getByText("Latte").first()).toBeVisible();
 });
 
+/**
+ * Google has put the file on the new phone. The Android app sends it to the server and puts it
+ * aside; here the test does.
+ */
+async function bringBack(
+  page: Page,
+  request: APIRequestContext,
+  { url, secret }: PhoneServer,
+  file: Buffer,
+) {
+  const google = { brought: true };
+  await page.exposeFunction("appHears", async (message: string) => {
+    const wish = JSON.parse(message) as Record<"do" | "what", string> & {
+      id: number;
+    };
+    if (wish.what === "aside") google.brought = false;
+    if (wish.do === "backup") return JSON.stringify({ backup: google });
+    const answer = await request.put(`${url}/api/v1/app/restore`, {
+      data: file,
+      headers: {
+        Cookie: `cb_app=${secret}`,
+        "Content-Type": "application/zip",
+      },
+    });
+    const said = await answer.text();
+    return JSON.stringify({ id: wish.id, status: answer.status(), said });
+  });
+  await page.addInitScript(() => {
+    const app = new EventTarget();
+    const { appHears } = window as unknown as {
+      appHears(m: string): Promise<string>;
+    };
+    const postMessage = async (m: string) => {
+      const data = await appHears(m);
+      app.dispatchEvent(new MessageEvent("message", { data }));
+    };
+    Object.assign(window, {
+      cloudbankApp: Object.assign(app, { postMessage }),
+    });
+  });
+  return google;
+}
+
+test("a backup that Google has brought is offered, and comes back only when asked", async ({
+  page,
+  request,
+}) => {
+  const { file } = await backup(request);
+  const fresh = await phone();
+  await letIn(page.context(), fresh);
+  const google = await bringBack(page, request, fresh, file);
+  const found = page.getByRole("heading", { name: "We found your backup" });
+  await page.goto(fresh.url);
+  await expect(found).toBeVisible();
+  await expect(page.getByRole("definition").first()).toHaveText(
+    "2 transactions",
+  );
+  await page.reload(); // nobody has decided
+  await expect(found).toBeVisible();
+  expect(google.brought).toBe(true);
+
+  await page.getByRole("button", { name: "Restore these accounts" }).click();
+  expect(await fresh.ended).toBe(0);
+  const next = await phone(fresh.dir, new URL(fresh.url).host);
+  await letIn(page.context(), next);
+  await expect(
+    page.getByRole("heading", { name: "I tuoi conti sono tornati" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Apri CloudBank" }).click();
+  await expect(page.getByText("Contanti").first()).toBeVisible();
+});
+
+test("who starts from scratch goes on without the backup that Google has brought", async ({
+  page,
+  request,
+}) => {
+  const { file } = await backup(request);
+  const fresh = await phone();
+  await letIn(page.context(), fresh);
+  const google = await bringBack(page, request, fresh, file);
+  await page.goto(fresh.url);
+  await page.getByRole("button", { name: "Start from scratch" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Create your first wallet" }),
+  ).toBeVisible();
+  expect(google.brought).toBe(false);
+  await expect // the server has let the file go
+    .poll(() => readdirSync(join(fresh.dir, "restore")))
+    .toEqual([]);
+});
+
 // The person had gone on from the first page, so there is somebody on the phone already.
 test("a backup comes back from the first-wallet page, instead of who was there", async ({
   page,

@@ -1,28 +1,33 @@
 package io.github.easly1989.cloudbank
 
-import android.app.Application
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Process
 import android.util.Log
 import java.io.File
 
-class App : Application() {
+/**
+ * What the app has once. Not Android's Application: in a process that Android has started for a backup or a restore
+ * there is only a plain one, and the person can open the app in just that moment.
+ */
+class App private constructor(private val context: Context) {
     /** The server's folder, with all that the person has. */
-    val data by lazy { File(filesDir, "cloudbank") }
+    val data by lazy { File(context.filesDir, "cloudbank") }
 
     val server by lazy {
-        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        val door = File(filesDir, "port-door")
+        val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val door = File(context.filesDir, "port-door")
         LocalServer(
-            command = listOf(File(applicationInfo.nativeLibraryDir, "libcloudbank.so").path),
-            portFile = File(filesDir, "port"),
+            command = listOf(File(context.applicationInfo.nativeLibraryDir, "libcloudbank.so").path),
+            portFile = File(context.filesDir, "port"),
             holdPort = { saved -> holdPort(saved, door) },
             settings = {
                 mapOf(
                     "CB_DATA_DIR" to data.path,
-                    "CB_SECRET_KEY" to serverKey(filesDir),
+                    "CB_SECRET_KEY" to serverKey(context.filesDir),
                     "CB_APP_SOCKET" to door.path,
-                    "TMPDIR" to cacheDir.path,
+                    "TMPDIR" to context.cacheDir.path,
                     "GOMEMLIMIT" to "200MiB",
                 )
             },
@@ -32,7 +37,14 @@ class App : Application() {
         )
     }
 
-    internal val backup by lazy { Backup(this, server, data) }
+    internal val backup by lazy { Backup(context, server, data) }
+
+    companion object {
+        @SuppressLint("StaticFieldLeak") // the application's own context
+        private var only: App? = null
+
+        fun of(context: Context) = synchronized(this) { only ?: App(context.applicationContext).also { only = it } }
+    }
 }
 
 /**
