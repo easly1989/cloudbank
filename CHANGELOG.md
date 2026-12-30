@@ -6,7 +6,7 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
-## [3.23.0] — 2026-12-29
+## [3.23.0] — 2026-12-30
 
 CloudBank asks before anything you have reconciled changes, bank sync no longer
 touches it, and possible duplicates in Review are merged instead of deleted.
