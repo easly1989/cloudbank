@@ -122,11 +122,28 @@ func lostLinks(c db.BankConnection, links []db.ListBankLinksRow) []LostLink {
 
 // RemoteAccount is a provider account, with the linked CloudBank account if any.
 type RemoteAccount struct {
-	ExternalID      string `json:"externalId"`
-	Name            string `json:"name"`
+	ExternalID string `json:"externalId"`
+	Name       string `json:"name"`
+	// Number tells accounts with the same name apart: see shown.
+	Number          string `json:"number,omitempty"`
 	Currency        string `json:"currency"`
 	Balance         string `json:"balance"`
 	LinkedAccountID *int64 `json:"linkedAccountId,omitempty"`
+}
+
+// shown is what the accounts page gets of an account's name and number: an IBAN in
+// full, of a card only the last four digits. The number stands in for a missing
+// name, and is then not repeated.
+func shown(name, number string, card bool) (string, string) {
+	name, number = strings.TrimSpace(name), strings.TrimSpace(number)
+	nameless := name == "" || name == number
+	if r := []rune(number); card && len(r) > 0 {
+		number = "•••• " + string(r[max(0, len(r)-4):])
+	}
+	if nameless {
+		return number, ""
+	}
+	return name, number
 }
 
 // SyncResult reports what a sync did.

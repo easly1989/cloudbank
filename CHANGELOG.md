@@ -6,6 +6,11 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Bank sync** shows the IBAN of each account under its name, and the last four
+  digits of a card, so accounts with the same name can be told apart (#1064).
+
 ## [3.23.0] — 2026-12-30
 
 CloudBank asks before anything you have reconciled changes, bank sync no longer

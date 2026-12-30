@@ -333,7 +333,8 @@ func TestEnableBankingAuthSyncDedup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoteAccounts: %v", err)
 	}
-	if len(remotes) != 2 || remotes[0].ExternalID != "acc-uid-1" || remotes[0].Balance != "500.00" {
+	if len(remotes) != 2 || remotes[0].ExternalID != "acc-uid-1" || remotes[0].Balance != "500.00" ||
+		remotes[0].Number != "IT60X0542811101000000123456" {
 		t.Fatalf("remotes: %+v", remotes)
 	}
 
@@ -2361,5 +2362,47 @@ func TestEBSessionDecodesOtherAccountID(t *testing.T) {
 	}
 	if got := card.label(); got != "5398********7465" {
 		t.Errorf("card label = %q, want the CPAN (it has no name/iban)", got)
+	}
+}
+
+// Of a card's number only the last four digits reach the page, also when it stands
+// in for the name, and also on a connection from before Card was stored (#1064).
+func TestShown(t *testing.T) {
+	for _, tc := range []struct {
+		name, number string
+		card         bool
+		want         [2]string
+	}{
+		{"Pocket", "DE89370400440532013000", false, [2]string{"Pocket", "DE89370400440532013000"}},
+		{"DE89370400440532013000", "DE89370400440532013000", false, [2]string{"DE89370400440532013000", ""}},
+		{"Carta", "5398********7465", true, [2]string{"Carta", "•••• 7465"}},
+		{"Carta", "5398000011117465", true, [2]string{"Carta", "•••• 7465"}},
+		{"5398********7465", "5398********7465", true, [2]string{"•••• 7465", ""}},
+		{"", "5398000011117465", true, [2]string{"•••• 7465", ""}},
+		{"Carta", " ", true, [2]string{"Carta", ""}},
+		{"", "", false, [2]string{"", ""}},
+	} {
+		if name, number := shown(tc.name, tc.number, tc.card); [2]string{name, number} != tc.want {
+			t.Errorf("shown(%q, %q, %v) = %q, %q, want %q", tc.name, tc.number, tc.card, name, number, tc.want)
+		}
+	}
+}
+
+func TestOldConnectionsMaskCards(t *testing.T) {
+	svc, q, wid, _, _ := newEBFixture(t)
+	ctx := context.Background()
+	conn, err := q.InsertBankConnection(ctx, db.InsertBankConnectionParams{WalletID: wid, Provider: providerEnableBanking, Name: "Old"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Format(time.RFC3339) // a fresh balance needs no call
+	if err := q.UpdateEBankingAccounts(ctx, db.UpdateEBankingAccountsParams{ID: conn.ID, AccountsJson: `[
+		{"uid":"a","name":"Carta","currency":"EUR","iban":"5398000011117465","balanceAt":"` + now + `"},
+		{"uid":"b","name":"Conto","currency":"EUR","iban":"DE89370400440532013000","balanceAt":"` + now + `"}]`}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.RemoteAccounts(ctx, wid, conn.ID)
+	if err != nil || len(got) != 2 || got[0].Number != "•••• 7465" || got[1].Number != "DE89370400440532013000" {
+		t.Fatalf("accounts = %+v (%v)", got, err)
 	}
 }

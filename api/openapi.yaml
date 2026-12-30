@@ -6201,6 +6201,7 @@ components:
       properties:
         externalId: { type: string }
         name: { type: string }
+        number: { type: string, description: "the account's IBAN or other number; of a card only the last four digits. Absent when the bank gives none or the name is the number" }
         currency: { type: string }
         balance: { type: string }
         linkedAccountId: { type: integer, format: int64, nullable: true }

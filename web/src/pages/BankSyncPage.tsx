@@ -79,6 +79,7 @@ import { type BankReconnected, RECONNECTING_KEY, showSyncResult } from "../bankS
 import { EmptyState } from "../components/EmptyState";
 import { usePhoneBar } from "../components/phoneBarSpec";
 import { notifyError } from "../notifyError";
+import { groupIban, validIban } from "./accounts/iban";
 
 // The Enable Banking redirect target — must be whitelisted in the user's app.
 const ebRedirectUrl = () => `${window.location.origin}/bank-sync/callback`;
@@ -676,6 +677,7 @@ function ConnectionCard({
             (remote.data ?? []).map((ra) => {
               // After a reconnect, the accounts left to link stand out (#870).
               const pending = toLink.has(ra.externalId);
+              const number = ra.number && (validIban(ra.number) ? groupIban(ra.number) : ra.number);
               return (
                 // The badge sits with the balance; on a phone the account picker
                 // takes the whole line under them.
@@ -701,6 +703,11 @@ function ConnectionCard({
                     <Text size="sm" truncate>
                       {ra.name}
                     </Text>
+                    {number && (
+                      <Text size="xs" c={pending ? "var(--mantine-color-text)" : "dimmed"}>
+                        {number}
+                      </Text>
+                    )}
                     <Group gap="xs" wrap="nowrap">
                       {/* Dimmed grey on the dark wash falls under 4.5:1. */}
                       <Text
@@ -730,7 +737,7 @@ function ConnectionCard({
                   </div>
                   <Select
                     placeholder={t("banksync.linkTo")}
-                    aria-label={`${t("banksync.linkTo")} ${ra.name}${pending ? ` (${t("banksync.toLink")})` : ""}`}
+                    aria-label={`${t("banksync.linkTo")} ${ra.name}${number ? ` ${number}` : ""}${pending ? ` (${t("banksync.toLink")})` : ""}`}
                     data={accountOptions}
                     value={ra.linkedAccountId ? String(ra.linkedAccountId) : null}
                     onChange={(v) =>
