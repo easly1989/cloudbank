@@ -122,7 +122,7 @@ func (s *Service) ConnectPluggy(ctx context.Context, walletID int64, itemID, nam
 		return Connection{}, nil, ErrPluggyItemNotFound
 	}
 	if strings.TrimSpace(name) == "" {
-		name = accounts[0].displayName()
+		name, _ = accounts[0].shown()
 	}
 	row, err := s.q.InsertBankConnection(ctx, db.InsertBankConnectionParams{
 		WalletID: walletID, Provider: providerPluggy,
@@ -133,8 +133,9 @@ func (s *Service) ConnectPluggy(ctx context.Context, walletID int64, itemID, nam
 	}
 	out := make([]RemoteAccount, 0, len(accounts))
 	for _, a := range accounts {
+		name, number := a.shown()
 		out = append(out, RemoteAccount{
-			ExternalID: a.ID, Name: a.displayName(),
+			ExternalID: a.ID, Name: name, Number: number,
 			Currency: a.CurrencyCode, Balance: a.Balance.String(),
 		})
 	}
@@ -158,9 +159,11 @@ func (s *Service) pluggyRemoteAccounts(ctx context.Context, c db.BankConnection)
 	}
 	out := make([]RemoteAccount, 0, len(accounts))
 	for _, a := range accounts {
+		name, number := a.shown()
 		ra := RemoteAccount{
 			ExternalID: a.ID,
-			Name:       a.displayName(),
+			Name:       name,
+			Number:     number,
 			Currency:   a.CurrencyCode,
 			Balance:    a.Balance.String(),
 		}

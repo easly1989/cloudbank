@@ -54,6 +54,7 @@ export interface BankSyncRun {
 export interface BankRemoteAccount {
   externalId: string;
   name: string;
+  number?: string;
   currency: string;
   balance: string;
   linkedAccountId?: number | null;

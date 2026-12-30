@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/easly1989/cloudbank/server/internal/account"
 	"github.com/easly1989/cloudbank/server/internal/importio"
 	"github.com/easly1989/cloudbank/server/internal/money"
 	"github.com/easly1989/cloudbank/server/internal/secrets"
@@ -490,14 +491,15 @@ func (s *Service) ebRemoteAccounts(ctx context.Context, c db.BankConnection) ([]
 		if cur == "" {
 			cur = a.Currency
 		}
-		name := a.Name
-		if name == "" {
-			name = a.IBAN
-		}
+		// A connection from before Card was stored has a card's number here too.
+		name, number := shown(a.Name, a.IBAN, a.Card || !account.ValidIBAN(account.Compact(a.IBAN)))
 		if name == "" {
 			name = a.UID
 		}
-		ra := RemoteAccount{ExternalID: a.UID, Name: name, Currency: cur, Balance: a.Balance}
+		ra := RemoteAccount{
+			ExternalID: a.UID, Name: name, Number: number,
+			Currency: cur, Balance: a.Balance,
+		}
 		if id, ok := linked[a.UID]; ok {
 			ra.LinkedAccountID = &id
 		}
