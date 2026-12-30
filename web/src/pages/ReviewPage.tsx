@@ -29,7 +29,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { useConfirm } from "../components/confirmContext";
@@ -51,7 +51,7 @@ import {
   mergeTransactions,
 } from "../api/client";
 import { aiUnusualKey, type AIUnusual, type AIUnusualRow } from "../api/ai";
-import { TransactionForm } from "../components/TransactionForm";
+import { TransactionForm, type SendEdit } from "../components/TransactionForm";
 import { useDateFormat } from "../dates";
 import { formatMinor, type MoneyFormat } from "../money";
 import { useWallet } from "../wallet/WalletProvider";
@@ -92,6 +92,21 @@ const pairOf = (r: AIUnusualRow): DuplicatePair => ({
   a: { id: r.otherId ?? 0 } as ReviewTxn,
   b: { id: r.transactionId } as ReviewTxn,
 });
+
+/** A pair being edited, from the pencil until its row has been read again. */
+interface EditHold {
+  unlock: () => void;
+  reread: () => Promise<void>;
+  /** The save under way: whether it changed the row. */
+  sending?: Promise<boolean>;
+  saved?: Promise<void>;
+}
+/** Unlocks it once a save under way is done: Review may have been left meanwhile. */
+async function letGo(hold: EditHold) {
+  if (await hold.sending) hold.saved ??= hold.reread();
+  await hold.saved;
+  hold.unlock();
+}
 
 // How many possible duplicates are drawn at a time: a long history can hold
 // thousands of pairs, and drawing them all freezes the browser.
@@ -262,13 +277,14 @@ export function ReviewPage() {
     void qc.invalidateQueries({ queryKey: ["dashboard", walletId] });
     void qc.invalidateQueries({ queryKey: ["accounts", walletId] });
     void qc.invalidateQueries({ queryKey: aiUnusualKey(walletId) });
-    // Replaces a reload under way, which may have been answered before the change.
-    return qc.invalidateQueries({ queryKey: ["review", walletId] });
+    // Replaces a reload under way, which may have been answered before the change;
+    // when Review has been left, too.
+    return qc.invalidateQueries({ queryKey: ["review", walletId], refetchType: "all" });
   };
 
   const showMerged = useMergedMessage(walletId, refresh);
   const { openEdit, sendEdit, deleteRow } = useReconciledRows(walletId, refresh);
-  const { lock, isLocked, isSending, anyLocked, ignoreStray } = usePairLocks();
+  const { lock, isLocked, isSending, anyLocked, moved, ignoreStray } = usePairLocks(walletId);
   // One for every choice: each call is a mutation of its own.
   const { mutateAsync: send } = useMutation({
     // Offline it fails at once, instead of waiting for the network with its pair.
@@ -296,6 +312,7 @@ export function ReviewPage() {
   // on waiting until the page has read the rest again.
   const settled = async (unlock: () => void, gone: (p: DuplicatePair) => boolean) => {
     dropPairs(gone);
+    moved();
     await refresh();
     unlock();
   };
@@ -307,8 +324,9 @@ export function ReviewPage() {
     choice: () => Promise<unknown>,
     gone: (p: DuplicatePair) => boolean,
     done: () => string,
+    pressed?: HTMLElement,
   ) => {
-    const unlock = lock(button, pairs, holds);
+    const unlock = lock(button, pairs, holds, pressed);
     if (!unlock) return;
     try {
       await send(choice);
@@ -363,7 +381,7 @@ export function ReviewPage() {
     );
   };
   const dismissButton = (p: DuplicatePair) => `dismiss:${anchorOf(p)}`;
-  const dismiss = (p: DuplicatePair) => {
+  const dismiss = (p: DuplicatePair, pressed?: HTMLElement) => {
     const same = (q: DuplicatePair) => anchorOf(q) === anchorOf(p);
     return choose(
       dismissButton(p),
@@ -372,6 +390,7 @@ export function ReviewPage() {
       () => dismissDuplicatePair(walletId, p.a.id, p.b.id),
       same,
       () => t("review.dismissed"),
+      pressed,
     );
   };
   // Every pair in the wallet, or — when the page is narrowed to one account —
@@ -410,45 +429,70 @@ export function ReviewPage() {
     if (ok) await dismissAll(group);
   };
   // The pair waits while its row is read and its form is open, and after a save
-  // until the page knows whether it is still a possible duplicate.
-  const editing = useRef<{ unlock: () => void; saved?: Promise<void> } | null>(null);
+  // until the page knows whether it is still a possible duplicate. One at a time:
+  // there is one form, and it may be another pair's by the time a row is read.
+  const editing = useRef<EditHold | null>(null);
+  useEffect(
+    () => () => {
+      const left = editing.current;
+      editing.current = null;
+      if (left) void letGo(left);
+    },
+    [],
+  );
   const editButton = (tx: ReviewTxn, other: ReviewTxn) => `edit:${tx.id}:${other.id}`;
   const editRow = async (row: ReviewTxn, other: ReviewTxn) => {
     const account = accountById.get(row.accountId);
-    if (!account) return;
+    if (!account || editing.current) return;
     const p = { a: row, b: other };
     const unlock = lock(editButton(row, other), [p], (q) => anchorOf(q) === anchorOf(p));
     if (!unlock) return;
+    const hold: EditHold = { unlock, reread: refresh };
+    editing.current = hold;
     const opens = await openEdit(row);
-    if (!opens) return unlock();
-    editing.current = { unlock };
+    // Review was left meanwhile, and has let go of it.
+    if (editing.current !== hold) return;
+    if (!opens) {
+      editing.current = null;
+      return unlock();
+    }
     setEditTx({ account, tx: opens.whole, transferId: opens.transferId });
     form.open();
   };
-  const closeEdit = async () => {
+  const saveEdit: SendEdit = (edit, unreconciles) => {
+    const sent = sendEdit(edit, unreconciles);
+    if (editing.current)
+      editing.current.sending = sent.then(
+        (saved) => saved !== null,
+        () => false,
+      );
+    return sent;
+  };
+  const closeEdit = () => {
     form.close();
     setEditTx(null);
     const was = editing.current;
     editing.current = null;
-    await was?.saved;
-    was?.unlock();
+    if (was) void letGo(was);
   };
-  // Locked once the answer is yes, with the other pairs the row is in.
+  // Locked before anything is asked, with the other pairs the row is in: both rows
+  // of a pair must never be on their way out.
   const deleteButton = (tx: ReviewTxn, other: ReviewTxn) => `delete:${tx.id}:${other.id}`;
   const removeRow = async (tx: ReviewTxn, other: ReviewTxn) => {
-    let unlock: (() => void) | null = null;
-    const gone = await deleteRow(tx, () => {
-      unlock = lock(deleteButton(tx, other), [{ a: tx, b: other }], withRow(tx));
-    });
-    const free = () => unlock?.();
+    const unlock = lock(deleteButton(tx, other), [{ a: tx, b: other }], withRow(tx));
+    if (!unlock) return;
+    let sent = false;
+    const gone = await deleteRow(tx, () => (sent = true));
     if (!gone) {
-      // Asked and refused, or failed: the page may have the rows wrong.
-      if (unlock) void refresh();
-      return free();
+      // Sent and refused, or failed: the page may have the rows wrong.
+      if (sent) void refresh();
+      return unlock();
     }
     notifications.show({ color: "green", message: t("review.deleted"), autoClose: 2000 });
-    await settled(free, withRow(tx));
+    await settled(unlock, withRow(tx));
   };
+  // The merges on their way, by their button: the window can be closed meanwhile.
+  const merges = useRef(new Map<string, () => void>());
 
   if (!currentWallet) return null;
 
@@ -931,9 +975,10 @@ export function ReviewPage() {
           walletId={walletId}
           unusual={{ ...unusual, rows: unusualRows }}
           pairs={{
-            dismiss: (r) => void dismiss(pairOf(r)),
+            dismiss: (r, pressed) => void dismiss(pairOf(r), pressed),
             isSending: (r) => isSending(dismissButton(pairOf(r))),
             isLocked: (r) => isLocked(pairOf(r)),
+            ignoreStray,
           }}
         />
       )}
@@ -1063,14 +1108,30 @@ export function ReviewPage() {
           fmt={fmtFor(accountById.get(merging[0].accountId))}
           accountName={accountName(merging[0].accountId)}
           onClose={() => setMerging(null)}
-          onMerged={(token, keptId, kept) => {
+          sendMerge={async (merge) => {
             const [tx, other] = merging;
-            // The window kept the pair from another choice until now.
+            const button = keepButton(tx, other);
             const unlock = lock(
-              keepButton(tx, other),
+              button,
               [{ a: tx, b: other }],
               (p) => withRow(tx)(p) || withRow(other)(p),
             );
+            if (!unlock) return null;
+            let merged = false;
+            try {
+              const res = await merge();
+              merged = res !== null;
+              if (merged) merges.current.set(button, unlock);
+              return res;
+            } finally {
+              if (!merged) unlock();
+            }
+          }}
+          onMerged={(token, keptId, kept) => {
+            const [tx, other] = merging;
+            const button = keepButton(tx, other);
+            const unlock = merges.current.get(button);
+            merges.current.delete(button);
             setMerging(null);
             showMerged(token, kept);
             void settled(() => unlock?.(), withRow(keptId === tx.id ? other : tx));
@@ -1080,9 +1141,9 @@ export function ReviewPage() {
 
       {editTx && (
         <TransactionForm
-          sendEdit={sendEdit}
+          sendEdit={saveEdit}
           opened={formOpen}
-          onClose={() => void closeEdit()}
+          onClose={closeEdit}
           walletId={walletId}
           account={editTx.account}
           editing={editTx.tx}

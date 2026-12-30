@@ -11,6 +11,14 @@ All notable changes to CloudBank are documented here. The format is based on
 - **Bank sync** shows the IBAN of each account under its name, and the last four
   digits of a card, so accounts with the same name can be told apart (#1064).
 
+### Fixed
+
+- A possible duplicate in Review waits, with its buttons off, until your choice has
+  been saved, then says so and leaves at once. It used to look untouched until the
+  whole review had loaded again, and the spinner showed on every pair. Without a
+  network, **Not a duplicate**, **Keep this**, **Merge** and **Delete** fail at once
+  instead of waiting, and **Merge** and **Delete** do so in the register too (#1044).
+
 ## [3.23.0] — 2026-12-30
 
 CloudBank asks before anything you have reconciled changes, bank sync no longer
@@ -91,11 +99,6 @@ touches it, and possible duplicates in Review are merged instead of deleted.
 
 ### Fixed
 
-- A possible duplicate in Review waits, with its buttons off, until your choice has
-  been saved, then says so and leaves at once. It used to look untouched until the
-  whole review had loaded again, and the spinner showed on every pair. Without a
-  network, **Not a duplicate**, **Keep this**, **Merge** and **Delete** fail at once
-  instead of waiting, and **Merge** and **Delete** do so in the register too (#1044).
 - Typing the amount of a split line no longer crashes the page (#1052).
 - Bank sync and file imports no longer change a transaction you have reconciled.
   A matching bank row used to replace its date, memo and info, and a pending one

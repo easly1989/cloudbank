@@ -92,6 +92,8 @@ interface MergeProps {
   fmt: MoneyFormat;
   accountName: string;
   onClose: () => void;
+  /** Review's: its pair waits while the merge is being sent. Null sends nothing. */
+  sendMerge?: <T>(merge: () => Promise<T | null>) => Promise<T | null>;
   /** The merge's undo token, the row that stayed and a line naming it. */
   onMerged: (token: string, keptId: number, kept: string) => void;
 }
@@ -165,6 +167,7 @@ function MergeChoices({
   accountName,
   phone,
   onClose,
+  sendMerge = (merge) => merge(),
   onMerged,
 }: MergeProps & { phone: boolean }) {
   const { t } = useTranslation();
@@ -208,24 +211,26 @@ function MergeChoices({
     // Offline it fails at once, instead of waiting for the network.
     networkMode: "always",
     mutationFn: () =>
-      askReconciled(
-        (known) =>
-          mergeRows(
-            walletId,
-            pair![0].id,
-            pair![1].id,
-            takeFromOther(pair!, picks!),
-            keepOwn(pair!, picks!),
-            known,
-          ),
-        // One counts only when something of it changes, as an edit of it would.
-        ({ count }) =>
-          confirm({
-            title: t("reconcile.lockedMergeTitle"),
-            body: t(count > 1 ? "reconcile.lockedMergeBoth" : "reconcile.lockedMerge"),
-            confirmLabel: t("reconcile.lockedMergeAction"),
-            careful: true,
-          }),
+      sendMerge(() =>
+        askReconciled(
+          (known) =>
+            mergeRows(
+              walletId,
+              pair![0].id,
+              pair![1].id,
+              takeFromOther(pair!, picks!),
+              keepOwn(pair!, picks!),
+              known,
+            ),
+          // One counts only when something of it changes, as an edit of it would.
+          ({ count }) =>
+            confirm({
+              title: t("reconcile.lockedMergeTitle"),
+              body: t(count > 1 ? "reconcile.lockedMergeBoth" : "reconcile.lockedMerge"),
+              confirmLabel: t("reconcile.lockedMergeAction"),
+              careful: true,
+            }),
+        ),
       ),
     onSuccess: (res) => {
       if (!res) return reread();

@@ -57,6 +57,7 @@ vi.mock("../components/PageHeader", () => ({ PageHeader: () => null }));
 interface Sheet {
   onClose: () => void;
   onSaved: () => void;
+  sendEdit: <T>(edit: () => Promise<T>) => Promise<T | null>;
 }
 const sheet = vi.fn<(props: Sheet) => null>(() => null);
 vi.mock("../components/TransactionForm", () => ({ TransactionForm: (p: Sheet) => sheet(p) }));
@@ -106,6 +107,9 @@ const answer = (pairs: Two[], fine: Two[] = []) => ({
   snoozed: [],
 });
 
+/** Goes to another page, and comes back to Review. */
+let goTo: (page: "review" | "other") => void;
+
 async function open(pairs: Two[], fine: Two[] = []) {
   vi.mocked(getTransactionReview).mockResolvedValue(answer(pairs, fine));
   vi.mocked(getTransaction).mockImplementation((_w, id) =>
@@ -116,18 +120,20 @@ async function open(pairs: Two[], fine: Two[] = []) {
     } as never),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const app = (page: "review" | "other") => (
     <MantineProvider>
       <Notifications />
       <QueryClientProvider client={client}>
         <ConfirmContext.Provider value={confirm}>
           <MemoryRouter initialEntries={["/review"]}>
-            <ReviewPage />
+            {page === "review" && <ReviewPage />}
           </MemoryRouter>
         </ConfirmContext.Provider>
       </QueryClientProvider>
-    </MantineProvider>,
+    </MantineProvider>
   );
+  const { rerender } = render(app("review"));
+  goTo = (page) => rerender(app(page));
   if (fine.length)
     fireEvent.click(await screen.findByRole("button", { name: `Probably fine (${fine.length})` }));
   await screen.findAllByText("Everyday");
@@ -318,7 +324,7 @@ it("Merge takes the pair out at once, and Undo merge brings it back", async () =
   expect(locked(1, 2)).toBe(false);
 });
 
-it("Delete locks once the answer is yes, with the other pairs of its row", async () => {
+it("Delete locks before it asks, with the other pairs of its row", async () => {
   await open([
     [txn(1), txn(2)],
     [txn(2), txn(3)],
@@ -328,10 +334,12 @@ it("Delete locks once the answer is yes, with the other pairs of its row", async
   confirm.mockReturnValueOnce(asked.promise);
   press(1, 2, "Delete", 1);
   await waitFor(() => expect(confirm).toHaveBeenCalled());
-  expect(locked(1, 2)).toBe(false);
+  expect([locked(1, 2), locked(2, 3), locked(5, 6)]).toEqual([true, true, false]);
   await act(async () => asked.resolve(false));
-  expect(locked(1, 2)).toBe(false);
+  expect([locked(1, 2), locked(2, 3)]).toEqual([false, false]);
+  await waitFor(() => expect(button(1, 2, "Delete", 1)).toHaveFocus());
   expect(deleteTransaction).not.toHaveBeenCalled();
+  expect(getTransactionReview).toHaveBeenCalledTimes(1);
 
   const saving = later<never>();
   vi.mocked(deleteTransaction).mockReturnValue(saving.promise);
@@ -345,6 +353,21 @@ it("Delete locks once the answer is yes, with the other pairs of its row", async
   await waitFor(() => expect(card(1, 2)).toBeNull());
   expect(card(2, 3)).toBeNull();
   expect(card(5, 6)).not.toBeNull();
+});
+
+it("deletes one row of a pair when both are pressed before the question", async () => {
+  await open([[txn(1), txn(2)]]);
+  const count = later<{ count: number; accounts: never[] }>();
+  vi.mocked(countReconciled).mockReturnValueOnce(count.promise).mockReturnValueOnce(count.promise);
+  vi.mocked(deleteTransaction).mockReturnValue(later<never>().promise);
+  act(() => {
+    button(1, 2, "Delete", 0).click();
+    button(1, 2, "Delete", 1).click();
+  });
+  await act(async () => count.resolve({ count: 0, accounts: [] }));
+  await waitFor(() => expect(deleteTransaction).toHaveBeenCalled());
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(deleteTransaction).mock.calls.map((c) => c[1])).toEqual([1]);
 });
 
 it("Delete unlocks when it fails", async () => {
@@ -400,6 +423,127 @@ it("Edit holds its pair while the form is open, and after a save until the reloa
   await waitFor(() => expect(locked(1, 2)).toBe(false));
 });
 
+it("opens one form at a time, and leaves no pair locked behind it", async () => {
+  await open([
+    [txn(1), txn(2)],
+    [txn(3), txn(4)],
+  ]);
+  const read = later<never>();
+  vi.mocked(getTransaction).mockReturnValue(read.promise);
+  press(1, 2, "Edit");
+  press(3, 4, "Edit");
+  await act(async () => read.resolve({ ...txn(1), tags: [] } as never));
+  await waitFor(() => expect(sheet).toHaveBeenCalled());
+  expect([locked(1, 2), locked(3, 4)]).toEqual([true, false]);
+  await act(async () => sheet.mock.lastCall![0].onClose());
+  expect([locked(1, 2), locked(3, 4)]).toEqual([false, false]);
+  sheet.mockClear();
+  press(3, 4, "Edit");
+  await waitFor(() => expect(sheet).toHaveBeenCalled());
+});
+
+it("keeps the locks when Review is left and opened again", async () => {
+  const pairs: Two[] = [
+    [txn(1), txn(2)],
+    [txn(3), txn(4)],
+    [txn(5), txn(6)],
+  ];
+  await open(pairs);
+  const saving = later<void>();
+  const failing = later<never>();
+  vi.mocked(dismissDuplicatePair).mockReturnValue(saving.promise);
+  vi.mocked(deleteTransaction).mockReturnValue(failing.promise);
+  press(1, 2, "Not a duplicate");
+  press(3, 4, "Delete");
+  await waitFor(() => expect(deleteTransaction).toHaveBeenCalled());
+  goTo("other");
+  expect(card(1, 2)).toBeNull();
+  goTo("review");
+  await waitFor(() => expect(card(1, 2)).not.toBeNull());
+  expect([locked(1, 2), locked(3, 4), locked(5, 6)]).toEqual([true, true, false]);
+  expect(spinning()).toEqual([button(1, 2, "Not a duplicate"), button(3, 4, "Delete")]);
+  await act(async () => failing.reject(new Error("no")));
+  await waitFor(() => expect(locked(3, 4)).toBe(false));
+  holdReload();
+  await act(async () => saving.resolve());
+  await waitFor(() => expect(card(1, 2)).toBeNull());
+  // The next pair moved up here too.
+  fireEvent.click(button(3, 4, "Not a duplicate"), { detail: 1 });
+  expect(dismissDuplicatePair).toHaveBeenCalledTimes(1);
+});
+
+it("does not bring back a pair whose choice was saved on another page", async () => {
+  const client = await open([
+    [txn(1), txn(2)],
+    [txn(3), txn(4)],
+  ]);
+  const saving = later<void>();
+  vi.mocked(dismissDuplicatePair).mockReturnValue(saving.promise);
+  press(1, 2, "Not a duplicate");
+  const old = holdReload();
+  act(() => void client.invalidateQueries({ queryKey: ["review", 1] }));
+  goTo("other");
+  const fresh = holdReload();
+  await act(async () => saving.resolve());
+  await act(async () => old.resolve(answer([[txn(1), txn(2)]])));
+  await act(async () => fresh.resolve(answer([[txn(3), txn(4)]])));
+  goTo("review");
+  await waitFor(() => expect(card(3, 4)).not.toBeNull());
+  expect(card(1, 2)).toBeNull();
+  expect(locked(3, 4)).toBe(false);
+});
+
+it("keeps a merge's lock when Review is left, until it fails", async () => {
+  await open([[txn(1), txn(2)]]);
+  const saving = later<never>();
+  vi.mocked(mergeRows).mockReturnValue(saving.promise);
+  press(1, 2, "Keep this");
+  fireEvent.click(
+    await within(await screen.findByRole("dialog")).findByRole("button", { name: "Merge" }),
+  );
+  await waitFor(() => expect(mergeRows).toHaveBeenCalled());
+  goTo("other");
+  goTo("review");
+  await waitFor(() => expect(card(1, 2)).not.toBeNull());
+  expect(locked(1, 2)).toBe(true);
+  await act(async () => saving.reject(new Error("no")));
+  await waitFor(() => expect(locked(1, 2)).toBe(false));
+});
+
+it("lets go of an edit when Review is left, unless it is being saved", async () => {
+  await open([[txn(1), txn(2)]]);
+  // Before the form has opened.
+  const read = later<never>();
+  vi.mocked(getTransaction).mockReturnValueOnce(read.promise);
+  press(1, 2, "Edit");
+  goTo("other");
+  await act(async () => read.resolve({ ...txn(1), tags: [] } as never));
+  goTo("review");
+  await waitFor(() => expect(card(1, 2)).not.toBeNull());
+  expect(locked(1, 2)).toBe(false);
+  // With the form open.
+  press(1, 2, "Edit");
+  await waitFor(() => expect(sheet).toHaveBeenCalled());
+  goTo("other");
+  await act(async () => {});
+  goTo("review");
+  await waitFor(() => expect(card(1, 2)).not.toBeNull());
+  expect(locked(1, 2)).toBe(false);
+  // While it is being saved.
+  sheet.mockClear();
+  press(1, 2, "Edit");
+  await waitFor(() => expect(sheet).toHaveBeenCalled());
+  const saving = later<object>();
+  act(() => void sheet.mock.lastCall![0].sendEdit(() => saving.promise));
+  goTo("other");
+  await act(async () => {});
+  goTo("review");
+  await waitFor(() => expect(card(1, 2)).not.toBeNull());
+  expect(locked(1, 2)).toBe(true);
+  await act(async () => saving.resolve({}));
+  await waitFor(() => expect(locked(1, 2)).toBe(false));
+});
+
 it("Mark all holds its own group, and waits for a choice in it", async () => {
   await open(
     [
@@ -432,7 +576,8 @@ it("Mark all holds its own group, and waits for a choice in it", async () => {
   expect(card(5, 6)).not.toBeNull();
 });
 
-it("shares the lock with the AI's double charge, and both leave together", async () => {
+/** The AI flags each pair of these ids as a double charge at the shop named. */
+function flagDoubles(...rows: [number, number, string][]) {
   vi.mocked(getAISettings).mockResolvedValue({
     enabled: true,
     hasKey: true,
@@ -441,27 +586,31 @@ it("shares the lock with the AI's double charge, and both leave together", async
     features: { unusual: true },
     walletsOff: [],
   } as never);
-  const flag = {
-    id: 1,
-    transactionId: 2,
-    otherId: 1,
+  const flag = ([otherId, transactionId, payee]: [number, number, string]) => ({
+    id: transactionId,
+    transactionId,
+    otherId,
     accountId: 1,
     date: "2026-03-02",
     otherDate: "2026-03-01",
-    payee: "Shop",
+    payee,
     amount: 1000,
     currency: { symbol: "$", fracDigits: 2, decimalChar: ".", groupChar: "," },
     kind: "double",
     usual: 0,
     payments: 0,
-  };
+  });
   vi.mocked(getAIUnusual).mockResolvedValue({
     body: "",
     model: "m",
     feedback: 0,
     createdAt: "",
-    rows: [flag],
+    rows: rows.map(flag),
   } as never);
+}
+
+it("shares the lock with the AI's double charge, and both leave together", async () => {
+  flagDoubles([1, 2, "Shop"]);
   await open([[txn(1), txn(2)]]);
   const name = /^Not a duplicate.*Shop|Shop.*not a duplicate/i;
   const inBox = await screen.findByRole("button", { name });
@@ -475,6 +624,47 @@ it("shares the lock with the AI's double charge, and both leave together", async
   await act(async () => saving.resolve());
   await waitFor(() => expect(card(1, 2)).toBeNull());
   expect(screen.queryByRole("button", { name })).toBeNull();
+});
+
+it("gives the focus back to the AI's button when its choice fails", async () => {
+  flagDoubles([1, 2, "Shop"]);
+  await open([[txn(1), txn(2)]]);
+  const inBox = await screen.findByRole("button", {
+    name: /not a duplicate.*Shop|Shop.*not a duplicate/i,
+  });
+  const saving = later<void>();
+  vi.mocked(dismissDuplicatePair).mockReturnValue(saving.promise);
+  inBox.focus();
+  fireEvent.click(inBox);
+  await waitFor(() => expect(inBox).toBeDisabled());
+  // A browser takes the focus from a button that is off.
+  inBox.blur();
+  await act(async () => saving.reject(new Error("no")));
+  await waitFor(() => expect(inBox).toBeEnabled());
+  await waitFor(() => expect(inBox).toHaveFocus());
+});
+
+it("ignores a mouse click in the AI's box just after its row has moved up", async () => {
+  flagDoubles([1, 2, "Shop"], [3, 4, "Cafe"]);
+  await open([
+    [txn(1), txn(2)],
+    [txn(3), txn(4)],
+  ]);
+  const inBox = (payee: string) =>
+    screen.getByRole("button", {
+      name: new RegExp(`not a duplicate.*${payee}|${payee}.*not a duplicate`, "i"),
+    });
+  await waitFor(() => inBox("Shop"));
+  vi.mocked(dismissDuplicatePair).mockResolvedValue(undefined);
+  holdReload();
+  vi.mocked(getAIUnusual).mockReturnValue(later<never>().promise);
+  fireEvent.click(inBox("Shop"));
+  await waitFor(() => expect(card(1, 2)).toBeNull());
+  fireEvent.click(inBox("Cafe"), { detail: 2 });
+  expect(dismissDuplicatePair).toHaveBeenCalledTimes(1);
+  await new Promise((r) => setTimeout(r, 550));
+  fireEvent.click(inBox("Cafe"), { detail: 1 });
+  await waitFor(() => expect(dismissDuplicatePair).toHaveBeenCalledTimes(2));
 });
 
 it("moves the focus to the next pair, then the one before, then the title", async () => {
