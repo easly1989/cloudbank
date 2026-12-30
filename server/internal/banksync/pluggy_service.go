@@ -122,7 +122,7 @@ func (s *Service) ConnectPluggy(ctx context.Context, walletID int64, itemID, nam
 		return Connection{}, nil, ErrPluggyItemNotFound
 	}
 	if strings.TrimSpace(name) == "" {
-		name = accounts[0].displayName()
+		name, _ = accounts[0].shown()
 	}
 	row, err := s.q.InsertBankConnection(ctx, db.InsertBankConnectionParams{
 		WalletID: walletID, Provider: providerPluggy,
