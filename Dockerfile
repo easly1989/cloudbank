@@ -9,8 +9,11 @@
 # without a volume: an empty /data on every start is what makes a redeploy a
 # reset.
 
+# Both build stages run on the builder's own processor. Node crashes now and then
+# when the other one is emulated, and Go builds for either.
+
 # --- Stage 1: build the web SPA ---
-FROM node:26-trixie-slim AS web
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS web
 WORKDIR /src/web
 # Install dependencies first for better layer caching.
 COPY web/package.json web/package-lock.json ./
@@ -23,7 +26,7 @@ ARG DEMO=
 RUN npm run gen:api && CB_DEMO="${DEMO}" npm run build
 
 # --- Stage 2: build the Go binary (with the SPA embedded) ---
-FROM golang:1.27-trixie AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-trixie AS build
 WORKDIR /src/server
 COPY server/go.mod server/go.sum ./
 RUN go mod download
@@ -35,8 +38,9 @@ COPY --from=web /src/server/internal/webui/dist ./internal/webui/dist
 RUN mkdir -p /data
 ARG VERSION=dev
 ARG DEMO=
+ARG TARGETARCH
 RUN tags=""; if [ "${DEMO}" = "1" ]; then tags="demo"; fi; \
-    CGO_ENABLED=0 GOOS=linux go build -tags "${tags}" \
+    CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH}" go build -tags "${tags}" \
     -ldflags "-s -w -X main.version=${VERSION}" \
     -o /out/cloudbank ./cmd/cloudbank
 

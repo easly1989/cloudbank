@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { type AppBackup, type AppRestore } from "../api/appRestore";
 import { useStoredLook } from "../auth/useStoredLook";
+import { fileSize } from "../fileSize";
 import { openStore, type PhoneBackup, watchBackup } from "../saveFile";
 import classes from "./FirstChoicePage.module.css";
 
@@ -52,16 +53,6 @@ function Title({ children }: { children: ReactNode }) {
 const number = (lang: string, n: number) =>
   new Intl.NumberFormat(lang, { useGrouping: true }).format(n);
 
-function size(lang: string, bytes: number) {
-  const [unit, by] =
-    bytes < 1e6 ? ["kilobyte", 1e3] : bytes < 1e9 ? ["megabyte", 1e6] : ["gigabyte", 1e9];
-  return new Intl.NumberFormat(lang, {
-    style: "unit",
-    unit: unit as string,
-    maximumFractionDigits: 1,
-  }).format(bytes / (by as number));
-}
-
 /** A day of the accounts, which has no time zone. The year only when it is another. */
 function civilDay(lang: string, date: string) {
   const day = new Date(`${date}T00:00`);
@@ -70,8 +61,8 @@ function civilDay(lang: string, date: string) {
   return new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", year }).format(day);
 }
 
-/** What the file has in it (drawing 3D). */
-function Seen({ backup }: { backup: AppBackup }) {
+/** What the file has in it (drawing 3D, and 3H for the one that Google has brought). */
+function Seen({ backup, google }: { backup: AppBackup; google?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const made = new Date(backup.createdAt);
@@ -87,7 +78,10 @@ function Seen({ backup }: { backup: AppBackup }) {
   facts.push([t("inApp.restore.attachments"), number(lang, backup.attachments)]);
   return (
     <>
-      <Title>{t("inApp.restore.right")}</Title>
+      <Title>{t(google ? "inApp.restore.google.found" : "inApp.restore.right")}</Title>
+      {google && (
+        <p className={`${classes.lead} ${classes.under}`}>{t("inApp.restore.google.by")}</p>
+      )}
       <div className={classes.card}>
         <div className={classes.file}>
           <IconFile size={22} stroke={1.6} aria-hidden />
@@ -100,7 +94,7 @@ function Seen({ backup }: { backup: AppBackup }) {
             <span>
               {t("inApp.restore.at", {
                 time: new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(made),
-                size: size(lang, backup.size),
+                size: fileSize(lang, backup.size),
               })}
             </span>
           </div>
@@ -114,7 +108,9 @@ function Seen({ backup }: { backup: AppBackup }) {
           ))}
         </dl>
       </div>
-      <p className={classes.note}>{t("inApp.restore.good")}</p>
+      <p className={classes.note}>
+        {t(google ? "inApp.restore.google.aside" : "inApp.restore.good")}
+      </p>
       {backup.missingAttachments > 0 && (
         <p className={classes.note}>
           {t("inApp.restore.missing", { count: backup.missingAttachments })}
@@ -127,40 +123,66 @@ function Seen({ backup }: { backup: AppBackup }) {
 /** The way from a backup file to its accounts (#1043). The page above says what each button does. */
 export function RestoreStep(props: {
   step: Step;
+  /** The backup is the one that Google has brought, not a file that the person has chosen. */
+  google?: boolean;
   choose: () => void;
+  /** Looks at the same backup once more. */
+  again: () => void;
   apply: () => void;
   toStart: () => void;
 }) {
   const { t } = useTranslation();
-  const { step, choose, apply, toStart } = props;
+  const { step, google, choose, again, apply, toStart } = props;
   const button = (first: boolean, words: string, press: () => void) => (
     <button type="button" className={first ? classes.go : classes.other} onClick={press}>
       {words}
     </button>
   );
-  const start = button(false, t("inApp.restore.toStart"), toStart);
+  const start = button(
+    false,
+    t(google ? "inApp.restore.google.scratch" : "inApp.restore.toStart"),
+    toStart,
+  );
   let body: ReactNode;
   let buttons: ReactNode = null;
   if (step.at === "seen") {
-    body = <Seen backup={step.backup} />;
+    body = <Seen backup={step.backup} google={google} />;
     buttons = (
       <>
         {button(true, t("inApp.restore.take"), apply)}
-        {button(false, t("inApp.restore.chooseOther"), choose)}
+        {google ? start : button(false, t("inApp.restore.chooseOther"), choose)}
       </>
     );
   } else if (step.at === "failed") {
-    const { why } = step;
-    const same = why === "disk_full" || why === "stopped" || why === "nothing_checked";
+    // Of Google's file nobody can choose another copy: it is the same one that is looked at again.
+    const why = google && step.why === "nothing_checked" ? "stopped" : step.why;
+    const same =
+      why === "disk_full" ||
+      why === "stopped" ||
+      why === "nothing_checked" ||
+      (google && why === "undone");
     body = (
       <>
         <IconAlertTriangle className={classes.bad} size={44} stroke={1.6} aria-hidden />
         <Title>{t(`inApp.restore.why.${why}.title`)}</Title>
-        <p className={classes.lead}>{t(`inApp.restore.why.${why}.body`)}</p>
+        <p className={classes.lead}>
+          {t(
+            google && (why === "newer" || why === "disk_full" || why === "stopped")
+              ? `inApp.restore.google.${why}`
+              : `inApp.restore.why.${why}.body`,
+          )}
+        </p>
         <p className={classes.note}>{t("inApp.restore.unchanged")}</p>
+        {google && <p className={classes.note}>{t("inApp.restore.google.aside")}</p>}
       </>
     );
-    const other = t(same ? "inApp.restore.chooseAgain" : "inApp.restore.chooseOther");
+    const other = t(
+      !same
+        ? "inApp.restore.chooseOther"
+        : google
+          ? "inApp.backups.again"
+          : "inApp.restore.chooseAgain",
+    );
     if (why === "in_use") {
       // The first page was not true: a new one asks what is here.
       buttons = button(true, t("inApp.restore.open"), () => location.replace("/"));
@@ -168,13 +190,13 @@ export function RestoreStep(props: {
       buttons = (
         <>
           {button(true, t("inApp.restore.update"), openStore)}
-          {button(false, other, choose)}
+          {google ? start : button(false, other, choose)}
         </>
       );
     } else {
       buttons = (
         <>
-          {button(true, other, choose)}
+          {button(true, other, same ? again : choose)}
           {start}
         </>
       );

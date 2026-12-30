@@ -46,6 +46,23 @@ class Running(val url: String, val secret: String) {
         }
     }
 
+    /** Has it look at a backup, as before a restore. Returns the status and what it says. Blocks. */
+    @Throws(IOException::class)
+    fun check(backup: File): Pair<Int, String> {
+        val call = open("/api/v1/app/restore", 300_000)
+        try {
+            call.requestMethod = "PUT"
+            call.setRequestProperty("Content-Type", ZIP)
+            call.doOutput = true
+            call.setFixedLengthStreamingMode(backup.length())
+            backup.inputStream().use { from -> call.outputStream.use(from::copyTo) }
+            val status = call.responseCode
+            return status to (if (status < 400) call.inputStream else call.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        } finally {
+            call.disconnect()
+        }
+    }
+
     internal fun open(path: String, millis: Int) =
         (URL(url + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
             setRequestProperty("Cookie", "cb_app=$secret")

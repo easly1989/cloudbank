@@ -10,20 +10,23 @@
         </intent>
     </queries>
     <application
-        android:name=".App"
-        android:allowBackup="false"
-        android:dataExtractionRules="@xml/no_backup"
+        android:allowBackup="true"
+        android:allowClearUserDataOnFailedRestore="false"
+        android:backupAgent=".CopyAgent"
+        android:dataExtractionRules="@xml/google_copy"
         android:enableOnBackInvokedCallback="true"
-        android:fullBackupContent="false"
+        android:fullBackupContent="@xml/google_copy_old"
+        android:fullBackupOnly="true"
         android:icon="@mipmap/icon"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network"
+        android:restoreAnyVersion="true"
         android:theme="@style/App"
         tools:targetApi="36">
         <!-- A new screen would lose what the person typed in the page. -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+            android:configChanges="assetsPaths|colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">

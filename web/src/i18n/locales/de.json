@@ -4535,6 +4535,15 @@
       "chooseFolder": "Ordner wählen",
       "useUsual": "CloudBank nutzen",
       "ifLost": "Wenn du das Telefon verlierst",
+      "google": {
+        "title": "Kopie bei Google",
+        "hint": "Die neueste Sicherung, für ein neues Telefon.",
+        "on": "Aktualisiert sich von selbst, meist nachts. Sie enthält nur die neueste Datei, bis 25 MB. In den Einstellungen des Telefons muss die Sicherung an sein.",
+        "off": "Angehalten: Die automatische Sicherung ist aus.",
+        "noLock": "Angehalten: Das Telefon hat keine Displaysperre. Ohne sie könnte Google die Kopie lesen.",
+        "tooLarge": "Angehalten: Die Datei hat {{size}}, und Google nimmt höchstens 25 MB.",
+        "old": "Verlass dich nicht auf eine ältere Kopie bei Google. Sende selbst eine."
+      },
       "sentCopy": "Von dir gesendete Kopie",
       "sentCopyHint": "Eine Sicherung, die nicht auf dem Telefon liegt.",
       "sentNever": "Nie",
@@ -4574,6 +4583,15 @@
       "open": "CloudBank öffnen",
       "unchanged": "Auf diesem Telefon hat sich nichts geändert.",
       "update": "CloudBank aktualisieren",
+      "google": {
+        "found": "Wir haben deine Sicherung gefunden",
+        "by": "Android hat sie auf dieses Telefon zurückgebracht.",
+        "aside": "Wenn du neu anfängst, kommt die Datei nach Download/CloudBank: Dort findest du sie mit „Ich habe eine Sicherung“. Wenn das nicht gelingt, behält CloudBank sie und versucht es erneut.",
+        "scratch": "Neu anfangen",
+        "newer": "Die Sicherung stammt aus einer neueren Version als dieser. Aktualisiere die App: Dann bietet sie dir deine Konten wieder an.",
+        "disk_full": "Deine Konten brauchen mehr Platz, als da ist. Mach etwas Platz frei und versuche es dann erneut.",
+        "stopped": "Versuche es erneut: Die Datei ist noch auf dem Telefon."
+      },
       "why": {
         "damaged": {
           "title": "Diese Datei lässt sich nicht verwenden",
