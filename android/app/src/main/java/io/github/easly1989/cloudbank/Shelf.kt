@@ -130,11 +130,13 @@ internal class Shelf(
         // Beside the older one it has got another name. Now it takes over that one's.
         val name = sameDay.filter(::remove).firstOrNull()?.name
         if (name != null) try {
+            note(kept + new.copy(name = name)) // killed now, it can have either name. The next time forgets the wrong one
             val file = place.rename(new.file, name)
-            note(kept.map { if (it == new) new.copy(file = file, name = named(file) ?: name) else it })
+            note(kept.filter { it.file != new.file } + new.copy(file = file, name = named(file) ?: name))
         } catch (_: Exception) { // it is as good under the name that it has
+            named(new.file)?.let { now -> note(kept.filter { it.file != new.file || it.name == now }) }
         }
-        kept.dropLast(KEEP).forEach(::remove)
+        kept.distinctBy { it.file }.dropLast(KEEP).forEach(::remove)
     }
 
     /** Returns whether the file is gone. One that is not ours any more stays, and is forgotten. */

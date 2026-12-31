@@ -3,7 +3,7 @@
 import { MantineProvider } from "@mantine/core";
 import { Notifications, notifications } from "@mantine/notifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -70,6 +70,7 @@ interface Sheet {
   editing: { id: number } | null;
   editingTransferId: number | null;
   sendEdit: SendEdit;
+  onClose: () => void;
 }
 const sheet = vi.fn<(props: Sheet) => null>(() => null);
 vi.mock("../components/TransactionForm", () => ({ TransactionForm: (p: Sheet) => sheet(p) }));
@@ -294,6 +295,9 @@ it("asks before the pencil opens a reconciled row, and opens a transfer as one",
   const edit = vi.fn(() => Promise.resolve("saved"));
   await sheet.mock.lastCall?.[0].sendEdit(edit, false);
   expect(edit).toHaveBeenCalledWith(1);
+  // The pair waits while its form is open (#1044).
+  act(() => sheet.mock.lastCall?.[0].onClose());
+  await waitFor(() => expect(screen.getAllByRole("button", { name: "Edit" })[1]).toBeEnabled());
   press("Edit", 1);
   await waitFor(() =>
     expect(sheet.mock.lastCall?.[0]).toMatchObject({ editing: null, editingTransferId: 20 }),

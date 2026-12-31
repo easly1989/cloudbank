@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import {
   ApiError,
+  createTemplate,
   createTransaction,
   createTransfer,
   getTransfer,
@@ -68,6 +69,7 @@ vi.mock(import("../api/client"), async (original) => ({
       tags: ["holiday", "shared"],
     } as never),
   ),
+  createTemplate: vi.fn(() => Promise.resolve({ id: 3 } as never)),
   createTransaction: vi.fn(),
   createTransfer: vi.fn(),
   updateTransaction: vi.fn(),
@@ -109,6 +111,8 @@ function open(
     copy = false,
     asking = false,
     fresh = false,
+    row = listed,
+    duplicate = null as Transaction | null,
     templates = [] as Template[],
   } = {},
 ) {
@@ -130,7 +134,8 @@ function open(
                 onClose={onClose}
                 walletId={1}
                 account={account}
-                editing={transfer || copy || fresh ? null : listed}
+                editing={transfer || copy || fresh ? null : row}
+                duplicate={duplicate}
                 editingTransferId={transfer ? 9 : null}
                 duplicateTransferId={copy ? 9 : null}
                 onSaved={() => {}}
@@ -270,6 +275,112 @@ it("takes a split's amount typed one key at a time", async () => {
     fireEvent.change(amount, { target: { value } });
     expect(amount).toHaveValue(value);
   }
+});
+
+// A split whose lines do not all go the same way as its total: a paycheck with
+// its taxes, a purchase with a refund.
+const split = (amount: number, lines: number[]) => ({
+  ...listed,
+  amount,
+  isSplit: true,
+  splits: lines.map((line, i) => ({ categoryId: i + 1, amount: line })),
+});
+const paycheck = split(70000, [90000, 10000, -20000, -10000]);
+const purchase = split(-4000, [-5000, 1000]);
+const lineAmounts = async () =>
+  (await screen.findAllByPlaceholderText("Amount")).map((x) => (x as HTMLInputElement).value);
+
+it.each([
+  ["an income", paycheck, ["900.00", "100.00", "-200.00", "-100.00"]],
+  ["an expense", purchase, ["50.00", "-10.00"]],
+])("edits the lines of %s that go both ways, and saves them unchanged", async (_, row, shown) => {
+  open(null, { row });
+  expect(await lineAmounts()).toEqual(shown);
+  await save();
+  await waitFor(() => expect(updateTransaction).toHaveBeenCalledTimes(1));
+  const body = vi.mocked(updateTransaction).mock.calls[0][2];
+  expect([body.amount, body.splits]).toEqual([row.amount, row.splits]);
+});
+
+it("keeps the minus sign of a split's lines in a copy", async () => {
+  open(null, { fresh: true, duplicate: purchase });
+  expect(await lineAmounts()).toEqual(["50.00", "-10.00"]);
+});
+
+it("keeps the minus sign of a split's lines from a template", async () => {
+  const template = { ...paycheck, name: "Paycheck", isTransfer: false } as unknown as Template;
+  open(null, { fresh: true, templates: [template] });
+  fireEvent.click(await screen.findByRole("button", { name: "Templates" }));
+  fireEvent.click(await screen.findByText("Paycheck"));
+  expect(await lineAmounts()).toEqual(["900.00", "100.00", "-200.00", "-100.00"]);
+});
+
+it("saves no template from a split whose lines do not add up", async () => {
+  open(null, { fresh: true, duplicate: split(-4000, [-5000, 500]) });
+  fireEvent.click(await screen.findByRole("button", { name: "Templates" }));
+  expect(await screen.findByRole("menuitem", { name: "Save as template" })).toBeDisabled();
+});
+
+// A split with a note on each line. The form does not show the notes, so it has
+// to hand them back.
+const noted = {
+  ...listed,
+  isSplit: true,
+  splits: [
+    { categoryId: 1, amount: -1000, memo: "Soup" },
+    { categoryId: 2, amount: -250, memo: "Coffee" },
+  ],
+};
+const notes = (body: { splits?: { memo?: string }[] }) => body.splits?.map((s) => s.memo);
+
+it("keeps the notes of a split's lines in an edit", async () => {
+  open(null, { row: noted });
+  const [, second] = await screen.findAllByPlaceholderText("Amount");
+  fireEvent.change(second, { target: { value: "3.50" } });
+  fireEvent.change(screen.getByDisplayValue("12.50"), { target: { value: "13.50" } });
+  await save();
+  await waitFor(() => expect(updateTransaction).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(updateTransaction).mock.calls[0][2].splits).toEqual([
+    noted.splits[0],
+    { categoryId: 2, amount: -350, memo: "Coffee" },
+  ]);
+});
+
+it("takes a removed line's note away with it", async () => {
+  open(null, { row: noted });
+  const [first] = await screen.findAllByRole("button", { name: "Remove this split line" });
+  fireEvent.click(first);
+  fireEvent.change(screen.getByDisplayValue("12.50"), { target: { value: "2.50" } });
+  await save();
+  await waitFor(() => expect(updateTransaction).toHaveBeenCalledTimes(1));
+  expect(notes(vi.mocked(updateTransaction).mock.calls[0][2])).toEqual(["Coffee"]);
+});
+
+it("keeps the notes of a split's lines in a copy", async () => {
+  open(null, { fresh: true, duplicate: noted });
+  await save();
+  await waitFor(() => expect(createTransaction).toHaveBeenCalledTimes(1));
+  expect(notes(vi.mocked(createTransaction).mock.calls[0][1])).toEqual(["Soup", "Coffee"]);
+});
+
+it("keeps the notes of a split's lines from a template", async () => {
+  const template = { ...noted, name: "Lunch out", isTransfer: false } as unknown as Template;
+  open(null, { fresh: true, templates: [template] });
+  fireEvent.click(await screen.findByRole("button", { name: "Templates" }));
+  fireEvent.click(await screen.findByText("Lunch out"));
+  await screen.findAllByPlaceholderText("Amount");
+  await save();
+  await waitFor(() => expect(createTransaction).toHaveBeenCalledTimes(1));
+  expect(notes(vi.mocked(createTransaction).mock.calls[0][1])).toEqual(["Soup", "Coffee"]);
+});
+
+it("keeps the notes of a split's lines in a template saved from it", async () => {
+  vi.spyOn(window, "prompt").mockReturnValueOnce("Lunch out");
+  open(null, { fresh: true, duplicate: noted });
+  fireEvent.click(await screen.findByRole("button", { name: "Templates" }));
+  fireEvent.click(await screen.findByText("Save as template"));
+  await waitFor(() => expect(createTemplate).toHaveBeenCalledTimes(1));
+  expect(notes(vi.mocked(createTemplate).mock.calls[0][1])).toEqual(["Soup", "Coffee"]);
 });
 
 /** The Tags field, under More details unless the transfer opened it. */
