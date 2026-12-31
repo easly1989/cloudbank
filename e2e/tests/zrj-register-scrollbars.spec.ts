@@ -185,6 +185,22 @@ for (const width of [1100, 1440, 2200]) {
   });
 }
 
+// The pinned cells moved right by the room that came back, which made the row
+// wider than the ledger again: the ledger went on scrolling, and the amount and
+// balance were off its right edge until the page was opened again.
+test("a row that fits again stops scrolling sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await openRegister(page);
+  await expectBarsInView(page);
+  await measure(page, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect.poll(async () => (await measure(page)).pinning).toBe(false);
+  const m = await measure(page);
+  expectOneScroller(m);
+  expect(m.overflow).toBeLessThanOrEqual(0);
+  expect(m.hBar).toBe(0);
+});
+
 // PageDown pages what shows below the bands and keeps the last row seen: the
 // browser's own paging counted the bands as shown and skipped the rows under
 // them (#839). Rows seen are those whose top is below the bands' bottom and

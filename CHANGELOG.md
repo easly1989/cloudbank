@@ -29,6 +29,9 @@ All notable changes to CloudBank are documented here. The format is based on
   schedule, a split stays an expense or an income, and a higher price that the AI
   proposes no longer replaces its amount. Before, such a schedule could add
   transactions whose lines did not add up.
+- In the register, the amount and the balance no longer stay off the right edge
+  after the ledger was too narrow for a row, for instance with the **Columns**
+  panel open. Once the row fits again, all its columns are in view.
 
 ## [3.23.0] — 2026-12-30
 
