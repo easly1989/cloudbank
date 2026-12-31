@@ -156,7 +156,7 @@ export function ScheduleSheet({
   const [isTransfer, setIsTransfer] = useState(false);
   const [toAccountId, setToAccountId] = useState<number | null>(null);
   // A split template keeps its lines (#562): they are not edited here, so the
-  // amount and the category are locked and the lines go back as they are.
+  // amount, its direction and the category are locked and the lines go back as they are.
   const [splits, setSplits] = useState<Split[]>([]);
   const isSplit = splits.length > 0;
 
@@ -178,7 +178,9 @@ export function ScheduleSheet({
   const fd = account?.currencyFracDigits ?? 2;
   const dc = account?.currencyDecimalChar ?? ".";
 
-  const fillFromTemplate = (tpl: Template, minor = Math.abs(tpl.amount)) => {
+  const fillFromTemplate = (tpl: Template, proposed?: number) => {
+    // The lines of a split stay as they are, so its amount does too.
+    const minor = (!tpl.isSplit && proposed) || Math.abs(tpl.amount);
     const acc = accounts.find((a) => a.id === tpl.accountId);
     setName(tpl.name);
     setAccountId(tpl.accountId != null ? String(tpl.accountId) : null);
@@ -314,7 +316,8 @@ export function ScheduleSheet({
     return {
       name: (name.trim() || memo || payeeName || t("schedules.untitled")).slice(0, 64),
       accountId: accountId ? Number(accountId) : null,
-      amount: minor,
+      // Read anew in the currency of another account, the locked amount could change.
+      amount: isSplit && !isTransfer ? splits.reduce((sum, s) => sum + s.amount, 0) : minor,
       paymentMode: Number(paymentMode),
       payeeId: payeeId ? Number(payeeId) : null,
       categoryId: isSplit ? null : categoryId ? Number(categoryId) : null,
@@ -470,7 +473,13 @@ export function ScheduleSheet({
         onChange={(e) => setName(e.currentTarget.value)}
         data-autofocus
       />
-      <EntryKindSwitch value={kind} onChange={pickKind} disabled={isSplit ? ["transfer"] : []} />
+      <EntryKindSwitch
+        value={kind}
+        onChange={pickKind}
+        disabled={
+          isSplit ? (["expense", "income", "transfer"] as const).filter((k) => k !== kind) : []
+        }
+      />
       {isTransfer && (
         <TransferAccounts
           options={accounts.map((a) => ({ value: String(a.id), label: a.name }))}

@@ -750,6 +750,11 @@ you:
   - The pencil and the bin ask before they touch a reconciled row, as the
     register does.
   - **Not a duplicate** keeps both and stops asking.
+  - After a choice the pair stays in place, dimmed, with its buttons off, until
+    the server has answered. Then a message says what was done and the pair
+    leaves, or it works again with the error. The other pairs can still be used,
+    except those with a transaction that may be about to go. The pair
+    still waits when you go to another page and come back.
   - **Probably fine**, closed at the foot, holds the pairs that look alike for a
     known reason, and each says which. They are not counted as something to
     review, and have their own **Mark all as not duplicates**.
