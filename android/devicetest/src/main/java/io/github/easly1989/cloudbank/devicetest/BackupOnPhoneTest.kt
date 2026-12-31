@@ -541,26 +541,23 @@ class BackupOnPhoneTest : PageTest() {
         untilTrue("the new copy for Google") { sumOf(COPY) == sumOf(MADE) }
     }
 
-    @Test fun whatCannotGoToTheFolderIsSaidUntilItCan() {
+    @Test fun whatCannotBeMovedIsSaidUntilItCan() {
         openPages()
         ask("off")
         goTo("/settings/app")
         page("backups are off", "document.querySelector('[role=switch]')?.checked===false")
-        sh("rm -rf $USUAL")
-        sh("touch $USUAL") // a file has the name of the folder
-        try {
-            sh("run-as $APP mkdir -p files/brought")
-            sh("run-as $APP truncate -s 1000 files/brought/1.zip")
-            goHome()
-            openAgain()
-            untilSaid("Not moved.")
-            click("Try again")
-            page("the app's answer", "!document.querySelector('button[data-loading]')")
-            untilSaid("Not moved.")
-            assertEquals(listOf("1.zip"), files(BROUGHT))
-        } finally {
-            sh("rm -f $USUAL")
-        }
+        sh("run-as $APP mkdir -p files/brought")
+        sh("run-as $APP truncate -s 1000 files/brought/1.zip")
+        sh("run-as $APP chmod 0 files/brought/1.zip") // the app cannot read it
+        goHome()
+        openAgain()
+        untilSaid("Not moved.")
+        click("Try again")
+        page("the app's answer", "!document.querySelector('button[data-loading]')")
+        untilSaid("Not moved.")
+        assertEquals(listOf("1.zip"), files(BROUGHT))
+        assertEquals(emptyList<String>(), files())
+        sh("run-as $APP chmod 600 files/brought/1.zip")
         click("Try again")
         page("nothing to say any more", "!document.body.innerText.includes('Returned backup')")
         assertEquals(listOf(today), files())
