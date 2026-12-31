@@ -169,11 +169,12 @@ With the list open, type part of a name to jump to the closest account, then pre
   changes: the account and both balances. Everything else stays, the attachments
   too. Of a transfer only this side moves, and the two stay linked; the other
   side may be reconciled.
-  - A reconciled transaction does not move. The dialog first takes it out of
-    reconciled and, so that the reconciled balance stays what your statement
-    says, offers to reconcile another of the same account and amount in its
-    place. The one moved arrives as cleared, for you to check against the
-    statement of its new account.
+  - A reconciled transaction arrives as cleared, for you to check against the
+    statement of its new account. So that the reconciled balance of the account
+    it leaves stays what your statement says, the dialog offers to reconcile
+    another of the same account and amount in its place. Without one it asks
+    again first, because that balance then no longer matches. Nothing is saved
+    until you move it.
   - A row that came from the bank is not imported again into the account it
     left, and a pending one is still updated when the bank books it.
   - A CSV or QIF file has no references: importing it again into the account that

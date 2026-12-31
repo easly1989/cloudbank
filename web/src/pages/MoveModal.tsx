@@ -16,7 +16,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconArrowRight, IconFileImport, IconLock, IconTransfer } from "@tabler/icons-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { amountColor } from "../amountTone";
@@ -26,12 +26,12 @@ import {
   getRegisterWindow,
   getTransaction,
   moveTransaction,
-  setTransactionStatus,
   type Account,
   type Category,
   type Payee,
   type Transaction,
 } from "../api/client";
+import { ConfirmingContext, useConfirm } from "../components/confirmContext";
 import { useDateFormat } from "../dates";
 import { formatMinor, type MoneyFormat } from "../money";
 import { notifyError } from "../notifyError";
@@ -40,15 +40,12 @@ import { Foot } from "./MergeRowsModal";
 
 const RECONCILED = 2;
 const INNER_RADIUS = "var(--mantine-radius-sm)";
-// What a reconciled one becomes: nobody has checked it against another statement.
-const CLEARED = 1;
 // The replacement choice that is no transaction.
 const NONE = "none";
 
 // The row, the account or the replacement is not what the dialog showed: it is
 // read again rather than refused in the server's words.
 const CHANGED = new Set([
-  "reconciled",
   "touches_reconciled",
   "invalid_replacement",
   "invalid_account",
@@ -72,8 +69,9 @@ const figures = async (walletId: number, accountId: number, amount: number) => {
 
 /**
  * Moves a transaction to another account, and shows first what that changes. A
- * reconciled one is first taken out of reconciled, and is then cleared, with
- * another of the same amount in its place if one fits.
+ * reconciled one arrives as cleared: another of the same amount can be reconciled
+ * in its place, and without one the reader is asked once more. All of it is saved
+ * together, when the reader moves it.
  */
 export function MoveModal({
   walletId,
@@ -99,6 +97,8 @@ export function MoveModal({
   const { t } = useTranslation();
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const fmtDate = useDateFormat();
+  const confirm = useConfirm();
+  const asking = useContext(ConfirmingContext);
   const [target, setTarget] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
 
@@ -135,10 +135,14 @@ export function MoveModal({
       a.id !== tx?.transferAccountId,
   );
   const to = options.find((a) => String(a.id) === target);
+  // What becomes of the reconciled balance: another takes the row's place, or none.
+  const reconciled = found.data?.summary.reconciled ?? 0;
+  const swap = locked && pick != null && pick !== NONE;
+  const alone = locked && (pick === NONE || found.data?.replacements.length === 0);
   const there = useQuery({
     throwOnError: false,
     queryKey: ["move-to", walletId, to?.id],
-    enabled: !!tx && !!to && !locked,
+    enabled: !!tx && !!to,
     queryFn: () => figures(walletId, to!.id, tx!.amount),
     gcTime: 0,
   });
@@ -152,29 +156,42 @@ export function MoveModal({
     } else notifyError(err);
   };
   const move = useMutation({
-    mutationFn: (accountId: number) => moveTransaction(walletId, id, accountId),
+    mutationFn: (accountId: number) =>
+      moveTransaction(walletId, id, accountId, locked ? 1 : 0, swap ? Number(pick) : undefined),
     onSuccess: (_res, accountId) => {
       onChanged();
       onEnd(accountId);
     },
     onError: refused,
   });
-  const takeOut = useMutation({
-    mutationFn: () =>
-      setTransactionStatus(walletId, id, CLEARED, 1, pick === NONE ? undefined : Number(pick)),
-    onSuccess: async () => {
-      onChanged();
-      await found.refetch();
-      setPick(null);
-    },
-    onError: refused,
-  });
-  const busy = move.isPending || takeOut.isPending;
-
   // A figure never breaks before its currency sign.
   const money = (minor: number) => formatMinor(minor, fmt).replace(/ /g, "\u00a0");
   const accountName = (accountId?: number | null) =>
     accounts.find((a) => a.id === accountId)?.name ?? "";
+  const submit = async () => {
+    if (alone && tx!.amount !== 0) {
+      const account = from?.name;
+      const sure = await confirm({
+        title: t("move.breakTitle", { account }),
+        body: (
+          <>
+            {t("move.breakBody", { account })}
+            {"\n\n"}
+            {t("move.reconciledBalance", { account })}
+            {": "}
+            <span data-cb-sensitive>
+              {money(reconciled)} → {money(reconciled - tx!.amount)}
+            </span>
+          </>
+        ),
+        confirmLabel: t("move.breakAction"),
+        cancelLabel: t("move.breakCancel"),
+        danger: true,
+      });
+      if (!sure) return;
+    }
+    move.mutate(to!.id);
+  };
   const nameOf = (r: Transaction) =>
     r.transferId != null
       ? t(r.amount > 0 ? "move.transferFrom" : "move.transferTo", {
@@ -215,85 +232,71 @@ export function MoveModal({
     </Group>
   );
 
-  const lockedBody = () => {
-    const { replacements, summary } = found.data!;
-    const here = summary.reconciled ?? 0;
-    return (
-      <>
-        <Text fz={14}>{t("move.locked")}</Text>
-        <Radio.Group
-          value={pick}
-          onChange={setPick}
-          label={t("move.replace")}
-          description={t(replacements.length > 0 ? "move.replaceHint" : "move.replaceNone", {
-            account: from?.name,
-          })}
-        >
-          <Stack gap={8} mt="sm">
-            {replacements.map((r) => (
-              <Radio.Card
-                key={r.id}
-                value={String(r.id)}
-                p="sm"
-                radius={INNER_RADIUS}
-                aria-label={`${nameOf(r)}, ${fmtDate(r.date)}, ${t(`status.${r.status}`)}`}
-              >
-                <Group wrap="nowrap" gap="sm">
-                  <Radio.Indicator />
-                  <Box style={{ flex: 1, minWidth: 0 }}>
-                    <Text fz={14} fw={500} style={{ overflowWrap: "anywhere" }}>
-                      {nameOf(r)}
-                    </Text>
-                    <Text fz={12} c="dimmed">
-                      {fmtDate(r.date)} · {t(`status.${r.status}`)}
-                    </Text>
-                  </Box>
-                  <Amount minor={r.amount} text={money(r.amount)} />
-                </Group>
-              </Radio.Card>
-            ))}
-            <Radio.Card value={NONE} p="sm" radius={INNER_RADIUS} aria-label={t("move.onlyThis")}>
+  // Only for a reconciled one that has a transaction to take its place.
+  const replacement = (replacements: Transaction[]) =>
+    replacements.length === 0 ? (
+      <Text fz={14}>{t("move.replaceNone", { account: from?.name })}</Text>
+    ) : (
+      <Radio.Group
+        value={pick}
+        onChange={setPick}
+        label={t("move.replace")}
+        description={t("move.replaceHint", { account: from?.name })}
+      >
+        <Stack gap={8} mt="sm">
+          {replacements.map((r) => (
+            <Radio.Card
+              key={r.id}
+              value={String(r.id)}
+              p="sm"
+              radius={INNER_RADIUS}
+              aria-label={`${nameOf(r)}, ${fmtDate(r.date)}, ${t(`status.${r.status}`)}`}
+            >
               <Group wrap="nowrap" gap="sm">
                 <Radio.Indicator />
-                <Text fz={14}>{t("move.onlyThis")}</Text>
+                <Box style={{ flex: 1, minWidth: 0 }}>
+                  <Text fz={14} fw={500} style={{ overflowWrap: "anywhere" }}>
+                    {nameOf(r)}
+                  </Text>
+                  <Text fz={12} c="dimmed">
+                    {fmtDate(r.date)} · {t(`status.${r.status}`)}
+                  </Text>
+                </Box>
+                <Amount minor={r.amount} text={money(r.amount)} />
               </Group>
             </Radio.Card>
-          </Stack>
-        </Radio.Group>
-        <Changes title={t("move.changes")}>
-          <Change
-            label={t("move.reconciledBalance", { account: from?.name })}
-            was={pick && pick !== NONE ? t("move.same", { amount: money(here) }) : money(here)}
-            becomes={pick === NONE ? money(here - tx!.amount) : undefined}
-            sensitive
-          />
-        </Changes>
-      </>
+          ))}
+          <Radio.Card value={NONE} p="sm" radius={INNER_RADIUS} aria-label={t("move.onlyThis")}>
+            <Group wrap="nowrap" gap="sm">
+              <Radio.Indicator />
+              <Text fz={14}>{t("move.onlyThis")}</Text>
+            </Group>
+          </Radio.Card>
+        </Stack>
+      </Radio.Group>
     );
-  };
 
-  const moveBody = () => {
-    const { summary, otherReconciled } = found.data!;
+  const body = () => {
+    const { summary, otherReconciled, replacements } = found.data!;
     // Today's balance does not have a later transaction in it.
     const later = tx!.date > todayISO();
     const label = later ? "move.futureBalance" : "move.balance";
     const of = (s: { today: number; future: number }) => (later ? s.future : s.today);
     const toNow = there.data && of(there.data.summary);
+    if (options.length === 0) return <Text fz={14}>{t("move.noAccount")}</Text>;
     return (
       <>
-        {options.length === 0 ? (
-          <Text fz={14}>{t("move.noAccount")}</Text>
-        ) : (
-          <Select
-            label={t("move.to")}
-            placeholder={t("move.pick")}
-            data={options.map((a) => ({ value: String(a.id), label: a.name }))}
-            value={to ? target : null}
-            onChange={setTarget}
-            allowDeselect={false}
-            searchable={options.length > 8}
-          />
-        )}
+        {locked && <Text fz={14}>{t("move.locked")}</Text>}
+        <Select
+          label={t("move.to")}
+          placeholder={t("move.pick")}
+          data={options.map((a) => ({ value: String(a.id), label: a.name }))}
+          value={to ? target : null}
+          onChange={setTarget}
+          allowDeselect={false}
+          searchable={options.length > 8}
+        />
+        {locked && replacement(replacements)}
         <Changes title={t("move.changes")}>
           <Change label={t("move.account")} was={from?.name ?? ""} becomes={to?.name} />
           <Change
@@ -307,6 +310,14 @@ export function MoveModal({
               label={t(label, { account: to.name })}
               was={toNow == null ? "…" : money(toNow)}
               becomes={toNow == null ? undefined : money(toNow + tx!.amount)}
+              sensitive
+            />
+          )}
+          {locked && (
+            <Change
+              label={t("move.reconciledBalance", { account: from?.name })}
+              was={swap ? t("move.same", { amount: money(reconciled) }) : money(reconciled)}
+              becomes={alone ? money(reconciled - tx!.amount) : undefined}
               sensitive
             />
           )}
@@ -324,7 +335,7 @@ export function MoveModal({
           </Alert>
         )}
         <Text fz={12} c="dimmed">
-          {t("move.rest")}
+          {t(locked ? "move.restCleared" : "move.rest")}
         </Text>
       </>
     );
@@ -336,7 +347,8 @@ export function MoveModal({
       onClose={() => onEnd(null)}
       size={560}
       fullScreen={phone}
-      title={t(locked ? "move.lockedTitle" : "move.title")}
+      title={t("move.title")}
+      closeOnEscape={!asking}
       closeButtonProps={{ "aria-label": t("common.close") }}
       // On a phone the buttons are at the foot of the screen, however little is
       // above them.
@@ -364,31 +376,21 @@ export function MoveModal({
         ) : (
           <>
             {card(tx)}
-            {locked ? lockedBody() : moveBody()}
+            {body()}
           </>
         )}
       </Stack>
       <Foot>
-        <Button variant="default" disabled={busy} onClick={() => onEnd(null)}>
+        <Button variant="default" disabled={move.isPending} onClick={() => onEnd(null)}>
           {t("common.cancel")}
         </Button>
-        {locked ? (
-          <Button
-            disabled={!pick || found.isFetching}
-            loading={takeOut.isPending}
-            onClick={() => takeOut.mutate()}
-          >
-            {t("move.takeOut")}
-          </Button>
-        ) : (
-          <Button
-            disabled={!tx || !to || found.isFetching || found.isError}
-            loading={move.isPending}
-            onClick={() => move.mutate(to!.id)}
-          >
-            {t("move.move")}
-          </Button>
-        )}
+        <Button
+          disabled={!to || (locked && !swap && !alone) || found.isFetching || found.isError}
+          loading={move.isPending}
+          onClick={() => void submit()}
+        >
+          {t("move.move")}
+        </Button>
       </Foot>
     </Modal>
   );

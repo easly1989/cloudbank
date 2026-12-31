@@ -16,16 +16,16 @@ func TestMoveTransaction(t *testing.T) {
 		resp := c.do(http.MethodPost, base+"/transactions", map[string]any{"accountId": account, "date": "2026-01-05", "amount": amount, "status": status}, true)
 		return int64(decodeTxn(t, resp)["id"].(float64))
 	}
-	send := func(path string, body map[string]any) (int, string) {
+	send := func(id int64, body map[string]any, known string) (int, string) {
 		t.Helper()
-		status, raw := c.limited("PATCH", base+path, body, "")
+		status, raw := c.limited("PATCH", fmt.Sprintf("%s/transactions/%d/account", base, id), body, known)
 		var got struct{ Error struct{ Code string } }
 		_ = json.Unmarshal(raw, &got)
 		return status, got.Error.Code
 	}
 	move := func(id, to int64) (int, string) {
 		t.Helper()
-		return send(fmt.Sprintf("/transactions/%d/account", id), map[string]any{"accountId": to})
+		return send(id, map[string]any{"accountId": to}, "0")
 	}
 	is := func(what string, status int, code string, wantStatus int, wantCode string) {
 		t.Helper()
@@ -63,16 +63,15 @@ func TestMoveTransaction(t *testing.T) {
 
 	locked, spare, wrong := txn(here, -100, 2), txn(here, -100, 1), txn(here, -200, 1)
 	s, code = move(locked, there)
-	is("reconciled", s, code, http.StatusConflict, "reconciled")
-	free := fmt.Sprintf("/transactions/%d/status", locked)
-	s, code = send(free, map[string]any{"status": 0, "replacementId": wrong})
+	is("reconciled, not known", s, code, http.StatusConflict, "touches_reconciled")
+	s, code = send(locked, map[string]any{"accountId": there, "replacementId": wrong}, "1")
 	is("a replacement of another amount", s, code, http.StatusConflict, "invalid_replacement")
-	s, code = move(locked, there)
-	is("still reconciled", s, code, http.StatusConflict, "reconciled")
-	s, code = send(free, map[string]any{"status": 0, "replacementId": spare})
+	s, code = send(locked, map[string]any{"accountId": there, "replacementId": spare}, "1")
 	is("a replacement", s, code, http.StatusNoContent, "")
+	s, code = move(locked, here)
+	is("cleared now", s, code, http.StatusNoContent, "")
 	s, code = move(spare, there)
-	is("the replacement", s, code, http.StatusConflict, "reconciled")
-	s, code = move(locked, there)
-	is("taken out", s, code, http.StatusNoContent, "")
+	is("the replacement, not known", s, code, http.StatusConflict, "touches_reconciled")
+	s, code = send(spare, map[string]any{"accountId": there}, "1")
+	is("without another", s, code, http.StatusNoContent, "")
 }

@@ -3659,7 +3659,7 @@ export interface paths {
         head?: never;
         /**
          * Move a transaction to another account
-         * @description To an open account of the same wallet and currency. Nothing but the account changes. Of a transfer only this side moves, and the two sides stay linked. The account it leaves still counts its bank reference as imported.
+         * @description To an open account of the same wallet and currency. Nothing but the account changes, except that a reconciled transaction becomes cleared. Of a transfer only this side moves, and the two sides stay linked. The account it leaves still counts its bank reference as imported.
          */
         patch: operations["moveTransaction"];
         trace?: never;
@@ -15303,11 +15303,6 @@ export interface operations {
                 "application/json": {
                     /** @description 0 none, 1 cleared, 2 reconciled, 3 remind, 4 void */
                     status: number;
-                    /**
-                     * Format: int64
-                     * @description Only when this takes a reconciled transaction out of reconciled: another of the same account and amount, not reconciled, that becomes reconciled in its place. Both change or neither.
-                     */
-                    replacementId?: number;
                 };
             };
         };
@@ -15321,21 +15316,16 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
-            /** @description `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit; `invalid_replacement`: replacementId does not fit, or this transaction is not reconciled (any more). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReconciledRefusal"];
-                };
-            };
+            409: components["responses"]["TouchesReconciled"];
         };
     };
     moveTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
             path: {
                 walletId: number;
                 transactionId: number;
@@ -15347,6 +15337,11 @@ export interface operations {
                 "application/json": {
                     /** Format: int64 */
                     accountId: number;
+                    /**
+                     * Format: int64
+                     * @description Only when this transaction is reconciled: another of the account it leaves, for the same amount and not reconciled, that becomes reconciled in its place.
+                     */
+                    replacementId?: number;
                 };
             };
         };
@@ -15368,13 +15363,13 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
-            /** @description `reconciled`: a reconciled transaction cannot be moved. */
+            /** @description `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit; `invalid_replacement`: replacementId does not fit, or this transaction is not reconciled (any more). */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ReconciledRefusal"];
                 };
             };
         };

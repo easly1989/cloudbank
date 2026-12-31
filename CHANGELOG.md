@@ -12,12 +12,12 @@ All notable changes to CloudBank are documented here. The format is based on
   digits of a card, so accounts with the same name can be told apart (#1064).
 - **Move to account…** in a register row's menu puts a transaction on another
   account of the same currency, and shows both balances first. Of a transfer only
-  that side moves. A reconciled one is first taken out of reconciled, and another
-  of the same amount can be reconciled in its place; the one moved arrives as
-  cleared. The bank does not bring a moved row back; a CSV or QIF file imported
-  again would, and the dialog says so.
+  that side moves. A reconciled one arrives as cleared, and another of the same
+  amount can be reconciled in its place; without one, it asks again. The
+  bank does not bring a moved row back; a CSV or QIF file imported again would,
+  and the dialog says so.
 - API: `PATCH /wallets/{id}/transactions/{id}/account` moves a transaction, and
-  `PATCH …/status` takes a `replacementId` to reconcile in its place. A single
+  takes a `replacementId` to reconcile in place of a reconciled one. A single
   transaction has `fromFile` when an import wrote it without a reference.
 
 ## [3.23.0] — 2026-12-30

@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // A transaction moves to another account: the side of a transfer that went to
-// the wrong one while its other side stays reconciled, a reconciled one with
-// another in its place, and several one at a time, from a phone's screen.
+// the wrong one while its other side stays reconciled, and a reconciled one with
+// another in its place, or without one after a question. One at a time only.
 //
 // Named "zr-" so it runs after the main journey, whose admin it reuses; it also
 // sets itself up when run alone.
@@ -143,10 +143,8 @@ test("the wrong side of a transfer moves, and a reconciled row after another tak
   await rowOf(page, "Groceries").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to account…" }).click();
   await expect(dialog).toContainText("This transaction is reconciled");
-  await dialog.getByRole("radio", { name: /^Fuel/ }).click();
-  await dialog.getByRole("button", { name: "Take out of reconciled" }).click();
-  await expect(dialog).toContainText("Move transaction");
   await pick(page, dialog, s.names.savings);
+  await dialog.getByRole("radio", { name: /^Fuel/ }).click();
   await dialog.getByRole("button", { name: "Move", exact: true }).click();
   await expect(page.getByText(`Moved to ${s.names.savings}`)).toBeVisible();
   const status = Object.fromEntries(
@@ -157,6 +155,30 @@ test("the wrong side of a transfer moves, and a reconciled row after another tak
   // Nobody has checked it against the statement of its new account.
   expect(await rows(page, s.wid, s.savings)).toMatchObject([
     { memo: "Groceries", status: 1 },
+  ]);
+
+  // Fuel is reconciled now, and nothing else is for its amount.
+  await rowOf(page, "Fuel").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to account…" }).click();
+  const move = page.getByRole("dialog", { name: "Move transaction" });
+  await pick(page, move, s.names.savings);
+  const ask = page.getByRole("dialog", {
+    name: `Break the reconciled balance of ${s.names.checking}?`,
+  });
+  await move.getByRole("button", { name: "Move", exact: true }).click();
+  // Escape answers the question only: the window under it stays, as it was.
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(move).toContainText(s.names.savings);
+  expect(await rows(page, s.wid, s.savings)).toHaveLength(1);
+  await move.getByRole("button", { name: "Move", exact: true }).click();
+  await ask.getByRole("button", { name: "Move anyway" }).click();
+  await expect(move).toBeHidden();
+  const moved = await rows(page, s.wid, s.savings);
+  expect(moved.map((r) => [r.memo, r.status]).sort()).toEqual([
+    ["Fuel", 1],
+    ["Groceries", 1],
   ]);
 });
 
@@ -186,8 +208,6 @@ test("on a phone the buttons are at the foot, and picked rows cannot be moved", 
   for (const memo of ["Books", "Lunch"])
     await rowOf(page, memo).locator(".cb-row-select").click();
   await rowOf(page, "Books").click({ button: "right" });
-  await expect(
-    page.getByRole("menuitem", { name: "Duplicate" }),
-  ).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
   await expect(page.getByText("Move to account…")).toHaveCount(0);
 });

@@ -10,13 +10,12 @@ import (
 )
 
 // Moving a transaction to another account, for one entered or imported on the
-// wrong one. Its account changes and nothing else does. A reconciled one was
-// checked against its account's statement, so it does not move until it is taken
-// out of reconciled, which can put another of the same amount in its place.
+// wrong one. Its account changes and nothing else does, except that a reconciled
+// one arrives as cleared. It was checked against the statement of the account it
+// leaves, where another of the same amount can be reconciled in its place.
 
 // Sentinel errors of a move.
 var (
-	ErrMoveReconciled  = errors.New("transaction: a reconciled transaction cannot be moved")
 	ErrMoveSameAccount = errors.New("transaction: the transaction is on that account already")
 	ErrMoveClosed      = errors.New("transaction: the account is closed")
 	ErrMoveCurrency    = errors.New("transaction: the account has another currency")
@@ -30,7 +29,9 @@ var (
 // MoveToAccount puts a transaction on another open account of the same wallet
 // and currency. Of a transfer, only this side moves, and the two stay linked.
 // The account a bank row leaves still counts its import ref as imported.
-func (s *Service) MoveToAccount(ctx context.Context, walletID, id, accountID int64) error {
+// replacementID is reconciled in place of a reconciled one, 0 for none. All of it
+// is saved, or nothing.
+func (s *Service) MoveToAccount(ctx context.Context, walletID, id, accountID, replacementID int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -42,6 +43,9 @@ func (s *Service) MoveToAccount(ctx context.Context, walletID, id, accountID int
 		return err
 	}
 	if err := checkMove(ctx, qtx, row, accountID); err != nil {
+		return err
+	}
+	if err := takeOut(ctx, tx, qtx, row, replacementID); err != nil {
 		return err
 	}
 	if err := qtx.MoveTransaction(ctx, db.MoveTransactionParams{AccountID: accountID, ID: id}); err != nil {
@@ -77,8 +81,6 @@ func checkMove(ctx context.Context, qtx *db.Queries, row db.Transaction, account
 		return err
 	}
 	switch {
-	case row.Status == StatusReconciled:
-		return ErrMoveReconciled
 	case to.ID == from.ID:
 		return ErrMoveSameAccount
 	case to.Closed != 0:
@@ -130,43 +132,35 @@ func keepRef(ctx context.Context, qtx *db.Queries, was db.Transaction, accountID
 	})
 }
 
-// ReplaceReconciled gives a reconciled transaction another status and marks
-// replacementID reconciled in its place, both or neither: the account's
-// reconciled balance stays what its statement said.
-func (s *Service) ReplaceReconciled(ctx context.Context, walletID, id int64, status int, replacementID int64) error {
-	if status < 0 || status >= statusCount {
-		return ErrInvalidStatus
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	qtx := s.q.WithTx(tx)
-	row, err := inThisWallet(ctx, qtx, walletID, id)
-	if err != nil {
-		return err
-	}
-	other, err := inThisWallet(ctx, qtx, walletID, replacementID)
-	if errors.Is(err, ErrNotFound) {
-		return ErrReplacement
-	}
-	if err != nil {
-		return err
-	}
-	if row.Status != StatusReconciled || status == StatusReconciled || other.Status == StatusReconciled ||
-		other.AccountID != row.AccountID || other.Amount != row.Amount {
-		return ErrReplacement
-	}
-	if err := reconciled.Check(ctx, tx, []int64{id}, false); err != nil {
-		return err
-	}
-	for _, p := range []db.UpdateTransactionStatusParams{
-		{Status: int64(status), ID: id}, {Status: StatusReconciled, ID: replacementID},
-	} {
-		if err := qtx.UpdateTransactionStatus(ctx, p); err != nil {
+// takeOut makes a reconciled row that moves cleared, since nobody has checked it
+// against another account's statement, and reconciles the replacement, if there
+// is one: the reconciled balance of the account it leaves then stays what its
+// statement said.
+func takeOut(ctx context.Context, tx *sql.Tx, qtx *db.Queries, row db.Transaction, replacementID int64) error {
+	if replacementID != 0 {
+		other, err := inThisWallet(ctx, qtx, row.WalletID, replacementID)
+		if errors.Is(err, ErrNotFound) {
+			return ErrReplacement
+		}
+		if err != nil {
 			return err
 		}
+		if row.Status != StatusReconciled || other.Status == StatusReconciled ||
+			other.AccountID != row.AccountID || other.Amount != row.Amount {
+			return ErrReplacement
+		}
 	}
-	return tx.Commit()
+	if row.Status != StatusReconciled {
+		return nil
+	}
+	if err := reconciled.Check(ctx, tx, []int64{row.ID}, false); err != nil {
+		return err
+	}
+	if err := qtx.UpdateTransactionStatus(ctx, db.UpdateTransactionStatusParams{Status: StatusCleared, ID: row.ID}); err != nil {
+		return err
+	}
+	if replacementID == 0 {
+		return nil
+	}
+	return qtx.UpdateTransactionStatus(ctx, db.UpdateTransactionStatusParams{Status: StatusReconciled, ID: replacementID})
 }

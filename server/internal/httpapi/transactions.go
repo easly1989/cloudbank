@@ -629,30 +629,17 @@ func (h *transactionHandlers) unsnooze(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *transactionHandlers) setStatus(w http.ResponseWriter, r *http.Request) {
-	wl, _ := walletFromContext(r.Context())
 	t, ok := h.transactionFromPath(w, r)
 	if !ok {
 		return
 	}
 	var body struct {
 		Status int `json:"status"`
-		// ReplacementID is reconciled in this one's place.
-		ReplacementID *int64 `json:"replacementId"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	var err error
-	if body.ReplacementID != nil {
-		err = h.svc.ReplaceReconciled(r.Context(), wl.ID, t.ID, body.Status, *body.ReplacementID)
-	} else {
-		err = h.svc.SetStatus(r.Context(), t.ID, body.Status)
-	}
-	if err != nil {
-		if errors.Is(err, transaction.ErrReplacement) {
-			writeError(w, http.StatusConflict, "invalid_replacement", "that transaction cannot be reconciled in place of this one")
-			return
-		}
+	if err := h.svc.SetStatus(r.Context(), t.ID, body.Status); err != nil {
 		if errors.Is(err, transaction.ErrInvalidStatus) {
 			writeError(w, http.StatusBadRequest, "invalid_status", "invalid status")
 			return
@@ -675,18 +662,23 @@ func (h *transactionHandlers) moveToAccount(w http.ResponseWriter, r *http.Reque
 	}
 	var body struct {
 		AccountID int64 `json:"accountId"`
+		// ReplacementID is reconciled in this one's place, 0 for none.
+		ReplacementID int64 `json:"replacementId"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	err := h.svc.MoveToAccount(r.Context(), wl.ID, t.ID, body.AccountID)
+	err := h.svc.MoveToAccount(r.Context(), wl.ID, t.ID, body.AccountID, body.ReplacementID)
+	if refusedReconciled(w, err) {
+		return
+	}
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, transaction.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "transaction not found")
-	case errors.Is(err, transaction.ErrMoveReconciled):
-		writeError(w, http.StatusConflict, "reconciled", "a reconciled transaction cannot be moved")
+	case errors.Is(err, transaction.ErrReplacement):
+		writeError(w, http.StatusConflict, "invalid_replacement", "that transaction cannot be reconciled in place of this one")
 	case errors.Is(err, transaction.ErrInvalidAccount):
 		writeError(w, http.StatusBadRequest, "invalid_account", "account does not belong to this wallet")
 	case errors.Is(err, transaction.ErrMoveSameAccount):

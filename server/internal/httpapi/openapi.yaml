@@ -4033,23 +4033,12 @@ paths:
               type: object
               properties:
                 status: { type: integer, description: "0 none, 1 cleared, 2 reconciled, 3 remind, 4 void" }
-                replacementId:
-                  type: integer
-                  format: int64
-                  description: >-
-                    Only when this takes a reconciled transaction out of reconciled: another of the
-                    same account and amount, not reconciled, that becomes reconciled in its place.
-                    Both change or neither.
               required: [status]
       responses:
         "204": { description: Updated. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409":
-          description: >-
-            `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit;
-            `invalid_replacement`: replacementId does not fit, or this transaction is not reconciled (any more).
-          content: { application/json: { schema: { $ref: "#/components/schemas/ReconciledRefusal" } } }
+        "409": { $ref: "#/components/responses/TouchesReconciled" }
   /api/v1/wallets/{walletId}/transactions/{transactionId}/account:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -4058,9 +4047,10 @@ paths:
       operationId: moveTransaction
       summary: Move a transaction to another account
       description: >-
-        To an open account of the same wallet and currency. Nothing but the account changes. Of a
-        transfer only this side moves, and the two sides stay linked. The account it leaves still
-        counts its bank reference as imported.
+        To an open account of the same wallet and currency. Nothing but the account changes, except
+        that a reconciled transaction becomes cleared. Of a transfer only this side moves, and the
+        two sides stay linked. The account it leaves still counts its bank reference as imported.
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
       requestBody:
         required: true
         content:
@@ -4069,6 +4059,12 @@ paths:
               type: object
               properties:
                 accountId: { type: integer, format: int64 }
+                replacementId:
+                  type: integer
+                  format: int64
+                  description: >-
+                    Only when this transaction is reconciled: another of the account it leaves, for
+                    the same amount and not reconciled, that becomes reconciled in its place.
               required: [accountId]
       responses:
         "204": { description: Moved. }
@@ -4079,8 +4075,10 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`reconciled`: a reconciled transaction cannot be moved."
-          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+          description: >-
+            `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit;
+            `invalid_replacement`: replacementId does not fit, or this transaction is not reconciled (any more).
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReconciledRefusal" } } }
   /api/v1/wallets/{walletId}/transactions/{transactionId}/snooze:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/easly1989/cloudbank/server/internal/provenance"
+	"github.com/easly1989/cloudbank/server/internal/reconciled"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
@@ -58,7 +59,7 @@ func TestMovingARowChangesOnlyItsAccount(t *testing.T) {
 	before, _ := q.GetTransaction(ctx, hand)
 	there := addAccount(t, q, wid, before.AccountID, "Savings")
 
-	if err := s.MoveToAccount(ctx, wid, hand, there); err != nil {
+	if err := s.MoveToAccount(ctx, wid, hand, there, 0); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := q.GetTransaction(ctx, hand)
@@ -79,7 +80,7 @@ func TestMovingASplitKeepsItsLines(t *testing.T) {
 	s, _, _, wid, here, there := moveFixture(t)
 	ctx := context.Background()
 	id := addTxn(t, s, wid, Input{AccountID: here, Amount: -1000, Splits: []Split{{Amount: -300, Memo: "a"}, {Amount: -700, Memo: "b"}}})
-	if err := s.MoveToAccount(ctx, wid, id, there); err != nil {
+	if err := s.MoveToAccount(ctx, wid, id, there, 0); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.Get(ctx, id); got.AccountID != there || len(got.Splits) != 2 {
@@ -98,10 +99,10 @@ func TestMovingOneSideOfATransfer(t *testing.T) {
 	link(t, raw, from, to)
 	fromBefore, _ := q.GetTransaction(ctx, from)
 
-	if err := s.MoveToAccount(ctx, wid, to, here); !errors.Is(err, ErrMoveOtherSide) {
+	if err := s.MoveToAccount(ctx, wid, to, here, 0); !errors.Is(err, ErrMoveOtherSide) {
 		t.Fatalf("onto the other side's account = %v, want ErrMoveOtherSide", err)
 	}
-	if err := s.MoveToAccount(ctx, wid, to, third); err != nil {
+	if err := s.MoveToAccount(ctx, wid, to, third, 0); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := q.GetTransaction(ctx, from); got != fromBefore {
@@ -129,12 +130,10 @@ func TestAMoveIsRefused(t *testing.T) {
 	elsewhere, _ := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: w2.ID, Name: "X", Type: "checking", CurrencyID: c2.ID})
 
 	plain := addTxn(t, s, wid, Input{AccountID: here, Amount: -100})
-	locked := addTxn(t, s, wid, Input{AccountID: here, Amount: -100, Status: StatusReconciled})
 	for name, tc := range map[string]struct {
 		wallet, id, to int64
 		want           error
 	}{
-		"reconciled":           {wid, locked, there, ErrMoveReconciled},
 		"the same account":     {wid, plain, here, ErrMoveSameAccount},
 		"a closed account":     {wid, plain, closed, ErrMoveClosed},
 		"another currency":     {wid, plain, foreign.ID, ErrMoveCurrency},
@@ -145,7 +144,7 @@ func TestAMoveIsRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			before, _ := q.GetTransaction(ctx, tc.id)
-			if err := s.MoveToAccount(ctx, tc.wallet, tc.id, tc.to); !errors.Is(err, tc.want) {
+			if err := s.MoveToAccount(ctx, tc.wallet, tc.id, tc.to, 0); !errors.Is(err, tc.want) {
 				t.Errorf("err = %v, want %v", err, tc.want)
 			}
 			if after, _ := q.GetTransaction(ctx, tc.id); after != before {
@@ -179,60 +178,76 @@ func TestAMovedBankRowStaysImportedWhereItCameFrom(t *testing.T) {
 		{"moved on", third, []string{"eb:1"}},
 		{"moved back", here, []string{}},
 	} {
-		if err := s.MoveToAccount(ctx, wid, id, step.to); err != nil {
+		if err := s.MoveToAccount(ctx, wid, id, step.to, 0); err != nil {
 			t.Fatal(err)
 		}
 		want(step.when, step.here, []string{}, []string{})
 	}
 	byHand := addTxn(t, s, wid, Input{AccountID: here, Amount: -100})
-	if err := s.MoveToAccount(ctx, wid, byHand, there); err != nil {
+	if err := s.MoveToAccount(ctx, wid, byHand, there, 0); err != nil {
 		t.Fatal(err)
 	}
 	want("by hand", []string{}, []string{}, []string{})
 }
 
-func TestTakingARowOutOfReconciledPutsAnotherInItsPlace(t *testing.T) {
+// A reconciled row arrives as cleared, and another can be reconciled in its
+// place: both and the move, or nothing.
+func TestMovingAReconciledRow(t *testing.T) {
 	s, q, _, wid, here, there := moveFixture(t)
 	ctx := context.Background()
-	locked := addTxn(t, s, wid, Input{AccountID: here, Amount: -100, Status: StatusReconciled})
-	status := func(id int64) int64 {
-		r, _ := q.GetTransaction(ctx, id)
-		return r.Status
+	is := func(when string, id, account, status int64) {
+		t.Helper()
+		if r, _ := q.GetTransaction(ctx, id); r.AccountID != account || r.Status != status {
+			t.Errorf("%s: on account %d with status %d, want %d and %d", when, r.AccountID, r.Status, account, status)
+		}
 	}
-	bad := map[string]int64{
+	locked := addTxn(t, s, wid, Input{AccountID: here, Amount: -100, Status: StatusReconciled})
+	for name, id := range map[string]int64{
 		"itself":             locked,
 		"another account":    addTxn(t, s, wid, Input{AccountID: there, Amount: -100}),
 		"the opposite sign":  addTxn(t, s, wid, Input{AccountID: here, Amount: 100}),
 		"already reconciled": addTxn(t, s, wid, Input{AccountID: here, Amount: -100, Status: StatusReconciled}),
 		"no such row":        999,
-	}
-	for name, id := range bad {
-		before := status(id)
-		if err := s.ReplaceReconciled(ctx, wid, locked, StatusNone, id); !errors.Is(err, ErrReplacement) {
+	} {
+		before, _ := q.GetTransaction(ctx, id)
+		if err := s.MoveToAccount(ctx, wid, locked, there, id); !errors.Is(err, ErrReplacement) {
 			t.Errorf("%s: err = %v, want ErrReplacement", name, err)
 		}
-		if status(locked) != StatusReconciled || status(id) != before {
-			t.Errorf("%s: something changed", name)
+		is(name, locked, here, StatusReconciled)
+		if after, _ := q.GetTransaction(ctx, id); after != before {
+			t.Errorf("%s: the replacement changed", name)
 		}
 	}
-	good := addTxn(t, s, wid, Input{AccountID: here, Amount: -100, Status: StatusCleared})
-	if err := s.ReplaceReconciled(ctx, wid, locked, StatusReconciled, good); !errors.Is(err, ErrReplacement) {
-		t.Errorf("both reconciled: err = %v, want ErrReplacement", err)
+	good := addTxn(t, s, wid, Input{AccountID: here, Amount: -100})
+	// The account refuses it: neither status may change either.
+	if err := s.MoveToAccount(ctx, wid, locked, here, good); !errors.Is(err, ErrMoveSameAccount) {
+		t.Errorf("to the same account: err = %v", err)
 	}
-	if err := s.ReplaceReconciled(ctx, wid, locked, 7, good); !errors.Is(err, ErrInvalidStatus) {
-		t.Errorf("unknown status: err = %v", err)
+	// The sender did not know that it is reconciled.
+	var refused *reconciled.Refused
+	if err := s.MoveToAccount(reconciled.WithLimit(ctx, wid, 0), wid, locked, there, good); !errors.As(err, &refused) {
+		t.Errorf("not known to be reconciled: err = %v", err)
 	}
-	if err := s.ReplaceReconciled(ctx, wid, locked, StatusNone, good); err != nil {
+	is("refused", locked, here, StatusReconciled)
+	is("refused, the replacement", good, here, StatusNone)
+
+	if err := s.MoveToAccount(reconciled.WithLimit(ctx, wid, 1), wid, locked, there, good); err != nil {
 		t.Fatal(err)
 	}
-	if status(locked) != StatusNone || status(good) != StatusReconciled {
-		t.Errorf("status = %d and %d, want 0 and 2", status(locked), status(good))
+	is("moved", locked, there, StatusCleared)
+	is("the replacement", good, here, StatusReconciled)
+
+	// Not reconciled any more: the balance must not be fed twice.
+	spare := addTxn(t, s, wid, Input{AccountID: there, Amount: -100})
+	if err := s.MoveToAccount(ctx, wid, locked, here, spare); !errors.Is(err, ErrReplacement) {
+		t.Errorf("not reconciled any more: err = %v", err)
 	}
-	// Taken out already, by someone else: the balance must not be fed twice.
-	spare := addTxn(t, s, wid, Input{AccountID: here, Amount: -100})
-	if err := s.ReplaceReconciled(ctx, wid, locked, StatusNone, spare); !errors.Is(err, ErrReplacement) || status(spare) != StatusNone {
-		t.Errorf("not reconciled any more: err = %v, spare = %d", err, status(spare))
+	is("not reconciled any more", spare, there, StatusNone)
+
+	if err := s.MoveToAccount(ctx, wid, good, there, 0); err != nil {
+		t.Fatal(err)
 	}
+	is("without another", good, there, StatusCleared)
 }
 
 // Importing the file again into the account it left would add such a row again.
@@ -253,7 +268,7 @@ func TestOnlyAFilesRowWithoutARefIsFromFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.MoveToAccount(ctx, wid, row.ID, there); err != nil {
+		if err := s.MoveToAccount(ctx, wid, row.ID, there, 0); err != nil {
 			t.Fatal(err)
 		}
 		got, err := s.Get(ctx, row.ID)

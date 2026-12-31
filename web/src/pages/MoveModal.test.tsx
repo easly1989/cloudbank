@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { ApiError, moveTransaction, setTransactionStatus, type Account } from "../api/client";
+import { ApiError, moveTransaction, type Account } from "../api/client";
+import { ConfirmProvider } from "../components/confirm";
 import i18n from "../i18n";
 import { MoveModal } from "./MoveModal";
 
@@ -66,14 +67,14 @@ vi.mock(import("../api/client"), async (original) => ({
       },
     } as never);
   }),
-  moveTransaction: vi.fn((_w: number, id: number, accountId: number) => {
-    ledger = ledger.map((r) => (r.id === id ? { ...r, accountId } : r));
-    return Promise.resolve();
-  }),
-  setTransactionStatus: vi.fn(
-    (_w: number, id: number, status: number, _known?: number, replacementId?: number) => {
+  moveTransaction: vi.fn(
+    (_w: number, id: number, accountId: number, _known?: number, replacementId?: number) => {
       ledger = ledger.map((r) =>
-        r.id === id ? { ...r, status } : r.id === replacementId ? { ...r, status: 2 } : r,
+        r.id === id
+          ? { ...r, accountId, status: r.status === 2 ? 1 : r.status }
+          : r.id === replacementId
+            ? { ...r, status: 2 }
+            : r,
       );
       return Promise.resolve();
     },
@@ -83,7 +84,6 @@ vi.mock(import("../api/client"), async (original) => ({
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => {
   vi.mocked(moveTransaction).mockClear();
-  vi.mocked(setTransactionStatus).mockClear();
 });
 
 const eur = { fracDigits: 2, decimalChar: ".", groupChar: ",", symbol: "€", symbolPrefix: true };
@@ -97,16 +97,18 @@ function open(id: number, list = accounts) {
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <MantineProvider env="test">
-        <MoveModal
-          walletId={1}
-          id={id}
-          accounts={list}
-          payees={[{ id: 7, name: "Shop" }] as never}
-          categories={[]}
-          fmt={eur as never}
-          onChanged={onChanged}
-          onEnd={onEnd}
-        />
+        <ConfirmProvider>
+          <MoveModal
+            walletId={1}
+            id={id}
+            accounts={list}
+            payees={[{ id: 7, name: "Shop" }] as never}
+            categories={[]}
+            fmt={eur as never}
+            onChanged={onChanged}
+            onEnd={onEnd}
+          />
+        </ConfirmProvider>
       </MantineProvider>
     </QueryClientProvider>,
   );
@@ -137,7 +139,7 @@ it("moves a row to the account picked, and shows both balances first", async () 
   expect(await change("Everyday balance")).toHaveTextContent("€55.00→€100.00");
   fireEvent.click(await button("Move"));
   await waitFor(() => expect(onEnd).toHaveBeenCalledWith(2));
-  expect(moveTransaction).toHaveBeenCalledWith(1, 10, 2);
+  expect(moveTransaction).toHaveBeenCalledWith(1, 10, 2, 0, undefined);
   expect(onChanged).toHaveBeenCalledTimes(1);
 });
 
@@ -183,40 +185,72 @@ it("moves one side of a transfer whose other side is reconciled", async () => {
   expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Holiday"]);
 });
 
-it("takes a reconciled row out, with another in its place, and then moves it", async () => {
+it("moves a reconciled row with another in its place, all in one go", async () => {
   ledger = [
     { id: 10, accountId: 1, amount: -4500, status: 2, payeeId: 7 },
     { id: 11, accountId: 1, amount: -4500, status: 1, payeeId: 7 },
     { id: 12, accountId: 1, amount: -100, status: 1 },
   ];
   open(10);
-  expect(await screen.findByText("This transaction is reconciled")).toBeInTheDocument();
-  expect(screen.queryByRole("combobox", { name: "Move to" })).toBeNull();
-  const out = await button("Take out of reconciled");
-  expect(out).toBeDisabled();
+  expect(await screen.findByText(/It arrives in the new account as Cleared/)).toBeInTheDocument();
   const choices = screen.getAllByRole("radio");
   expect(choices).toHaveLength(2);
   choices.forEach((c) => expect(c).not.toBeChecked());
+  await choose("Savings");
+  expect(await button("Move")).toBeDisabled(); // nothing chosen yet
   fireEvent.click(choices[1]);
   expect(await change("Everyday reconciled balance")).toHaveTextContent("-€45.00→€0.00");
   fireEvent.click(choices[0]);
   expect(await change("Everyday reconciled balance")).toHaveTextContent("-€45.00, no change");
-  fireEvent.click(out);
-  expect(await screen.findByText("Move transaction")).toBeInTheDocument();
-  expect(setTransactionStatus).toHaveBeenCalledWith(1, 10, 1, 1, 11);
-  // It is not checked against the new account's statement: cleared, not reconciled.
-  expect(screen.getByTestId("move-row")).toHaveTextContent("Cleared");
   expect(moveTransaction).not.toHaveBeenCalled();
-  expect(onChanged).toHaveBeenCalledTimes(1);
+  fireEvent.click(await button("Move"));
+  await waitFor(() => expect(onEnd).toHaveBeenCalledWith(2));
+  expect(moveTransaction).toHaveBeenCalledExactlyOnceWith(1, 10, 2, 1, 11);
+  expect(screen.queryByText(/Break the reconciled balance/)).toBeNull();
 });
 
-it("offers only to take it out when no other row fits", async () => {
+it("asks once more when nothing takes the place of a reconciled row", async () => {
+  ledger = [
+    { id: 10, accountId: 1, amount: -4500, status: 2, payeeId: 7 },
+    { id: 11, accountId: 1, amount: -4500, status: 1, payeeId: 7 },
+  ];
+  open(10);
+  await choose("Savings");
+  fireEvent.click(await screen.findByRole("radio", { name: "No, only adjust this one" }));
+  fireEvent.click(await button("Move"));
+  const title = "Break the reconciled balance of Everyday?";
+  const asked = await screen.findByRole("dialog", { name: title });
+  expect(asked).toHaveTextContent("will no longer match its statement");
+  expect(asked).toHaveTextContent("Everyday reconciled balance: -€45.00 → €0.00");
+  fireEvent.click(within(asked).getByRole("button", { name: "Go back" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).toBeNull());
+  expect(moveTransaction).not.toHaveBeenCalled();
+  expect(onEnd).not.toHaveBeenCalled();
+  // What was chosen is still there.
+  expect(screen.getByRole("radio", { name: "No, only adjust this one" })).toBeChecked();
+  fireEvent.click(await button("Move"));
+  fireEvent.click(await button("Move anyway"));
+  await waitFor(() => expect(onEnd).toHaveBeenCalledWith(2));
+  expect(moveTransaction).toHaveBeenCalledExactlyOnceWith(1, 10, 2, 1, undefined);
+});
+
+it("asks too when no other row could take its place", async () => {
   ledger = [{ id: 10, accountId: 1, amount: -4500, status: 2 }];
   open(10);
-  const only = await screen.findByRole("radio");
-  fireEvent.click(only);
-  fireEvent.click(await button("Take out of reconciled"));
-  await waitFor(() => expect(setTransactionStatus).toHaveBeenCalledWith(1, 10, 1, 1, undefined));
+  expect(await screen.findByText(/has no other transaction for this amount/)).toBeInTheDocument();
+  expect(screen.queryByRole("radio")).toBeNull();
+  await choose("Savings");
+  fireEvent.click(await button("Move"));
+  fireEvent.click(await button("Move anyway"));
+  await waitFor(() => expect(moveTransaction).toHaveBeenCalledWith(1, 10, 2, 1, undefined));
+});
+
+it("does not ask when the reconciled balance stays the same without it", async () => {
+  ledger = [{ id: 10, accountId: 1, amount: 0, status: 2 }];
+  open(10);
+  await choose("Savings");
+  fireEvent.click(await button("Move"));
+  await waitFor(() => expect(onEnd).toHaveBeenCalledWith(2));
 });
 
 it("shows a row reconciled meanwhile as it is now", async () => {
@@ -225,10 +259,10 @@ it("shows a row reconciled meanwhile as it is now", async () => {
   await choose("Savings");
   vi.mocked(moveTransaction).mockImplementationOnce(() => {
     ledger = [{ ...ledger[0], status: 2 }];
-    return Promise.reject(new ApiError(409, "no", "reconciled"));
+    return Promise.reject(new ApiError(409, "no", "touches_reconciled"));
   });
   fireEvent.click(await button("Move"));
-  expect(await screen.findByText("This transaction is reconciled")).toBeInTheDocument();
+  expect(await screen.findByText(/This transaction is reconciled/)).toBeInTheDocument();
   expect(onEnd).not.toHaveBeenCalled();
 });
 
