@@ -14,6 +14,9 @@ All notable changes to CloudBank are documented here. The format is based on
   top match: the exact name first, then names that start with the text. **Enter**
   picks it. **Tab** picks it and moves on, if its name starts with what you typed
   (#1045).
+- When you enter a transaction, a subcategory is also found by its path: type
+  `food > groceries` or `food:groceries`, or only the start of each name, such as
+  `f:gro`.
 
 ## [3.23.0] — 2026-12-30
 

@@ -16,17 +16,38 @@ import { sameName } from "../sameName";
 
 const CREATE = "__create__";
 
-/** `name` is what an option is called when its label says more, as a subcategory's does. */
-type Option = ComboboxItem & { name?: string };
+/**
+ * `name` is what an option is called when its label says more, as a
+ * subcategory's does; `parent` is then the name of the category it is in.
+ */
+type Option = ComboboxItem & { name?: string; parent?: string };
 
-const startsWith = (o: Option, typed: string) =>
-  (o.name ?? o.label).trim().toLowerCase().startsWith(typed.toLowerCase());
+const nameStarts = (name: string, typed: string) =>
+  name.trim().toLowerCase().startsWith(typed.toLowerCase());
 
-/** The lower, the closer: the exact name, a subcategory's own, its start, the rest. */
+const startsWith = (o: Option, typed: string) => nameStarts(o.name ?? o.label, typed);
+
+/**
+ * How many of the two names are only begun when the text is a subcategory's
+ * path, "parent > child" or "parent:child", or null when it is not. A name may
+ * have such a sign in it, so each one is tried as the separator.
+ */
+const pathRank = ({ name, parent }: Option, typed: string) => {
+  if (name === undefined || parent === undefined) return null;
+  const ranks = [...typed.matchAll(/[>:›]/g)].flatMap(({ index }) => {
+    const [up, own] = [typed.slice(0, index).trim(), typed.slice(index + 1).trim()];
+    if (up === "" || !nameStarts(parent, up) || !nameStarts(name, own)) return [];
+    return [Number(!sameName(parent, up)) + Number(!sameName(name, own))];
+  });
+  return ranks.length > 0 ? Math.min(...ranks) : null;
+};
+
+/** The lower, the closer: the exact name, a subcategory's own or path, a start, the rest. */
 const rank = (o: Option, typed: string) => {
   if (sameName(o.label, typed)) return 0;
   if (o.name !== undefined && sameName(o.name, typed)) return 1;
-  return startsWith(o, typed) ? 2 : 3;
+  if (startsWith(o, typed)) return 2;
+  return 1 + (pathRank(o, typed) ?? 3);
 };
 
 const highlightedIn = (input: HTMLInputElement) =>
@@ -46,7 +67,8 @@ const highlightedIn = (input: HTMLInputElement) =>
 // picks what is highlighted. Tab picks it on the way out, but a top match only
 // when its name starts with the text, so that nobody takes a wrong name by
 // accident. The create option is never highlighted by itself, and Tab never
-// picks it (#1045).
+// picks it (#1045). A subcategory is also found by its path, "parent > child" or
+// "parent:child", each by the start of its name; Tab needs some of the child's.
 export function CreatableSelect({
   names,
   createLabel,
@@ -73,9 +95,11 @@ export function CreatableSelect({
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const typed = search.trim();
+  const byPath = (o: Option) => pickTop && pathRank(o, typed) !== null;
   const isNew =
     !loading &&
     typed !== "" &&
+    !data.some(byPath) &&
     !names.some((n) => sameName(n, typed)) &&
     !data.some((o) => sameName(o.label, typed));
   const options = isNew ? [...data, { value: CREATE, label: createLabel(typed) }] : data;
@@ -90,7 +114,7 @@ export function CreatableSelect({
     pickTop &&
     wanted &&
     searching &&
-    data.some((o) => o.label.toLowerCase().includes(typed.toLowerCase()));
+    data.some((o) => o.label.toLowerCase().includes(typed.toLowerCase()) || byPath(o));
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one render is the point, see above
     if (highlight) setWanted(false);
@@ -122,7 +146,9 @@ export function CreatableSelect({
     if (e.ctrlKey || e.altKey || e.metaKey || e.nativeEvent.isComposing) return;
     const marked = highlightedIn(e.currentTarget);
     const option = data.find((o) => o.value === marked?.getAttribute("value"));
-    if (option && (moved.current || (searching && startsWith(option, typed)))) marked?.click();
+    if (!option) return;
+    const named = startsWith(option, typed) || (byPath(option) && !/[>:›]$/.test(typed));
+    if (moved.current || (searching && named)) marked?.click();
   };
 
   // The create option stays whatever the filter thinks of its label.
@@ -130,6 +156,9 @@ export function CreatableSelect({
     const rest = input.options.filter((o) => !("value" in o && o.value === CREATE));
     const found = defaultOptionsFilter({ ...input, options: rest }) as ComboboxItem[];
     if (pickTop && searching) {
+      const paths = new Set(data.filter(byPath).map((o) => o.value));
+      for (const o of found) paths.delete(o.value);
+      found.push(...(rest as ComboboxItem[]).filter((o) => paths.has(o.value)));
       const ranks = new Map(data.map((o) => [o.value, rank(o, typed)]));
       found.sort((a, b) => ranks.get(a.value)! - ranks.get(b.value)!);
     }

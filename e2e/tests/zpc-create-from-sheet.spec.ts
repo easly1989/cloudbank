@@ -244,6 +244,21 @@ test("the entry sheet picks a payee and categories from the keyboard", async ({
     await expect(sheet).toBeVisible();
   });
 
+  await test.step("a subcategory is found by its path", async () => {
+    await category.fill("Quarry probe");
+    await page.keyboard.press("Enter");
+    await expect(category).toHaveValue("Quarry probe");
+    await category.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("quarry > zinn");
+    await expect(page.locator("[data-combobox-selected]")).toHaveText(
+      /Quarry probe › Zinnia probe/,
+    );
+    await page.keyboard.press("Tab");
+    await expect(category).toHaveValue(/Quarry probe › Zinnia probe/);
+    await expect(category).not.toBeFocused();
+  });
+
   await test.step("a name that matches nothing creates nothing", async () => {
     await category.fill("Zinnia probx");
     await page.keyboard.press("Enter");
