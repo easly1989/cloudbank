@@ -105,7 +105,8 @@ payee.
 - **Picking as you type.** In **Payee** and **Category**, typing highlights the
   top match, an exact name before a longer one. **Enter** picks it, and **Tab**
   picks it and moves to the next field if its name starts with what you typed.
-  **↑** and **↓** move to another one.
+  **↑** and **↓** move to another one. If two subcategories have the same name,
+  **Tab** waits in the list until you choose one.
 - **Account** and **Status.** The account whose register you are in, and
   whether the bank has cleared it yet.
 - **More details.** The memo, the payment mode, a reference number, tags, and

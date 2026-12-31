@@ -19,8 +19,10 @@ const CREATE = "__create__";
 /** `name` is what an option is called when its label says more, as a subcategory's does. */
 type Option = ComboboxItem & { name?: string };
 
+const nameOf = (o: Option) => o.name ?? o.label;
+
 const startsWith = (o: Option, typed: string) =>
-  (o.name ?? o.label).trim().toLowerCase().startsWith(typed.toLowerCase());
+  nameOf(o).trim().toLowerCase().startsWith(typed.toLowerCase());
 
 /** The lower, the closer: the exact name, a subcategory's own, its start, the rest. */
 const rank = (o: Option, typed: string) => {
@@ -45,8 +47,9 @@ const highlightedIn = (input: HTMLInputElement) =>
 // category before a subcategory), then names that start with the text. Enter
 // picks what is highlighted. Tab picks it on the way out, but a top match only
 // when its name starts with the text, so that nobody takes a wrong name by
-// accident. The create option is never highlighted by itself, and Tab never
-// picks it (#1045).
+// accident. When another match as good has the same name, as a subcategory of
+// another parent can, Tab picks neither and stays in the open list. The create
+// option is never highlighted by itself, and Tab never picks it (#1045).
 export function CreatableSelect({
   names,
   createLabel,
@@ -122,7 +125,18 @@ export function CreatableSelect({
     if (e.ctrlKey || e.altKey || e.metaKey || e.nativeEvent.isComposing) return;
     const marked = highlightedIn(e.currentTarget);
     const option = data.find((o) => o.value === marked?.getAttribute("value"));
-    if (option && (moved.current || (searching && startsWith(option, typed)))) marked?.click();
+    if (!option) return;
+    if (!moved.current) {
+      if (!searching || !startsWith(option, typed)) return;
+      const shared = data.some(
+        (o) =>
+          o.value !== option.value &&
+          rank(o, typed) === rank(option, typed) &&
+          sameName(nameOf(o), nameOf(option)),
+      );
+      if (shared) return e.preventDefault();
+    }
+    marked?.click();
   };
 
   // The create option stays whatever the filter thinks of its label.
