@@ -138,6 +138,54 @@ test("templates: two groups, uses counted, the sheet, schedules kept safe", asyn
     await expect(breadRow).toContainText("Once");
   });
 
+  await test.step("a long list scrolls and is searched, and Save as template stays in view", async () => {
+    await page.evaluate(
+      async ({ base, account, h }) => {
+        for (let i = 1; i <= 60; i++)
+          await fetch(`${base}/templates`, {
+            method: "POST",
+            headers: h,
+            body: JSON.stringify({
+              name: `Weekly shop ${String(i).padStart(2, "0")}`,
+              accountId: account,
+              amount: -100 * i,
+            }),
+          });
+      },
+      { base: ids.base, account: ids.account, h: H },
+    );
+    for (const size of [
+      { width: 1440, height: 1000 },
+      { width: 390, height: 640 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto(`/transactions?account=${ids.account}&new=1`);
+      const sheet = page.getByRole("dialog");
+      await sheet.getByRole("button", { name: "Templates" }).click();
+      const saveAs = page.getByRole("menuitem", { name: "Save as template" });
+      await expect(saveAs).toBeInViewport({ ratio: 1 });
+      const last = page.getByRole("menuitem", { name: "Weekly shop 60" });
+      await expect(last).not.toBeInViewport();
+      await page.getByRole("menuitem", { name: "Bread" }).hover();
+      await page.mouse.wheel(0, 5000);
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await expect(saveAs).toBeInViewport({ ratio: 1 });
+
+      // From the keyboard: type, then Down and Enter.
+      const find = page.getByRole("searchbox", { name: "Find a template" });
+      await expect(find).toBeFocused();
+      await find.fill("shop 42");
+      await expect(last).toHaveCount(0);
+      await find.press("ArrowDown");
+      await find.press("Enter");
+      await expect(sheet.getByLabel("Amount", { exact: true })).toHaveValue(
+        /^42[.,]00$/,
+      );
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/templates");
+  });
+
   await test.step("the sheet keeps the tags and the info", async () => {
     await quick.getByRole("button", { name: "Bread", exact: true }).click();
     const sheet = page.getByTestId("template-sheet");

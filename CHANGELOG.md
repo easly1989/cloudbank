@@ -11,6 +11,12 @@ All notable changes to CloudBank are documented here. The format is based on
 - **Bank sync** shows the IBAN of each account under its name, and the last four
   digits of a card, so accounts with the same name can be told apart (#1064).
 
+### Fixed
+
+- The template list in a new transaction's **⋯** menu scrolls and has a search
+  field. A long one ran off the screen and took **Save as template** with it
+  (#1076).
+
 ## [3.23.0] — 2026-12-30
 
 CloudBank asks before anything you have reconciled changes, bank sync no longer
