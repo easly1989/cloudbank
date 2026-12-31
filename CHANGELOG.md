@@ -43,6 +43,9 @@ saved, and bank sync shows the number of each account.
   transactions whose lines did not add up.
 - A card without a name in **Bank sync** no longer shows its whole number in place
   of the name, only the last four digits (#1064).
+- In the register, the amount and the balance no longer stay off the right edge
+  after the ledger was too narrow for a row, for instance with the **Columns**
+  panel open. Once the row fits again, all its columns are in view.
 
 ## [3.23.0] — 2026-12-30
 
