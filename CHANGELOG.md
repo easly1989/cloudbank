@@ -11,6 +11,12 @@ All notable changes to CloudBank are documented here. The format is based on
 - **Bank sync** shows the IBAN of each account under its name, and the last four
   digits of a card, so accounts with the same name can be told apart (#1064).
 
+### Fixed
+
+- A split opened for editing, copied or filled from a template keeps the minus
+  sign of its lines, such as the taxes in a paycheck. Without it the lines no
+  longer added up and **Save** was disabled.
+
 ## [3.23.0] — 2026-12-30
 
 CloudBank asks before anything you have reconciled changes, bank sync no longer

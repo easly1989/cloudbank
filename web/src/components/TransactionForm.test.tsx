@@ -12,6 +12,7 @@ import {
   updateTransaction,
   updateTransfer,
   type Account,
+  type Template,
   type Transaction,
 } from "../api/client";
 import { askReconciled } from "../askReconciled";
@@ -103,7 +104,15 @@ beforeEach(() => {
 /** Opens the real sheet; `yes` is the answer to the register's question. */
 function open(
   yes: boolean | null,
-  { transfer = false, copy = false, asking = false, fresh = false } = {},
+  {
+    transfer = false,
+    copy = false,
+    asking = false,
+    fresh = false,
+    row = listed,
+    duplicate = null as Transaction | null,
+    templates = [] as Template[],
+  } = {},
 ) {
   const unreconciles = vi.fn();
   const onClose = vi.fn();
@@ -123,11 +132,12 @@ function open(
                 onClose={onClose}
                 walletId={1}
                 account={account}
-                editing={transfer || copy || fresh ? null : listed}
+                editing={transfer || copy || fresh ? null : row}
+                duplicate={duplicate}
                 editingTransferId={transfer ? 9 : null}
                 duplicateTransferId={copy ? 9 : null}
                 onSaved={() => {}}
-                templates={[]}
+                templates={templates}
                 onTemplateSaved={() => {}}
                 {...(yes === null ? {} : { sendEdit })}
               />
@@ -263,6 +273,44 @@ it("takes a split's amount typed one key at a time", async () => {
     fireEvent.change(amount, { target: { value } });
     expect(amount).toHaveValue(value);
   }
+});
+
+// A split whose lines do not all go the same way as its total: a paycheck with
+// its taxes, a purchase with a refund.
+const split = (amount: number, lines: number[]) => ({
+  ...listed,
+  amount,
+  isSplit: true,
+  splits: lines.map((line, i) => ({ categoryId: i + 1, amount: line })),
+});
+const paycheck = split(70000, [90000, 10000, -20000, -10000]);
+const purchase = split(-4000, [-5000, 1000]);
+const lineAmounts = async () =>
+  (await screen.findAllByPlaceholderText("Amount")).map((x) => (x as HTMLInputElement).value);
+
+it.each([
+  ["an income", paycheck, ["900.00", "100.00", "-200.00", "-100.00"]],
+  ["an expense", purchase, ["50.00", "-10.00"]],
+])("edits the lines of %s that go both ways, and saves them unchanged", async (_, row, shown) => {
+  open(null, { row });
+  expect(await lineAmounts()).toEqual(shown);
+  await save();
+  await waitFor(() => expect(updateTransaction).toHaveBeenCalledTimes(1));
+  const body = vi.mocked(updateTransaction).mock.calls[0][2];
+  expect([body.amount, body.splits]).toEqual([row.amount, row.splits]);
+});
+
+it("keeps the minus sign of a split's lines in a copy", async () => {
+  open(null, { fresh: true, duplicate: purchase });
+  expect(await lineAmounts()).toEqual(["50.00", "-10.00"]);
+});
+
+it("keeps the minus sign of a split's lines from a template", async () => {
+  const template = { ...paycheck, name: "Paycheck", isTransfer: false } as unknown as Template;
+  open(null, { fresh: true, templates: [template] });
+  fireEvent.click(await screen.findByRole("button", { name: "Templates" }));
+  fireEvent.click(await screen.findByText("Paycheck"));
+  expect(await lineAmounts()).toEqual(["900.00", "100.00", "-200.00", "-100.00"]);
 });
 
 /** The Tags field, under More details unless the transfer opened it. */

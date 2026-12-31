@@ -796,7 +796,7 @@ export function TransactionForm({
       splits:
         tpl.splits?.map((s) => ({
           categoryId: s.categoryId ? String(s.categoryId) : null,
-          amount: minorToInput(Math.abs(s.amount), fd, dc),
+          amount: splitLineInput(s.amount, tpl.amount, fd, dc),
         })) ?? [],
     };
     applyValues(next);
@@ -1640,6 +1640,14 @@ function fingerprint(v: Pick<EntryValues, (typeof FINGERPRINT_KEYS)[number]>): s
   return JSON.stringify(FINGERPRINT_KEYS.map((k) => v[k]));
 }
 
+/**
+ * A split line's amount as its field shows it, and as saving reads it back: no
+ * sign when it goes the way of the total, a minus when it goes the other way.
+ */
+function splitLineInput(amount: number, total: number, fd: number, dc: string): string {
+  return minorToInput(total < 0 ? -amount : amount, fd, dc);
+}
+
 function initialValues(
   editing: Transaction | null,
   duplicate: Transaction | null | undefined,
@@ -1671,7 +1679,7 @@ function initialValues(
     splits:
       e?.splits?.map((s) => ({
         categoryId: s.categoryId ? String(s.categoryId) : null,
-        amount: minorToInput(Math.abs(s.amount), fd, dc),
+        amount: splitLineInput(s.amount, e.amount, fd, dc),
       })) ?? [],
   };
 }
