@@ -541,6 +541,50 @@ class BackupOnPhoneTest : PageTest() {
         untilTrue("the new copy for Google") { sumOf(COPY) == sumOf(MADE) }
     }
 
+    @Test fun whatCannotBeMovedIsSaidUntilItCan() {
+        openPages()
+        ask("off")
+        goTo("/settings/app")
+        page("backups are off", "document.querySelector('[role=switch]')?.checked===false")
+        sh("run-as $APP mkdir -p files/brought")
+        sh("run-as $APP truncate -s 1000 files/brought/1.zip")
+        sh("run-as $APP chmod 0 files/brought/1.zip") // the app cannot read it
+        goHome()
+        openAgain()
+        untilSaid("Not moved.")
+        click("Try again")
+        page("the app's answer", "!document.querySelector('button[data-loading]')")
+        untilSaid("Not moved.")
+        assertEquals(listOf("1.zip"), files(BROUGHT))
+        assertEquals(emptyList<String>(), files())
+        sh("run-as $APP chmod 600 files/brought/1.zip")
+        click("Try again")
+        page("nothing to say any more", "!document.body.innerText.includes('Returned backup')")
+        assertEquals(listOf(today), files())
+        assertEquals(emptyList<String>(), files(BROUGHT))
+    }
+
+    @Test fun whatAndroidPutsBackIsMovedAlsoWhenTheBackupFails() {
+        val account = openPages()
+        account.save(running(), "first")
+        goHome()
+        untilOnly(today)
+        openAgain()
+        account.save(running(), "second")
+        sh("su 0 chmod 500 $FILES/cloudbank/backup")
+        try {
+            sh("run-as $APP mkdir -p files/brought")
+            sh("run-as $APP truncate -s 1000 files/brought/1.zip")
+            goHome()
+            untilTrue("it is beside the backup") { files(BROUGHT).isEmpty() && files().size == 2 }
+            openAgain()
+            goTo("/settings/app")
+            untilSaid("It did not work.")
+        } finally {
+            sh("su 0 chmod 700 $FILES/cloudbank/backup")
+        }
+    }
+
     /** Android puts back what it has of the app. */
     private fun putBack() {
         val said = restoring().use { it.readBytes().decodeToString() }

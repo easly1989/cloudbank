@@ -4508,6 +4508,12 @@
     "licenceHint": "AGPL-3.0: puoi leggere il codice, modificarlo e ridistribuirlo alle stesse condizioni.",
     "sourceHint": "Il codice di CloudBank, su GitHub.",
     "backups": {
+      "stuck": {
+        "title": "Backup tornato",
+        "full": "Non spostato: telefono pieno. Servono {{size}}.",
+        "failed": "Non spostato.",
+        "kept": "Android lo ha rimesso su questo telefono, ma non è ancora in Download/CloudBank. CloudBank lo tiene e riprova da solo."
+      },
       "autoBackup": "Backup automatico",
       "autoBackupHint": "Un file al giorno, in una cartella del telefono.",
       "everyDay": "Ogni giorno, nella cartella {{folder}}",
