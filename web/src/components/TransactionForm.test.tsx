@@ -315,6 +315,12 @@ it("keeps the minus sign of a split's lines from a template", async () => {
   expect(await lineAmounts()).toEqual(["900.00", "100.00", "-200.00", "-100.00"]);
 });
 
+it("saves no template from a split whose lines do not add up", async () => {
+  open(null, { fresh: true, duplicate: split(-4000, [-5000, 500]) });
+  fireEvent.click(await screen.findByRole("button", { name: "Templates" }));
+  expect(await screen.findByRole("menuitem", { name: "Save as template" })).toBeDisabled();
+});
+
 // A split with a note on each line. The form does not show the notes, so it has
 // to hand them back.
 const noted = {

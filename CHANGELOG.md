@@ -19,6 +19,9 @@ All notable changes to CloudBank are documented here. The format is based on
 - Saving a split in the form keeps the notes on its lines. They were erased by
   any edit, and left out of a copy, of a transaction filled from a template and
   of a template saved from it (#1081).
+- **Save as template** is disabled while the lines of a split do not add up to
+  its amount, as **Save** is. A schedule with such a template added a
+  transaction that did not add up.
 
 ## [3.23.0] — 2026-12-30
 

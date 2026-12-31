@@ -1228,7 +1228,7 @@ export function TransactionForm({
                   disabled={
                     isTransfer
                       ? figures.fromMinor <= 0 || !toId || toId === accountId
-                      : totalMinor === 0 && !isSplit
+                      : splitMismatch || (totalMinor === 0 && !isSplit)
                   }
                   onClick={() => {
                     const name = window.prompt(t("templates.namePrompt"));
