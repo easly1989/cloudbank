@@ -497,3 +497,12 @@ it("says when no template matches, and keeps Save as template", async () => {
   expect(screen.getByText("No template matches.")).toBeInTheDocument();
   expect(menuItem("Save as template")).toBeInTheDocument();
 });
+
+it("announces that no template matches", async () => {
+  const find = await openTemplates();
+  // The region is there before its text, or nothing is announced.
+  const status = find.closest("[data-menu-dropdown]")!.querySelector("[role=status]");
+  expect(status).toBeEmptyDOMElement();
+  fireEvent.change(find, { target: { value: "zzz" } });
+  expect(status).toHaveTextContent("No template matches.");
+});

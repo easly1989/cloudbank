@@ -249,6 +249,7 @@ export function TransactionForm({
     )
     .map((a) => ({ value: String(a.id), label: a.name }));
   const phone = useMediaQuery("(max-width: 47.99em)");
+  const touch = useMediaQuery("(pointer: coarse)");
   // The sheet's own messages go where the sheet is not: the default corner,
   // bottom right, is its foot, and a toast there sits on the very buttons the
   // next entry needs — and stays, for as long as the pointer rests on it.
@@ -1216,7 +1217,9 @@ export function TransactionForm({
                   <IconDots size={18} />
                 </ActionIcon>
               </Menu.Target>
-              <Menu.Dropdown>
+              {/* On a touch screen the menu takes the focus, not its search: that
+                  would bring the keyboard up before anyone wants to type. */}
+              <Menu.Dropdown {...(touch && { "data-autofocus": true })}>
                 {!isEditing && templates.length > 0 && (
                   <>
                     <Menu.Label>{t("templates.apply")}</Menu.Label>
@@ -1224,6 +1227,7 @@ export function TransactionForm({
                       leftSection={<IconSearch size={15} />}
                       placeholder={t("templates.find")}
                       aria-label={t("templates.find")}
+                      data-autofocus={!touch || undefined}
                       value={templateSearch}
                       onChange={(e) => setTemplateSearch(e.currentTarget.value)}
                     />
@@ -1235,11 +1239,13 @@ export function TransactionForm({
                           {tpl.name}
                         </Menu.Item>
                       ))}
-                      {foundTemplates.length === 0 && (
-                        <Text size="sm" c="dimmed" px="sm" py={6}>
-                          {t("templates.noMatch")}
-                        </Text>
-                      )}
+                      <div role="status">
+                        {foundTemplates.length === 0 && (
+                          <Text size="sm" c="dimmed" px="sm" py={6}>
+                            {t("templates.noMatch")}
+                          </Text>
+                        )}
+                      </div>
                     </ScrollArea.Autosize>
                     <Menu.Divider />
                   </>

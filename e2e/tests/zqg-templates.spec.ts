@@ -105,6 +105,7 @@ async function seed(page: Page) {
 
 test("templates: two groups, uses counted, the sheet, schedules kept safe", async ({
   page,
+  browser,
 }) => {
   test.setTimeout(120_000);
   const ids = await seed(page);
@@ -182,6 +183,30 @@ test("templates: two groups, uses counted, the sheet, schedules kept safe", asyn
         /^42[.,]00$/,
       );
     }
+    // On a touch screen the search waits for a tap, so the keyboard stays down.
+    const touch = await browser.newContext({
+      baseURL: new URL(page.url()).origin,
+      storageState: await page.context().storageState(),
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const phone = await touch.newPage();
+    await phone.goto(`/transactions?account=${ids.account}&new=1`);
+    await phone
+      .getByRole("dialog")
+      .getByRole("button", { name: "Templates" })
+      .tap();
+    await expect(phone.getByRole("menu")).toBeFocused();
+    const find = phone.getByRole("searchbox", { name: "Find a template" });
+    await find.tap();
+    await expect(find).toBeFocused();
+    await find.fill("nothing like it");
+    await expect(
+      phone.getByRole("status").filter({ hasText: "No template matches." }),
+    ).toBeVisible();
+    await touch.close();
+
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/templates");
   });
