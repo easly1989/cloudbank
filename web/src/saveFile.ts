@@ -102,6 +102,14 @@ export interface PhoneBackup {
   size: number;
   /** Google has brought a backup to this new phone, and the person has not decided yet. */
   brought: boolean;
+  /** Backups that Android has put back and that did not go to Download/CloudBank, the newest first. */
+  stuck: {
+    /** When it was made, in milliseconds. */
+    at: number;
+    size: number;
+    /** The phone has no space for it. Otherwise nobody knows why. */
+    full: boolean;
+  }[];
 }
 
 /** Whether the page is in the Android app, which then tells how its backup stands. */

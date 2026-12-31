@@ -1,4 +1,5 @@
 import { Button, Switch } from "@mantine/core";
+import { IconFileUpload } from "@tabler/icons-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -33,6 +34,51 @@ const daysSince = (ms: number) =>
       86_400_000,
   );
 
+/** Backups that Android has put back and that could not go to Download/CloudBank (drawing 6A). */
+function StuckBackups({ backup, day }: { backup: PhoneBackup; day: (ms: number) => string }) {
+  const { t, i18n } = useTranslation();
+  // The app answers with a new state, also when it did not work again.
+  const [tried, setTried] = useState<PhoneBackup>();
+  const { stuck } = backup;
+  if (stuck.length === 0) return null;
+  return (
+    <SettingsGroup title={t("inApp.backups.stuck.title")}>
+      {stuck.map(({ at, size, full }, i) => (
+        <SettingRow
+          key={at}
+          id={`stuck-${at}`}
+          icon={IconFileUpload}
+          title={t("inApp.restore.of", { day: day(at) })}
+          description={
+            <div role="status">
+              <div data-tone="error">
+                {full
+                  ? t("inApp.backups.stuck.full", { size: fileSize(i18n.language, size) })
+                  : t("inApp.backups.stuck.failed")}
+              </div>
+              <div>{t("inApp.backups.stuck.kept")}</div>
+            </div>
+          }
+          open
+        >
+          {i === stuck.length - 1 && (
+            <Button
+              size="md"
+              loading={tried === backup}
+              onClick={() => {
+                setTried(backup);
+                changeBackup("aside");
+              }}
+            >
+              {t("inApp.backups.again")}
+            </Button>
+          )}
+        </SettingRow>
+      ))}
+    </SettingsGroup>
+  );
+}
+
 /** The backups of Settings › App: the file on the phone, and the copy away from it. Not in a browser. */
 export function AppBackups() {
   const { t, i18n } = useTranslation();
@@ -50,14 +96,15 @@ export function AppBackups() {
     folder = "CloudBank",
   } = backup;
 
+  const format = (ms: number, parts: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(i18n.language, parts).format(new Date(ms));
+  const day = (ms: number) => {
+    const sameYear = new Date(ms).getFullYear() === new Date().getFullYear();
+    return format(ms, { day: "numeric", month: "long", year: sameYear ? undefined : "numeric" });
+  };
   const when = (ms: number) => {
-    const at = new Date(ms);
-    const format = (parts: Intl.DateTimeFormatOptions) =>
-      new Intl.DateTimeFormat(i18n.language, parts).format(at);
-    const time = format({ hour: "2-digit", minute: "2-digit" });
-    if (daysSince(ms) === 0) return t("inApp.backups.todayAt", { time });
-    const year = at.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
-    return `${format({ day: "numeric", month: "long", year })}, ${time}`;
+    const time = format(ms, { hour: "2-digit", minute: "2-digit" });
+    return daysSince(ms) === 0 ? t("inApp.backups.todayAt", { time }) : `${day(ms)}, ${time}`;
   };
 
   // A folder that cannot be used is what to change. Everything else may work the next time.
@@ -93,6 +140,7 @@ export function AppBackups() {
 
   return (
     <>
+      <StuckBackups backup={backup} day={day} />
       <SettingsGroup title={t("inApp.backups.autoBackup")}>
         <SettingRow
           id="auto-backup"

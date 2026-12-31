@@ -69,6 +69,7 @@ describe("the backups", () => {
           nobody: false,
           google: "on",
           size: 3_200_000,
+          stuck: [],
           ...backup,
         };
         for (const hear of hearing) {
@@ -230,6 +231,31 @@ describe("the backups", () => {
     ]);
     tell({ nobody: true });
     expect(words("sent-copy")).toEqual(["Never", "No app on this phone takes the file."]);
+  });
+
+  it("say what Android has put back and could not be moved", () => {
+    const [old, older] = [at(22, 21, 40), new Date(2025, 11, 20).getTime()];
+    const kept =
+      "Android put it back on this phone, but it is not in Download/CloudBank yet. CloudBank keeps it and tries again by itself.";
+    const stuck = [
+      { at: old, size: 8_000_000, full: true },
+      { at: older, size: 1000, full: false },
+    ];
+    backups({ on: false, stuck });
+    expect(screen.getAllByRole("heading")[1]).toHaveTextContent("Returned backup");
+    screen.getByText("Backup of December 22");
+    screen.getByText("Backup of December 20, 2025");
+    expect(words(`stuck-${old}`)).toEqual(["Not moved: the phone is full. It needs 8 MB.", kept]);
+    expect(words(`stuck-${older}`)).toEqual(["Not moved.", kept]);
+    // One button for all of them. It waits for the app's answer, also when that is the same again.
+    const again = () => screen.getByRole<HTMLButtonElement>("button", { name: "Try again" });
+    fireEvent.click(again());
+    expect(asked.slice(1)).toEqual(["aside"]);
+    expect(again().disabled).toBe(true);
+    tell({ on: false, stuck });
+    expect(again().disabled).toBe(false);
+    tell({ on: false });
+    expect(screen.queryByText("Returned backup")).toBeNull();
   });
 
   it("tell the app what is pressed", () => {

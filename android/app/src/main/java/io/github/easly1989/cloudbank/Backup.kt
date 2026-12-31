@@ -22,6 +22,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -70,6 +71,7 @@ internal class Backup(private val context: Context, private val server: LocalSer
         .put("on", on).put("folder", saved.getString("folder", null)).put("running", line.asked.get() > 0) // not what runs by itself
         .put("last", time("last")).put("missing", saved.getInt("missing", 0)).put("trouble", saved.getString("trouble", null))
         .put("sent", time("sent")).put("nobody", nobody).put("google", google()).put("size", file.length()).put("brought", brought.newest != null)
+        .put("stuck", stuck())
 
     /** Why Google gets no copy. Nobody can know whether it takes one: the person may have turned that off in the phone. */
     private fun google() = when {
@@ -77,6 +79,13 @@ internal class Backup(private val context: Context, private val server: LocalSer
         !context.getSystemService(KeyguardManager::class.java).isDeviceSecure -> "noLock"
         file.length() > GOOGLE_TAKES -> "tooLarge"
         else -> "on"
+    }
+
+    /** What Android has put back and [moveAside] could not move. */
+    private fun stuck() = JSONObject(saved.getString("stuck", null) ?: "{}").let { full ->
+        JSONArray(brought.files().filter { full.has(it.name) }.sortedByDescending { it.lastModified() }.map {
+            JSONObject().put("at", it.lastModified()).put("size", it.length()).put("full", full.getBoolean(it.name))
+        })
     }
 
     private fun time(name: String) = saved.getLong(name, 0).takeIf { it > 0 }
@@ -175,7 +184,12 @@ internal class Backup(private val context: Context, private val server: LocalSer
             val place = if (tree == null) Downloads(context.contentResolver) else Tree(context, Uri.parse(tree))
             val shelf = shelf(place, tree)
             shelf.repair() // first of all: half a file can be what fills the phone
-            fresh = refresh(always)
+            fresh = try {
+                refresh(always)
+            } catch (e: Exception) {
+                if (saved.contains("made")) moveAside() // there are accounts. This file does not need the server
+                throw e
+            }
             if (!fresh) return false
             try {
                 keep(place, shelf, always)
@@ -281,12 +295,15 @@ internal class Backup(private val context: Context, private val server: LocalSer
     }
 
     private fun moveAside() = synchronized(forGoogle) { // a line that was left can still be at it
+        val stuck = JSONObject()
         brought.files().forEach {
             try {
                 move(it)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                stuck.put(it.name, isFull(e) || free(context.filesDir) < it.length())
             }
         }
+        if ("$stuck" != (saved.getString("stuck", null) ?: "{}")) note { putString("stuck", "$stuck") }
     }
 
     private fun move(file: File) {
