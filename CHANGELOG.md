@@ -15,7 +15,7 @@ All notable changes to CloudBank are documented here. The format is based on
 
 - A split opened for editing, copied or filled from a template keeps the minus
   sign of its lines, such as the taxes in a paycheck. Without it the lines no
-  longer added up and **Save** was disabled.
+  longer added up and **Save** was disabled (#1079).
 
 ## [3.23.0] — 2026-12-30
 
