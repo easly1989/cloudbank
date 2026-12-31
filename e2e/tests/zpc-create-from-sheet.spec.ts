@@ -195,6 +195,9 @@ test("the entry sheet picks a payee and categories from the keyboard", async ({
     await make("payees", { name: "QUINCE" });
     const parent = await make("categories", { name: "Quarry probe" });
     await make("categories", { name: "Zinnia probe", parentId: parent.id });
+    await make("categories", { name: "Yarrow probe", parentId: parent.id });
+    const other = await make("categories", { name: "Ridge probe" });
+    await make("categories", { name: "Yarrow probe", parentId: other.id });
   }, walletId);
   await page.goto(`/transactions?account=${accountId}`);
 
@@ -257,6 +260,23 @@ test("the entry sheet picks a payee and categories from the keyboard", async ({
     await page.keyboard.press("Tab");
     await expect(category).toHaveValue(/Quarry probe › Zinnia probe/);
     await expect(category).not.toBeFocused();
+  });
+
+  await test.step("Tab waits when two subcategories share the name", async () => {
+    await category.fill("yarrow");
+    const top = page.locator("[data-combobox-selected]");
+    await expect(top).toHaveText(/Quarry probe › Yarrow probe/);
+    await page.keyboard.press("Tab");
+    await expect(category).toBeFocused();
+    await expect(category).toHaveValue("yarrow");
+    await page.keyboard.press("ArrowDown");
+    await expect(top).toHaveText(/Ridge probe › Yarrow probe/);
+    await page.keyboard.press("Tab");
+    await expect(category).toHaveValue(/Ridge probe › Yarrow probe/);
+    await expect(category).not.toBeFocused();
+    await category.fill("zinn");
+    await page.keyboard.press("Enter");
+    await expect(category).toHaveValue(/Quarry probe › Zinnia probe/);
   });
 
   await test.step("a name that matches nothing creates nothing", async () => {

@@ -25,7 +25,9 @@ type Option = ComboboxItem & { name?: string; parent?: string };
 const nameStarts = (name: string, typed: string) =>
   name.trim().toLowerCase().startsWith(typed.toLowerCase());
 
-const startsWith = (o: Option, typed: string) => nameStarts(o.name ?? o.label, typed);
+const nameOf = (o: Option) => o.name ?? o.label;
+
+const startsWith = (o: Option, typed: string) => nameStarts(nameOf(o), typed);
 
 /**
  * How many of the two names are only begun when the text is a subcategory's
@@ -66,9 +68,11 @@ const highlightedIn = (input: HTMLInputElement) =>
 // category before a subcategory), then names that start with the text. Enter
 // picks what is highlighted. Tab picks it on the way out, but a top match only
 // when its name starts with the text, so that nobody takes a wrong name by
-// accident. The create option is never highlighted by itself, and Tab never
-// picks it (#1045). A subcategory is also found by its path, "parent > child" or
-// "parent:child", each by the start of its name; Tab needs some of the child's.
+// accident. When another match as good has the same name, as a subcategory of
+// another parent can, Tab picks neither and stays in the open list. The create
+// option is never highlighted by itself, and Tab never picks it (#1045). A
+// subcategory is also found by its path, "parent > child" or "parent:child", each
+// by the start of its name; Tab needs some of the child's.
 export function CreatableSelect({
   names,
   createLabel,
@@ -147,8 +151,18 @@ export function CreatableSelect({
     const marked = highlightedIn(e.currentTarget);
     const option = data.find((o) => o.value === marked?.getAttribute("value"));
     if (!option) return;
-    const named = startsWith(option, typed) || (byPath(option) && !/[>:›]$/.test(typed));
-    if (moved.current || (searching && named)) marked?.click();
+    if (!moved.current) {
+      const named = startsWith(option, typed) || (byPath(option) && !/[>:›]$/.test(typed));
+      if (!searching || !named) return;
+      const shared = data.some(
+        (o) =>
+          o.value !== option.value &&
+          rank(o, typed) === rank(option, typed) &&
+          sameName(nameOf(o), nameOf(option)),
+      );
+      if (shared) return e.preventDefault();
+    }
+    marked?.click();
   };
 
   // The create option stays whatever the filter thinks of its label.

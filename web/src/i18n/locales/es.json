@@ -1111,6 +1111,10 @@
     "keepOffSide": "Así se eliminaría también el otro lado de la transferencia, en {{account}}, que está conciliado.",
     "keepOffOpen": "Abrir en movimientos",
     "notDuplicate": "No es duplicado",
+    "dismissed": "Marcada como no duplicada",
+    "deleted": "Eliminado",
+    "waiting": "Espera…",
+    "pair": "Pareja del {{a}} y del {{b}}",
     "dismissAll": "Marcar todos como no duplicados",
     "dismissedAll": "{{count}} pareja(s) descartada(s)",
     "merged": "Fusionados",
@@ -4504,6 +4508,12 @@
     "licenceHint": "AGPL-3.0: puedes leer el código, cambiarlo y compartirlo en las mismas condiciones.",
     "sourceHint": "El código de CloudBank, en GitHub.",
     "backups": {
+      "stuck": {
+        "title": "Copia devuelta",
+        "full": "No se movió: el teléfono está lleno. Hacen falta {{size}}.",
+        "failed": "No se movió.",
+        "kept": "Android la ha devuelto a este teléfono, pero aún no está en Download/CloudBank. CloudBank la guarda y vuelve a intentarlo por su cuenta."
+      },
       "autoBackup": "Copia de seguridad automática",
       "autoBackupHint": "Un archivo al día, en una carpeta del teléfono.",
       "everyDay": "Cada día, en la carpeta {{folder}}",

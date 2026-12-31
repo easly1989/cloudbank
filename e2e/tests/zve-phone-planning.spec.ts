@@ -229,7 +229,9 @@ test("Budget, Goals, Reports, AI insights and Vehicles on a phone", async ({
     await onFirstScreen(page, page.getByTestId("kpi-strip"));
     expect(await face(page.getByTestId("budget-spent"))).toBe("28/600");
     expect(await face(page.getByTestId("budget-left"))).toBe("22/500");
-    await onFirstScreen(page, page.getByTestId("budget-pace-label"));
+    // On the month's last day today's place in it says nothing: no label then.
+    if (day(1).slice(0, 7) === day(0).slice(0, 7))
+      await onFirstScreen(page, page.getByTestId("budget-pace-label"));
     const period = page.locator('[data-tour="budget-period"]');
     await expect(period.getByRole("button", { name: "Previous" })).toHaveCSS(
       "height",

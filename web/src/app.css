@@ -722,7 +722,9 @@ body {
 }
 @keyframes cb-pin-shift {
   from {
-    transform: translateX(calc(100cqw - var(--cb-row-min)));
+    /* Never to the right: once the row fits, that would be an overflow of its
+       own, which keeps .cb-pinning on. */
+    transform: translateX(min(0px, 100cqw - var(--cb-row-min)));
   }
   to {
     transform: none;

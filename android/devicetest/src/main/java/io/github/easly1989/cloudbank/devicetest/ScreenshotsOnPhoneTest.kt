@@ -212,6 +212,17 @@ class ScreenshotsOnPhoneTest : PageTest() {
             dress(look)
             call(server, "PATCH", "/api/v1/auth/me", JSONObject().put("locale", look.language.take(2)))
             for ((name, state) in states) show(name, look, state)
+            // Two that Android has put back and that did not go to Download/CloudBank.
+            sh("run-as $APP mkdir -p files/brought")
+            for ((name, date) in listOf("1" to "2026-12-22", "2" to "2026-12-20")) {
+                sh("run-as $APP truncate -s 8000000 files/brought/$name.zip")
+                sh("run-as $APP touch -d ${date}T21:40:00 files/brought/$name.zip")
+            }
+            show("stuck-off", look, good + mapOf("on" to false, "stuck" to """{"1.zip":true}"""))
+            show("stuck-full", look, old + mapOf("trouble" to "full", "stuck" to """{"1.zip":true}"""))
+            show("stuck-failed", look, good + ("stuck" to """{"1.zip":false}"""))
+            show("stuck-two", look, good + ("stuck" to """{"1.zip":true,"2.zip":true}"""))
+            sh("run-as $APP rm -r files/brought")
             // Too large for Google, and then a phone without a screen lock.
             sh("run-as $APP mkdir -p files/cloudbank/backup")
             sh("run-as $APP truncate -s 31000000 files/cloudbank/backup/cloudbank.zip")

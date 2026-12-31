@@ -242,6 +242,86 @@ describe("CreatableSelect with pickTop", () => {
       type("travel > food");
       expect(shown()).toEqual(["Add “travel > food”"]);
     });
+
+    it("tells two subcategories of one name apart, with Enter and with Tab", () => {
+      const data = [
+        sub("1", "Car", "Insurance"),
+        sub("2", "Cottage", "Insurance"),
+        sub("3", "Home", "Insurance"),
+      ];
+      for (const key of ["Enter", "Tab"]) {
+        const { unmount } = render(<Picker data={data} />);
+        type("ho:insur");
+        expect(shown()).toEqual(["Home › Insurance"]);
+        press(key);
+        expect(picked()).toBe("3");
+        unmount();
+      }
+      render(<Picker data={data} />);
+      type("c:insur");
+      expect(shown()).toEqual(["Car › Insurance", "Cottage › Insurance"]);
+      expect(press("Tab")).toBe(false);
+      expect(picked()).toBe("none");
+    });
+  });
+
+  // Two subcategories can have one name, and only the parent tells them apart.
+  describe("when the best match shares its name", () => {
+    const shared = [
+      { value: "1", label: "Car", name: "Car" },
+      { value: "2", label: "   Car › Insurance", name: "Insurance" },
+      { value: "3", label: "Home", name: "Home" },
+      { value: "4", label: "   Home › insurance", name: "insurance" },
+      { value: "5", label: "   Home › Insurance tax", name: "Insurance tax" },
+    ];
+    const open = () => input().getAttribute("aria-expanded");
+
+    it.each(["insurance", "insur"])("picks nothing with Tab for “%s”, and stays", (text) => {
+      render(<Picker data={shared} />);
+      type(text);
+      expect(highlighted()).toBe("Car › Insurance");
+      // fireEvent returns false when the key's own effect, moving on, was stopped.
+      expect(press("Tab")).toBe(false);
+      expect(press("Tab", { shiftKey: true })).toBe(false);
+      expect(picked()).toBe("none");
+      expect(open()).toBe("true");
+      expect(highlighted()).toBe("Car › Insurance");
+    });
+
+    it("picks the highlighted one with Enter", () => {
+      render(<Picker data={shared} />);
+      type("insurance");
+      press("Enter");
+      expect(picked()).toBe("2");
+    });
+
+    it.each([
+      [["ArrowDown"], "4"],
+      [["ArrowDown", "ArrowUp"], "2"],
+    ])("picks with Tab the one chosen with %s", (arrows, value) => {
+      render(<Picker data={shared} />);
+      type("insurance");
+      arrows.forEach((key) => press(key));
+      expect(press("Tab")).toBe(true);
+      expect(picked()).toBe(value);
+    });
+
+    it("lets Tab leave once Escape closed the list", () => {
+      render(<Picker data={shared} />);
+      type("insurance");
+      press("Escape");
+      expect(press("Tab")).toBe(true);
+      expect(picked()).toBe("none");
+    });
+
+    it("picks with Tab a name that only a lower match shares", () => {
+      const data = [...shared, { value: "6", label: "Insurance", name: "Insurance" }];
+      render(<Picker data={data} />);
+      type("insurance");
+      expect(highlighted()).toBe("Insurance");
+      expect(press("Tab")).toBe(true);
+      expect(picked()).toBe("6");
+    });
   });
 
   it("tells a screen reader which option is highlighted", () => {
