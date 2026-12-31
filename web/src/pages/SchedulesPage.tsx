@@ -862,7 +862,10 @@ export function SchedulesPage() {
         }}
         onSaved={() => {
           invalidate();
-          if (editing) applied(editing.id);
+          if (!editing) return;
+          // A split keeps its amount, so the higher price is still to be dealt with.
+          const split = templatesQuery.data?.find((tp) => tp.id === editing.templateId)?.isSplit;
+          if (applying?.amount == null || !split) applied(editing.id);
         }}
         onDelete={(s) => void askDelete(s)}
       />
