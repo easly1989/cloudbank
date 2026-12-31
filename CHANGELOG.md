@@ -18,6 +18,12 @@ All notable changes to CloudBank are documented here. The format is based on
   whole review had loaded again, and the spinner showed on every pair. Without a
   network, **Not a duplicate**, **Keep this**, **Merge** and **Delete** fail at once
   instead of waiting, and **Merge** and **Delete** do so in the register too (#1044).
+- A split opened for editing, copied or filled from a template keeps the minus
+  sign of its lines, such as the taxes in a paycheck. Without it the lines no
+  longer added up and **Save** was disabled (#1079).
+- Saving a split in the form keeps the notes on its lines. They were erased by
+  any edit, and left out of a copy, of a transaction filled from a template and
+  of a template saved from it (#1081).
 
 ## [3.23.0] — 2026-12-30
 
