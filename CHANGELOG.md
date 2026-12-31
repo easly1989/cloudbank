@@ -6,6 +6,17 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.24.0] — 2026-12-31
+
+Splits keep the signs and notes of their lines, Review waits until your choice is
+saved, and bank sync shows the number of each account.
+
+### Upgrading
+
+- No migration and no `CB_*` change.
+- **API:** the accounts of a bank connection have a new optional field `number`.
+- The Android app is not out yet.
+
 ### Added
 
 - **Bank sync** shows the IBAN of each account under its name, and the last four
@@ -2027,7 +2038,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.23.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.24.0...HEAD
+[3.24.0]: https://github.com/easly1989/cloudbank/compare/v3.23.0...v3.24.0
 [3.23.0]: https://github.com/easly1989/cloudbank/compare/v3.22.0...v3.23.0
 [3.22.0]: https://github.com/easly1989/cloudbank/compare/v3.21.2...v3.22.0
 [3.21.2]: https://github.com/easly1989/cloudbank/compare/v3.21.1...v3.21.2
