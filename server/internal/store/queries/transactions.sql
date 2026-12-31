@@ -7,14 +7,21 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: ListImportRefsForAccount :many
-SELECT DISTINCT import_ref
-FROM transactions
-WHERE account_id = ? AND import_ref <> '';
+-- Not the Enable Banking refs of rows that were moved in: those belong to the
+-- account they came from, and this one's bank can send the same.
+SELECT DISTINCT t.import_ref
+FROM transactions t
+WHERE t.account_id = ? AND t.import_ref <> '' AND (t.import_ref NOT LIKE 'enablebanking:%' OR t.id NOT IN (
+  SELECT o.id FROM merged_import_refs f
+  JOIN transactions o ON o.id = f.transaction_id AND o.import_ref = f.import_ref AND o.account_id <> f.account_id));
 
 -- name: ListImportRefMetaForAccount :many
-SELECT id, import_ref, status
-FROM transactions
-WHERE account_id = ? AND import_ref <> '';
+-- As ListImportRefsForAccount, with the rows.
+SELECT t.id, t.import_ref, t.status
+FROM transactions t
+WHERE t.account_id = ? AND t.import_ref <> '' AND (t.import_ref NOT LIKE 'enablebanking:%' OR t.id NOT IN (
+  SELECT o.id FROM merged_import_refs f
+  JOIN transactions o ON o.id = f.transaction_id AND o.import_ref = f.import_ref AND o.account_id <> f.account_id));
 
 -- name: GetTransaction :one
 SELECT * FROM transactions WHERE id = ? LIMIT 1;

@@ -3659,7 +3659,7 @@ export interface paths {
         head?: never;
         /**
          * Move a transaction to another account
-         * @description To an open account of the same wallet and currency. Nothing but the account changes, except that a reconciled transaction becomes cleared. Of a transfer only this side moves, and the two sides stay linked. The account it leaves still counts its bank reference as imported.
+         * @description To an open account of the same wallet and currency. Nothing but the account changes, except that a reconciled transaction becomes cleared. Of a transfer only this side moves, and the two sides stay linked. The account it leaves still counts its bank reference as imported; a pending one becomes cleared, not reconciled, when the bank books it.
          */
         patch: operations["moveTransaction"];
         trace?: never;
@@ -6809,7 +6809,7 @@ export interface components {
             attachmentCount?: number;
             /** @description the bank's or a mail's (mail:…) reference of an imported row; on a single transaction only */
             importRef?: string;
-            /** @description written by a file import without a reference: importing the file into another account than the one it is on adds it again; on a single transaction only */
+            /** @description written without a reference by a file import, a HomeBank file or a restored backup: importing its file again into an account it was moved from adds it again; on a single transaction only */
             fromFile?: boolean;
             createdAt?: string;
             updatedAt?: string;

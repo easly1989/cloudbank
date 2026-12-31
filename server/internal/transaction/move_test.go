@@ -250,16 +250,94 @@ func TestMovingAReconciledRow(t *testing.T) {
 	is("without another", good, there, StatusCleared)
 }
 
+// A merge takes the ref of a moved row along by the row, not by the account it is
+// in now, and an undo gives back exactly what it took: another row can have the
+// same ref for another account.
+func TestMergingAMovedRowKeepsItsRef(t *testing.T) {
+	s, q, _, wid, here, there := moveFixture(t)
+	ctx := context.Background()
+	third := addAccount(t, q, wid, here, "Holiday")
+	keep := addTxn(t, s, wid, Input{AccountID: third, Amount: -100, ImportRef: "eb:1"})
+	drop := addTxn(t, s, wid, Input{AccountID: here, Amount: -100, ImportRef: "eb:1"})
+	for _, id := range []int64{keep, drop} {
+		if err := s.MoveToAccount(ctx, wid, id, there, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	is := func(when string, left, holiday int64) {
+		t.Helper()
+		for acc, id := range map[int64]int64{here: left, third: holiday} {
+			rows, err := q.ListMergedImportRefs(ctx, acc)
+			if err != nil || len(rows) != 1 || rows[0].TransactionID.Int64 != id {
+				t.Errorf("%s: account %d has %+v (%v), want its ref on row %d", when, acc, rows, err, id)
+			}
+		}
+	}
+	is("moved", drop, keep)
+	token, err := s.MergeRows(ctx, wid, keep, drop, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	is("merged", keep, keep)
+	if err := s.UndoMerge(ctx, wid, token); err != nil {
+		t.Fatal(err)
+	}
+	is("undone", drop, keep)
+	if err := s.Merge(ctx, wid, keep, drop); err != nil {
+		t.Fatal(err)
+	}
+	is("merged on Review", keep, keep)
+}
+
+// An undo saved before the refs had their account gives them back all the same.
+func TestUndoOfAnOlderMergeGivesItsRefsBack(t *testing.T) {
+	s, q, raw, wid, here, _ := moveFixture(t)
+	ctx := context.Background()
+	keep := addTxn(t, s, wid, Input{AccountID: here, Amount: -100})
+	drop := addTxn(t, s, wid, Input{AccountID: here, Amount: -100})
+	if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{AccountID: here, ImportRef: "eb:old", TransactionID: nullID(&drop)}); err != nil {
+		t.Fatal(err)
+	}
+	token, err := s.MergeRows(ctx, wid, keep, drop, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := raw.Exec(`UPDATE transaction_merges SET undo = json_set(undo, '$.refs', json('["eb:old"]')) WHERE wallet_id = ?`, wid); err != nil {
+		t.Fatal(err)
+	} else if n, _ := res.RowsAffected(); n != 1 {
+		t.Fatalf("%d undos changed, want 1", n)
+	}
+	if err := s.UndoMerge(ctx, wid, token); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := q.ListMergedImportRefs(ctx, here); err != nil || len(rows) != 1 || rows[0].TransactionID != nullID(&drop) {
+		t.Errorf("refs = %+v (%v), want the old one on row %d", rows, err, drop)
+	}
+}
+
+// Another wallet's transaction answers for nothing here.
+func TestAMovedRefNeedsTheRowsWallet(t *testing.T) {
+	s, q, _, wid, here, there := moveFixture(t)
+	ctx := context.Background()
+	w2, _ := q.CreateWallet(ctx, db.CreateWalletParams{Title: "Other"})
+	id := addTxn(t, s, wid, Input{AccountID: there, Amount: -100})
+	for wallet, want := range map[int64]int64{w2.ID: 0, wid: 1} {
+		n, err := q.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{AccountID: here, ImportRef: "eb:1", TransactionID: id, WalletID: wallet})
+		if err != nil || n != want {
+			t.Errorf("wallet %d: %d recorded (%v), want %d", wallet, n, err, want)
+		}
+	}
+}
+
 // Importing the file again into the account it left would add such a row again.
-func TestOnlyAFilesRowWithoutARefIsFromFile(t *testing.T) {
+func TestAnImportedRowWithoutARefIsFromFile(t *testing.T) {
 	s, _, _, wid, here, there := moveFixture(t)
 	for _, c := range []struct {
 		origin, ref string
 		want        bool
 	}{
-		{provenance.File, "", true},
-		{provenance.File, "FIT1", false},
-		{provenance.Import, "", false}, // a HomeBank file or a backup: always a wallet of its own
+		{provenance.Import, "", true}, // a file on the import page, a HomeBank file or a backup
+		{provenance.Import, "FIT1", false},
 		{provenance.Bank, "", false},
 		{"", "", false},
 	} {

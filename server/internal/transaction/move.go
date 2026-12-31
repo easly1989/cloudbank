@@ -122,7 +122,7 @@ func keepRef(ctx context.Context, qtx *db.Queries, was db.Transaction, accountID
 	}
 	if !brought {
 		if _, err := qtx.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{
-			AccountID: was.AccountID, ImportRef: was.ImportRef, TransactionID: was.ID,
+			AccountID: was.AccountID, ImportRef: was.ImportRef, TransactionID: was.ID, WalletID: was.WalletID,
 		}); err != nil {
 			return err
 		}

@@ -879,7 +879,7 @@ func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID in
 				}
 				// A row that was moved to another account answers for this one by its
 				// new reference from now on.
-				moved, err := s.q.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{AccountID: accountID, ImportRef: ref, TransactionID: c.ID})
+				moved, err := s.q.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{AccountID: accountID, ImportRef: ref, TransactionID: c.ID, WalletID: walletID})
 				if err != nil {
 					return err
 				}

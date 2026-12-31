@@ -363,7 +363,7 @@ func (s *Service) Get(ctx context.Context, id int64) (Transaction, error) {
 		Memo:    row.Memo,
 		IsSplit: row.IsSplit != 0, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		Tags: []string{}, ImportRef: row.ImportRef,
-		FromFile: row.Origin == provenance.File && row.ImportRef == "",
+		FromFile: row.Origin == provenance.Import && row.ImportRef == "",
 	}
 	tags, err := s.rq.ListTransactionTags(ctx, id)
 	if err != nil {

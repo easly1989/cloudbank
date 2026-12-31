@@ -276,7 +276,7 @@ func (s *Service) MergeMail(ctx context.Context, walletID, mailID, bankID int64)
 			return err
 		}
 	}
-	if _, _, _, err := moveLinks(ctx, qtx, mail.AccountID, bank.ID, mail.ID); err != nil {
+	if _, _, _, err := moveLinks(ctx, qtx, bank.ID, mail.ID); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

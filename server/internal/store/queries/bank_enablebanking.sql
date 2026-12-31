@@ -54,7 +54,8 @@ WHERE id = ? AND provider = 'enablebanking';
 -- is one of a pending movement: the kept day can be out of date, and the row's
 -- own the bank's. Two halves, so that each has an index. The + and CROSS JOIN
 -- keep SQLite on it: it would rather walk the whole wallet. A third part has the
--- rows that were moved to another account.
+-- rows that were moved to another account. Those moved in from another are left
+-- out: their bank sends them there, and one like it here is another payment.
 SELECT t.id, t.import_ref, CAST(d.day IS NOT NULL AS INTEGER) AS by_own_date
 FROM transactions t
 LEFT JOIN import_ref_days d ON d.account_id = t.account_id AND d.import_ref = t.import_ref
@@ -64,6 +65,8 @@ WHERE +t.wallet_id = sqlc.arg(wallet_id) AND t.account_id = sqlc.arg(account_id)
   AND t.date >= sqlc.arg(since)
   AND t.import_ref LIKE 'enablebanking:%'
   AND (d.day IS NULL OR d.day >= sqlc.arg(since) OR d.booked = 0)
+  AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)
 UNION ALL
 SELECT t.id, t.import_ref, 0
 FROM import_ref_days d
@@ -73,6 +76,8 @@ WHERE t.wallet_id = sqlc.arg(wallet_id) AND d.account_id = sqlc.arg(account_id)
   AND d.day IN (sqlc.arg(booking_date), sqlc.arg(value_date))
   AND d.day >= sqlc.arg(since)
   AND t.import_ref LIKE 'enablebanking:%'
+  AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)
 UNION ALL
 SELECT t.id, t.import_ref, 0
 FROM merged_import_refs m
@@ -87,9 +92,12 @@ ORDER BY 1;
 
 -- name: ListImportRefDays :many
 -- The days kept for an account's refs, with the amount of the transaction that
--- has the ref now: none when it was deleted.
+-- has the ref now: none when it was deleted. It may have been moved to another
+-- account.
 SELECT d.import_ref, d.day, d.booked, t.amount FROM import_ref_days d
-LEFT JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
+LEFT JOIN merged_import_refs m ON m.account_id = d.account_id AND m.import_ref = d.import_ref
+LEFT JOIN transactions t ON t.import_ref = d.import_ref AND (t.id = m.transaction_id OR (t.account_id = d.account_id AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)))
 WHERE d.account_id = ?;
 
 -- name: CountTransactionsOnBankDay :one
@@ -108,11 +116,15 @@ WHERE d.account_id = ? AND d.day = ? AND t.amount = ?;
 -- back to, or that an undone merge put back, says the same as none: only whether
 -- it had booked is brought up to date. A pending one that is reconciled counts as
 -- booked: its own date then says nothing of the bank's, and a new payment on it
--- would be left out. It can come in twice instead.
+-- would be left out. It can come in twice instead. The day belongs to the account
+-- the ref does (GetImportRefAccount).
 INSERT INTO import_ref_days (account_id, import_ref, day, booked)
-SELECT t.account_id, t.import_ref, t.date, t.status = 2 OR NOT EXISTS (
-  SELECT 1 FROM pending_import_refs p WHERE p.account_id = t.account_id AND p.import_ref = t.import_ref)
+SELECT a.id, t.import_ref, t.date, t.status = 2 OR NOT EXISTS (
+  SELECT 1 FROM pending_import_refs p WHERE p.account_id = a.id AND p.import_ref = t.import_ref)
 FROM transactions t
+JOIN accounts a ON a.id = COALESCE((
+  SELECT m.account_id FROM merged_import_refs m
+  WHERE m.transaction_id = t.id AND m.import_ref = t.import_ref AND m.account_id <> t.account_id), t.account_id)
 WHERE t.id = sqlc.arg(id) AND t.import_ref <> '' AND t.date <> sqlc.arg(date)
 ON CONFLICT (account_id, import_ref) DO UPDATE SET booked = max(booked, excluded.booked)
 WHERE import_ref_days.day = excluded.day;
@@ -128,7 +140,9 @@ SELECT day, booked FROM import_ref_days WHERE account_id = ? AND import_ref = ?;
 -- The day of a ref that a transaction still carries stays.
 DELETE FROM import_ref_days WHERE import_ref_days.account_id = ? AND import_ref_days.import_ref = ?
   AND NOT EXISTS (SELECT 1 FROM transactions t
-    WHERE t.account_id = import_ref_days.account_id AND t.import_ref = import_ref_days.import_ref);
+    WHERE t.account_id = import_ref_days.account_id AND t.import_ref = import_ref_days.import_ref)
+  AND NOT EXISTS (SELECT 1 FROM merged_import_refs m JOIN transactions t ON t.id = m.transaction_id AND t.import_ref = m.import_ref
+    WHERE m.account_id = import_ref_days.account_id AND m.import_ref = import_ref_days.import_ref);
 
 -- name: InsertPendingImportRef :exec
 INSERT INTO pending_import_refs (account_id, import_ref) VALUES (?, ?) ON CONFLICT DO NOTHING;
@@ -145,36 +159,51 @@ SELECT COUNT(*) FROM pending_import_refs WHERE account_id = ? AND import_ref = ?
 -- name: AddPendingImportRef :exec
 -- A ref the bank gives as pending, for a transaction that carries it or that it
 -- was merged into. Not for one with a booked form merged into it: that one says
--- the movement has booked, whatever the bank still gives of the other.
+-- the movement has booked, whatever the bank still gives of the other. The one
+-- that carries it may have been moved to another account.
 INSERT INTO pending_import_refs (account_id, import_ref)
 SELECT sqlc.arg(account_id), sqlc.arg(import_ref) WHERE EXISTS (
-  SELECT 1 FROM merged_import_refs m
-  WHERE m.account_id = sqlc.arg(account_id) AND m.import_ref = sqlc.arg(import_ref) AND m.transaction_id IS NOT NULL
+  SELECT 1 FROM merged_import_refs m JOIN transactions t ON t.id = m.transaction_id
+  WHERE m.account_id = sqlc.arg(account_id) AND m.import_ref = sqlc.arg(import_ref) AND t.import_ref <> m.import_ref
 ) OR EXISTS (
   SELECT 1 FROM transactions t
-  WHERE t.account_id = sqlc.arg(account_id) AND t.import_ref = sqlc.arg(import_ref) AND NOT EXISTS (
+  WHERE t.import_ref = sqlc.arg(import_ref) AND (t.account_id = sqlc.arg(account_id) OR t.id IN (
+    SELECT o.transaction_id FROM merged_import_refs o
+    WHERE o.account_id = sqlc.arg(account_id) AND o.import_ref = sqlc.arg(import_ref))) AND NOT EXISTS (
     SELECT 1 FROM merged_import_refs m
-    WHERE m.account_id = t.account_id AND m.transaction_id = t.id AND m.import_ref LIKE 'enablebanking:%'
+    WHERE m.account_id = sqlc.arg(account_id) AND m.transaction_id = t.id AND m.import_ref <> t.import_ref
+      AND m.import_ref LIKE 'enablebanking:%'
       AND NOT EXISTS (SELECT 1 FROM pending_import_refs p WHERE p.account_id = m.account_id AND p.import_ref = m.import_ref)))
 ON CONFLICT DO NOTHING;
 
 -- name: ListPendingRefsOfReconciled :many
 -- The pending refs of reconciled transactions, each with every ref that the bank
 -- may book it under: its own, and those merged into it. No sync settles these.
--- own is 0 for a ref merged into a transaction of another provider.
+-- own is 0 for a ref merged into a transaction of another provider. The last part
+-- has the transactions that were moved to another account, whose own ref is among
+-- those recorded for this one.
+-- CROSS JOIN: the few pending refs first, not every transaction of the account.
 SELECT p.import_ref, p.import_ref AS booked_as, 1 AS own, t.date, t.amount FROM pending_import_refs p
-JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
-WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2
+CROSS JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
+WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2 AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)
 UNION ALL
 SELECT p.import_ref, m.import_ref, 1, t.date, t.amount FROM pending_import_refs p
 JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
 JOIN merged_import_refs m ON m.account_id = p.account_id AND m.transaction_id = t.id
-WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2
+WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2 AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)
 UNION ALL
 SELECT p.import_ref, p.import_ref, 0, t.date, t.amount FROM pending_import_refs p
 JOIN merged_import_refs m ON m.account_id = p.account_id AND m.import_ref = p.import_ref
 JOIN transactions t ON t.id = m.transaction_id
-WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2 AND t.import_ref NOT LIKE 'enablebanking:%';
+WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2 AND t.import_ref NOT LIKE 'enablebanking:%'
+UNION ALL
+SELECT p.import_ref, m.import_ref, 1, t.date, t.amount FROM pending_import_refs p
+JOIN merged_import_refs own ON own.account_id = p.account_id AND own.import_ref = p.import_ref
+JOIN transactions t ON t.id = own.transaction_id AND t.import_ref = p.import_ref
+JOIN merged_import_refs m ON m.account_id = p.account_id AND m.transaction_id = t.id
+WHERE p.account_id = sqlc.arg(account_id) AND t.status >= 2;
 
 -- name: CarryPendingImportRef :exec
 -- Before a transaction gets a new ref: that one is as pending as its own. Not for

@@ -541,9 +541,14 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 			return err
 		}
 	} else if drop.ImportRef != "" && drop.ImportRef != keep.ImportRef {
-		// Both came from the bank: the dropped ref still counts as imported.
+		// Both came from the bank: the dropped ref still counts as imported, for the
+		// account it belongs to. A moved row's is recorded there already.
+		refAccount, err := qtx.GetImportRefAccount(ctx, dropID)
+		if err != nil {
+			return err
+		}
 		if _, err := qtx.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
-			AccountID: drop.AccountID, ImportRef: drop.ImportRef, TransactionID: sql.NullInt64{Int64: keepID, Valid: true},
+			AccountID: refAccount, ImportRef: drop.ImportRef, TransactionID: sql.NullInt64{Int64: keepID, Valid: true},
 		}); err != nil {
 			return err
 		}
@@ -553,7 +558,7 @@ func (s *Service) Merge(ctx context.Context, walletID, keepID, dropID int64) err
 	}
 	// The dropped row's attachments and mails go to the kept row, so the
 	// delete below does not remove their files.
-	if _, _, _, err := moveLinks(ctx, qtx, drop.AccountID, keepID, dropID); err != nil {
+	if _, _, _, err := moveLinks(ctx, qtx, keepID, dropID); err != nil {
 		return err
 	}
 	// The register's last merge can no longer be undone: it would put back

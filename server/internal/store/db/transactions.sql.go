@@ -352,9 +352,11 @@ func (q *Queries) ListAccountRegister(ctx context.Context, accountID int64) ([]L
 }
 
 const listImportRefMetaForAccount = `-- name: ListImportRefMetaForAccount :many
-SELECT id, import_ref, status
-FROM transactions
-WHERE account_id = ? AND import_ref <> ''
+SELECT t.id, t.import_ref, t.status
+FROM transactions t
+WHERE t.account_id = ? AND t.import_ref <> '' AND (t.import_ref NOT LIKE 'enablebanking:%' OR t.id NOT IN (
+  SELECT o.id FROM merged_import_refs f
+  JOIN transactions o ON o.id = f.transaction_id AND o.import_ref = f.import_ref AND o.account_id <> f.account_id))
 `
 
 type ListImportRefMetaForAccountRow struct {
@@ -363,6 +365,7 @@ type ListImportRefMetaForAccountRow struct {
 	Status    int64
 }
 
+// As ListImportRefsForAccount, with the rows.
 func (q *Queries) ListImportRefMetaForAccount(ctx context.Context, accountID int64) ([]ListImportRefMetaForAccountRow, error) {
 	rows, err := q.db.QueryContext(ctx, listImportRefMetaForAccount, accountID)
 	if err != nil {
@@ -387,11 +390,15 @@ func (q *Queries) ListImportRefMetaForAccount(ctx context.Context, accountID int
 }
 
 const listImportRefsForAccount = `-- name: ListImportRefsForAccount :many
-SELECT DISTINCT import_ref
-FROM transactions
-WHERE account_id = ? AND import_ref <> ''
+SELECT DISTINCT t.import_ref
+FROM transactions t
+WHERE t.account_id = ? AND t.import_ref <> '' AND (t.import_ref NOT LIKE 'enablebanking:%' OR t.id NOT IN (
+  SELECT o.id FROM merged_import_refs f
+  JOIN transactions o ON o.id = f.transaction_id AND o.import_ref = f.import_ref AND o.account_id <> f.account_id))
 `
 
+// Not the Enable Banking refs of rows that were moved in: those belong to the
+// account they came from, and this one's bank can send the same.
 func (q *Queries) ListImportRefsForAccount(ctx context.Context, accountID int64) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listImportRefsForAccount, accountID)
 	if err != nil {

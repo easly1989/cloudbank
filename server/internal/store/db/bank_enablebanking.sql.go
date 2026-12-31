@@ -13,13 +13,16 @@ import (
 const addPendingImportRef = `-- name: AddPendingImportRef :exec
 INSERT INTO pending_import_refs (account_id, import_ref)
 SELECT ?1, ?2 WHERE EXISTS (
-  SELECT 1 FROM merged_import_refs m
-  WHERE m.account_id = ?1 AND m.import_ref = ?2 AND m.transaction_id IS NOT NULL
+  SELECT 1 FROM merged_import_refs m JOIN transactions t ON t.id = m.transaction_id
+  WHERE m.account_id = ?1 AND m.import_ref = ?2 AND t.import_ref <> m.import_ref
 ) OR EXISTS (
   SELECT 1 FROM transactions t
-  WHERE t.account_id = ?1 AND t.import_ref = ?2 AND NOT EXISTS (
+  WHERE t.import_ref = ?2 AND (t.account_id = ?1 OR t.id IN (
+    SELECT o.transaction_id FROM merged_import_refs o
+    WHERE o.account_id = ?1 AND o.import_ref = ?2)) AND NOT EXISTS (
     SELECT 1 FROM merged_import_refs m
-    WHERE m.account_id = t.account_id AND m.transaction_id = t.id AND m.import_ref LIKE 'enablebanking:%'
+    WHERE m.account_id = ?1 AND m.transaction_id = t.id AND m.import_ref <> t.import_ref
+      AND m.import_ref LIKE 'enablebanking:%'
       AND NOT EXISTS (SELECT 1 FROM pending_import_refs p WHERE p.account_id = m.account_id AND p.import_ref = m.import_ref)))
 ON CONFLICT DO NOTHING
 `
@@ -31,7 +34,8 @@ type AddPendingImportRefParams struct {
 
 // A ref the bank gives as pending, for a transaction that carries it or that it
 // was merged into. Not for one with a booked form merged into it: that one says
-// the movement has booked, whatever the bank still gives of the other.
+// the movement has booked, whatever the bank still gives of the other. The one
+// that carries it may have been moved to another account.
 func (q *Queries) AddPendingImportRef(ctx context.Context, arg AddPendingImportRefParams) error {
 	_, err := q.db.ExecContext(ctx, addPendingImportRef, arg.AccountID, arg.ImportRef)
 	return err
@@ -122,6 +126,8 @@ const deleteImportRefDay = `-- name: DeleteImportRefDay :exec
 DELETE FROM import_ref_days WHERE import_ref_days.account_id = ? AND import_ref_days.import_ref = ?
   AND NOT EXISTS (SELECT 1 FROM transactions t
     WHERE t.account_id = import_ref_days.account_id AND t.import_ref = import_ref_days.import_ref)
+  AND NOT EXISTS (SELECT 1 FROM merged_import_refs m JOIN transactions t ON t.id = m.transaction_id AND t.import_ref = m.import_ref
+    WHERE m.account_id = import_ref_days.account_id AND m.import_ref = import_ref_days.import_ref)
 `
 
 type DeleteImportRefDayParams struct {
@@ -169,6 +175,8 @@ WHERE +t.wallet_id = ?1 AND t.account_id = ?2
   AND t.date >= ?6
   AND t.import_ref LIKE 'enablebanking:%'
   AND (d.day IS NULL OR d.day >= ?6 OR d.booked = 0)
+  AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)
 UNION ALL
 SELECT t.id, t.import_ref, 0
 FROM import_ref_days d
@@ -178,6 +186,8 @@ WHERE t.wallet_id = ?1 AND d.account_id = ?2
   AND d.day IN (?4, ?5)
   AND d.day >= ?6
   AND t.import_ref LIKE 'enablebanking:%'
+  AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)
 UNION ALL
 SELECT t.id, t.import_ref, 0
 FROM merged_import_refs m
@@ -214,7 +224,8 @@ type FindEBRekeyCandidatesRow struct {
 // is one of a pending movement: the kept day can be out of date, and the row's
 // own the bank's. Two halves, so that each has an index. The + and CROSS JOIN
 // keep SQLite on it: it would rather walk the whole wallet. A third part has the
-// rows that were moved to another account.
+// rows that were moved to another account. Those moved in from another are left
+// out: their bank sends them there, and one like it here is another payment.
 func (q *Queries) FindEBRekeyCandidates(ctx context.Context, arg FindEBRekeyCandidatesParams) ([]FindEBRekeyCandidatesRow, error) {
 	rows, err := q.db.QueryContext(ctx, findEBRekeyCandidates,
 		arg.WalletID,
@@ -399,9 +410,12 @@ func (q *Queries) InsertPendingImportRef(ctx context.Context, arg InsertPendingI
 
 const keepImportRefDay = `-- name: KeepImportRefDay :exec
 INSERT INTO import_ref_days (account_id, import_ref, day, booked)
-SELECT t.account_id, t.import_ref, t.date, t.status = 2 OR NOT EXISTS (
-  SELECT 1 FROM pending_import_refs p WHERE p.account_id = t.account_id AND p.import_ref = t.import_ref)
+SELECT a.id, t.import_ref, t.date, t.status = 2 OR NOT EXISTS (
+  SELECT 1 FROM pending_import_refs p WHERE p.account_id = a.id AND p.import_ref = t.import_ref)
 FROM transactions t
+JOIN accounts a ON a.id = COALESCE((
+  SELECT m.account_id FROM merged_import_refs m
+  WHERE m.transaction_id = t.id AND m.import_ref = t.import_ref AND m.account_id <> t.account_id), t.account_id)
 WHERE t.id = ?1 AND t.import_ref <> '' AND t.date <> ?2
 ON CONFLICT (account_id, import_ref) DO UPDATE SET booked = max(booked, excluded.booked)
 WHERE import_ref_days.day = excluded.day
@@ -419,7 +433,8 @@ type KeepImportRefDayParams struct {
 // back to, or that an undone merge put back, says the same as none: only whether
 // it had booked is brought up to date. A pending one that is reconciled counts as
 // booked: its own date then says nothing of the bank's, and a new payment on it
-// would be left out. It can come in twice instead.
+// would be left out. It can come in twice instead. The day belongs to the account
+// the ref does (GetImportRefAccount).
 func (q *Queries) KeepImportRefDay(ctx context.Context, arg KeepImportRefDayParams) error {
 	_, err := q.db.ExecContext(ctx, keepImportRefDay, arg.ID, arg.Date)
 	return err
@@ -427,7 +442,9 @@ func (q *Queries) KeepImportRefDay(ctx context.Context, arg KeepImportRefDayPara
 
 const listImportRefDays = `-- name: ListImportRefDays :many
 SELECT d.import_ref, d.day, d.booked, t.amount FROM import_ref_days d
-LEFT JOIN transactions t ON t.account_id = d.account_id AND t.import_ref = d.import_ref
+LEFT JOIN merged_import_refs m ON m.account_id = d.account_id AND m.import_ref = d.import_ref
+LEFT JOIN transactions t ON t.import_ref = d.import_ref AND (t.id = m.transaction_id OR (t.account_id = d.account_id AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)))
 WHERE d.account_id = ?
 `
 
@@ -439,7 +456,8 @@ type ListImportRefDaysRow struct {
 }
 
 // The days kept for an account's refs, with the amount of the transaction that
-// has the ref now: none when it was deleted.
+// has the ref now: none when it was deleted. It may have been moved to another
+// account.
 func (q *Queries) ListImportRefDays(ctx context.Context, accountID int64) ([]ListImportRefDaysRow, error) {
 	rows, err := q.db.QueryContext(ctx, listImportRefDays, accountID)
 	if err != nil {
@@ -536,18 +554,26 @@ func (q *Queries) ListPendingImportRefs(ctx context.Context, accountID int64) ([
 
 const listPendingRefsOfReconciled = `-- name: ListPendingRefsOfReconciled :many
 SELECT p.import_ref, p.import_ref AS booked_as, 1 AS own, t.date, t.amount FROM pending_import_refs p
-JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
-WHERE p.account_id = ?1 AND t.status >= 2
+CROSS JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
+WHERE p.account_id = ?1 AND t.status >= 2 AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)
 UNION ALL
 SELECT p.import_ref, m.import_ref, 1, t.date, t.amount FROM pending_import_refs p
 JOIN transactions t ON t.account_id = p.account_id AND t.import_ref = p.import_ref
 JOIN merged_import_refs m ON m.account_id = p.account_id AND m.transaction_id = t.id
-WHERE p.account_id = ?1 AND t.status >= 2
+WHERE p.account_id = ?1 AND t.status >= 2 AND NOT EXISTS (SELECT 1 FROM merged_import_refs f
+    WHERE f.transaction_id = t.id AND f.import_ref = t.import_ref AND f.account_id <> t.account_id)
 UNION ALL
 SELECT p.import_ref, p.import_ref, 0, t.date, t.amount FROM pending_import_refs p
 JOIN merged_import_refs m ON m.account_id = p.account_id AND m.import_ref = p.import_ref
 JOIN transactions t ON t.id = m.transaction_id
 WHERE p.account_id = ?1 AND t.status >= 2 AND t.import_ref NOT LIKE 'enablebanking:%'
+UNION ALL
+SELECT p.import_ref, m.import_ref, 1, t.date, t.amount FROM pending_import_refs p
+JOIN merged_import_refs own ON own.account_id = p.account_id AND own.import_ref = p.import_ref
+JOIN transactions t ON t.id = own.transaction_id AND t.import_ref = p.import_ref
+JOIN merged_import_refs m ON m.account_id = p.account_id AND m.transaction_id = t.id
+WHERE p.account_id = ?1 AND t.status >= 2
 `
 
 type ListPendingRefsOfReconciledRow struct {
@@ -560,7 +586,10 @@ type ListPendingRefsOfReconciledRow struct {
 
 // The pending refs of reconciled transactions, each with every ref that the bank
 // may book it under: its own, and those merged into it. No sync settles these.
-// own is 0 for a ref merged into a transaction of another provider.
+// own is 0 for a ref merged into a transaction of another provider. The last part
+// has the transactions that were moved to another account, whose own ref is among
+// those recorded for this one.
+// CROSS JOIN: the few pending refs first, not every transaction of the account.
 func (q *Queries) ListPendingRefsOfReconciled(ctx context.Context, accountID int64) ([]ListPendingRefsOfReconciledRow, error) {
 	rows, err := q.db.QueryContext(ctx, listPendingRefsOfReconciled, accountID)
 	if err != nil {

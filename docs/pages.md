@@ -176,11 +176,12 @@ With the list open, type part of a name to jump to the closest account, then pre
     again first, because that balance then no longer matches. Nothing is saved
     until you move it.
   - A row that came from the bank is not imported again into the account it
-    left, and a pending one is still updated when the bank books it.
+    left, and a pending one is still updated when the bank books it. It then
+    becomes cleared, not reconciled: nobody has checked it there.
   - A CSV or QIF file has no references: importing it again into the account that
-    a transaction left would add that transaction again. The dialog says so when
-    the transaction came from such a file, but not for a wallet made from a
-    HomeBank file or a backup.
+    a transaction left would add that transaction again. The dialog says so for
+    every imported transaction without a reference. Those of a HomeBank file or a
+    restored backup count as imported too.
 - **Merging two rows.** With two rows of the same account selected, **Merge**
   makes them one: the same movement entered by hand and brought in by the bank,
   say. Transfers and split rows cannot be merged. The dialog shows the two side

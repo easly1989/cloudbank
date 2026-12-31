@@ -264,7 +264,7 @@ func TestTells(t *testing.T) {
 		want   bool
 	}{
 		{"", 0, false}, {"", 1, false}, {"", 2, true},
-		{provenance.Import, 2, false}, {provenance.File, 2, false}, {provenance.Bank, 1, true}, {provenance.Mail, 0, true}, {provenance.Schedule, 0, true},
+		{provenance.Import, 2, false}, {provenance.Bank, 1, true}, {provenance.Mail, 0, true}, {provenance.Schedule, 0, true},
 	} {
 		by := provenance.User(provenance.WithUser(context.Background(), c.by))
 		if got := tells(c.origin, by, anna); got != c.want {
