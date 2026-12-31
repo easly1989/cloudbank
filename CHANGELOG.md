@@ -27,8 +27,9 @@ saved, and bank sync shows the number of each account.
 - A possible duplicate in Review waits, with its buttons off, until your choice has
   been saved, then says so and leaves at once. It used to look untouched until the
   whole review had loaded again, and the spinner showed on every pair. Without a
-  network, **Not a duplicate**, **Keep this**, **Merge** and **Delete** fail at once
-  instead of waiting, and **Merge** and **Delete** do so in the register too (#1044).
+  network, **Not a duplicate**, **Mark all as not duplicates**, **Keep this**,
+  **Merge** and **Delete** fail at once instead of waiting, and **Merge** and
+  **Delete** do so in the register too (#1044).
 - A split opened for editing, copied or filled from a template keeps the minus
   sign of its lines, such as the taxes in a paycheck. Without it the lines no
   longer added up and **Save** was disabled (#1079).
@@ -40,6 +41,8 @@ saved, and bank sync shows the number of each account.
   schedule, a split stays an expense or an income, and a higher price that the AI
   proposes no longer replaces its amount. Before, such a schedule could add
   transactions whose lines did not add up.
+- A card without a name in **Bank sync** no longer shows its whole number in place
+  of the name, only the last four digits (#1064).
 
 ## [3.23.0] — 2026-12-30
 
