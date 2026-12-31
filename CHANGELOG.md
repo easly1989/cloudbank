@@ -6,6 +6,17 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.24.0] — 2026-12-31
+
+Splits keep the signs and notes of their lines, Review waits until your choice is
+saved, and bank sync shows the number of each account.
+
+### Upgrading
+
+- No migration and no `CB_*` change.
+- **API:** the accounts of a bank connection have a new optional field `number`.
+- The Android app is not out yet.
+
 ### Added
 
 - **Bank sync** shows the IBAN of each account under its name, and the last four
@@ -16,8 +27,9 @@ All notable changes to CloudBank are documented here. The format is based on
 - A possible duplicate in Review waits, with its buttons off, until your choice has
   been saved, then says so and leaves at once. It used to look untouched until the
   whole review had loaded again, and the spinner showed on every pair. Without a
-  network, **Not a duplicate**, **Keep this**, **Merge** and **Delete** fail at once
-  instead of waiting, and **Merge** and **Delete** do so in the register too (#1044).
+  network, **Not a duplicate**, **Mark all as not duplicates**, **Keep this**,
+  **Merge** and **Delete** fail at once instead of waiting, and **Merge** and
+  **Delete** do so in the register too (#1044).
 - A split opened for editing, copied or filled from a template keeps the minus
   sign of its lines, such as the taxes in a paycheck. Without it the lines no
   longer added up and **Save** was disabled (#1079).
@@ -29,6 +41,8 @@ All notable changes to CloudBank are documented here. The format is based on
   schedule, a split stays an expense or an income, and a higher price that the AI
   proposes no longer replaces its amount. Before, such a schedule could add
   transactions whose lines did not add up.
+- A card without a name in **Bank sync** no longer shows its whole number in place
+  of the name, only the last four digits (#1064).
 - In the register, the amount and the balance no longer stay off the right edge
   after the ledger was too narrow for a row, for instance with the **Columns**
   panel open. Once the row fits again, all its columns are in view.
@@ -2030,7 +2044,8 @@ HomeBank feature parity, shipped as a single Docker container.
 - CI (lint, race tests, build, Docker smoke, Playwright e2e) and automated GHCR
   publishing (`:latest` nightly, `:main` stable, `:vX.Y.Z` per release).
 
-[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.23.0...HEAD
+[Unreleased]: https://github.com/easly1989/cloudbank/compare/v3.24.0...HEAD
+[3.24.0]: https://github.com/easly1989/cloudbank/compare/v3.23.0...v3.24.0
 [3.23.0]: https://github.com/easly1989/cloudbank/compare/v3.22.0...v3.23.0
 [3.22.0]: https://github.com/easly1989/cloudbank/compare/v3.21.2...v3.22.0
 [3.21.2]: https://github.com/easly1989/cloudbank/compare/v3.21.1...v3.21.2
