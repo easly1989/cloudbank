@@ -1111,6 +1111,10 @@
     "keepOffSide": "Cela supprimerait aussi l’autre côté du virement, dans {{account}}, qui est rapproché.",
     "keepOffOpen": "Ouvrir dans les opérations",
     "notDuplicate": "Pas un doublon",
+    "dismissed": "Marquée comme n’étant pas un doublon",
+    "deleted": "Supprimée",
+    "waiting": "Veuillez patienter…",
+    "pair": "Paire du {{a}} et du {{b}}",
     "dismissAll": "Tout marquer comme non-doublons",
     "dismissedAll": "{{count}} paire(s) écartée(s)",
     "merged": "Fusionnées",
@@ -4540,6 +4544,12 @@
     "licenceHint": "AGPL-3.0 : vous pouvez lire le code, le modifier et le partager aux mêmes conditions.",
     "sourceHint": "Le code de CloudBank, sur GitHub.",
     "backups": {
+      "stuck": {
+        "title": "Sauvegarde remise",
+        "full": "Non déplacée : le téléphone est plein. Il faut {{size}}.",
+        "failed": "Non déplacée.",
+        "kept": "Android l’a remise sur ce téléphone, mais elle n’est pas encore dans Download/CloudBank. CloudBank la garde et réessaie tout seul."
+      },
       "autoBackup": "Sauvegarde automatique",
       "autoBackupHint": "Un fichier par jour, dans un dossier du téléphone.",
       "everyDay": "Chaque jour, dans le dossier {{folder}}",

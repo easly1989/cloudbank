@@ -1,5 +1,6 @@
 import { Button, Group, Stack, Table, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -30,9 +31,18 @@ export function UnusualBox({
   walletId,
   unusual,
   short,
+  pairs,
 }: {
   walletId: number;
   unusual: AIUnusual;
+  /** Review's: a double charge's "Not a duplicate" is its pair's, and waits with it. */
+  pairs?: {
+    dismiss: (r: AIUnusualRow, pressed: HTMLElement) => void;
+    isSending: (r: AIUnusualRow) => boolean;
+    isLocked: (r: AIUnusualRow) => boolean;
+    /** Stops a click meant for a row that just left. */
+    ignoreStray: (e: MouseEvent) => void;
+  };
   /** The overview's form: no rows, a link to Review. */
   short?: boolean;
 }) {
@@ -155,7 +165,7 @@ export function UnusualBox({
         </Text>
       ))}
       {!short && (
-        <Stack gap={0} mt={10}>
+        <Stack gap={0} mt={10} onClickCapture={pairs?.ignoreStray}>
           {rows.map((r) => {
             const double = r.kind === "double";
             return (
@@ -208,8 +218,15 @@ export function UnusualBox({
                         ? t("unusual.notDuplicateLabel", { payee: r.payee })
                         : t("unusual.fineLabel", { payee: r.payee, amount: amount(r) })
                     }
-                    loading={fine.isPending && fine.variables?.id === r.id}
-                    onClick={() => fine.mutate(r)}
+                    loading={
+                      double && pairs
+                        ? pairs.isSending(r)
+                        : fine.isPending && fine.variables?.id === r.id
+                    }
+                    disabled={double && pairs?.isLocked(r)}
+                    onClick={(e) =>
+                      double && pairs ? pairs.dismiss(r, e.currentTarget) : fine.mutate(r)
+                    }
                   >
                     {double ? t("review.notDuplicate") : t("unusual.fine")}
                   </Button>
