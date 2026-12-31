@@ -106,8 +106,9 @@ export interface PhoneBackup {
   stuck: {
     /** When it was made, in milliseconds. */
     at: number;
-    size: number;
-    /** The phone has no space for it. Otherwise nobody knows why. */
+    /** The free bytes that it takes to move it. */
+    needs: number;
+    /** The phone has less. Otherwise nobody knows why. */
     full: boolean;
   }[];
 }

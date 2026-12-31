@@ -84,9 +84,12 @@ internal class Backup(private val context: Context, private val server: LocalSer
     /** What Android has put back and [moveAside] could not move. */
     private fun stuck() = JSONObject(saved.getString("stuck", null) ?: "{}").let { full ->
         JSONArray(brought.files().filter { full.has(it.name) }.sortedByDescending { it.lastModified() }.map {
-            JSONObject().put("at", it.lastModified()).put("size", it.length()).put("full", full.getBoolean(it.name))
+            JSONObject().put("at", it.lastModified()).put("needs", needs(it)).put("full", full.getBoolean(it.name))
         })
     }
+
+    /** The free bytes without which a copy of [file] does not even begin. */
+    private fun needs(file: File) = file.length().let { it + spare(it) }
 
     private fun time(name: String) = saved.getLong(name, 0).takeIf { it > 0 }
 
@@ -300,7 +303,7 @@ internal class Backup(private val context: Context, private val server: LocalSer
             try {
                 move(it)
             } catch (e: Exception) {
-                stuck.put(it.name, isFull(e) || free(context.filesDir) < it.length())
+                stuck.put(it.name, isFull(e) || free(context.filesDir) < needs(it))
             }
         }
         if ("$stuck" != (saved.getString("stuck", null) ?: "{}")) note { putString("stuck", "$stuck") }

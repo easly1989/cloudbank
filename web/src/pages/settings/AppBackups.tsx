@@ -1,6 +1,6 @@
 import { Button, Switch } from "@mantine/core";
 import { IconFileUpload } from "@tabler/icons-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { localDay } from "../../dates";
@@ -39,11 +39,19 @@ function StuckBackups({ backup, day }: { backup: PhoneBackup; day: (ms: number) 
   const { t, i18n } = useTranslation();
   // The app answers with a new state, also when it did not work again.
   const [tried, setTried] = useState<PhoneBackup>();
+  const again = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  // The button was off meanwhile, or is gone with the notice: the focus would be nowhere.
+  useEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    (again.current ?? document.querySelector<HTMLElement>("#auto-backup [role=switch]"))?.focus();
+  }, [backup]);
   const { stuck } = backup;
   if (stuck.length === 0) return null;
   return (
     <SettingsGroup title={t("inApp.backups.stuck.title")}>
-      {stuck.map(({ at, size, full }, i) => (
+      {stuck.map(({ at, needs, full }, i) => (
         <SettingRow
           key={at}
           id={`stuck-${at}`}
@@ -53,7 +61,7 @@ function StuckBackups({ backup, day }: { backup: PhoneBackup; day: (ms: number) 
             <div role="status">
               <div data-tone="error">
                 {full
-                  ? t("inApp.backups.stuck.full", { size: fileSize(i18n.language, size) })
+                  ? t("inApp.backups.stuck.full", { size: fileSize(i18n.language, needs) })
                   : t("inApp.backups.stuck.failed")}
               </div>
               <div>{t("inApp.backups.stuck.kept")}</div>
@@ -63,9 +71,11 @@ function StuckBackups({ backup, day }: { backup: PhoneBackup; day: (ms: number) 
         >
           {i === stuck.length - 1 && (
             <Button
+              ref={again}
               size="md"
               loading={tried === backup}
               onClick={() => {
+                pressed.current = true;
                 setTried(backup);
                 changeBackup("aside");
               }}

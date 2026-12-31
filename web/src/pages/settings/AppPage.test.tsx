@@ -238,14 +238,14 @@ describe("the backups", () => {
     const kept =
       "Android put it back on this phone, but it is not in Download/CloudBank yet. CloudBank keeps it and tries again by itself.";
     const stuck = [
-      { at: old, size: 8_000_000, full: true },
-      { at: older, size: 1000, full: false },
+      { at: old, needs: 16_000_000, full: true },
+      { at: older, needs: 2000, full: false },
     ];
     backups({ on: false, stuck });
     expect(screen.getAllByRole("heading")[1]).toHaveTextContent("Returned backup");
     screen.getByText("Backup of December 22");
     screen.getByText("Backup of December 20, 2025");
-    expect(words(`stuck-${old}`)).toEqual(["Not moved: the phone is full. It needs 8 MB.", kept]);
+    expect(words(`stuck-${old}`)).toEqual(["Not moved: the phone is full. It needs 16 MB.", kept]);
     expect(words(`stuck-${older}`)).toEqual(["Not moved.", kept]);
     // One button for all of them. It waits for the app's answer, also when that is the same again.
     const again = () => screen.getByRole<HTMLButtonElement>("button", { name: "Try again" });
@@ -254,7 +254,10 @@ describe("the backups", () => {
     expect(again().disabled).toBe(true);
     tell({ on: false, stuck });
     expect(again().disabled).toBe(false);
+    expect(document.activeElement).toBe(again());
+    fireEvent.click(again());
     tell({ on: false });
+    expect(document.activeElement).toBe(screen.getByRole("switch", { name: "Automatic backup" }));
     expect(screen.queryByText("Returned backup")).toBeNull();
   });
 
