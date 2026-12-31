@@ -21,10 +21,11 @@ vi.mock(import("../../api/client"), async (original) => ({
     Promise.resolve([
       { id: 1, name: "Checking", currencyId: 1, currencyFracDigits: 2, currencyDecimalChar: "." },
       { id: 2, name: "Pension", currencyId: 1, currencyFracDigits: 2, currencyDecimalChar: "." },
+      { id: 3, name: "Tunis", currencyId: 2, currencyFracDigits: 3, currencyDecimalChar: "." },
     ] as never),
   ),
   listCategories: vi.fn(() => Promise.resolve([])),
-  listPayees: vi.fn(() => Promise.resolve([])),
+  listPayees: vi.fn(() => Promise.resolve([{ id: 6, name: "Market" }] as never)),
   listTags: vi.fn(() => Promise.resolve(["pension", "salary"])),
   listTemplates: vi.fn(() =>
     Promise.resolve([
@@ -42,19 +43,38 @@ vi.mock(import("../../api/client"), async (original) => ({
         isSplit: false,
         isTransfer: true,
       },
+      {
+        id: 5,
+        name: "Groceries",
+        accountId: 1,
+        payeeId: 6,
+        amount: -4000,
+        paymentMode: 0,
+        status: 0,
+        info: "",
+        memo: "",
+        tags: [],
+        isSplit: true,
+        isTransfer: false,
+        splits: [
+          { categoryId: 1, amount: -3000, memo: "" },
+          { categoryId: 2, amount: -1000, memo: "" },
+        ],
+      },
     ] as never),
   ),
 }));
 
 vi.mock("../../useAmountParser", () => ({
-  useAmountParser: () => (v: string) => Math.round(Number(v) * 100),
+  useAmountParser: () => (v: string, digits: number) => Math.round(Number(v) * 10 ** digits),
 }));
 
 beforeAll(async () => {
+  Element.prototype.scrollIntoView = () => {}; // jsdom has none
   await i18nReady;
 });
 
-const sheet = (editing: Schedule | null) => {
+const sheet = (editing: Schedule | null, amount?: number) => {
   const client = new QueryClient();
   const ui = (e: Schedule | null) => (
     <MantineProvider>
@@ -64,6 +84,7 @@ const sheet = (editing: Schedule | null) => {
           onClose={() => {}}
           walletId={1}
           editing={e}
+          amount={amount}
           onSaved={() => {}}
           onDelete={() => {}}
         />
@@ -113,6 +134,27 @@ it("saves an edited schedule with the tags and info it had, and never another on
       1,
       4,
       expect.objectContaining({ info: "ref 7", tags: ["salary"], status: 0 }),
+    ),
+  );
+});
+
+it("keeps the amount and the direction of a split, whose lines are not edited here", async () => {
+  // The AI has seen a higher price.
+  sheet(schedule(3, 5), 4500);
+  await vi.waitFor(() => expect(screen.getByLabelText("Amount")).toHaveValue("40.00"));
+  expect(screen.getByRole("radio", { name: "Expense" })).toBeEnabled();
+  for (const name of ["Income", "Transfer"])
+    expect(screen.getByRole("radio", { name })).toBeDisabled();
+
+  // An account whose currency has three decimals.
+  fireEvent.click(screen.getByLabelText("Account", { selector: "input" }));
+  fireEvent.click(await screen.findByText("Tunis"));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() =>
+    expect(updateTemplate).toHaveBeenLastCalledWith(
+      1,
+      5,
+      expect.objectContaining({ accountId: 3, amount: -4000 }),
     ),
   );
 });

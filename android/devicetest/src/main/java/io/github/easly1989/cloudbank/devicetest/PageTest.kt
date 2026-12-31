@@ -149,6 +149,7 @@ abstract class PageTest : PhoneTest() {
         val call = connect(server, "POST", "/api/v1/wallets/${account.wallet}/attachments", 60_000)
         call.setRequestProperty("Content-Type", "multipart/form-data; boundary=edge")
         call.doOutput = true
+        call.setChunkedStreamingMode(0) // or all of it is held in memory twice, and the tests can have as little as 16 MB
         call.outputStream.use {
             it.write("--edge\r\nContent-Disposition: form-data; name=\"transactionId\"\r\n\r\n1\r\n".toByteArray())
             it.write("--edge\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
