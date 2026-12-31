@@ -271,7 +271,7 @@ export function TransactionForm({
   const [info, setInfo] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [isSplit, setIsSplit] = useState(false);
-  const [splits, setSplits] = useState<{ categoryId: string | null; amount: string }[]>([]);
+  const [splits, setSplits] = useState<SplitLine[]>([]);
   // The template the fields were filled in from, recorded on the new
   // transaction so the templates page can count its uses (#560).
   const [templateId, setTemplateId] = useState<number | null>(null);
@@ -599,6 +599,7 @@ export function TransactionForm({
           ? splits.map<Split>((s) => ({
               categoryId: s.categoryId ? Number(s.categoryId) : null,
               amount: (parseAmount(s.amount, fd, dc) ?? 0) * sign,
+              memo: s.memo,
             }))
           : [],
       };
@@ -796,7 +797,8 @@ export function TransactionForm({
       splits:
         tpl.splits?.map((s) => ({
           categoryId: s.categoryId ? String(s.categoryId) : null,
-          amount: minorToInput(Math.abs(s.amount), fd, dc),
+          amount: splitLineInput(s.amount, tpl.amount, fd, dc),
+          memo: s.memo,
         })) ?? [],
     };
     applyValues(next);
@@ -842,6 +844,7 @@ export function TransactionForm({
                 ? splits.map<Split>((s) => ({
                     categoryId: s.categoryId ? Number(s.categoryId) : null,
                     amount: (parseAmount(s.amount, fd, dc) ?? 0) * sign,
+                    memo: s.memo,
                   }))
                 : [],
             },
@@ -1225,7 +1228,7 @@ export function TransactionForm({
                   disabled={
                     isTransfer
                       ? figures.fromMinor <= 0 || !toId || toId === accountId
-                      : totalMinor === 0 && !isSplit
+                      : splitMismatch || (totalMinor === 0 && !isSplit)
                   }
                   onClick={() => {
                     const name = window.prompt(t("templates.namePrompt"));
@@ -1640,6 +1643,14 @@ function fingerprint(v: Pick<EntryValues, (typeof FINGERPRINT_KEYS)[number]>): s
   return JSON.stringify(FINGERPRINT_KEYS.map((k) => v[k]));
 }
 
+/**
+ * A split line's amount as its field shows it, and as saving reads it back: no
+ * sign when it goes the way of the total, a minus when it goes the other way.
+ */
+function splitLineInput(amount: number, total: number, fd: number, dc: string): string {
+  return minorToInput(total < 0 ? -amount : amount, fd, dc);
+}
+
 function initialValues(
   editing: Transaction | null,
   duplicate: Transaction | null | undefined,
@@ -1671,9 +1682,17 @@ function initialValues(
     splits:
       e?.splits?.map((s) => ({
         categoryId: s.categoryId ? String(s.categoryId) : null,
-        amount: minorToInput(Math.abs(s.amount), fd, dc),
+        amount: splitLineInput(s.amount, e.amount, fd, dc),
+        memo: s.memo,
       })) ?? [],
   };
+}
+
+/** A split line as edited. Its note has no field; it is kept for the save. */
+interface SplitLine {
+  categoryId: string | null;
+  amount: string;
+  memo?: string;
 }
 
 /** What the sheet's fields hold, in one object: seeded, reset, compared. */
@@ -1694,7 +1713,7 @@ interface EntryValues {
   info: string;
   tags: string[];
   isSplit: boolean;
-  splits: { categoryId: string | null; amount: string }[];
+  splits: SplitLine[];
 }
 
 /**

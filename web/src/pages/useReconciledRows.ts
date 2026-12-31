@@ -122,6 +122,8 @@ export function useReconciledRows(walletId: number, onChanged: () => unknown) {
   // Null: the reader was asked about reconciled rows and said no. The page did
   // not know of them, so its rows are read again.
   const remove = useMutation({
+    // Offline it fails at once, instead of waiting for the network with its pair.
+    networkMode: "always",
     mutationFn: ({ row, known }: { row: Row; known: number }) =>
       askReconciled(
         (n) =>
@@ -131,13 +133,19 @@ export function useReconciledRows(walletId: number, onChanged: () => unknown) {
         (found) => confirm(deleteQuestion(row, found)),
         known,
       ),
-    onSuccess: () => onChanged(),
+    // Not awaited: the row is gone, whenever the page has read the rest again.
+    onSuccess: () => void onChanged(),
     onError: notifyError,
   });
-  const deleteRow = async (row: Row) => {
+  /** Asks, then deletes. onSending is told once the answer is yes; true when it is gone. */
+  const deleteRow = async (row: Row, onSending?: () => void): Promise<boolean> => {
     const found = await countTouched([row.id]);
-    if (found && (await confirm(deleteQuestion(row, found))))
-      remove.mutate({ row, known: found.count });
+    if (!found || !(await confirm(deleteQuestion(row, found)))) return false;
+    onSending?.();
+    return remove.mutateAsync({ row, known: found.count }).then(
+      (res) => res !== null,
+      () => false,
+    );
   };
 
   return { countTouched, askUnlock, openEdit, sendEdit, deleteRow };

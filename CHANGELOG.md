@@ -11,6 +11,25 @@ All notable changes to CloudBank are documented here. The format is based on
 - **Bank sync** shows the IBAN of each account under its name, and the last four
   digits of a card, so accounts with the same name can be told apart (#1064).
 
+### Fixed
+
+- A possible duplicate in Review waits, with its buttons off, until your choice has
+  been saved, then says so and leaves at once. It used to look untouched until the
+  whole review had loaded again, and the spinner showed on every pair. Without a
+  network, **Not a duplicate**, **Keep this**, **Merge** and **Delete** fail at once
+  instead of waiting, and **Merge** and **Delete** do so in the register too (#1044).
+- A split opened for editing, copied or filled from a template keeps the minus
+  sign of its lines, such as the taxes in a paycheck. Without it the lines no
+  longer added up and **Save** was disabled (#1079).
+- Saving a split in the form keeps the notes on its lines. They were erased by
+  any edit, and left out of a copy, of a transaction filled from a template and
+  of a template saved from it (#1081).
+- The lines of a split always add up to its amount in a template and a schedule
+  too. **Save as template** is disabled while they do not, as **Save** is. In a
+  schedule, a split stays an expense or an income, and a higher price that the AI
+  proposes no longer replaces its amount. Before, such a schedule could add
+  transactions whose lines did not add up.
+
 ## [3.23.0] — 2026-12-30
 
 CloudBank asks before anything you have reconciled changes, bank sync no longer
