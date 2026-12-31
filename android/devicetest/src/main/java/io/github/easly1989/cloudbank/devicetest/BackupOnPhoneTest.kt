@@ -651,11 +651,12 @@ class BackupOnPhoneTest : PageTest() {
         leave()
         untilTrue("the old backup beside the new one") {
             val new = sumOf(MADE)
-            new != old && files().size == 2 && sumsIn(USUAL).values.toSet() == setOf(old, new)
+            val there = sumsIn(USUAL) // both can be there before the app has given them their names
+            new != old && there.size == 2 && there.values.toSet() == setOf(old, new) &&
+                there.keys.all { it.startsWith(today.removeSuffix(".zip")) }
         }
-        assertTrue("another day: ${files()}", files().all { it.startsWith(today.removeSuffix(".zip")) })
         untilTrue("the new copy for Google") { sumOf(COPY) == sumOf(MADE) }
-        assertEquals(emptyList<String>(), files(BROUGHT))
+        untilTrue("nothing is left to move") { files(BROUGHT).isEmpty() }
     }
 
     @Test fun anAppKilledDuringARestoreKeepsItsAccounts() = overAccounts(2) { account, old ->
