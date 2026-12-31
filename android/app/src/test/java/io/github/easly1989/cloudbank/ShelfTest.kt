@@ -290,6 +290,24 @@ class ShelfTest {
     }
 
     /** At every step at once, for a new day and for the same: some whole file is there, and the next backup puts all in order. */
+    @Test fun `a file that is noted twice counts once`() {
+        ids = null
+        for (day in 11..17) add("2026-12-$day", "$day")
+        var renamed = false
+        val killed = object : Folder() {
+            override fun rename(file: String, name: String): String {
+                if (" (" !in File(file).name) return super.rename(file, name)
+                super.rename(file, name)
+                renamed = true
+                throw Killed()
+            }
+        }
+        runCatching { add("2026-12-17", "new", killed) }
+        assertTrue(renamed)
+        add("2026-12-17", "new")
+        assertTrue("${files()}", files().values.containsAll((12..16).map { "$it" } + "11" + "new"))
+    }
+
     @Test fun `an app that is killed loses no file`() {
         for ((day, byPath) in listOf("2026-12-17", "2026-12-18").flatMap { listOf(it to true, it to false) }) {
             var at = 1
@@ -317,7 +335,8 @@ class ShelfTest {
                 assertEquals("$day, step $at: $now", "last", now.entries.single { it.value == "last" && day in it.key }.value)
                 // Killed before it could write down the new name, it leaves an empty file, and does not know whose that is.
                 val parts = now.filterKeys { it.endsWith(".part") }
-                assertTrue("$day, step $at: $now", parts.values.all { it.isEmpty() } && now.size - parts.size in 7..8)
+                // Where an address is a path, it does not know a file any more that got a new name just before.
+                assertTrue("$day, by path: $byPath, step $at: $now", parts.values.all { it.isEmpty() } && now.size - parts.size in 7..if (byPath) 8 else 7)
                 assertTrue(shelf().hasNewest())
             } while (killed)
             assertTrue("no step was looked at", at > 8)
