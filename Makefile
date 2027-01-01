@@ -51,6 +51,7 @@ test-web:
 # Build the SPA so the Go binary can embed it.
 web-build:
 	cd $(WEB_DIR) && npm ci && npm run build
+	cd $(SERVER_DIR) && go run ./cmd/licences -version "$(VERSION)"
 
 go-build:
 	cd $(SERVER_DIR) && CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=$(VERSION)" -o bin/cloudbank ./cmd/cloudbank

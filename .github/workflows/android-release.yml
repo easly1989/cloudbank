@@ -1,0 +1,123 @@
+name: Android release
+
+# Builds, signs and checks the real app. release.yml calls it for a release, and
+# android.yml for a dry run: the same steps, so what is tested is what ships.
+# android/RELEASING.md says how to turn the release on.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: vX.Y.Z
+        type: string
+        required: true
+      publish:
+        description: Sign with the real key and attach the app to the release. Else a dry run, which publishes nothing.
+        type: boolean
+        default: false
+    # They are in the environment of the job "sign", but the caller still has to name them.
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+      ANDROID_KEYSTORE_PASSWORD:
+      ANDROID_KEY_ALIAS:
+      ANDROID_KEY_PASSWORD:
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  # The code of others runs in this job, which has no secret and may not write.
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      rebuild: ${{ steps.build.outputs.rebuild }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # Also checks that the committed Gradle wrapper is an official one.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Install the Android NDK
+        run: |
+          ndk=$(sed -n 's/^ *NDK_VERSION: //p' .github/workflows/ci.yml)
+          if [ ! -d "$ANDROID_HOME/ndk/$ndk" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+          fi
+      - name: Build
+        id: build
+        # A build that is started again makes a rebuild: phones take only a higher number.
+        run: |
+          rebuild=$((GITHUB_RUN_ATTEMPT - 1))
+          echo "rebuild=$rebuild" >> "$GITHUB_OUTPUT"
+          bash android/version-test.sh
+          bash android/release.sh build "$TAG" "$rebuild"
+          python3 .github/scripts/check_16kb.py android/app/src/main/jniLibs/*/libcloudbank.so
+      # Not signed, so no phone takes them.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-unsigned
+          path: |
+            android/app/build/outputs/apk/real/release/app-real-release-unsigned.apk
+            android/app/build/outputs/bundle/realRelease/app-real-release.aab
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true # when it is started again
+
+  # No permissions here: the caller gives them, and only a release may write.
+  sign:
+    name: Sign
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.publish && 'android-release' || '' }} # an empty name is none
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install the Android build tools
+        run: |
+          tools=$(sed -n 's/^ *buildToolsVersion = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
+          if [ ! -d "$ANDROID_HOME/build-tools/$tools" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$tools" > /dev/null
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-unsigned
+          path: android/app/build/outputs
+      # The only step with the key, which the script removes from the disk.
+      - name: Sign and check
+        env:
+          # The build's own number: this job can be started again without that one.
+          REBUILD: ${{ needs.build.outputs.rebuild }}
+          DRY_RUN: ${{ !inputs.publish }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash android/release.sh sign "$TAG" "$REBUILD"
+      - name: Attach to the release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" android/out/release/* --clobber

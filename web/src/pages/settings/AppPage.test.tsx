@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { SOURCE_URL } from "../../aboutLinks";
+import { LICENCES_URL, SOURCE_URL } from "../../aboutLinks";
 import { setupStatusQuery } from "../../bootQueries";
 import { i18nReady } from "../../i18n";
 import { makeQueryClient } from "../../queryClient";
@@ -43,7 +43,10 @@ it("says where the accounts are and what the app is, and nothing of backups with
   ]);
   for (const text of ["On this phone", "2 wallets", "3.22.0"]) screen.getByText(text);
   screen.getByText(/^AGPL-3.0/);
-  expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([SOURCE_URL]);
+  expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+    LICENCES_URL,
+    SOURCE_URL,
+  ]);
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 

@@ -6,6 +6,16 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- When you enter a transaction, typing in **Payee** or **Category** highlights the
+  top match: the exact name first, then names that start with the text. **Enter**
+  picks it. **Tab** picks it and moves on, if its name starts with what you typed.
+  When two subcategories share that name, it waits for you to choose (#1045).
+- When you enter a transaction, a subcategory is also found by its path: type
+  `food > groceries` or `food:groceries`, or only the start of each name, such as
+  `f:gro` (#1096).
+
 ### Fixed
 
 - The template list in a new transaction's **⋯** menu scrolls and has a search

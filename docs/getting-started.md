@@ -102,6 +102,13 @@ payee.
   of it, or flip the **−** switch beside it.
 - **Category** and **Date.** Pick a category from the list. The date is
   today unless you change it.
+- **Picking as you type.** In **Payee** and **Category**, typing highlights the
+  top match, an exact name before a longer one. **Enter** picks it, and **Tab**
+  picks it and moves to the next field if its name starts with what you typed.
+  **↑** and **↓** move to another one. If two subcategories have the same name,
+  **Tab** waits in the list until you choose one. For a subcategory you can type
+  its path, `food > groceries` or `food:groceries`; the start of each name is
+  enough.
 - **Account** and **Status.** The account whose register you are in, and
   whether the bank has cleared it yet.
 - **More details.** The memo, the payment mode, a reference number, tags, and

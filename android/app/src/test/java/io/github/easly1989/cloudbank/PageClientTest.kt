@@ -27,6 +27,11 @@ class PageClientTest {
         }
     }
 
+    @Test fun `the app opens again at a page, not at a file`() {
+        for (place in listOf("/", "/settings/app", "/transactions?q=1.50", "/settings/app#a.b")) assertEquals(place, true, isPage(place))
+        for (place in listOf("/licences.txt", "/licences.txt?x=1")) assertEquals(place, false, isPage(place))
+    }
+
     @Test fun `a page that always fails gets no more tries, and one that fails now and then does`() {
         val tries = Tries(6)
         assertEquals(List(6) { true } + false, List(7) { tries.another(1_000_000L + it * 100) })

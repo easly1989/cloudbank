@@ -14,6 +14,7 @@ func TestHandlerCachingAndMissingFiles(t *testing.T) {
 		"sw.js":                {Data: []byte("// sw")},
 		"manifest.webmanifest": {Data: []byte("{}")},
 		"assets/index-abc.js":  {Data: []byte("export {}")},
+		"licences.txt":         {Data: []byte("CloudBank is free software")},
 	})
 
 	cases := []struct {
@@ -26,6 +27,7 @@ func TestHandlerCachingAndMissingFiles(t *testing.T) {
 		{"/sw.js", "no-cache", "// sw", 200},
 		{"/manifest.webmanifest", "no-cache", "{}", 200},
 		{"/assets/index-abc.js", immutable, "export {}", 200},
+		{"/licences.txt", "no-cache", "CloudBank is free software", 200},
 		// A chunk of an older build: 404, not the shell (#578).
 		{"/assets/VehiclesPage-old.js", "no-store", "404", 404},
 		{"/favicon.ico", "no-store", "404", 404},

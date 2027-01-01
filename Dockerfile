@@ -33,11 +33,15 @@ RUN go mod download
 COPY server/ ./
 # Bring in the built SPA so go:embed includes it in the binary.
 COPY --from=web /src/server/internal/webui/dist ./internal/webui/dist
+COPY LICENSE /src/LICENSE
 # Create the data dir here so it can be copied with the runtime user's
 # ownership into the distroless stage (which has no shell to mkdir/chown).
 RUN mkdir -p /data
 ARG VERSION=dev
 ARG DEMO=
+# The licences of all that the image contains, served at /licences.txt.
+RUN --mount=type=bind,from=web,source=/src/web,target=/src/web \
+    go run ./cmd/licences -version "${VERSION}"
 ARG TARGETARCH
 RUN tags=""; if [ "${DEMO}" = "1" ]; then tags="demo"; fi; \
     CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH}" go build -tags "${tags}" \

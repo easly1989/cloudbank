@@ -16,6 +16,9 @@ internal fun goesOut(address: String, origin: String) =
 internal fun refused(address: String, origin: String) =
     !inside(address, origin) && scheme(address) in listOf("https", "http")
 
+/** Whether the app can open again at [place]: a file, whose name has a dot, has no way back to the pages. */
+internal fun isPage(place: String) = '.' !in place.substringBefore('?').substringBefore('#').substringAfterLast('/')
+
 private fun scheme(address: String) = address.substringBefore(':').lowercase()
 
 /** Counts what goes wrong again and again, each time within a minute of the last. */
