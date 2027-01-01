@@ -6,6 +6,13 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- When you enter a transaction, typing in **Payee** or **Category** highlights the
+  top match: the exact name first, then names that start with the text. **Enter**
+  picks it. **Tab** picks it and moves on, if its name starts with what you typed.
+  When two subcategories share that name, it waits for you to choose (#1045).
+
 ## [3.24.0] — 2026-12-31
 
 Splits keep the signs and notes of their lines, Review waits until your choice is

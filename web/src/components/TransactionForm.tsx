@@ -1067,6 +1067,7 @@ export function TransactionForm({
     category: (
       <div>
         <CreatableSelect
+          pickTop
           label={
             fromPayee !== null && categoryId === fromPayee && !isSplit ? (
               <>
@@ -1111,6 +1112,7 @@ export function TransactionForm({
     payee: (
       <CreatableSelect
         ref={payeeRef}
+        pickTop
         data-autofocus={payeeFirst || undefined}
         // It takes the focus as the sheet opens: the list opens on typing or a
         // click, so Escape still closes the sheet at once.
@@ -1454,6 +1456,7 @@ export function TransactionForm({
                     {splits.map((s, i) => (
                       <Group key={i} gap={ENTRY_SHEET.pairGap} wrap="nowrap">
                         <CreatableSelect
+                          pickTop
                           placeholder={t("transactions.category")}
                           aria-label={t("transactions.category")}
                           data={categoryOptions}
