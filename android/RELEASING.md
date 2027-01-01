@@ -34,9 +34,13 @@ password can make updates that phones accept as CloudBank's.
    keytool -exportcert -keystore PATH_TO/cloudbank.p12 -alias cloudbank | sha256sum | cut -c 1-64 > android/signing-cert.sha256
    ```
 
+   Compare it with the SHA-256 that `keytool -list` showed in step 2, without the colons and in lowercase. A
+   mistyped password still makes the command write a number, one that belongs to no key. A wrong file shows only at
+   the first release, and then takes a new patch release.
+
 4. Make the environment `android-release` on GitHub, which will hold the key. Only a tag `v*` can use it, and only
    after the owner has approved that run. Or do it in Settings › Environments: required reviewer, "Selected branches
-   and tags", tag `v*`.
+   and tags", tag `v*`. There, also turn off "Allow administrators to bypass configured protection rules".
 
    ```bash
    gh api -X PUT repos/easly1989/cloudbank/environments/android-release --input - <<EOF
