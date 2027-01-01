@@ -69,8 +69,8 @@ and **Settings › App › Morning reminder**, which starts off. Once a day, aro
   locked phone may show it. What is about your money, such as a low balance or a
   budget, comes only as "A notice from CloudBank". A tap opens the rest.
 - **When the phone blocks it,** the page says so and leads to the phone's settings.
-  The reminder starts by itself once you allow it there, unless you press the switch:
-  that turns it off.
+  The reminder starts by itself once you allow it there. A press on the switch asks the
+  phone again.
 - **To prepare it,** the app adds the scheduled transactions that are due, as it does
   when you open it. Nothing is sent outside the phone.
 

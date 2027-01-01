@@ -82,7 +82,7 @@ internal class Reminders(
     fun turn(on: Boolean) {
         note {
             putBoolean("on", on)
-            if (on && untilNext(now(), done) == Duration.ZERO) putString("done", "${now().toLocalDate()}") // not at once, but tomorrow
+            if (on && !this@Reminders.on && untilNext(now(), done) == Duration.ZERO) putString("done", "${now().toLocalDate()}") // not at once, but tomorrow
         }
         if (on) openChannel()
         book()
