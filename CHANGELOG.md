@@ -14,7 +14,7 @@ All notable changes to CloudBank are documented here. The format is based on
   When two subcategories share that name, it waits for you to choose (#1045).
 - When you enter a transaction, a subcategory is also found by its path: type
   `food > groceries` or `food:groceries`, or only the start of each name, such as
-  `f:gro`.
+  `f:gro` (#1096).
 
 ## [3.24.0] — 2026-12-31
 
