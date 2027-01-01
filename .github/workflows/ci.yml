@@ -315,6 +315,7 @@ jobs:
             if curl -fsS http://localhost:8080/healthz; then ok=1; break; fi
             sleep 1
           done
+          curl -fsS http://localhost:8080/licences.txt | grep -F 'modernc.org/sqlite v' || ok=
           docker logs cb
           docker rm -f cb
           test -n "$ok"
@@ -455,7 +456,7 @@ jobs:
           cache-dependency-path: server/go.sum
       - name: Build the web app into the server
         working-directory: web
-        run: npm ci && npm run build
+        run: npm ci && npm run build && cd ../server && go run ./cmd/licences
       - name: Build the phone's server
         working-directory: server
         run: go build -tags phone -o "$RUNNER_TEMP/cloudbank-phone" ./cmd/cloudbank

@@ -9,6 +9,7 @@ on:
       - "web/**"
       - "api/**"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-release.yml"
       - ".github/workflows/ci.yml" # has the NDK version
       - ".github/scripts/check_16kb.py"
   push:
@@ -19,6 +20,7 @@ on:
       - "web/**"
       - "api/**"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-release.yml"
       - ".github/workflows/ci.yml" # has the NDK version
       - ".github/scripts/check_16kb.py"
   # Everything, for a pull request too: gh workflow run android.yml --ref BRANCH
@@ -37,6 +39,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What a release does, with a key that this run makes and forgets. It has no
+  # secrets. What it signs stays in it: the real app may leave only with the real key.
+  release-dry-run:
+    name: Release, dry run
+    if: ${{ !inputs.screenshots }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/android-release.yml
+    with:
+      tag: v9.87.65
+
   emulator:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest

@@ -93,6 +93,22 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # The Android app, attached to the release (android/RELEASING.md). Off until the
+  # variable is set. Nothing waits for it, so it cannot hold up the image.
+  android:
+    if: github.event_name == 'release' && !github.event.release.prerelease && vars.ANDROID_RELEASE_ENABLED == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-release.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+      publish: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
   # Tell the website: versions.json on the site-data branch (see the script).
   versions:
     needs: build-push

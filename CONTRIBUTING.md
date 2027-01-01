@@ -145,7 +145,7 @@ directly. Each target is only a line or two:
 | `make web-dev` | `cd web && npm run dev` |
 | `make lint` | `cd server && go vet ./...` then `cd web && npm run lint` |
 | `make test` | `cd server && go test ./... -race -count=1` then `cd web && npm run test` |
-| `make build` | `cd web && npm run build` then `cd server && go build ./cmd/cloudbank` |
+| `make build` | `cd web && npm run build` then `cd server && go run ./cmd/licences && go build ./cmd/cloudbank` |
 
 `make gen` is the one worth spelling out, because of the copy at the end:
 
