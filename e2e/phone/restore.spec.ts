@@ -117,7 +117,7 @@ test("a backup comes back on a new phone, and the page says so once", async ({
     page.getByRole("heading", { name: "I tuoi conti sono tornati" }),
   ).toBeVisible();
   await expect(
-    page.getByText("1 portafoglio e 2 movimenti, fino al 15 gennaio."),
+    page.getByText("1 portafoglio e 2 movimenti, fino al 15 gennaio 2026."),
   ).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Apri CloudBank" }).click();
