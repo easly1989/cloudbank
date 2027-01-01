@@ -460,6 +460,55 @@ it("does not save an edit before the transfer has arrived", async () => {
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
+// The templates a new entry can start from (#1076). jsdom has no layout, so the
+// menu counts as hidden once it is placed: its items are looked up as such.
+const menuItem = (name: string) => screen.queryByRole("menuitem", { name, hidden: true });
+const template = (id: number, name: string) =>
+  ({
+    id,
+    name,
+    accountId: 1,
+    amount: -900,
+    paymentMode: 0,
+    status: 0,
+    info: "",
+    memo: `Memo of ${name}`,
+    tags: [],
+    isSplit: false,
+    isTransfer: false,
+  }) as unknown as Template;
+
+async function openTemplates() {
+  open(null, { fresh: true, templates: [template(1, "Rent"), template(2, "Café lunch")] });
+  fireEvent.click(await screen.findByRole("button", { name: "Templates" }));
+  return screen.findByRole("searchbox", { name: "Find a template" });
+}
+
+it("finds a template by part of its name, accents or not, and fills it in", async () => {
+  const find = await openTemplates();
+  expect(menuItem("Rent")).toBeInTheDocument();
+  fireEvent.change(find, { target: { value: "cafe" } });
+  expect(menuItem("Rent")).toBeNull();
+  fireEvent.click(menuItem("Café lunch")!);
+  expect(await screen.findByDisplayValue("Memo of Café lunch")).toBeInTheDocument();
+});
+
+it("says when no template matches, and keeps Save as template", async () => {
+  const find = await openTemplates();
+  fireEvent.change(find, { target: { value: "zzz" } });
+  expect(screen.getByText("No template matches.")).toBeInTheDocument();
+  expect(menuItem("Save as template")).toBeInTheDocument();
+});
+
+it("announces that no template matches", async () => {
+  const find = await openTemplates();
+  // The region is there before its text, or nothing is announced.
+  const status = find.closest("[data-menu-dropdown]")!.querySelector("[role=status]");
+  expect(status).toBeEmptyDOMElement();
+  fireEvent.change(find, { target: { value: "zzz" } });
+  expect(status).toHaveTextContent("No template matches.");
+});
+
 // Typing highlights the top match, so Tab picks it on the way out (#1045).
 it("picks the payee, the category and a split line's category with Tab", async () => {
   vi.mocked(listPayees).mockResolvedValueOnce([{ id: 3, name: "Corner shop" }] as never);

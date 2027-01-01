@@ -252,9 +252,9 @@ the monthly rent, saved to fill in the entry sheet.
 - **Saving one.** Right-click a transaction in the register and choose **Save as
   template**. You can also use **Save as template** in the entry sheet's **⋯**
   menu.
-- **Using one.** In the entry sheet, the **⋯** menu lists your templates; picking
-  one fills in the sheet. The transaction you save remembers the template it
-  came from.
+- **Using one.** In the entry sheet, the **⋯** menu lists your templates, with a
+  search field above them; picking one fills in the sheet. The
+  transaction you save remembers the template it came from.
 - **The Templates page** shows them in two groups:
   - **For quick entry**: the ones you pick yourself, the most used first, with
     how many times each was used in the last twelve months and when last.

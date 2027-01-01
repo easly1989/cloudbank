@@ -16,6 +16,12 @@ All notable changes to CloudBank are documented here. The format is based on
   `food > groceries` or `food:groceries`, or only the start of each name, such as
   `f:gro` (#1096).
 
+### Fixed
+
+- The template list in a new transaction's **⋯** menu scrolls and has a search
+  field. A long one ran off the screen and took **Save as template** with it
+  (#1076).
+
 ## [3.24.0] — 2026-12-31
 
 Splits keep the signs and notes of their lines, Review waits until your choice is
