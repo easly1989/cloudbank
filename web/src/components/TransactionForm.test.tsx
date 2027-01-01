@@ -487,6 +487,7 @@ it("picks the payee, the category and a split line's category with Tab", async (
   fireEvent.click(await screen.findByRole("button", { name: "Add split line" }));
   const lines = await screen.findAllByRole("combobox", { name: "Category" });
   await pick(lines.at(-1)!, "foo", /^Food$/);
+  await pick(lines.at(-1)!, "food > gro", /Food › Groceries/);
   expect(createTransaction).not.toHaveBeenCalled();
 });
 

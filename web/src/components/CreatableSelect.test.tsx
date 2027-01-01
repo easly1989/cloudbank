@@ -80,9 +80,9 @@ describe("CreatableSelect with pickTop", () => {
   const categories = [
     { value: "1", label: "Big Groceries" },
     { value: "2", label: "Food" },
-    { value: "3", label: "   Food › Groceries", name: "Groceries" },
+    { value: "3", label: "   Food › Groceries", name: "Groceries", parent: "Food" },
     { value: "4", label: "Travel" },
-    { value: "5", label: "   Travel › Seafood", name: "Seafood" },
+    { value: "5", label: "   Travel › Seafood", name: "Seafood", parent: "Travel" },
   ];
 
   function Picker({
@@ -94,7 +94,7 @@ describe("CreatableSelect with pickTop", () => {
   }: {
     pickTop?: boolean;
     start?: string | null;
-    data?: typeof categories;
+    data?: { value: string; label: string; name?: string; parent?: string }[];
     loading?: boolean;
     onCreate?: (name: string) => Promise<string | null>;
   }) {
@@ -159,6 +159,110 @@ describe("CreatableSelect with pickTop", () => {
     expect(shown()).toEqual(["Food", "Travel › Food", "Food court", "Food › Groceries"]);
     press(key);
     expect(picked()).toBe("4");
+  });
+
+  // "parent > child" or "parent:child", each by the start of its name.
+  describe("with a category's path", () => {
+    const sub = (value: string, parent: string, name: string) => ({
+      value,
+      label: `   ${parent} › ${name}`,
+      name,
+      parent,
+    });
+    const paths = [
+      { value: "1", label: "Foodstuff", name: "Foodstuff" },
+      sub("2", "Foodstuff", "Market"),
+      { value: "3", label: "Food", name: "Food" },
+      sub("4", "Food", "Market hall"),
+      sub("5", "Food", "Market"),
+      { value: "6", label: "Travel", name: "Travel" },
+      sub("7", "Travel", "Food"),
+    ];
+
+    it.each(["Travel > Food", "travel>food", "tra > fo", "t:f", "Travel: food", "Travel › Foo"])(
+      "picks the subcategory for “%s”, with Enter and with Tab",
+      (text) => {
+        for (const key of ["Enter", "Tab"]) {
+          const { unmount } = render(<Picker data={paths} />);
+          type(text);
+          expect(shown()).toEqual(["Travel › Food"]);
+          expect(highlighted()).toBe("Travel › Food");
+          press(key);
+          expect(picked()).toBe("7");
+          unmount();
+        }
+      },
+    );
+
+    it("puts exact names first", () => {
+      render(<Picker data={paths} />);
+      type("food > market");
+      expect(shown()).toEqual(["Food › Market", "Foodstuff › Market", "Food › Market hall"]);
+      expect(highlighted()).toBe("Food › Market");
+    });
+
+    it("lists the subcategories of a parent alone, and Tab picks none of them", () => {
+      render(<Picker data={paths} />);
+      type("travel >");
+      expect(shown()).toEqual(["Travel › Food"]);
+      press("Tab");
+      expect(picked()).toBe("none");
+      press("Enter");
+      expect(picked()).toBe("7");
+    });
+
+    it("offers to create what no path matches, and never does it by itself", () => {
+      const onCreate = vi.fn(() => Promise.resolve(null));
+      render(<Picker data={paths} onCreate={onCreate} />);
+      for (const text of ["travel > ood", "ravel > food", "> food", "food > travel"]) {
+        type(text);
+        expect(shown()).toEqual([`Add “${text}”`]);
+        expect(highlighted()).toBeNull();
+        press("Enter");
+        press("Tab");
+      }
+      expect(onCreate).not.toHaveBeenCalled();
+      expect(picked()).toBe("none");
+    });
+
+    it("still finds a name that has the sign in it", () => {
+      const data = [
+        { value: "1", label: "Car: fuel", name: "Car: fuel" },
+        sub("2", "Car: old", "Tax"),
+      ];
+      render(<Picker data={data} />);
+      type("car: f");
+      expect(shown()).toEqual(["Car: fuel", "Add “car: f”"]);
+      type("car: old > t");
+      expect(shown()).toEqual(["Car: old › Tax"]);
+    });
+
+    it("changes nothing without pickTop", () => {
+      render(<Picker data={paths} pickTop={false} />);
+      type("travel > food");
+      expect(shown()).toEqual(["Add “travel > food”"]);
+    });
+
+    it("tells two subcategories of one name apart, with Enter and with Tab", () => {
+      const data = [
+        sub("1", "Car", "Insurance"),
+        sub("2", "Cottage", "Insurance"),
+        sub("3", "Home", "Insurance"),
+      ];
+      for (const key of ["Enter", "Tab"]) {
+        const { unmount } = render(<Picker data={data} />);
+        type("ho:insur");
+        expect(shown()).toEqual(["Home › Insurance"]);
+        press(key);
+        expect(picked()).toBe("3");
+        unmount();
+      }
+      render(<Picker data={data} />);
+      type("c:insur");
+      expect(shown()).toEqual(["Car › Insurance", "Cottage › Insurance"]);
+      expect(press("Tab")).toBe(false);
+      expect(picked()).toBe("none");
+    });
   });
 
   // Two subcategories can have one name, and only the parent tells them apart.
