@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
 
-import { SOURCE_URL, useVersion } from "../../aboutLinks";
+import { LICENCES_URL, SOURCE_URL, useVersion } from "../../aboutLinks";
 import { useInApp } from "../../bootQueries";
 import { useWallet } from "../../wallet/WalletProvider";
 import { AppBackups } from "./AppBackups";
@@ -28,7 +28,7 @@ export function AppSection() {
       <AppBackups />
       <SettingsGroup title={t("settings.about")}>
         <SettingRow id="app-version" description={version ?? "…"} />
-        <SettingRow id="app-licence" />
+        <SettingRow id="app-licence" href={LICENCES_URL} />
         <SettingRow id="app-source" href={SOURCE_URL} />
       </SettingsGroup>
     </div>

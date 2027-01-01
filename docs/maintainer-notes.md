@@ -102,7 +102,12 @@ Vite builds **into `server/internal/webui/dist`** so `//go:embed` picks it up â€
 without a frontend build serves a placeholder page, which is expected.
 
 **Android (`android/`)** â€” a Gradle project whose app runs the server as a child process.
-`android/README.md` says how to build and test it.
+`android/README.md` says how to build and test it, and `android/RELEASING.md` how it is signed and released.
+
+**Licences of what is bundled**: `server/cmd/licences` writes `/licences.txt` into the embedded pages, for the
+image and for the app. It lists what each build really contains, and fails on a licence that is not in its
+`allowed` map or a text it does not know. Check a new one against the AGPL-3.0 before adding it. A package that
+the pages import must be in `dependencies`, not `devDependencies`, or it would be missing there.
 
 **Other top-level dirs**: `e2e/` is Playwright against the real container, plus the audits and
 `screenshots.mjs`; `docs/` holds user-facing guides, except `docs/research/`: maintainers' notes

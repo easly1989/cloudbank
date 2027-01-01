@@ -430,7 +430,7 @@ class MainActivity : Activity() {
 
         /** Called for every step inside the page too. */
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-            if (inside(url, origin)) place = url.removePrefix(origin).ifEmpty { "/" }
+            if (inside(url, origin)) url.removePrefix(origin).ifEmpty { "/" }.let { if (isPage(it)) place = it }
             offerBack()
         }
 
