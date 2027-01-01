@@ -79,6 +79,7 @@ import { RegisterTable } from "./RegisterTable";
 import phoneClasses from "./RegisterPhone.module.css";
 import { useBankLine } from "./useBankLine";
 import { MergeRowsModal } from "./MergeRowsModal";
+import { MoveModal } from "./MoveModal";
 import { mergeBlock, type MergeRow } from "./mergeRows";
 import { clearedFacets, registerChips } from "./registerChips";
 import { noPanels, type PanelId, type RegisterPanels } from "./registerPanels";
@@ -765,6 +766,38 @@ export function TransactionsPage() {
       notifyError(err);
     }
   };
+  // The transaction being moved to another account.
+  const [moving, setMoving] = useState<number | null>(null);
+  const endMove = (movedTo: number | null) => {
+    if (moving != null && movedTo != null && selected.has(moving)) toggleAll([moving], false);
+    setMoving(null);
+    if (movedTo == null) return;
+    const name = accounts.find((a) => a.id === movedTo)?.name ?? "";
+    const id = `move-${Date.now()}`;
+    notifications.show({
+      id,
+      color: "green",
+      autoClose: 10000,
+      closeButtonProps: { "aria-label": t("common.close") },
+      message: (
+        <Group justify="space-between" wrap="nowrap" gap="sm">
+          <Text fz="sm">{t("move.done", { account: name })}</Text>
+          <Button
+            size="compact-sm"
+            variant="subtle"
+            // A long account name is cut rather than pushed off the message.
+            style={{ flexShrink: 0, maxWidth: "60%" }}
+            onClick={() => {
+              notifications.hide(id);
+              navigate(`/transactions?account=${movedTo}`);
+            }}
+          >
+            {t("move.open", { account: name })}
+          </Button>
+        </Group>
+      ),
+    });
+  };
   const refreshMerged = () => {
     invalidate();
     for (const key of ["review", "dashboard"])
@@ -1311,6 +1344,7 @@ export function TransactionsPage() {
           onToggleStatus={changeStatus}
           reconciling={reconciling}
           onSaveTemplate={templateFromRow}
+          onMove={(r) => setMoving(r.id)}
           onBulkMerge={canMerge && !mergeWhy ? () => void openMerge() : undefined}
           onBulkEdit={() => setBulkEditOpen(true)}
           onBulkDelete={deleteSelected}
@@ -1374,6 +1408,7 @@ export function TransactionsPage() {
           onDelete={deleteRow}
           onToggleStatus={changeStatus}
           onSaveTemplate={templateFromRow}
+          onMove={(r) => setMoving(r.id)}
           onBulkMerge={canMerge && !mergeWhy ? () => void openMerge() : undefined}
           onBulkEdit={() => setBulkEditOpen(true)}
           onBulkDelete={deleteSelected}
@@ -1458,6 +1493,19 @@ export function TransactionsPage() {
           accountName={account.name}
           onClose={() => setMerging(null)}
           onMerged={merged}
+        />
+      )}
+
+      {moving != null && (
+        <MoveModal
+          walletId={walletId}
+          id={moving}
+          accounts={accounts}
+          payees={payeesQuery.data ?? []}
+          categories={categoriesQuery.data ?? []}
+          fmt={fmt}
+          onChanged={refreshMerged}
+          onEnd={endMove}
         />
       )}
 

@@ -183,13 +183,35 @@ type Transaction struct {
 	BankDay     string `json:"bankDay,omitempty"` // the bank's, when the date is not or was not
 	// BankPending says whether the bank had not booked it yet. A backup from before
 	// it was recorded has none, and the status then says it (see Restore).
-	BankPending *bool    `json:"bankPending,omitempty"`
-	Tags        []string `json:"tags,omitempty"`
-	Splits      []Split  `json:"splits,omitempty"`
-	VehicleID   *int64   `json:"vehicleId,omitempty"`
+	BankPending *bool `json:"bankPending,omitempty"`
+	// OtherRefs are the refs it answers for besides, so that no bank adds it again:
+	// those of rows merged into it, and its own when it was moved, for the account
+	// it came from. BankDay and BankPending are then that account's.
+	OtherRefs []OtherRef `json:"otherRefs,omitempty"`
+	Tags      []string   `json:"tags,omitempty"`
+	Splits    []Split    `json:"splits,omitempty"`
+	VehicleID *int64     `json:"vehicleId,omitempty"`
 	// TemplateID is the template of the schedule that posted it, which is how
 	// the schedules calendar finds it (#546).
 	TemplateID *int64 `json:"templateId,omitempty"`
+}
+
+// OtherRef is an import ref that a transaction answers for in an account.
+type OtherRef struct {
+	AccountID int64  `json:"accountId"`
+	ImportRef string `json:"importRef"`
+	Pending   bool   `json:"pending,omitempty"` // the bank had not booked it yet
+}
+
+// refAccount is the account the transaction's own ref belongs to: the one it came
+// from when it was moved.
+func (t Transaction) refAccount() int64 {
+	for _, o := range t.OtherRefs {
+		if o.ImportRef == t.ImportRef && o.AccountID != t.AccountID {
+			return o.AccountID
+		}
+	}
+	return t.AccountID
 }
 
 // Transfer links two transactions as an internal transfer.
@@ -528,6 +550,38 @@ func (s *Service) exportData(ctx context.Context, walletID int64) (*Document, er
 		doc.Vehicles = append(doc.Vehicles, Vehicle{ID: v.ID, Name: v.Name, Plate: v.Plate, Notes: v.Notes})
 	}
 
+	// By account and ref, for all of them first: a moved row's are not its account's.
+	type refKey struct {
+		account int64
+		ref     string
+	}
+	bankDays, pending, otherRefs := map[refKey]string{}, map[refKey]bool{}, map[int64][]OtherRef{}
+	for _, a := range accts {
+		kept, err := q.ListImportRefDays(ctx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, k := range kept {
+			bankDays[refKey{a.ID, k.ImportRef}] = k.Day
+		}
+		refs, err := q.ListPendingImportRefs(ctx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refs {
+			pending[refKey{a.ID, r}] = true
+		}
+		merged, err := q.ListMergedImportRefs(ctx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range merged {
+			if m.TransactionID.Valid {
+				otherRefs[m.TransactionID.Int64] = append(otherRefs[m.TransactionID.Int64],
+					OtherRef{AccountID: a.ID, ImportRef: m.ImportRef, Pending: pending[refKey{a.ID, m.ImportRef}]})
+			}
+		}
+	}
 	for _, a := range accts {
 		rows, err := q.ListTransactionsForAccount(ctx, db.ListTransactionsForAccountParams{
 			AccountID: a.ID, Limit: 1 << 31, Offset: 0,
@@ -535,32 +589,18 @@ func (s *Service) exportData(ctx context.Context, walletID int64) (*Document, er
 		if err != nil {
 			return nil, err
 		}
-		kept, err := q.ListImportRefDays(ctx, a.ID)
-		if err != nil {
-			return nil, err
-		}
-		bankDays := map[string]string{}
-		for _, k := range kept {
-			bankDays[k.ImportRef] = k.Day
-		}
-		refs, err := q.ListPendingImportRefs(ctx, a.ID)
-		if err != nil {
-			return nil, err
-		}
-		pending := map[string]bool{}
-		for _, r := range refs {
-			pending[r] = true
-		}
 		for _, r := range rows {
 			txn := Transaction{
 				ID: r.ID, AccountID: r.AccountID, Date: r.Date, Amount: r.Amount,
 				PaymentMode: r.PaymentMode, Status: r.Status, Info: r.Info,
 				PayeeID: dbconv.NullToPtr(r.PayeeID), CategoryID: dbconv.NullToPtr(r.CategoryID), Memo: r.Memo,
 				IsSplit: r.IsSplit != 0, ImportRef: r.ImportRef, VehicleID: dbconv.NullToPtr(r.VehicleID),
-				TemplateID: dbconv.NullToPtr(r.TemplateID), BankDay: bankDays[r.ImportRef],
+				TemplateID: dbconv.NullToPtr(r.TemplateID), OtherRefs: otherRefs[r.ID],
 			}
+			ref := refKey{txn.refAccount(), r.ImportRef}
+			txn.BankDay = bankDays[ref]
 			if strings.HasPrefix(r.ImportRef, transaction.EnableBankingRefPrefix) {
-				p := pending[r.ImportRef]
+				p := pending[ref]
 				txn.BankPending = &p
 			}
 			if txn.Tags, err = q.ListTransactionTags(ctx, r.ID); err != nil {
@@ -886,12 +926,32 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 			return 0, err
 		}
 		txnMap[t.ID] = row.ID
+		for _, o := range t.OtherRefs {
+			account, ok := accMap[o.AccountID]
+			if !ok || o.ImportRef == "" {
+				continue
+			}
+			if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
+				AccountID: account, ImportRef: o.ImportRef, TransactionID: sql.NullInt64{Int64: row.ID, Valid: true},
+			}); err != nil {
+				return 0, err
+			}
+			if o.Pending {
+				if err := q.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: account, ImportRef: o.ImportRef}); err != nil {
+					return 0, err
+				}
+			}
+		}
+		refAccount, ok := accMap[t.refAccount()]
+		if !ok {
+			refAccount = row.AccountID
+		}
 		if _, err := time.Parse("2006-01-02", t.BankDay); err == nil && t.ImportRef != "" {
 			// As KeepImportRefDay has it. Without BankPending it counts as booked, as
 			// always: a new payment on the row's date could be lost otherwise.
 			unbooked := t.BankPending != nil && *t.BankPending && t.Status < transaction.StatusReconciled
 			if err := q.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{
-				AccountID: row.AccountID, ImportRef: t.ImportRef, Day: t.BankDay,
+				AccountID: refAccount, ImportRef: t.ImportRef, Day: t.BankDay,
 				Booked: dbconv.B2i(!unbooked),
 			}); err != nil {
 				return 0, err
@@ -902,7 +962,7 @@ func (s *Service) Restore(ctx context.Context, userID int64, doc *Document) (int
 			pending = *t.BankPending
 		}
 		if pending && strings.HasPrefix(t.ImportRef, transaction.EnableBankingRefPrefix) {
-			if err := q.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: row.AccountID, ImportRef: t.ImportRef}); err != nil {
+			if err := q.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: refAccount, ImportRef: t.ImportRef}); err != nil {
 				return 0, err
 			}
 		}

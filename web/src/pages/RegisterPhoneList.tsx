@@ -63,6 +63,7 @@ export interface RegisterPhoneListProps {
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
   onSaveTemplate: (row: RegisterRow) => void;
+  onMove: (row: RegisterRow) => void;
   onBulkMerge?: () => void;
   onBulkEdit?: () => void;
   onBulkDelete?: () => void;
@@ -91,6 +92,7 @@ export function RegisterPhoneList({
   onDelete,
   onToggleStatus,
   onSaveTemplate,
+  onMove,
   onBulkMerge,
   onBulkEdit,
   onBulkDelete,
@@ -290,6 +292,7 @@ export function RegisterPhoneList({
         onDelete={onDelete}
         onToggleStatus={onToggleStatus}
         onSaveTemplate={onSaveTemplate}
+        onMove={onMove}
         onBulkMerge={onBulkMerge}
         onBulkEdit={onBulkEdit}
         onBulkDelete={onBulkDelete}

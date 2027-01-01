@@ -40,6 +40,22 @@ func (q *Queries) DeleteMergedImportRef(ctx context.Context, arg DeleteMergedImp
 	return err
 }
 
+const deleteMovedImportRef = `-- name: DeleteMovedImportRef :exec
+DELETE FROM merged_import_refs WHERE account_id = ? AND import_ref = ? AND transaction_id = ?
+`
+
+type DeleteMovedImportRefParams struct {
+	AccountID     int64
+	ImportRef     string
+	TransactionID sql.NullInt64
+}
+
+// The row is back in the account, and has the ref itself.
+func (q *Queries) DeleteMovedImportRef(ctx context.Context, arg DeleteMovedImportRefParams) error {
+	_, err := q.db.ExecContext(ctx, deleteMovedImportRef, arg.AccountID, arg.ImportRef, arg.TransactionID)
+	return err
+}
+
 const deleteReviewSnooze = `-- name: DeleteReviewSnooze :exec
 DELETE FROM review_snoozes WHERE transaction_id = ? AND wallet_id = ?
 `
@@ -61,6 +77,24 @@ DELETE FROM transaction_merges WHERE wallet_id = ?
 func (q *Queries) DeleteTransactionMerge(ctx context.Context, walletID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteTransactionMerge, walletID)
 	return err
+}
+
+const getImportRefAccount = `-- name: GetImportRefAccount :one
+SELECT a.id FROM transactions t
+JOIN accounts a ON a.id = COALESCE((
+  SELECT m.account_id FROM merged_import_refs m
+  WHERE m.transaction_id = t.id AND m.import_ref = t.import_ref AND m.account_id <> t.account_id), t.account_id)
+WHERE t.id = ?
+`
+
+// The account a transaction's ref belongs to, which is where its bank sends it and
+// where its day and pending mark are kept: the one it came from when it was moved,
+// its own otherwise.
+func (q *Queries) GetImportRefAccount(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getImportRefAccount, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const getReviewSnoozeUntil = `-- name: GetReviewSnoozeUntil :one
@@ -94,6 +128,25 @@ func (q *Queries) GetTransactionMerge(ctx context.Context, walletID int64) (Tran
 	var i TransactionMerge
 	err := row.Scan(&i.WalletID, &i.Undo, &i.CreatedAt)
 	return i, err
+}
+
+const importRefIsFromElsewhere = `-- name: ImportRefIsFromElsewhere :one
+SELECT EXISTS (SELECT 1 FROM merged_import_refs
+  WHERE transaction_id = ? AND import_ref = ? AND account_id <> ?)
+`
+
+type ImportRefIsFromElsewhereParams struct {
+	TransactionID sql.NullInt64
+	ImportRef     string
+	AccountID     int64
+}
+
+// Whether a row brought its ref along from another account.
+func (q *Queries) ImportRefIsFromElsewhere(ctx context.Context, arg ImportRefIsFromElsewhereParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, importRefIsFromElsewhere, arg.TransactionID, arg.ImportRef, arg.AccountID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const insertDuplicateDismissal = `-- name: InsertDuplicateDismissal :exec
@@ -304,22 +357,27 @@ func (q *Queries) ListDuplicateDismissalsFor(ctx context.Context, id int64) ([]L
 }
 
 const listImportRefsMergedInto = `-- name: ListImportRefsMergedInto :many
-SELECT import_ref FROM merged_import_refs WHERE transaction_id = ?
+SELECT account_id, import_ref FROM merged_import_refs WHERE transaction_id = ?
 `
 
-func (q *Queries) ListImportRefsMergedInto(ctx context.Context, transactionID sql.NullInt64) ([]string, error) {
+type ListImportRefsMergedIntoRow struct {
+	AccountID int64
+	ImportRef string
+}
+
+func (q *Queries) ListImportRefsMergedInto(ctx context.Context, transactionID sql.NullInt64) ([]ListImportRefsMergedIntoRow, error) {
 	rows, err := q.db.QueryContext(ctx, listImportRefsMergedInto, transactionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []ListImportRefsMergedIntoRow{}
 	for rows.Next() {
-		var import_ref string
-		if err := rows.Scan(&import_ref); err != nil {
+		var i ListImportRefsMergedIntoRow
+		if err := rows.Scan(&i.AccountID, &i.ImportRef); err != nil {
 			return nil, err
 		}
-		items = append(items, import_ref)
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -818,6 +876,36 @@ func (q *Queries) MoveMailMessagesByIDs(ctx context.Context, arg MoveMailMessage
 	}
 	_, err := q.db.ExecContext(ctx, query, queryParams...)
 	return err
+}
+
+const recordMovedImportRef = `-- name: RecordMovedImportRef :execrows
+INSERT INTO merged_import_refs (account_id, import_ref, transaction_id)
+SELECT ?1, ?2, t.id FROM transactions t
+WHERE t.id = ?3 AND t.wallet_id = ?4
+  AND t.account_id <> ?1 AND ?2 <> ''
+ON CONFLICT DO NOTHING
+`
+
+type RecordMovedImportRefParams struct {
+	AccountID     int64
+	ImportRef     string
+	TransactionID int64
+	WalletID      int64
+}
+
+// A row that was moved to another account keeps answering for the ref its bank
+// sends for this one. Nothing for a row that is in the account.
+func (q *Queries) RecordMovedImportRef(ctx context.Context, arg RecordMovedImportRefParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, recordMovedImportRef,
+		arg.AccountID,
+		arg.ImportRef,
+		arg.TransactionID,
+		arg.WalletID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const restoreTransaction = `-- name: RestoreTransaction :exec

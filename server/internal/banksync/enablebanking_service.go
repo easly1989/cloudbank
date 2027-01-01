@@ -866,7 +866,7 @@ func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID in
 				if err := s.q.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: accountID, ImportRef: ref}); err != nil {
 					return err
 				}
-				if err := s.q.CarryPendingImportRef(ctx, db.CarryPendingImportRefParams{NewRef: ref, ID: c.ID}); err != nil {
+				if err := s.q.CarryPendingImportRef(ctx, db.CarryPendingImportRefParams{NewRef: ref, AccountID: accountID, ID: c.ID}); err != nil {
 					return err
 				}
 				if err := s.q.SetTransactionImportRef(ctx, db.SetTransactionImportRefParams{
@@ -876,6 +876,17 @@ func (s *Service) ebRekeyChangedRefs(ctx context.Context, walletID, accountID in
 				}
 				if err := s.q.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: accountID, ImportRef: c.ImportRef}); err != nil {
 					return err
+				}
+				// A row that was moved to another account answers for this one by its
+				// new reference from now on.
+				moved, err := s.q.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{AccountID: accountID, ImportRef: ref, TransactionID: c.ID, WalletID: walletID})
+				if err != nil {
+					return err
+				}
+				if moved > 0 {
+					if err := s.q.DeleteMergedImportRef(ctx, db.DeleteMergedImportRefParams{AccountID: accountID, ImportRef: c.ImportRef}); err != nil {
+						return err
+					}
 				}
 				if kept {
 					if err := s.q.DeleteImportRefDay(ctx, db.DeleteImportRefDayParams{AccountID: accountID, ImportRef: c.ImportRef}); err != nil {

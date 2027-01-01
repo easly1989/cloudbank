@@ -7,14 +7,21 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: ListImportRefsForAccount :many
-SELECT DISTINCT import_ref
-FROM transactions
-WHERE account_id = ? AND import_ref <> '';
+-- Not the Enable Banking refs of rows that were moved in: those belong to the
+-- account they came from, and this one's bank can send the same.
+SELECT DISTINCT t.import_ref
+FROM transactions t
+WHERE t.account_id = ? AND t.import_ref <> '' AND (t.import_ref NOT LIKE 'enablebanking:%' OR t.id NOT IN (
+  SELECT o.id FROM merged_import_refs f
+  JOIN transactions o ON o.id = f.transaction_id AND o.import_ref = f.import_ref AND o.account_id <> f.account_id));
 
 -- name: ListImportRefMetaForAccount :many
-SELECT id, import_ref, status
-FROM transactions
-WHERE account_id = ? AND import_ref <> '';
+-- As ListImportRefsForAccount, with the rows.
+SELECT t.id, t.import_ref, t.status
+FROM transactions t
+WHERE t.account_id = ? AND t.import_ref <> '' AND (t.import_ref NOT LIKE 'enablebanking:%' OR t.id NOT IN (
+  SELECT o.id FROM merged_import_refs f
+  JOIN transactions o ON o.id = f.transaction_id AND o.import_ref = f.import_ref AND o.account_id <> f.account_id));
 
 -- name: GetTransaction :one
 SELECT * FROM transactions WHERE id = ? LIMIT 1;
@@ -80,6 +87,11 @@ UPDATE transactions SET
     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 WHERE id = ?;
 
+-- name: MoveTransaction :exec
+UPDATE transactions SET
+    account_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE id = ?;
+
 -- name: UpdateTransactionStatus :exec
 UPDATE transactions SET
     status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -115,6 +127,16 @@ DELETE FROM transactions WHERE id = ?;
 SELECT * FROM transactions
 WHERE account_id = ? AND amount = ? AND date >= ? AND date <= ?
 ORDER BY date DESC;
+
+-- name: FindMovedPendingTransactions :many
+-- Pending rows of the bank that came to this account and were moved to another:
+-- the row that books one is still sent for this account.
+SELECT t.* FROM merged_import_refs m
+CROSS JOIN transactions t ON t.id = m.transaction_id
+WHERE m.account_id = ? AND t.account_id <> m.account_id AND t.import_ref = m.import_ref
+  AND m.import_ref LIKE '%:pending:%'
+  AND t.amount = ? AND t.date >= ? AND t.date <= ?
+ORDER BY t.date DESC;
 
 -- name: SearchTransactions :many
 -- Wallet-wide register search: case-insensitive substring match of @q against

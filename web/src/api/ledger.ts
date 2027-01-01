@@ -31,6 +31,8 @@ export interface Transaction {
   attachmentCount?: number;
   /** The bank's or a mail's ("mail:…") reference of an imported row; single transaction only. */
   importRef?: string;
+  /** Written by an import or a restore, without a reference; single transaction only. */
+  fromFile?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -363,6 +365,23 @@ export const setTransactionStatus = (
   api.patch<void>(
     `/api/v1/wallets/${walletId}/transactions/${id}/status`,
     { status },
+    reconciledLimit(known),
+  );
+
+/**
+ * Puts a transaction on another account; of a transfer, only this side. A
+ * reconciled one arrives as cleared, and `replacementId` is reconciled in its place.
+ */
+export const moveTransaction = (
+  walletId: number,
+  id: number,
+  accountId: number,
+  known?: number,
+  replacementId?: number,
+) =>
+  api.patch<void>(
+    `/api/v1/wallets/${walletId}/transactions/${id}/account`,
+    { accountId, replacementId },
     reconciledLimit(known),
   );
 

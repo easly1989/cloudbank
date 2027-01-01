@@ -143,11 +143,39 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO merged_import_refs (account_id, import_ref, transaction_id) VALUES (?, ?, ?)
 ON CONFLICT DO NOTHING;
 
+-- name: RecordMovedImportRef :execrows
+-- A row that was moved to another account keeps answering for the ref its bank
+-- sends for this one. Nothing for a row that is in the account.
+INSERT INTO merged_import_refs (account_id, import_ref, transaction_id)
+SELECT sqlc.arg(account_id), sqlc.arg(import_ref), t.id FROM transactions t
+WHERE t.id = sqlc.arg(transaction_id) AND t.wallet_id = sqlc.arg(wallet_id)
+  AND t.account_id <> sqlc.arg(account_id) AND sqlc.arg(import_ref) <> ''
+ON CONFLICT DO NOTHING;
+
+-- name: ImportRefIsFromElsewhere :one
+-- Whether a row brought its ref along from another account.
+SELECT EXISTS (SELECT 1 FROM merged_import_refs
+  WHERE transaction_id = ? AND import_ref = ? AND account_id <> ?);
+
+-- name: GetImportRefAccount :one
+-- The account a transaction's ref belongs to, which is where its bank sends it and
+-- where its day and pending mark are kept: the one it came from when it was moved,
+-- its own otherwise.
+SELECT a.id FROM transactions t
+JOIN accounts a ON a.id = COALESCE((
+  SELECT m.account_id FROM merged_import_refs m
+  WHERE m.transaction_id = t.id AND m.import_ref = t.import_ref AND m.account_id <> t.account_id), t.account_id)
+WHERE t.id = ?;
+
+-- name: DeleteMovedImportRef :exec
+-- The row is back in the account, and has the ref itself.
+DELETE FROM merged_import_refs WHERE account_id = ? AND import_ref = ? AND transaction_id = ?;
+
 -- name: DeleteMergedImportRef :exec
 DELETE FROM merged_import_refs WHERE account_id = ? AND import_ref = ?;
 
 -- name: ListImportRefsMergedInto :many
-SELECT import_ref FROM merged_import_refs WHERE transaction_id = ?;
+SELECT account_id, import_ref FROM merged_import_refs WHERE transaction_id = ?;
 
 -- name: SetMergedImportRefRow :exec
 UPDATE merged_import_refs SET transaction_id = ? WHERE account_id = ? AND import_ref = ?;

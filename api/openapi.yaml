@@ -4039,6 +4039,47 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TouchesReconciled" }
+  /api/v1/wallets/{walletId}/transactions/{transactionId}/account:
+    parameters:
+      - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: transactionId, in: path, required: true, schema: { type: integer, format: int64 } }
+    patch:
+      operationId: moveTransaction
+      summary: Move a transaction to another account
+      description: >-
+        To an open account of the same wallet and currency. Nothing but the account changes, except
+        that a reconciled transaction becomes cleared. Of a transfer only this side moves, and the
+        two sides stay linked. The account it leaves still counts its bank reference as imported; a
+        pending one becomes cleared, not reconciled, when the bank books it.
+      parameters: [{ $ref: "#/components/parameters/ReconciledLimit" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accountId: { type: integer, format: int64 }
+                replacementId:
+                  type: integer
+                  format: int64
+                  description: >-
+                    Only when this transaction is reconciled: another of the account it leaves, for
+                    the same amount and not reconciled, that becomes reconciled in its place.
+              required: [accountId]
+      responses:
+        "204": { description: Moved. }
+        "400":
+          description: >-
+            `invalid_account`: not an account of this wallet; `same_account`; `account_closed`;
+            `currency_mismatch`; `other_side`: the transfer's other side is on that account.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit;
+            `invalid_replacement`: replacementId does not fit, or this transaction is not reconciled (any more).
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReconciledRefusal" } } }
   /api/v1/wallets/{walletId}/transactions/{transactionId}/snooze:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -6813,6 +6854,7 @@ components:
         transferAccountId: { type: integer, format: int64, description: "the counterpart leg's account" }
         attachmentCount: { type: integer, description: "number of files attached (populated on register rows)" }
         importRef: { type: string, description: "the bank's or a mail's (mail:…) reference of an imported row; on a single transaction only" }
+        fromFile: { type: boolean, description: "written without a reference by a file import, a HomeBank file or a restored backup: importing its file again into an account it was moved from adds it again; on a single transaction only" }
         createdAt: { type: string }
         updatedAt: { type: string }
       required: [id, accountId, date, amount, paymentMode, status, info, memo, isSplit, tags]

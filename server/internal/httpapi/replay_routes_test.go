@@ -152,6 +152,8 @@ func everything(p *recorder) {
 	p.send("DELETE", w+"/transactions/merge?token="+merge(), nil)
 	p.send("DELETE", w+"/transactions/merge?token="+merge(), nil)
 	merge()
+	stray, spare := txn(obj{"status": 2}), txn(nil)
+	p.send("PATCH", one("transactions", stray)+"/account", obj{"accountId": bank, "replacementId": spare})
 	p.send("DELETE", one("transactions", split), nil)
 	p.send("POST", w+"/transactions/bulk-delete", obj{"ids": []int64{txn(nil), txn(nil)}})
 

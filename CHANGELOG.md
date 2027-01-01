@@ -6,6 +6,25 @@ All notable changes to CloudBank are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Move to account…** in a register row's menu puts a transaction on another
+  account of the same currency, and shows both balances first. Of a transfer only
+  that side moves. A reconciled one arrives as cleared, and another of the same
+  amount can be reconciled in its place; without one, it asks again. The
+  bank does not bring a moved row back; a file without references imported again
+  would, and the dialog says so for every imported row that has none.
+- API: `PATCH /wallets/{id}/transactions/{id}/account` moves a transaction, and
+  takes a `replacementId` to reconcile in place of a reconciled one. A single
+  transaction has `fromFile` when an import or a restored backup wrote it without
+  a reference.
+
+### Changed
+
+- A wallet backup holds the bank references of transactions that were merged or
+  moved, so that the bank does not add those again when you connect it after a
+  restore.
+
 ## [3.24.0] — 2026-12-31
 
 Splits keep the signs and notes of their lines, Review waits until your choice is

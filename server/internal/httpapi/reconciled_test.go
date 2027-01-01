@@ -111,6 +111,12 @@ func TestReconciledLimit(t *testing.T) {
 		"status": func() request {
 			return request{"PATCH", fmt.Sprintf("/transactions/%d/status", txn(2, nil)), map[string]any{"status": 1}, one}
 		},
+		"move": func() request {
+			return request{"PATCH", fmt.Sprintf("/transactions/%d/account", txn(2, nil)), map[string]any{"accountId": there}, one}
+		},
+		"move, another in its place": func() request {
+			return request{"PATCH", fmt.Sprintf("/transactions/%d/account", txn(2, nil)), map[string]any{"accountId": there, "replacementId": txn(1, nil)}, one}
+		},
 		"delete": func() request {
 			return request{"DELETE", fmt.Sprintf("/transactions/%d", txn(2, nil)), nil, one}
 		},

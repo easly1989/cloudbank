@@ -3641,6 +3641,29 @@ export interface paths {
         patch: operations["setTransactionStatus"];
         trace?: never;
     };
+    "/api/v1/wallets/{walletId}/transactions/{transactionId}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walletId: number;
+                transactionId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a transaction to another account
+         * @description To an open account of the same wallet and currency. Nothing but the account changes, except that a reconciled transaction becomes cleared. Of a transfer only this side moves, and the two sides stay linked. The account it leaves still counts its bank reference as imported; a pending one becomes cleared, not reconciled, when the bank books it.
+         */
+        patch: operations["moveTransaction"];
+        trace?: never;
+    };
     "/api/v1/wallets/{walletId}/transactions/{transactionId}/snooze": {
         parameters: {
             query?: never;
@@ -6786,6 +6809,8 @@ export interface components {
             attachmentCount?: number;
             /** @description the bank's or a mail's (mail:…) reference of an imported row; on a single transaction only */
             importRef?: string;
+            /** @description written without a reference by a file import, a HomeBank file or a restored backup: importing its file again into an account it was moved from adds it again; on a single transaction only */
+            fromFile?: boolean;
             createdAt?: string;
             updatedAt?: string;
         };
@@ -15292,6 +15317,61 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["TouchesReconciled"];
+        };
+    };
+    moveTransaction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
+                "X-Reconciled-Limit"?: components["parameters"]["ReconciledLimit"];
+            };
+            path: {
+                walletId: number;
+                transactionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    accountId: number;
+                    /**
+                     * Format: int64
+                     * @description Only when this transaction is reconciled: another of the account it leaves, for the same amount and not reconciled, that becomes reconciled in its place.
+                     */
+                    replacementId?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Moved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_account`: not an account of this wallet; `same_account`; `account_closed`; `currency_mismatch`; `other_side`: the transfer's other side is on that account. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description `touches_reconciled`: the change touches more reconciled transactions than X-Reconciled-Limit; `invalid_replacement`: replacementId does not fit, or this transaction is not reconciled (any more). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciledRefusal"];
+                };
+            };
         };
     };
     snoozeReviewRow: {

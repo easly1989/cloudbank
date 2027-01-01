@@ -33,6 +33,7 @@ export function RegisterRowMenu({
   onDelete,
   onToggleStatus,
   onSaveTemplate,
+  onMove,
   onBulkMerge,
   onBulkEdit,
   onBulkDelete,
@@ -48,6 +49,7 @@ export function RegisterRowMenu({
   onDelete: (row: RegisterRow) => void;
   onToggleStatus: (row: RegisterRow, status: number) => void;
   onSaveTemplate: (row: RegisterRow) => void;
+  onMove: (row: RegisterRow) => void;
   onBulkMerge?: () => void;
   onBulkEdit?: () => void;
   onBulkDelete?: () => void;
@@ -127,6 +129,15 @@ export function RegisterRowMenu({
                     onClick={run(() => onOtherSide(r))}
                   >
                     {t("transfers.otherSide")}
+                  </Menu.Item>
+                )}
+                {/* One at a time: with several picked it would seem to move them all. */}
+                {selected.size < 2 && (
+                  <Menu.Item
+                    leftSection={<IconArrowsExchange size={15} />}
+                    onClick={run(() => onMove(r))}
+                  >
+                    {t("move.action")}
                   </Menu.Item>
                 )}
                 <Menu.Item

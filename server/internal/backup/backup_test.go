@@ -741,6 +741,90 @@ func TestBackupRestorePendingRefs(t *testing.T) {
 	}
 }
 
+// A row that was moved or merged still answers, after a restore, for the account
+// its bank sends it for: linked again, that bank would add it a second time.
+func TestBackupRestoreRefsOfOtherAccounts(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	q := db.New(st.Write())
+	ctx := context.Background()
+	txns := transaction.NewService(st.Write())
+	user, _ := q.CreateUser(ctx, db.CreateUserParams{Username: "u", PasswordHash: "x"})
+	w, _ := q.CreateWallet(ctx, db.CreateWalletParams{Title: "W"})
+	cur, _ := q.InsertCurrency(ctx, db.InsertCurrencyParams{WalletID: w.ID, IsoCode: "EUR", FracDigits: 2, IsBase: 1, Rate: 1})
+	var accts []int64
+	// The one it is moved to comes first in the file.
+	for i, name := range []string{"Savings", "Checking"} {
+		a, err := q.InsertAccount(ctx, db.InsertAccountParams{WalletID: w.ID, Name: name, Type: "bank", CurrencyID: cur.ID, Position: int64(i)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		accts = append(accts, a.ID)
+	}
+	savings, checking := accts[0], accts[1]
+	row, err := txns.Create(ctx, w.ID, transaction.Input{AccountID: checking, Date: "2026-10-13", Amount: -643, ImportRef: "enablebanking:p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := q.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{AccountID: checking, ImportRef: "enablebanking:p"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := txns.MoveToAccount(ctx, w.ID, row.ID, savings, 0); err != nil {
+		t.Fatal(err)
+	}
+	// The bank's day is kept when the date is edited.
+	if _, err := txns.Update(ctx, w.ID, row.ID, transaction.Input{AccountID: savings, Date: "2026-10-01", Amount: -643}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
+		AccountID: savings, ImportRef: "simplefin:merged", TransactionID: sql.NullInt64{Int64: row.ID, Valid: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewService(st.Write())
+	doc, err := svc.Export(ctx, w.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(doc)
+	var again Document
+	if err := json.Unmarshal(raw, &again); err != nil {
+		t.Fatal(err)
+	}
+	// Written by hand: an account that is not in the file, and no ref.
+	again.Transactions[0].OtherRefs = append(again.Transactions[0].OtherRefs,
+		OtherRef{AccountID: 999, ImportRef: "enablebanking:x"}, OtherRef{AccountID: savings})
+	newID, err := svc.Restore(ctx, user.ID, &again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, _ := q.ListAccountsForWallet(ctx, newID)
+	for _, a := range restored {
+		refs, _ := q.ListMergedImportRefs(ctx, a.ID)
+		days, _ := q.ListImportRefDays(ctx, a.ID)
+		pending, _ := q.ListPendingImportRefs(ctx, a.ID)
+		if a.Name == "Savings" {
+			if len(refs) != 1 || refs[0].ImportRef != "simplefin:merged" || !refs[0].TransactionID.Valid || len(days) != 0 || len(pending) != 0 {
+				t.Errorf("Savings: refs %+v, days %+v, pending %v, want the merged ref only", refs, days, pending)
+			}
+			continue
+		}
+		if len(refs) != 1 || refs[0].ImportRef != "enablebanking:p" || refs[0].OwnRef != "enablebanking:p" {
+			t.Errorf("Checking: refs %+v, want the moved row's", refs)
+		}
+		if len(days) != 1 || days[0].Day != "2026-10-13" || days[0].Booked != 0 {
+			t.Errorf("Checking: days %+v, want the bank's, not booked", days)
+		}
+		if !slices.Equal(pending, []string{"enablebanking:p"}) {
+			t.Errorf("Checking: pending %v, want the moved row's", pending)
+		}
+	}
+}
+
 func TestRestoreRejectsUnknownVersion(t *testing.T) {
 	st, _ := store.Open(t.TempDir())
 	t.Cleanup(func() { _ = st.Close() })

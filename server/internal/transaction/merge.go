@@ -45,6 +45,22 @@ var (
 // MergeFields are the fields a merge can take from the dropped row.
 var MergeFields = []string{"date", "amount", "status", "payee", "category", "memo", "tags", "info", "paymentMode", "vehicle"}
 
+// accountRef is an import ref recorded for an account.
+type accountRef struct {
+	AccountID int64  `json:"accountId"`
+	ImportRef string `json:"importRef"`
+}
+
+// UnmarshalJSON also reads an undo saved by 3.24.0 or before, which has the ref
+// alone: AccountID is 0 then, for the dropped row's account.
+func (r *accountRef) UnmarshalJSON(b []byte) error {
+	if len(b) > 0 && b[0] == '"' {
+		return json.Unmarshal(b, &r.ImportRef)
+	}
+	type plain accountRef
+	return json.Unmarshal(b, (*plain)(r))
+}
+
 // mergeUndo is what undoing a merge needs: both rows as they were, every
 // column, and the attachments and mails that moved from the dropped one.
 type mergeUndo struct {
@@ -76,7 +92,7 @@ type mergeUndo struct {
 	Unusual []db.AiUnusual `json:"unusual,omitempty"`
 	// The import refs an earlier merge recorded as merged into the dropped row:
 	// they moved as well.
-	Refs []string `json:"refs,omitempty"`
+	Refs []accountRef `json:"refs,omitempty"`
 }
 
 type mergedRow struct {
@@ -254,9 +270,6 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 		return err
 	}
 	undo := mergeUndo{Token: token, Keep: keep, Drop: drop}
-	if undo.Attachments, undo.Mails, undo.Refs, err = moveLinks(ctx, qtx, d.AccountID, keepID, dropID); err != nil {
-		return err
-	}
 	optional := func(v string, err error) (string, error) {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", nil
@@ -306,8 +319,22 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 			return err
 		}
 	}
+	// After the bank days: until then a ref's account is found by the row it is on.
+	if undo.Attachments, undo.Mails, undo.Refs, err = moveLinks(ctx, qtx, keepID, dropID); err != nil {
+		return err
+	}
 	for _, r := range []string{k.ImportRef, d.ImportRef} {
 		if r == "" || r == ref {
+			continue
+		}
+		// A moved row's is recorded for the account it came from.
+		moved, err := qtx.ImportRefIsFromElsewhere(ctx, db.ImportRefIsFromElsewhereParams{
+			TransactionID: sql.NullInt64{Int64: keepID, Valid: true}, ImportRef: r, AccountID: k.AccountID,
+		})
+		if err != nil {
+			return err
+		}
+		if moved {
 			continue
 		}
 		n, err := qtx.InsertMergedImportRef(ctx, db.InsertMergedImportRefParams{
@@ -345,13 +372,14 @@ func (s *Service) mergeRows(ctx context.Context, walletID, keepID, dropID int64,
 }
 
 // bankDay is the day the bank has for a row's import ref, the kept one or the
-// row's date without one, and whether the bank still has the ref as pending.
-func bankDay(ctx context.Context, qtx *db.Queries, r db.Transaction) (day db.GetImportRefDayRow, pending bool, err error) {
-	n, err := qtx.CountPendingImportRef(ctx, db.CountPendingImportRefParams{AccountID: r.AccountID, ImportRef: r.ImportRef})
+// row's date without one, and whether the bank still has the ref as pending, both
+// as kept for accountID, the ref's.
+func bankDay(ctx context.Context, qtx *db.Queries, r db.Transaction, accountID int64) (day db.GetImportRefDayRow, pending bool, err error) {
+	n, err := qtx.CountPendingImportRef(ctx, db.CountPendingImportRefParams{AccountID: accountID, ImportRef: r.ImportRef})
 	if err != nil {
 		return day, false, err
 	}
-	day, err = qtx.GetImportRefDay(ctx, db.GetImportRefDayParams{AccountID: r.AccountID, ImportRef: r.ImportRef})
+	day, err = qtx.GetImportRefDay(ctx, db.GetImportRefDayParams{AccountID: accountID, ImportRef: r.ImportRef})
 	if errors.Is(err, sql.ErrNoRows) {
 		return db.GetImportRefDayRow{Day: r.Date, Booked: dbconv.B2i(n == 0)}, n > 0, nil
 	}
@@ -370,31 +398,40 @@ func takeBankDay(ctx context.Context, qtx *db.Queries, k, d db.Transaction, sett
 			return nil, false, nil
 		}
 	}
-	was, pending, err := bankDay(ctx, qtx, k)
+	kAccount, err := qtx.GetImportRefAccount(ctx, k.ID)
 	if err != nil {
 		return nil, false, err
 	}
-	day, dPending, err := bankDay(ctx, qtx, d)
+	dAccount, err := qtx.GetImportRefAccount(ctx, d.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	was, pending, err := bankDay(ctx, qtx, k, kAccount)
+	if err != nil {
+		return nil, false, err
+	}
+	day, dPending, err := bankDay(ctx, qtx, d, dAccount)
 	if err != nil || dPending || (!pending && (!settles || was.Day == d.Date)) {
 		return nil, false, err
 	}
-	if err := qtx.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: k.AccountID, ImportRef: k.ImportRef}); err != nil {
+	if err := qtx.DeletePendingImportRef(ctx, db.DeletePendingImportRefParams{AccountID: kAccount, ImportRef: k.ImportRef}); err != nil {
 		return nil, false, err
 	}
-	return &was, pending, setBankDay(ctx, qtx, k, day)
+	return &was, pending, setBankDay(ctx, qtx, kAccount, k.ImportRef, day)
 }
 
-func setBankDay(ctx context.Context, qtx *db.Queries, r db.Transaction, day db.GetImportRefDayRow) error {
+func setBankDay(ctx context.Context, qtx *db.Queries, accountID int64, ref string, day db.GetImportRefDayRow) error {
 	return qtx.UpsertImportRefDay(ctx, db.UpsertImportRefDayParams{
-		AccountID: r.AccountID, ImportRef: r.ImportRef, Day: day.Day, Booked: day.Booked,
+		AccountID: accountID, ImportRef: ref, Day: day.Day, Booked: day.Booked,
 	})
 }
 
 // moveLinks moves the attachments and mails of a row about to be dropped to
 // the row it merges into, and returns their ids. So do the import refs merged into
-// it before: a bank sync must find which row a movement it still gives is in, or a
-// new payment of the same day and amount takes that row for its own.
-func moveLinks(ctx context.Context, qtx *db.Queries, accountID, keepID, dropID int64) (atts, mails []int64, refs []string, err error) {
+// it before, and its own when it was moved: a bank sync must find which row a
+// movement it still gives is in, or a new payment of the same day and amount takes
+// that row for its own. A moved row's is recorded for another account.
+func moveLinks(ctx context.Context, qtx *db.Queries, keepID, dropID int64) (atts, mails []int64, refs []accountRef, err error) {
 	keep, drop := sql.NullInt64{Int64: keepID, Valid: true}, sql.NullInt64{Int64: dropID, Valid: true}
 	rows, err := qtx.ListAttachmentsForTransaction(ctx, dropID)
 	if err != nil {
@@ -418,13 +455,15 @@ func moveLinks(ctx context.Context, qtx *db.Queries, accountID, keepID, dropID i
 			return nil, nil, nil, err
 		}
 	}
-	if refs, err = qtx.ListImportRefsMergedInto(ctx, drop); err != nil {
+	merged, err := qtx.ListImportRefsMergedInto(ctx, drop)
+	if err != nil {
 		return nil, nil, nil, err
 	}
-	for _, r := range refs {
-		if err := qtx.SetMergedImportRefRow(ctx, db.SetMergedImportRefRowParams{TransactionID: keep, AccountID: accountID, ImportRef: r}); err != nil {
+	for _, r := range merged {
+		if err := qtx.SetMergedImportRefRow(ctx, db.SetMergedImportRefRowParams{TransactionID: keep, AccountID: r.AccountID, ImportRef: r.ImportRef}); err != nil {
 			return nil, nil, nil, err
 		}
+		refs = append(refs, accountRef(r))
 	}
 	return atts, mails, refs, nil
 }
@@ -491,14 +530,18 @@ func (s *Service) UndoMerge(ctx context.Context, walletID int64, token string) e
 			return err
 		}
 	}
+	refAccount, err := qtx.GetImportRefAccount(ctx, keepID)
+	if err != nil {
+		return err
+	}
 	if undo.BankDay != nil {
-		if err := setBankDay(ctx, qtx, undo.Keep.Row, *undo.BankDay); err != nil {
+		if err := setBankDay(ctx, qtx, refAccount, undo.Keep.Row.ImportRef, *undo.BankDay); err != nil {
 			return err
 		}
 	}
 	if undo.Pending {
 		if err := qtx.InsertPendingImportRef(ctx, db.InsertPendingImportRefParams{
-			AccountID: undo.Keep.Row.AccountID, ImportRef: undo.Keep.Row.ImportRef,
+			AccountID: refAccount, ImportRef: undo.Keep.Row.ImportRef,
 		}); err != nil {
 			return err
 		}
@@ -554,8 +597,12 @@ func (s *Service) UndoMerge(ctx context.Context, walletID int64, token string) e
 		}
 	}
 	for _, r := range undo.Refs {
+		account := r.AccountID
+		if account == 0 {
+			account = undo.Drop.Row.AccountID
+		}
 		if err := qtx.SetMergedImportRefRow(ctx, db.SetMergedImportRefRowParams{
-			TransactionID: sql.NullInt64{Int64: dropID, Valid: true}, AccountID: undo.Drop.Row.AccountID, ImportRef: r,
+			TransactionID: sql.NullInt64{Int64: dropID, Valid: true}, AccountID: account, ImportRef: r.ImportRef,
 		}); err != nil {
 			return err
 		}

@@ -581,49 +581,63 @@ func (s *Service) Commit(ctx context.Context, walletID, accountID int64, rows []
 				status = 0
 			}
 			// The ref the row loses still counts as imported (a merged row
-			// settled through the ref of the row merged into it, #786).
+			// settled through the ref of the row merged into it, #786). A moved
+			// row's is recorded already, for the account it came from.
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO merged_import_refs (account_id, import_ref, transaction_id)
 				 SELECT account_id, import_ref, id FROM transactions
 				 WHERE id = ? AND wallet_id = ? AND import_ref NOT IN ('', ?)
+				   AND NOT EXISTS (SELECT 1 FROM merged_import_refs m
+				     WHERE m.transaction_id = transactions.id AND m.import_ref = transactions.import_ref)
 				 ON CONFLICT DO NOTHING`,
 				r.UpdateID, walletID, r.ImportRef,
 			); err != nil {
 				return CommitResult{}, err
 			}
+			// A row moved to another account keeps its new ref for this one too.
+			if _, err := qtx.RecordMovedImportRef(ctx, db.RecordMovedImportRefParams{
+				AccountID: accountID, ImportRef: r.ImportRef, TransactionID: r.UpdateID, WalletID: walletID,
+			}); err != nil {
+				return CommitResult{}, err
+			}
 			// A reconciled row, as it is now and not at the preview, was checked
 			// against a statement: it takes only the ref. Its date is then not the
 			// bank's, whose day is kept with the ref for ebRekeyChangedRefs. Any
-			// other row takes the bank's date, and a day kept before goes.
+			// other row takes the bank's date, and a day kept before goes. The day
+			// belongs to the account the bank sends it for, not the one the row
+			// may have been moved to.
 			if _, err := tx.ExecContext(ctx,
 				`DELETE FROM import_ref_days
-				 WHERE account_id = (SELECT account_id FROM transactions WHERE id = ?1 AND wallet_id = ?2)
+				 WHERE account_id = (SELECT id FROM accounts WHERE id = ?4 AND wallet_id = ?2)
 				   AND import_ref IN (?3, (SELECT import_ref FROM transactions WHERE id = ?1 AND wallet_id = ?2))`,
-				r.UpdateID, walletID, r.ImportRef,
+				r.UpdateID, walletID, r.ImportRef, accountID,
 			); err != nil {
 				return CommitResult{}, err
 			}
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO import_ref_days (account_id, import_ref, day)
-				 SELECT account_id, ?3, ?4 FROM transactions
+				 SELECT ?6, ?3, ?4 FROM transactions
 				 WHERE id = ?1 AND wallet_id = ?2 AND status = ?5 AND ?3 <> ''`,
-				r.UpdateID, walletID, r.ImportRef, r.Date, transaction.StatusReconciled,
+				r.UpdateID, walletID, r.ImportRef, r.Date, transaction.StatusReconciled, accountID,
 			); err != nil {
 				return CommitResult{}, err
 			}
 			if err := setPending(ctx, qtx, accountID, r); err != nil {
 				return CommitResult{}, err
 			}
-			// A row the person had cleared does not go back to no status.
+			// A row the person had cleared does not go back to no status. One moved
+			// to another account stops at cleared: nobody has checked it there.
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE transactions SET import_ref = ?1,
 				   date         = CASE status WHEN ?2 THEN date         ELSE ?3 END,
 				   memo         = CASE status WHEN ?2 THEN memo         ELSE ?4 END,
 				   info         = CASE status WHEN ?2 THEN info         ELSE ?5 END,
 				   payment_mode = CASE status WHEN ?2 THEN payment_mode ELSE ?6 END,
-				   status       = CASE status WHEN ?2 THEN status WHEN ?10 THEN max(status, ?7) ELSE ?7 END
+				   status       = CASE WHEN status = ?2 THEN status
+				                       WHEN account_id <> ?11 THEN min(max(status, ?7), ?10)
+				                       WHEN status = ?10 THEN max(status, ?7) ELSE ?7 END
 				 WHERE id = ?8 AND wallet_id = ?9`,
-				r.ImportRef, transaction.StatusReconciled, r.Date, r.Memo, r.Info, mode, status, r.UpdateID, walletID, transaction.StatusCleared,
+				r.ImportRef, transaction.StatusReconciled, r.Date, r.Memo, r.Info, mode, status, r.UpdateID, walletID, transaction.StatusCleared, accountID,
 			); err != nil {
 				return CommitResult{}, err
 			}

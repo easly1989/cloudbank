@@ -37,7 +37,7 @@ without the same key loses those secrets, and they have to be set up again.
 - **What it is:** one wallet in a single JSON file. It includes:
   - currencies, accounts and their valuations;
   - payees, categories and tags;
-  - transactions with their splits, transfers and attachments;
+  - transactions with their splits, transfers, attachments and bank references;
   - templates, schedules, rules, budgets and goals;
   - vehicles, and which transactions belong to each. Backups taken with
     3.5.1 or earlier lack them.

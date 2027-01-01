@@ -77,6 +77,10 @@ type Transaction struct {
 	// ImportRef is the bank's (or a mail's, "mail:…") reference of an imported
 	// row; set on a single transaction only. A merge keeps the bank's (#786).
 	ImportRef string `json:"importRef,omitempty"`
+	// FromFile marks a row that a file brought into this account without a
+	// reference, so that only its account, date and amount tell it again. Set on a
+	// single transaction only.
+	FromFile  bool   `json:"fromFile,omitempty"`
 	CreatedAt string `json:"createdAt"`
 	UpdatedAt string `json:"updatedAt"`
 }
@@ -359,6 +363,7 @@ func (s *Service) Get(ctx context.Context, id int64) (Transaction, error) {
 		Memo:    row.Memo,
 		IsSplit: row.IsSplit != 0, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		Tags: []string{}, ImportRef: row.ImportRef,
+		FromFile: row.Origin == provenance.Import && row.ImportRef == "",
 	}
 	tags, err := s.rq.ListTransactionTags(ctx, id)
 	if err != nil {
@@ -1047,6 +1052,13 @@ func (s *Service) FindReconcileCandidates(ctx context.Context, accountID int64, 
 	if err != nil {
 		return nil, err
 	}
+	moved, err := s.rq.FindMovedPendingTransactions(ctx, db.FindMovedPendingTransactionsParams{
+		AccountID: accountID, Amount: amount, Date: from, Date_2: to,
+	})
+	if err != nil {
+		return nil, err
+	}
+	rows = append(rows, moved...)
 	out := make([]ReconcileCandidate, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, ReconcileCandidate{
