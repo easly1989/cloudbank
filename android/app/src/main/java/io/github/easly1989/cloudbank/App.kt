@@ -15,7 +15,7 @@ class App private constructor(private val context: Context) {
     /** The server's folder, with all that the person has. */
     val data by lazy { File(context.filesDir, "cloudbank") }
 
-    val server by lazy {
+    val server: LocalServer by lazy {
         val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val door = File(context.filesDir, "port-door")
         LocalServer(
@@ -29,6 +29,8 @@ class App private constructor(private val context: Context) {
                     "CB_APP_SOCKET" to door.path,
                     "TMPDIR" to context.cacheDir.path,
                     "GOMEMLIMIT" to "200MiB",
+                    // Started for a backup or a reminder, it sends nothing by itself until the app is opened.
+                    "CB_APP_CLOSED" to if (backup.onScreen) "" else "1",
                 )
             },
             // The phone's log ends up in bug reports.
@@ -38,6 +40,8 @@ class App private constructor(private val context: Context) {
     }
 
     internal val backup by lazy { Backup(context, server, data) }
+
+    internal val reminders by lazy { Reminders(context, server, data) { backup.onScreen } }
 
     companion object {
         @SuppressLint("StaticFieldLeak") // the application's own context

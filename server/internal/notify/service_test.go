@@ -262,6 +262,32 @@ func TestNotifyRefOnce(t *testing.T) {
 }
 
 // A channel that fails does not lose the event in the bell.
+// A server that dies between the mark and the entry has written neither: the
+// next run tells the event, once.
+func TestNotifyOnceIsOneWrite(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	u := f.user(t, "u")
+	died := errors.New("died")
+	tell := func(end error) error {
+		return f.svc.NotifyOnce(ctx, u.ID, KindBills, 0, func(q *db.Queries) (Event, bool, error) {
+			n, err := q.InsertReminderIfNew(ctx, db.InsertReminderIfNewParams{UserID: u.ID, Ref: "x"})
+			return Event{Title: "Due"}, n > 0, errors.Join(err, end)
+		})
+	}
+	if err := tell(died); !errors.Is(err, died) {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := tell(nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if items, _ := f.bell(t, u.ID); len(items) != 1 || items[0].Title != "Due" || items[0].Kind != KindBills {
+		t.Errorf("bell = %+v, want one", items)
+	}
+}
+
 func TestNotifyFailingSenderKeepsTheBell(t *testing.T) {
 	f := newFixture(t)
 	f.push.err = errors.New("410")

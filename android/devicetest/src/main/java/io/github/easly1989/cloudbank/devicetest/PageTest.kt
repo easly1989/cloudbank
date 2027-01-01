@@ -4,6 +4,7 @@ import android.app.UiAutomation
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -12,6 +13,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.InputStream
 import java.security.MessageDigest
+import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlin.random.Random
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -217,6 +220,61 @@ abstract class PageTest : PhoneTest() {
     /** Has the app do something about its backups, as the page of its settings does. */
     protected fun ask(what: String) = js("""cloudbankApp.postMessage('{"do":"backup","what":"$what"}')""")
 
+    /** Lets the tests see the app's notifications, and the app send them. */
+    protected fun watchNotices() {
+        val us = context.packageName
+        sh("cmd notification allow_listener $us/$us.Notices")
+        untilTrue("the notifications can be seen") { Notices.works }
+        allowNotices()
+        Notices.wipe()
+        untilTrue("no notification") { Notices.here().isEmpty() }
+        Notices.posted.clear()
+    }
+
+    /** Before Android 13 each app may. */
+    protected fun allowNotices() {
+        if (Build.VERSION.SDK_INT >= 33) sh("pm grant $APP $NOTIFY")
+    }
+
+    /** Has the reminder stand like this, or go by another clock. Returns how it then stands, as the page gets it. */
+    protected fun reminders(vararg extras: String): JSONObject {
+        val out = sh("am broadcast --receiver-foreground --include-stopped-packages -n $APP/$CODE.PageProbe ${extras.joinToString(" ")}")
+        return JSONObject(out.substringAfter("data=\"", "{}").substringBeforeLast('"'))
+    }
+
+    protected fun remindersStand(vararg state: Pair<String, Any>) = reminders("--es reminders ${word("${JSONObject(state.toMap())}")}")
+
+    /** On, and the one of today is done: else, after 8, the job would come by itself in the middle of a test. */
+    protected fun remindersOn() = remindersStand("on" to true, "done" to "${LocalDate.now()}")
+
+    protected fun runReminders() = sh("cmd jobscheduler run -f $APP 3")
+
+    /**
+     * The job at nine in the morning of that day, to its end. Running it once more does nothing when it has ended, so
+     * this goes on until it has: Android may close the app, and the clock of the test with it, at any moment.
+     */
+    protected fun morning(day: String) = untilTrue("the morning of $day", 120_000) {
+        val ended = !reminders("--es clock ${day}T09:00").optBoolean("today", true)
+        if (!ended) {
+            runReminders()
+            Thread.sleep(1_000)
+        }
+        ended
+    }
+
+    /** A bill that was due yesterday. With [post] the server adds its transaction by itself. */
+    protected fun bill(server: Server, account: Account, payee: String, post: Boolean = false) {
+        val wallet = "/api/v1/wallets/${account.wallet}"
+        val who = post(server, "$wallet/payees", JSONObject().put("name", payee)).getInt("id")
+        val template = JSONObject().put("name", payee).put("amount", -98765).put("accountId", account.id).put("payeeId", who).put("memo", payee)
+        val made = post(server, "$wallet/templates", template).getInt("id")
+        val due = LocalDate.now(ZoneOffset.UTC).minusDays(1)
+        post(
+            server, "$wallet/schedules",
+            JSONObject().put("templateId", made).put("unit", "month").put("everyN", 1).put("nextDue", "$due").put("autoPost", post),
+        )
+    }
+
     /** Puts a backup in the place of the data. Returns the server with it, and what the one before saw in the file. */
     protected fun restore(server: Server, zip: ByteArray): Pair<Server, JSONObject> {
         val put = connect(server, "PUT", "/api/v1/app/restore", 60_000)
@@ -331,6 +389,7 @@ abstract class PageTest : PhoneTest() {
         ?: throw AssertionError("no WebView in: ${sh("dumpsys webviewupdate")}")
 
     protected companion object {
+        const val NOTIFY = "android.permission.POST_NOTIFICATIONS"
         const val FILLER = "/data/local/tmp/filler"
         const val PARTS = 9
     }

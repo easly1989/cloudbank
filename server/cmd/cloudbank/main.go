@@ -356,7 +356,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err := app.apply(context.Background(), st, &opts); err != nil {
+	if err := app.apply(context.Background(), st, &opts, moneySvc.Sweep); err != nil {
 		return err
 	}
 	// After the demo had its say: the demo build has no push, and no channel
@@ -423,7 +423,7 @@ func run() error {
 	go runScheduler(ctx, scheduleSvc, goalSvc, logger)
 
 	// Refresh online exchange rates at startup, then once a day.
-	go runRateRefresh(ctx, currencySvc, rateProvider, logger)
+	go app.whenOpen(ctx, func() { runRateRefresh(ctx, currencySvc, rateProvider, logger) })
 
 	// Send bills reminders and clear the bell's old entries at startup, then
 	// once a day.
@@ -433,11 +433,11 @@ func run() error {
 	}
 	// The scheduled AI reports; never in the demo, which has no AI.
 	if opts.Insights != nil && cfg.AIReportsInterval > 0 {
-		go opts.Insights.Run(ctx, cfg.AIReportsInterval, logger)
+		go app.whenOpen(ctx, func() { opts.Insights.Run(ctx, cfg.AIReportsInterval, logger) })
 	}
 	// Unusual transactions (#700) are told as soon as the money events are.
 	if opts.Insights != nil && cfg.MoneyInterval > 0 {
-		go opts.Insights.RunUnusualEvery(ctx, cfg.MoneyInterval, logger)
+		go app.whenOpen(ctx, func() { opts.Insights.RunUnusualEvery(ctx, cfg.MoneyInterval, logger) })
 	}
 
 	// The demo's accounts: idle ones deleted every few minutes, all of them

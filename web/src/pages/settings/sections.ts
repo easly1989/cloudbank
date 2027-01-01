@@ -212,6 +212,7 @@ const row = (
 export const SETTING_ROWS: readonly SettingRowDef[] = [
   // The Android app itself. A row comes here with what it is about, not before.
   row("app", "accounts-place", IconDeviceMobile, "inApp.where", "inApp.onThisPhone"),
+  row("app", "reminders", IconBell, "inApp.reminders.title", "inApp.reminders.hint"),
   row(
     "app",
     "auto-backup",

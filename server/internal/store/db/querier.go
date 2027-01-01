@@ -592,6 +592,7 @@ type Querier interface {
 	ListWalletsForUser(ctx context.Context, userID int64) ([]ListWalletsForUserRow, error)
 	MarkAllNotificationsRead(ctx context.Context, userID int64) error
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
+	MaxNotificationID(ctx context.Context) (int64, error)
 	MaxTransactionID(ctx context.Context) (int64, error)
 	MaxWalletTransactionID(ctx context.Context, walletID int64) (int64, error)
 	// Per-month income and expense totals in a date range, excluding internal
@@ -644,6 +645,8 @@ type Querier interface {
 	PruneSyncEpochs(ctx context.Context) error
 	PurgeAISends(ctx context.Context, arg PurgeAISendsParams) error
 	PurgeNotificationsBefore(ctx context.Context, createdAt string) (int64, error)
+	// A number that only goes up.
+	RaiseInstanceSetting(ctx context.Context, arg RaiseInstanceSettingParams) error
 	ReassignAssignmentPayee(ctx context.Context, arg ReassignAssignmentPayeeParams) error
 	// A tag merge moves the rules too; OR IGNORE skips a rule that already adds
 	// the target (its row goes away with the source tag).

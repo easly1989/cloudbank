@@ -309,6 +309,11 @@ func bundle(rows []db.NotificationHeld, lang string) (Event, bool) {
 			events = append(events, e)
 		}
 	}
+	return Digest(events, lang)
+}
+
+// Digest is the event itself if it is alone, else one that lists them all.
+func Digest(events []Event, lang string) (Event, bool) {
 	switch len(events) {
 	case 0:
 		return Event{}, false
@@ -317,7 +322,11 @@ func bundle(rows []db.NotificationHeld, lang string) (Event, bool) {
 	}
 	lines := make([]string, 0, len(events))
 	for _, e := range events {
-		lines = append(lines, "• "+e.Title+": "+e.Body)
+		line := "• " + e.Title
+		if e.Body != "" {
+			line += ": " + e.Body
+		}
+		lines = append(lines, line)
 	}
 	return Event{
 		Kind: KindDigest, Title: fmt.Sprintf(locale.Pick(digestTexts, lang).title, len(events)),

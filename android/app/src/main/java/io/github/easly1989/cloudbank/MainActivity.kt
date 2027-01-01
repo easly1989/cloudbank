@@ -45,6 +45,7 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     private val server by lazy { App.of(this).server }
     private val backup by lazy { App.of(this).backup }
+    private val reminders by lazy { App.of(this).reminders }
     private lateinit var root: FrameLayout
     private lateinit var files: Files
 
@@ -111,7 +112,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         user = savedInstanceState?.getString("user") ?: "screen ${UUID.randomUUID()}"
         place = savedInstanceState?.getString("place") ?: place
-        files = Files(this, server, backup, savedInstanceState)
+        files = Files(this, server, backup, reminders, savedInstanceState)
         root = FrameLayout(this)
         // Up to Android 14 the system itself keeps the bars and the keyboard off the page, and
         // nothing is left to do here. From 15 on the page would lie under them.
@@ -122,6 +123,21 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         followPhone()
+        // The same intent comes again when Android makes the screen again, or the person picks it among the last apps.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) fromReminder(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        fromReminder(intent)
+    }
+
+    /** The person has opened a reminder: the page shows what it is about. */
+    private fun fromReminder(intent: Intent) {
+        if (!intent.hasExtra(Reminders.ENTRY)) return
+        reminders.gone(intent)
+        files.openBell(intent.getLongExtra(Reminders.ENTRY, 0))
+        if (onScreen) files.giveTap() // else show does
     }
 
     /** Also on every return to the app: the system may have stopped the server. */
@@ -134,6 +150,7 @@ class MainActivity : Activity() {
         files.onScreen()
         backup.onScreen = true
         server.onChange = onChange
+        reminders.check()
         check()
     }
 
@@ -161,6 +178,11 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) =
         files.answered(request, if (result == RESULT_OK) data ?: Intent() else null)
+
+    /** The answer is in what the phone now allows. */
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<String>, results: IntArray) {
+        reminders.asking = false
+    }
 
     /** Behind another app the server goes on. A closed screen lets it go. */
     override fun onDestroy() {
@@ -223,6 +245,7 @@ class MainActivity : Activity() {
             }
             page?.visibility = View.VISIBLE
             page?.onResume()
+            files.giveTap()
             offerBack()
         }
     }
@@ -341,15 +364,6 @@ class MainActivity : Activity() {
     private fun openWebViewPage() {
         val name = WebView.getCurrentWebViewPackage()?.packageName ?: "com.google.android.webview"
         openFirst(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$name")), Intent(Settings.ACTION_WEBVIEW_SETTINGS))
-    }
-
-    /** Opens the first of these that the phone has, or its settings. */
-    private fun openFirst(vararg screens: Intent) {
-        for (screen in screens.toList() + Intent(Settings.ACTION_SETTINGS)) try {
-            return startActivity(screen)
-        } catch (_: ActivityNotFoundException) {
-        } catch (_: SecurityException) { // it is there, but not for other apps
-        }
     }
 
     /** Vite builds the pages for Chrome 111 and later. */
@@ -507,6 +521,15 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT < 35) return // there the bars have a colour of their own
         val dark = APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS // dark signs on a light bar
         window.insetsController?.setSystemBarsAppearance(if (resources.configuration.isNightModeActive) 0 else dark, dark)
+    }
+}
+
+/** Opens the first of these that the phone has, or its settings. */
+internal fun Activity.openFirst(vararg screens: Intent) {
+    for (screen in screens.toList() + Intent(Settings.ACTION_SETTINGS)) try {
+        return startActivity(screen)
+    } catch (_: ActivityNotFoundException) {
+    } catch (_: SecurityException) { // it is there, but not for other apps
     }
 }
 

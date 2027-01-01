@@ -127,14 +127,42 @@ export function changeBackup(
   shell()?.postMessage(JSON.stringify({ do: "backup", what }));
 }
 
-/** Tells how the backup stands, now and at each change, until the answer is called. Silent in a browser. */
-export function watchBackup(tell: (backup: PhoneBackup) => void): () => void {
+/** Asks the Android app, and tells each thing that it says under this name until the answer is called. */
+function watch<T>(name: string, ask: () => void, tell: (said: T) => void): () => void {
   const app = shell();
   const hear = (e: MessageEvent<string>) => {
-    const { backup } = JSON.parse(e.data) as { backup?: PhoneBackup };
-    if (backup) tell(backup);
+    const said = (JSON.parse(e.data) as Record<string, T | undefined>)[name];
+    if (said !== undefined) tell(said);
   };
   app?.addEventListener("message", hear);
-  changeBackup("state");
+  ask();
   return () => app?.removeEventListener("message", hear);
 }
+
+/** Tells how the backup stands, now and at each change, until the answer is called. Silent in a browser. */
+export const watchBackup = (tell: (backup: PhoneBackup) => void) =>
+  watch("backup", () => changeBackup("state"), tell);
+
+/** How the app's morning reminder stands (Reminders.kt). */
+export interface PhoneReminders {
+  /** What the person wants, also while the phone blocks it. */
+  on: boolean;
+  /** Android asks the person just now whether CloudBank may send notifications. */
+  asking: boolean;
+  blocked: boolean;
+  /** Whether the next one comes today: there was none yet. */
+  today: boolean;
+}
+
+/** Asks the Android app for something about its reminder. The answer comes through watchReminders. */
+export function changeReminders(what: "on" | "off" | "settings" | "state") {
+  shell()?.postMessage(JSON.stringify({ do: "reminders", what }));
+}
+
+/** Tells how the reminder stands, like watchBackup. */
+export const watchReminders = (tell: (reminders: PhoneReminders) => void) =>
+  watch("reminders", () => changeReminders("state"), tell);
+
+/** Tells which entry of the bell a tapped reminder is about, or 0 for several, until the answer is called. */
+export const watchTaps = (tell: (entry: number) => void) =>
+  watch("tapped", () => shell()?.postMessage(JSON.stringify({ do: "bell" })), tell);

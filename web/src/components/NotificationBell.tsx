@@ -30,10 +30,11 @@ import {
   IconTrendingDown,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
+import { seenReminders } from "../api/appReminders";
 import {
   getBills,
   getNotificationSettings,
@@ -46,6 +47,8 @@ import {
   type Bill,
   type NotificationKind,
 } from "../api/client";
+import { useInApp } from "../bootQueries";
+import { watchTaps } from "../saveFile";
 import { useWallet } from "../wallet/WalletProvider";
 import { bellSection, bellWhen, type BellSection } from "./notificationTime";
 
@@ -101,11 +104,29 @@ function useOverdueBills(): Bill[] {
   return (data?.bills ?? []).filter((b) => b.state === "overdue");
 }
 
+/** Opens what a notification is about, and marks it read. */
+function useOpenNote() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { currentWallet, setCurrentWalletId } = useWallet();
+  const markOne = useMutation({
+    mutationFn: markNotificationRead,
+    onSettled: () => qc.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+  });
+  return (n: AppNotification) => {
+    if (!n.read) markOne.mutate(n.id);
+    // It is about another wallet: open it there, not in the one on screen.
+    if (n.walletId && n.walletId !== currentWallet?.id) setCurrentWalletId(n.walletId);
+    if (n.url.startsWith("/")) navigate(n.url);
+  };
+}
+
 function Panel({ phone, onDone }: { phone: boolean; onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { currentWallet, setCurrentWalletId } = useWallet();
+  const openNote = useOpenNote();
+  const inApp = useInApp();
   const { data } = useQuery({
     queryKey: NOTIFICATIONS_KEY,
     queryFn: listNotifications,
@@ -113,9 +134,13 @@ function Panel({ phone, onDone }: { phone: boolean; onDone: () => void }) {
     throwOnError: false,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
-  const markOne = useMutation({ mutationFn: markNotificationRead, onSettled: refresh });
   const markAll = useMutation({ mutationFn: markAllNotificationsRead, onSettled: refresh });
   const items = data?.items ?? [];
+  // What the person has seen here is no news for the Android app's morning reminder.
+  const newest = items[0]?.id;
+  useEffect(() => {
+    if (inApp && newest) seenReminders(newest).catch(() => {}); // then it comes once more
+  }, [inApp, newest]);
   const overdue = useOverdueBills();
   const now = new Date();
   const day = new Intl.DateTimeFormat(i18n.language, {
@@ -125,11 +150,8 @@ function Panel({ phone, onDone }: { phone: boolean; onDone: () => void }) {
   });
 
   const open = (n: AppNotification) => {
-    if (!n.read) markOne.mutate(n.id);
-    // It is about another wallet: open it there, not in the one on screen.
-    if (n.walletId && n.walletId !== currentWallet?.id) setCurrentWalletId(n.walletId);
     onDone();
-    if (n.url.startsWith("/")) navigate(n.url);
+    openNote(n);
   };
 
   return (
@@ -272,6 +294,18 @@ export function NotificationBell({
   const phone = useMediaQuery("(max-width: 47.99em)") ?? false;
   const [opened, setOpened] = useState(false);
   useSendTimeZone();
+  // The person has tapped the Android app's reminder: what it is about, or all of them here.
+  const qc = useQueryClient();
+  const openNote = useOpenNote();
+  const openTapped = useEffectEvent(async (entry: number) => {
+    const list = await qc
+      .fetchQuery({ queryKey: NOTIFICATIONS_KEY, queryFn: listNotifications, staleTime: 0 })
+      .catch(() => null);
+    const note = list?.items.find((n) => n.id === entry);
+    if (note) openNote(note);
+    else setOpened(true);
+  });
+  useEffect(() => watchTaps((entry) => void openTapped(entry)), []);
   // A light poll: the bell is on every page, and a reminder written by the
   // daily job should show without a reload.
   const { data } = useQuery({

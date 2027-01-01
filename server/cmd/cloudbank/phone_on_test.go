@@ -22,6 +22,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/easly1989/cloudbank/server/internal/ai"
 	"github.com/easly1989/cloudbank/server/internal/auth"
 	"github.com/easly1989/cloudbank/server/internal/currency"
 	"github.com/easly1989/cloudbank/server/internal/httpapi"
@@ -259,8 +260,8 @@ func phoneRouter(t *testing.T) (chi.Routes, http.Handler) {
 			f.Set(reflect.New(f.Type().Elem()))
 		}
 	}
-	p := &phoneServer{secret: testSecret, data: phone.NewData(t.TempDir())}
-	if err := p.apply(context.Background(), st, &opts); err != nil {
+	p := &phoneServer{secret: testSecret, data: phone.NewData(t.TempDir()), opened: make(chan struct{})}
+	if err := p.apply(context.Background(), st, &opts, nil); err != nil {
 		t.Fatal(err)
 	}
 	router := httpapi.New(opts)
@@ -408,6 +409,101 @@ func TestPhoneHasOnePerson(t *testing.T) {
 	}
 	if _, body := call(t, "GET", url+"/api/v1/notifications", next, ""); strings.Contains(body, "new_device") {
 		t.Errorf("the app's own start was announced: %s", body)
+	}
+}
+
+func TestPhoneReminders(t *testing.T) {
+	c := startApp(t, t.TempDir(), closedEnv+"=1")
+	url := c.address(t)
+	do := func(method, path, body string, want int) map[string]any {
+		t.Helper()
+		code, answer := call(t, method, url+path, testSecret, body)
+		if code != want {
+			t.Fatalf("%s %s = %d %s, want %d", method, path, code, answer, want)
+		}
+		var out map[string]any
+		_ = json.Unmarshal([]byte(answer), &out)
+		return out
+	}
+	id := func(m map[string]any) string { t.Helper(); return fmt.Sprintf("%.0f", m["id"]) }
+	remind := func(want int) map[string]any { t.Helper(); return do("POST", "/api/v1/app/reminders", "", want) }
+	remind(204) // nobody there yet
+	do("POST", "/api/v1/app/start", "{}", 204)
+	bill := func(wallet, payee string) {
+		t.Helper()
+		w := "/api/v1/wallets/" + id(do("POST", "/api/v1/wallets", `{"title":"`+wallet+`","baseCurrency":"EUR"}`, 201))
+		_, currencies := call(t, "GET", url+w+"/currencies", testSecret, "")
+		var cur []struct{ ID int64 }
+		if err := json.Unmarshal([]byte(currencies), &cur); err != nil || len(cur) != 1 {
+			t.Fatalf("currencies = %s, %v", currencies, err)
+		}
+		account := id(do("POST", w+"/accounts", fmt.Sprintf(`{"name":"A","type":"checking","currencyId":%d}`, cur[0].ID), 201))
+		who := id(do("POST", w+"/payees", `{"name":"`+payee+`"}`, 201))
+		template := id(do("POST", w+"/templates", `{"name":"`+payee+`","amount":-98765,"accountId":`+account+`,"payeeId":`+who+`}`, 201))
+		due := time.Now().UTC().Format("2006-01-02")
+		do("POST", w+"/schedules", `{"templateId":`+template+`,"unit":"month","everyN":1,"nextDue":"`+due+`","autoPost":false}`, 201)
+	}
+	seen := func(r map[string]any) {
+		t.Helper()
+		do("POST", "/api/v1/app/reminders/seen", fmt.Sprintf(`{"upTo":%.0f}`, r["upTo"]), 204)
+	}
+
+	remind(204) // somebody, without accounts
+	bill("Casa", "Landlord")
+	var one map[string]any
+	// The timers look at the same moment; then the app dies before it remembers.
+	together(4, func() { do("POST", "/api/v1/app/catch-up", "", 204) })
+	for range 2 {
+		one = remind(200)
+		if one["title"] != "Scadenze in arrivo" || one["body"] != "Casa" || one["entry"] != one["upTo"] {
+			t.Errorf("one bill = %v", one)
+		}
+	}
+	seen(one)
+	remind(204)
+
+	bill("Studio", "Notary")
+	bill("Barca", "Harbour")
+	two := remind(200)
+	if two["title"] != "Il tuo riepilogo: 2 notifiche" || strings.Count(fmt.Sprint(two["body"]), "\n") != 1 || two["entry"] != nil {
+		t.Errorf("two bills = %v", two)
+	}
+	for _, private := range []string{"987", "Notary", "Harbour"} {
+		if strings.Contains(fmt.Sprint(two), private) {
+			t.Errorf("a locked phone would show %q: %v", private, two)
+		}
+	}
+	// Read in the app: nothing left to say, though nobody called seen.
+	do("POST", "/api/v1/notifications/read-all", "", 204)
+	remind(204)
+	do("POST", "/api/v1/app/reminders/seen", "no", 400)
+}
+
+// What may reach the network waits for the app to be on the screen, when the
+// app says that it is not.
+func TestPhoneStaysQuietWhileClosed(t *testing.T) {
+	for _, closed := range []string{"", "1"} {
+		t.Setenv(closedEnv, closed)
+		st, err := store.Open(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = st.Close() })
+		p := &phoneServer{data: phone.NewData(t.TempDir()), opened: make(chan struct{})}
+		opts := httpapi.Options{Auth: auth.NewService(db.New(st.Write())), AI: ai.NewService(st.Read(), st.Write())}
+		if err := p.apply(t.Context(), st, &opts, nil); err != nil {
+			t.Fatal(err)
+		}
+		ended, end := context.WithCancel(t.Context())
+		end()
+		if closed == "" {
+			ended = t.Context()
+		}
+		ran := false
+		p.whenOpen(ended, func() { ran = true })
+		if ran != (closed == "") {
+			t.Errorf("closed %q: ran = %v", closed, ran)
+		}
 	}
 }
 

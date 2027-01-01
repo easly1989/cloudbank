@@ -8,23 +8,10 @@ import { fileSize } from "../../fileSize";
 import { changeBackup, watchBackup, type PhoneBackup } from "../../saveFile";
 import { SettingRow, SettingsGroup } from "./SettingRow";
 import classes from "./Settings.module.css";
+import { usePhoneState } from "./usePhoneState";
 
 /** After this many days it is time to send another copy. */
 const SEND_AGAIN_DAYS = 30;
-
-function useBackup() {
-  const [backup, setBackup] = useState<PhoneBackup>();
-  useEffect(() => watchBackup(setBackup), []);
-  // Behind another app the page may have missed something, and "today" may be over.
-  useEffect(() => {
-    const look = () => {
-      if (document.visibilityState === "visible") changeBackup("state");
-    };
-    document.addEventListener("visibilitychange", look);
-    return () => document.removeEventListener("visibilitychange", look);
-  }, []);
-  return backup;
-}
 
 /** The person's own days, not periods of 24 hours: yesterday evening is one day ago. */
 const daysSince = (ms: number) =>
@@ -92,7 +79,7 @@ function StuckBackups({ backup, day }: { backup: PhoneBackup; day: (ms: number) 
 /** The backups of Settings › App: the file on the phone, and the copy away from it. Not in a browser. */
 export function AppBackups() {
   const { t, i18n } = useTranslation();
-  const backup = useBackup();
+  const backup = usePhoneState(watchBackup, changeBackup);
   if (!backup) return null;
   const {
     on,

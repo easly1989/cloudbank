@@ -21,10 +21,25 @@ class Running(val url: String, val secret: String) {
     /** Has it do now what became due while Android held its timers still. Blocks. */
     @Throws(IOException::class)
     fun catchUp() {
-        val call = open("/api/v1/app/catch-up", 30_000)
-        call.requestMethod = "POST"
-        val status = call.responseCode.also { call.disconnect() }
-        if (status != 204) throw IOException("The server did not catch up ($status)")
+        post("/api/v1/app/catch-up", millis = 30_000)
+    }
+
+    /** Returns what it answers, or null when that is nothing. Blocks. */
+    @Throws(IOException::class)
+    fun post(path: String, body: String = "", millis: Int = 300_000): String? {
+        val call = open(path, millis)
+        try {
+            call.requestMethod = "POST"
+            call.doOutput = true
+            call.outputStream.use { it.write(body.toByteArray()) }
+            return when (val status = call.responseCode) {
+                204 -> null
+                200 -> call.inputStream.bufferedReader().use { it.readText() }
+                else -> throw IOException("The server could not do $path ($status)")
+            }
+        } finally {
+            call.disconnect()
+        }
     }
 
     /**

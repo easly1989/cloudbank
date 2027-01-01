@@ -195,6 +195,7 @@ var ErrUnknownEvent = errors.New("notify: unknown event or channel")
 // Service is the dispatcher, the bell's store, the person's choices and the
 // delivery queue.
 type Service struct {
+	db      *sql.DB // the write pool
 	q       *db.Queries
 	rq      *db.Queries
 	senders map[Channel]Sender
@@ -220,7 +221,7 @@ func NewService(read, write *sql.DB, logger *slog.Logger) *Service {
 		logger = slog.Default()
 	}
 	return &Service{
-		q: db.New(write), rq: db.New(read), senders: map[Channel]Sender{}, logger: logger,
+		db: write, q: db.New(write), rq: db.New(read), senders: map[Channel]Sender{}, logger: logger,
 		wake: make(chan struct{}, 1), now: time.Now, tested: map[string]time.Time{},
 		limit: defaultHourlyLimit, sent: map[string][]time.Time{},
 	}
@@ -236,34 +237,68 @@ func (s *Service) SetBills(b *bills.Service) { s.bills = b }
 // it: at once in the bell, and through the delivery queue everywhere else, or
 // held for their digest or the end of their quiet hours (#692).
 func (s *Service) Notify(ctx context.Context, userID int64, e Event) error {
-	ev, ok := info(e.Kind)
+	// Here a wallet that is off leaves the ref unused.
+	if off, err := s.walletOff(ctx, userID, e.WalletID); err != nil || off {
+		return err
+	}
+	return s.NotifyOnce(ctx, userID, e.Kind, e.WalletID, func(q *db.Queries) (Event, bool, error) {
+		if e.Ref == "" {
+			return e, true, nil
+		}
+		n, err := q.InsertReminderIfNew(ctx, db.InsertReminderIfNewParams{UserID: userID, Ref: e.Ref})
+		return e, n > 0, err
+	})
+}
+
+// walletOff reports whether the person turned the wallet off: it tells them
+// nothing (#691).
+func (s *Service) walletOff(ctx context.Context, userID, walletID int64) (bool, error) {
+	if walletID == 0 {
+		return false, nil
+	}
+	off, err := s.rq.IsNotificationWalletOff(ctx, db.IsNotificationWalletOffParams{UserID: userID, WalletID: walletID})
+	return off > 0, err
+}
+
+// NotifyOnce is Notify for an event that mark finds: mark records it as told and
+// returns it, or false when there is nothing new. What mark writes and the entry
+// in the bell are one write, so a server that dies there neither loses the event
+// nor tells it twice. mark may use only q: the write pool has one connection.
+func (s *Service) NotifyOnce(ctx context.Context, userID int64, kind Kind, walletID int64, mark func(q *db.Queries) (Event, bool, error)) error {
+	ev, ok := info(kind)
 	if !ok {
-		return fmt.Errorf("%w: %q", ErrUnknownEvent, e.Kind)
+		return fmt.Errorf("%w: %q", ErrUnknownEvent, kind)
 	}
-	// A wallet the person turned off tells them nothing (#691).
-	if e.WalletID != 0 {
-		off, err := s.rq.IsNotificationWalletOff(ctx, db.IsNotificationWalletOffParams{UserID: userID, WalletID: e.WalletID})
-		if err != nil || off > 0 {
-			return err
-		}
-	}
-	if e.Ref != "" {
-		n, err := s.q.InsertReminderIfNew(ctx, db.InsertReminderIfNewParams{UserID: userID, Ref: e.Ref})
-		if err != nil || n == 0 {
-			return err
-		}
+	off, err := s.walletOff(ctx, userID, walletID)
+	if err != nil {
+		return err
 	}
 	on, err := s.enabled(ctx, userID, ev)
 	if err != nil {
 		return err
 	}
-	if on[ChannelInApp] {
-		if err := s.q.InsertNotification(ctx, db.InsertNotificationParams{
-			UserID: userID, Kind: string(e.Kind), Title: e.Title, Body: e.Body, Url: e.URL,
-			WalletID: sql.NullInt64{Int64: e.WalletID, Valid: e.WalletID != 0},
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.q.WithTx(tx)
+	e, fresh, err := mark(q)
+	if err != nil {
+		return err
+	}
+	fresh = fresh && !off
+	e.Kind, e.WalletID = kind, walletID
+	if fresh && on[ChannelInApp] {
+		if err := q.InsertNotification(ctx, db.InsertNotificationParams{
+			UserID: userID, Kind: string(kind), Title: e.Title, Body: e.Body, Url: e.URL,
+			WalletID: sql.NullInt64{Int64: walletID, Valid: walletID != 0},
 		}); err != nil {
 			return err
 		}
+	}
+	if err := tx.Commit(); err != nil || !fresh {
+		return err
 	}
 	set, err := s.addressedChannels(ctx, userID)
 	if err != nil {

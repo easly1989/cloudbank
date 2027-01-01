@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +20,8 @@ import android.webkit.WebView
 import java.io.File
 import java.security.MessageDigest
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import org.json.JSONObject
@@ -42,6 +45,9 @@ class ProbeReceiver : BroadcastReceiver() {
  * With "check" the app does what its system job for the backup does. With "day" the
  * backups are of that day from now on. With "backup" they stand as
  * that JSON says, which a page shows when it asks next.
+ *
+ * With "reminders" the morning reminder stands as that JSON says. With "clock" it goes by that time from now on, and
+ * with "die" the app kills itself as soon as the next one is shown. Each of these answers how it then stands.
  */
 class PageProbe : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -49,16 +55,18 @@ class PageProbe : BroadcastReceiver() {
         if (intent.hasExtra("check")) return backup.check()
         intent.getStringExtra("day")?.let { day -> return backup.run { today = { LocalDate.parse(day) } } }
         text(intent, "backup")?.let {
-            val state = JSONObject(it)
-            backup.nobody = state.optBoolean("nobody")
-            context.getSharedPreferences("backup", Context.MODE_PRIVATE).edit().clear().apply {
-                for (name in state.keys()) when (val value = state.get(name)) {
-                    is Boolean -> putBoolean(name, value)
-                    is Long -> putLong(name, value)
-                    is Int -> putInt(name, value)
-                    else -> putString(name, "$value")
-                }
-            }.apply()
+            backup.nobody = JSONObject(it).optBoolean("nobody")
+            return fill(context, "backup", it)
+        }
+        if (listOf("reminders", "clock", "die").any(intent::hasExtra)) {
+            val reminders = App.of(context).reminders
+            intent.getStringExtra("clock")?.let { clock -> reminders.now = { LocalDateTime.parse(clock).atZone(ZoneId.systemDefault()) } }
+            if (intent.hasExtra("die")) reminders.shown = { Process.killProcess(Process.myPid()) }
+            text(intent, "reminders")?.let {
+                fill(context, "reminders", it)
+                reminders.book()
+            }
+            resultData = "${reminders.state()}"
             return
         }
         text(intent, "cookies")?.let {
@@ -82,6 +90,17 @@ class PageProbe : BroadcastReceiver() {
         // A page that closes meanwhile never answers. After ten seconds Android would blame the app for it.
         Handler(Looper.getMainLooper()).postDelayed({ finish(null) }, 5_000)
     }
+
+    private fun fill(context: Context, name: String, state: String) =
+        context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply {
+            val all = JSONObject(state)
+            for (key in all.keys()) when (val value = all.get(key)) {
+                is Boolean -> putBoolean(key, value)
+                is Long -> putLong(key, value)
+                is Int -> putInt(key, value)
+                else -> putString(key, "$value")
+            }
+        }.apply()
 
     private fun text(intent: Intent, name: String) =
         intent.getStringExtra(name)?.let { String(Base64.decode(it, Base64.DEFAULT)) }

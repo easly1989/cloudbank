@@ -36,6 +36,14 @@ phone, on an address that only the phone can reach. It shows that server's own p
   accounts offers it at the start. One with accounts moves it to Download/CloudBank at the next backup.
   `Line.kt` runs the tasks. A folder that never answers blocks its line, so another choice of folder begins a
   new one.
+  `Reminders.kt` is the morning reminder. A system job comes once a day around 8, when Android finds it convenient, and
+  asks the server what is new in the bell (`POST /api/v1/app/reminders`). It uses the server that runs, or starts one and
+  ends it. What was told is noted in the server's data (`/reminders/seen`), and what is being shown in the app's own, so an
+  app that is killed in between neither repeats a reminder nor loses one. When something fails Android calls the
+  job again after ten minutes, and then less and less often. Nobody books the job after a start of the phone, an update
+  or a change of the clock but `ReminderClock`. The text has no amount and no payee, because a locked phone may show it.
+  A server that the app starts while it is not on the screen gets `CB_APP_CLOSED`: it refreshes no exchange rates and
+  does not use the AI by itself until the app is opened.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which
   drives the installed app from outside.
 
@@ -69,17 +77,18 @@ Vite's default changes, change the number in `MainActivity.kt` and `PageTest.kt`
 
 The tests need an image with `su`: a `google_apis` one, not `google_play`. The images of Android 10 to 12
 and 13 have a WebView that is too old for the pages, so most of `PagesOnPhoneTest.kt` and
-`BackupOnPhoneTest.kt` and all of `FilesOnPhoneTest.kt` is skipped there; the one of Android 12L has WebView 120. The end of the run says how
-many were skipped. With one emulator running:
+`BackupOnPhoneTest.kt`, a part of `RemindersOnPhoneTest.kt` and all of `FilesOnPhoneTest.kt` is skipped there; the one of
+Android 12L has WebView 120. The end of the run says how many were skipped. With one emulator running:
 
 ```bash
 ./gradlew :app:assembleDevDebug :devicetest:assembleDebug
 bash emulator-tests.sh apk
 ```
 
-`StartOnPhoneTest.kt` and then `BackupOnPhoneTest.kt` run after the others, each in a call of its own with its own
-time limit: a hang in one leaves the others to run. The end counts all of them. The tests set the day of a backup,
-and the pictures its state, through `PageProbe` of the debug build. In the place of Google they put Android's own
+`StartOnPhoneTest.kt`, `RemindersOnPhoneTest.kt` and then `BackupOnPhoneTest.kt` run after the others, each in a call of
+its own with its own time limit: a hang in one leaves the others to run. The end counts all of them. The tests set the day
+of a backup, the clock of the reminder and the state of both through `PageProbe` of the debug build. The test app sees
+the reminders as a watch would (`Notices.kt`). In the place of Google they put Android's own
 `LocalTransport`. It can only say that it encrypts from Android 12 on, so on Android 10 they check just that nothing
 leaves the phone without a screen lock.
 

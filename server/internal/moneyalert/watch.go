@@ -86,34 +86,31 @@ func (s *Service) reviewWallet(ctx context.Context, walletID int64, now time.Tim
 			return err
 		}
 		cutoff := now.Add(-time.Duration(st.ReviewDays) * 24 * time.Hour)
-		overdue, fresh := 0, 0
-		for id, t := range since {
-			if t.After(cutoff) {
-				continue
+		if err := s.notify.NotifyOnce(ctx, m.ID, notify.KindReviewWaiting, walletID, func(q *db.Queries) (notify.Event, bool, error) {
+			overdue, fresh := 0, 0
+			for id, t := range since {
+				if t.After(cutoff) {
+					continue
+				}
+				overdue++
+				n, err := q.InsertReminderIfNew(ctx, db.InsertReminderIfNewParams{UserID: m.ID, Ref: "review:" + strconv.FormatInt(id, 10)})
+				if err != nil {
+					return notify.Event{}, false, err
+				}
+				fresh += int(n)
 			}
-			overdue++
-			n, err := s.q.InsertReminderIfNew(ctx, db.InsertReminderIfNewParams{UserID: m.ID, Ref: "review:" + strconv.FormatInt(id, 10)})
-			if err != nil {
-				return err
+			x := locale.Pick(watchTexts, m.Locale)
+			days := x.days
+			if st.ReviewDays == 1 {
+				days = x.day
+			} else {
+				days = fmt.Sprintf(days, st.ReviewDays)
 			}
-			fresh += int(n)
-		}
-		if fresh == 0 {
-			continue
-		}
-		x := locale.Pick(watchTexts, m.Locale)
-		days := x.days
-		if st.ReviewDays == 1 {
-			days = x.day
-		} else {
-			days = fmt.Sprintf(days, st.ReviewDays)
-		}
-		body := fmt.Sprintf(x.reviewMany, overdue, days)
-		if overdue == 1 {
-			body = fmt.Sprintf(x.reviewOne, days)
-		}
-		if err := s.notify.Notify(ctx, m.ID, notify.Event{
-			Kind: notify.KindReviewWaiting, Title: x.reviewTitle, Body: body, URL: "/review", WalletID: walletID,
+			body := fmt.Sprintf(x.reviewMany, overdue, days)
+			if overdue == 1 {
+				body = fmt.Sprintf(x.reviewOne, days)
+			}
+			return notify.Event{Title: x.reviewTitle, Body: body, URL: "/review"}, fresh > 0, nil
 		}); err != nil {
 			return err
 		}

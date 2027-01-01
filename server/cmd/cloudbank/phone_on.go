@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -35,7 +36,13 @@ type phoneServer struct {
 	close  func()
 	gate   func(http.Handler) http.Handler
 	data   *phone.Data
+	// opened is closed once the app is on the screen.
+	opened chan struct{}
 }
+
+// closedEnv says that the app starts the server while it is not on the screen,
+// for a backup or the morning reminder.
+const closedEnv = "CB_APP_CLOSED"
 
 // startPhone comes before anything touches the data folder.
 func startPhone(cfg *config.Config) (*phoneServer, error) {
@@ -60,11 +67,11 @@ func startPhone(cfg *config.Config) (*phoneServer, error) {
 		return nil, err
 	}
 	cfg.SecureCookies = false // plain HTTP, on this device only
-	return &phoneServer{secret: secret, close: release, data: data}, nil
+	return &phoneServer{secret: secret, close: release, data: data, opened: make(chan struct{})}, nil
 }
 
 // apply leaves out what a phone has no use for, and lets its person in.
-func (p *phoneServer) apply(ctx context.Context, st *store.Store, opts *httpapi.Options) error {
+func (p *phoneServer) apply(ctx context.Context, st *store.Store, opts *httpapi.Options, sweep func(context.Context, time.Time) error) error {
 	opts.AppSync = nil
 	opts.Replay = nil
 	opts.OIDC = nil
@@ -81,9 +88,13 @@ func (p *phoneServer) apply(ctx context.Context, st *store.Store, opts *httpapi.
 	opts.AI.SkipUnreadableKey()
 
 	p.data.Store, p.data.Version = st, opts.Version
+	open := sync.OnceFunc(func() { close(p.opened) })
+	if os.Getenv(closedEnv) == "" {
+		open()
+	}
 	app := &phone.App{
 		Secret: p.secret, Auth: opts.Auth, Queries: db.New(st.Write()),
-		Schedules: opts.Schedules, Goals: opts.Goals, Notify: opts.Notifications, Data: p.data,
+		Schedules: opts.Schedules, Goals: opts.Goals, Notify: opts.Notifications, Sweep: sweep, Data: p.data, Opened: open,
 	}
 	opts.Phone, p.gate = app.Routes, app.Gate
 	if err := app.SignIn(ctx); err != nil {
@@ -101,6 +112,16 @@ func (p *phoneServer) ready(ln net.Listener, stop func()) {
 	go phone.AtEnd(os.Stdin, stop)
 	// The app starts it again, and that start finishes the restore.
 	go func() { <-p.data.Restart; stop() }()
+}
+
+// whenOpen runs what reaches the network, or the AI, only once the app is on the
+// screen: a server started for a backup or a reminder sends nothing.
+func (p *phoneServer) whenOpen(ctx context.Context, run func()) {
+	select {
+	case <-p.opened:
+		run()
+	case <-ctx.Done():
+	}
 }
 
 func exitCode(err error) int { return phone.ExitCode(err) }

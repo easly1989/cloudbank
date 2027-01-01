@@ -13,6 +13,7 @@ it stands and how many events it gets, and a page for each channel to connect
 it and pick its events. The [demo](demo.md) has only the bell.
 
 - [Channels](#channels)
+- [The morning reminder in the Android app](#the-morning-reminder-in-the-android-app)
 - [Which events go where](#which-events-go-where)
 - [Money](#money)
 - [When notifications arrive](#when-notifications-arrive)
@@ -53,6 +54,23 @@ it and pick its events. The [demo](demo.md) has only the bell.
 Once saved, and [confirmed](#confirming-an-address) where it needs to be,
 every channel has **Send a test**, which sends a notice at once and says how it
 went.
+
+## The morning reminder in the Android app
+
+With the accounts on the phone itself there are no channels: the app has the bell,
+and **Settings › App › Morning reminder**, which starts off. Once a day, around
+8 in the morning, it shows what is new in the bell, also while CloudBank is closed.
+
+- **When nothing is new,** nothing comes. What you have read in the bell, or seen in
+  its list, is left out. Each thing comes once.
+- **The moment is not exact.** Android picks it, to save battery: later when the
+  phone is not used much. After a morning with the phone off it comes once the phone is on.
+- **No amounts and no names.** It says what it is about and which wallet, since a
+  locked phone may show it. A tap opens the rest.
+- **When the phone blocks it,** the page says so and leads to the phone's settings.
+  The reminder starts by itself once you allow it there.
+- **To prepare it,** the app adds the scheduled transactions that are due, as it does
+  when you open it. Nothing is sent outside the phone.
 
 ## Which events go where
 

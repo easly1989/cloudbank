@@ -38,6 +38,11 @@ fun main() {
             "Cookie: cb_app=$secret" !in head -> answer(call, 403)
             head[0].startsWith("POST /api/v1/app/catch-up ") ->
                 answer(call, if ("Connection: close" in head) 204 else 400)
+            head[0].startsWith("POST /api/v1/app/reminders ") -> answer(call, 200, "due")
+            head[0].startsWith("POST /api/v1/app/reminders/seen ") -> {
+                val size = head.first { it.startsWith("Content-Length: ") }.substringAfter(": ").toInt()
+                answer(call, if (String(CharArray(size) { from.read().toChar() }) == "up to 7") 204 else 400)
+            }
             head[0].startsWith("PUT /api/v1/app/restore ") -> {
                 val size = head.first { it.startsWith("Content-Length: ") }.substringAfter(": ").toInt()
                 val good = String(CharArray(size) { from.read().toChar() }) == "a zip"

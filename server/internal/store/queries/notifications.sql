@@ -18,6 +18,9 @@ WHERE n.user_id = sqlc.arg(user_id) AND n.read_at IS NULL
   AND (n.wallet_id IS NULL OR EXISTS (
       SELECT 1 FROM wallet_members m WHERE m.wallet_id = n.wallet_id AND m.user_id = n.user_id));
 
+-- name: MaxNotificationID :one
+SELECT CAST(COALESCE(MAX(id), 0) AS INTEGER) FROM notifications;
+
 -- name: MarkNotificationRead :execrows
 UPDATE notifications SET read_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 WHERE id = ? AND user_id = ? AND read_at IS NULL;

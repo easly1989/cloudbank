@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/easly1989/cloudbank/server/internal/bills"
@@ -30,6 +31,7 @@ import (
 // Notifier is the dispatcher.
 type Notifier interface {
 	Notify(ctx context.Context, userID int64, e notify.Event) error
+	NotifyOnce(ctx context.Context, userID int64, kind notify.Kind, walletID int64, mark func(q *db.Queries) (notify.Event, bool, error)) error
 	NotifyWallet(ctx context.Context, walletID int64, build func(locale string) notify.Event) error
 	GetSettings(ctx context.Context, userID int64) (notify.Settings, error)
 	Wants(ctx context.Context, userID int64, k notify.Kind) (bool, error)
@@ -48,6 +50,7 @@ type Service struct {
 	waiting Waiting
 	notify  Notifier
 	logger  *slog.Logger
+	mu      sync.Mutex // one Sweep at a time
 }
 
 // Deps are the services the watch reads.
@@ -86,8 +89,11 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 	}
 }
 
-// Sweep runs every check once, as of now.
+// Sweep runs every check once, as of now. The phone's app asks for one too,
+// beside Run's.
 func (s *Service) Sweep(ctx context.Context, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	today := now.Format("2006-01-02")
 	return errors.Join(s.large(ctx), s.low(ctx, today), s.budget(ctx, now), s.goal(ctx, now),
 		s.review(ctx, now), s.summaries(ctx, now))
@@ -239,26 +245,25 @@ func (s *Service) low(ctx context.Context, today string) error {
 		if below == (r.LowBelow != 0) {
 			continue
 		}
-		if below {
-			a, err := w.account(ctx, r.AccountID)
-			if err != nil {
+		if !below {
+			if err := s.q.SetLowBelow(ctx, db.SetLowBelowParams{LowBelow: 0, UserID: r.UserID, AccountID: r.AccountID}); err != nil {
 				return err
 			}
-			x := w.text(ctx, r.UserID)
-			if err := s.notify.Notify(ctx, r.UserID, notify.Event{
-				Kind: notify.KindLowBalance, Title: x.lowTitle,
+			continue
+		}
+		a, err := w.account(ctx, r.AccountID)
+		if err != nil {
+			return err
+		}
+		x := w.text(ctx, r.UserID)
+		if err := s.notify.NotifyOnce(ctx, r.UserID, notify.KindLowBalance, r.WalletID, func(q *db.Queries) (notify.Event, bool, error) {
+			return notify.Event{
+				Title:   x.lowTitle,
 				Body:    fmt.Sprintf(x.low, a.name, a.fmt(balance), a.fmt(r.LowUnder.Int64)),
 				Private: fmt.Sprintf(x.lowPrivate, a.name),
-				URL:     fmt.Sprintf("/transactions?account=%d", r.AccountID), WalletID: r.WalletID,
-			}); err != nil {
-				return err
-			}
-		}
-		v := int64(0)
-		if below {
-			v = 1
-		}
-		if err := s.q.SetLowBelow(ctx, db.SetLowBelowParams{LowBelow: v, UserID: r.UserID, AccountID: r.AccountID}); err != nil {
+				URL:     fmt.Sprintf("/transactions?account=%d", r.AccountID),
+			}, true, q.SetLowBelow(ctx, db.SetLowBelowParams{LowBelow: 1, UserID: r.UserID, AccountID: r.AccountID})
+		}); err != nil {
 			return err
 		}
 	}

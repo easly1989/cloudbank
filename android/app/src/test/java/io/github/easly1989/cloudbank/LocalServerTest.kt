@@ -156,6 +156,13 @@ class LocalServerTest {
         assertThrows(IOException::class.java) { Running(running.url, "wrong").catchUp() }
     }
 
+    @Test fun `asks what the reminder says, and tells that it was seen`() {
+        val running = server("works").start("test")
+        assertEquals("due", running.post("/api/v1/app/reminders"))
+        assertEquals(null, running.post("/api/v1/app/reminders/seen", "up to 7"))
+        assertThrows(IOException::class.java) { running.post("/api/v1/app/reminders/seen", "up to 8") }
+    }
+
     @Test fun `the server looks at a backup and says what it is, also when it is of no use`() {
         val running = server("works").start("test")
         val file = folder.newFile().apply { writeText("half") }
