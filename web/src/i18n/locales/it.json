@@ -4586,6 +4586,16 @@
       "foundUntil": "{{wallets}} e {{transactions}}, fino al {{day}}.",
       "backupOn": "Il backup automatico è già acceso.",
       "ai": "Se usavi l’AI, scrivi di nuovo la sua chiave nelle Impostazioni: nel backup non c’è.",
+      "aiBack": {
+        "off": "L’AI per ora è spenta",
+        "sends": "In questo backup l’AI manda i tuoi movimenti a:",
+        "only": "Accendila solo se riconosci questo indirizzo.",
+        "turnOn": "Lo riconosco, accendi l’AI",
+        "on": "L’AI è accesa",
+        "sendsNow": "Manda i tuoi movimenti a:",
+        "change": "Puoi spegnerla o cambiarla nelle Impostazioni.",
+        "failed": "Non ha funzionato: l’AI è ancora spenta. Riprova, o accendila nelle Impostazioni."
+      },
       "open": "Apri CloudBank",
       "unchanged": "Su questo telefono non è cambiato nulla.",
       "update": "Aggiorna CloudBank",

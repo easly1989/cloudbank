@@ -422,7 +422,13 @@ describe("the accounts that are back", () => {
         on === undefined || hear({ data: JSON.stringify({ backup: { on } }) }),
       removeEventListener: () => {},
     });
-    render(<RestoredPage restore={{ outcome: "done", retype: [], ...restore }} open={go} />);
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <RestoredPage restore={{ outcome: "done", retype: [], ...restore }} open={go} />
+      </QueryClientProvider>,
+    );
     return go;
   };
 
@@ -442,5 +448,131 @@ describe("the accounts that are back", () => {
     await title("Your accounts are back");
     screen.getByText("2 wallets and 1,241 transactions.");
     screen.getByText(/^If you used AI, type its key again/);
+  });
+
+  // #1060: where the AI of a backup sends is not for the file to say.
+  describe("with the AI on in the backup", () => {
+    const restored = { ...backup, aiAddress: "api.example.com/v1" };
+    const settings = {
+      enabled: false,
+      baseUrl: "https://api.example.com/v1",
+      model: "m",
+      hasKey: true,
+    };
+    const AI = "/api/v1/ai/settings";
+    let sent: unknown[];
+    const turnOn = async () => {
+      const button = screen.getByRole("button", { name: "I recognise it, turn AI on" });
+      await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "false"));
+      fireEvent.click(button);
+    };
+    beforeEach(() => {
+      sent = [];
+      server[`GET ${AI}`] = ok(settings);
+      server[`PUT ${AI}`] = (init) => {
+        sent.push(JSON.parse(init!.body as string));
+        server[`GET ${AI}`] = ok({ ...settings, enabled: true });
+        return server[`GET ${AI}`]();
+      };
+    });
+
+    it("keep it off until the person knows the address", async () => {
+      const go = show({ restored });
+      await title("AI is off for now");
+      screen.getByText("api.example.com/v1");
+      expect(screen.queryByRole("link")).toBeNull();
+      await turnOn();
+      await waitFor(() => expect(document.activeElement).toHaveTextContent("AI is on"));
+      screen.getByText("api.example.com/v1");
+      expect(sent).toEqual([{ enabled: true, baseUrl: settings.baseUrl, model: settings.model }]);
+      expect(buttons()).toEqual(["Open CloudBank"]);
+      press("Open CloudBank");
+      expect(go).toHaveBeenCalled();
+    });
+
+    it("leave it off for who goes on without saying so", async () => {
+      show({ restored });
+      await title("AI is off for now");
+      press("Open CloudBank");
+      expect(sent).toEqual([]);
+    });
+
+    it("say that it is on, when the page comes once more", async () => {
+      server[`GET ${AI}`] = ok({ ...settings, enabled: true });
+      show({ restored });
+      await title("AI is on");
+      expect(buttons()).toEqual(["Open CloudBank"]);
+    });
+
+    it("have no button while its key is missing", async () => {
+      show({ restored, retype: ["ai"] });
+      await title("AI is off for now");
+      screen.getByText(/^If you used AI, type its key again/);
+      expect(buttons()).toEqual(["Open CloudBank"]);
+    });
+
+    it.each([false, true])("do not say that it is on without any key (on: %s)", async (enabled) => {
+      server[`GET ${AI}`] = ok({ ...settings, enabled, hasKey: false });
+      show({ restored });
+      await screen.findByText(/^If you used AI, type its key again/);
+      await title("AI is off for now");
+      expect(buttons()).toEqual(["Open CloudBank"]);
+    });
+
+    it("show the address at once, and take no yes before the settings are there", async () => {
+      let answer = () => {};
+      const late = new Promise<void>((resolve) => (answer = resolve));
+      const good = server[`GET ${AI}`];
+      server[`GET ${AI}`] = (async () => {
+        await late;
+        return good();
+      }) as unknown as typeof good;
+      show({ restored });
+      screen.getByText("api.example.com/v1");
+      const button = screen.getByRole("button", { name: "I recognise it, turn AI on" });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      press("I recognise it, turn AI on");
+      answer();
+      await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "false"));
+      expect(sent).toEqual([]);
+      await turnOn();
+      await title("AI is on");
+    });
+
+    it("say that it did not work when the AI has no model", async () => {
+      server[`GET ${AI}`] = ok({ ...settings, model: "" });
+      server[`PUT ${AI}`] = ok({ ...settings, model: "", enabled: true });
+      show({ restored });
+      await title("AI is off for now");
+      await turnOn();
+      await screen.findByRole("alert");
+      await title("AI is off for now");
+    });
+
+    it("never say that it is on when nothing answers", async () => {
+      show({ restored });
+      await title("AI is off for now");
+      server[`PUT ${AI}`] = server[`GET ${AI}`] = no(500, "internal");
+      await turnOn();
+      await screen.findByRole("alert");
+      await title("AI is off for now");
+      expect(screen.queryByText("AI is on")).toBeNull();
+    });
+
+    it.each(["GET", "PUT"])("say that turning it on did not work (%s)", async (method) => {
+      const good = server[`${method} ${AI}`];
+      server[`${method} ${AI}`] = no(500, "internal");
+      show({ restored });
+      await title("AI is off for now");
+      await turnOn();
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /^It did not work: AI is still off/,
+      );
+      await title("AI is off for now");
+      server[`${method} ${AI}`] = good;
+      await turnOn();
+      await title("AI is on");
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
   });
 });

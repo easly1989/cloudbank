@@ -1,5 +1,5 @@
-/* Drawings 1B (#1012) and 3A to 3H (#1043): their numbers and its two palettes; text in rem, so it
-   follows a larger one. A wider screen keeps the drawing's column, centred. */
+/* Drawings 1B (#1012), 3A to 3H (#1043) and 7A (#1060): their numbers and the two palettes; text
+   in rem, so it follows a larger one. A wider screen keeps the drawing's column, centred. */
 .start {
   --line: #e2e6ec;
   --ctl: #cbd2dc;
@@ -273,6 +273,45 @@
 .facts dd {
   margin: 0;
   text-align: right;
+}
+.ai,
+.ai div {
+  display: flex;
+  flex-direction: column;
+}
+.ai {
+  gap: 12px;
+}
+.ai div {
+  gap: 6px;
+}
+.ai h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: normal;
+  font-weight: 600;
+}
+.ai h2:focus {
+  outline: none;
+}
+.ai p {
+  margin: 0;
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  color: var(--dim);
+}
+.ai code {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.875rem;
+  line-height: normal;
+  hyphens: none;
+}
+.ai button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+.ai .failed {
+  color: var(--err);
 }
 .buttons {
   display: flex;

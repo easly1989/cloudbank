@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/easly1989/cloudbank/server/internal/phone"
 	"github.com/easly1989/cloudbank/server/internal/store"
 )
 
@@ -256,7 +257,97 @@ func TestPhoneKilledDuringRestore(t *testing.T) {
 			if got := p.json("GET", "/auth/me", "", 200)["theme"] == "dark"; got != (want == "Old") {
 				t.Errorf("%s: the last write is there: %v", want, got)
 			}
+			if got := p.json("GET", "/ai/settings", "", 200)["enabled"]; got != (want == "Old") {
+				t.Errorf("%s: the AI is on: %v", want, got)
+			}
 		})
+	}
+}
+
+// What goes to the AI, and with which key, is for the person to say when the
+// address comes from a file (#1060). A webhook in it has no sender on a phone.
+func TestPhoneAsksNoRestoredAI(t *testing.T) {
+	asked := make(chan string, 100)
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked <- r.URL.Path + " " + r.Header.Get("Authorization")
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"Food"}}]}`)
+	}))
+	defer provider.Close()
+
+	from, to := t.TempDir(), t.TempDir()
+	a := running(t, from)
+	wallet, _ := a.settle("Casa")
+	a.json("PUT", "/ai/settings", `{"enabled":false,"baseUrl":"`+provider.URL+`/v1","model":"m","apiKey":"sk-typed-by-hand"}`, 200)
+	a.json("POST", wallet+"/categories", `{"name":"Food"}`, 201)
+	for _, days := range []int{-7, -31} { // the last week's report, or the last month's
+		date := time.Now().AddDate(0, 0, days).Format(time.DateOnly)
+		a.json("POST", wallet+"/transactions", `{"accountId":1,"date":"`+date+`","amount":-1250}`, 201)
+	}
+	_ = a.stdin.Close()
+	a.code(t)
+	// As in a changed file. The app itself would ask as soon as the AI is on.
+	st, err := store.Open(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`UPDATE ai_settings SET enabled = 1, reports_on = 1, weekly_on = 1, suggest_on = 1`,
+		`INSERT INTO notification_channels (user_id, channel, target, local_ok, verified) SELECT id, 'webhook', '` + provider.URL + `/hook', 1, 1 FROM users`,
+		`INSERT INTO notification_deliveries (user_id, channel, payload, next_at) SELECT id, 'webhook', '{}', '2026-01-01T00:00:00.000Z' FROM users`,
+	} {
+		if _, err := st.Write().Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := phone.NewData(from)
+	d.Store = st
+	if _, err := d.Backup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.ReadFile(filepath.Join(from, "backup", "cloudbank.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b := running(t, to)
+	b.ask("PUT", "/app/restore", "application/zip", bytes.NewReader(file), 200)
+	b.json("POST", "/app/restore/apply?ifEmpty=true", "", 204)
+	b.code(t)
+	b = running(t, to)
+	got := b.json("GET", "/app/restore", "", 200)["restored"].(map[string]any)
+	if want := provider.URL + "/v1"; got["aiAddress"] != want {
+		t.Errorf("the page names %v, want %s", got["aiAddress"], want)
+	}
+	const suggest = `{"payee":"Market"}`
+	b.json("POST", wallet+"/ai/suggest-category", suggest, 400)
+	b.json("POST", "/app/catch-up", "", 204)
+	time.Sleep(time.Second) // the reports come by themselves
+	if len(asked) > 0 {
+		t.Fatalf("before the person said yes, it was asked: %s", <-asked)
+	}
+
+	settings := b.json("GET", "/ai/settings", "", 200)
+	if settings["enabled"] != false || settings["hasKey"] != true || settings["baseUrl"] != provider.URL+"/v1" {
+		t.Errorf("AI settings = %v", settings)
+	}
+	b.json("PUT", "/ai/settings", `{"enabled":true,"baseUrl":"`+provider.URL+`/v1","model":"m"}`, 200)
+	b.json("POST", wallet+"/ai/suggest-category", suggest, 200)
+	if len(asked) == 0 {
+		t.Error("after the person said yes, it was not asked")
+	}
+	// The page may come once more, after the address was changed in Settings.
+	b.json("PUT", "/ai/settings", `{"enabled":false,"baseUrl":"https://other.example/v1","model":"m"}`, 200)
+	got = b.json("GET", "/app/restore", "", 200)["restored"].(map[string]any)
+	if got["aiAddress"] != "other.example/v1" {
+		t.Errorf("the page names %v, want the address that it turns on", got["aiAddress"])
+	}
+	for range len(asked) {
+		if got := <-asked; got != "/v1/chat/completions Bearer sk-typed-by-hand" {
+			t.Errorf("asked for %s", got)
+		}
 	}
 }
 

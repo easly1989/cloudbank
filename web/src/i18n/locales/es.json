@@ -4586,6 +4586,16 @@
       "foundUntil": "{{wallets}} y {{transactions}}, hasta el {{day}}.",
       "backupOn": "La copia de seguridad automática ya está activada.",
       "ai": "Si usabas la IA, escribe de nuevo su clave en Ajustes: no está en la copia.",
+      "aiBack": {
+        "off": "La IA está apagada por ahora",
+        "sends": "En esta copia, la IA envía tus movimientos a:",
+        "only": "Enciéndela solo si reconoces esta dirección.",
+        "turnOn": "La reconozco, encender la IA",
+        "on": "La IA está encendida",
+        "sendsNow": "Envía tus movimientos a:",
+        "change": "Puedes apagarla o cambiarla en Ajustes.",
+        "failed": "No ha funcionado: la IA sigue apagada. Inténtalo de nuevo o enciéndela en Ajustes."
+      },
       "open": "Abrir CloudBank",
       "unchanged": "En este teléfono no ha cambiado nada.",
       "update": "Actualizar CloudBank",
