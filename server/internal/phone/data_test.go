@@ -951,6 +951,54 @@ func TestBackupOfEveryVersionComesBack(t *testing.T) {
 	}
 }
 
+// The address in a backup may be somebody else's (#1060): its AI is off, and
+// nothing else of it changes.
+func TestARestoreTurnsTheAIOff(t *testing.T) {
+	from := t.TempDir()
+	phoneData(t, from, "ai")
+	_, st := mustBegin(t, from)
+	const set = `UPDATE ai_settings SET model = 'm', api_key = 'sk-in-the-file', weekly_on = 1, `
+	d, _ := mustBegin(t, t.TempDir())
+	check := func(name string, file []byte, want string) {
+		t.Helper()
+		before := list(t, st.Read(), `SELECT base_url || api_key || model || weekly_on || reports_on FROM ai_settings`)
+		got, err := d.Stage(t.Context(), bytes.NewReader(file))
+		if err != nil || got.AIAddress != want {
+			t.Errorf("%s: the address is %q, %v; want %q", name, got.AIAddress, err, want)
+		}
+		q := raw(t, d.path("restore/new/"+dbName))
+		defer func() { _ = q.Close() }()
+		if now := list(t, q, `SELECT enabled || ' ' || base_url || api_key || model || weekly_on || reports_on FROM ai_settings`); now[0] != "0 "+before[0] {
+			t.Errorf("%s: the AI settings are %q, want them off and %q", name, now[0], before[0])
+		}
+	}
+	back := func() []byte {
+		t.Helper()
+		own := NewData(from)
+		own.Store = st
+		if made, err := own.Backup(t.Context()); err != nil || made.AIAddress != "" {
+			t.Fatalf("backup = %+v, %v", made, err)
+		}
+		file, err := os.ReadFile(own.path(BackupFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	exec(t, st.Write(), set+`enabled = 1, base_url = 'https://api.example.com/v1/'`)
+	check("on", back(), "api.example.com/v1")
+	exec(t, st.Write(), `PRAGMA wal_checkpoint(TRUNCATE)`)
+	check("on, in a raw copy", saved(t, from, dbName, "attachments/1/"+key(1), "attachments/1/"+key(2)), "api.example.com/v1")
+	exec(t, st.Write(), `UPDATE ai_settings SET enabled = 7`)
+	check("another way of on", back(), "api.example.com/v1")
+	exec(t, st.Write(), `UPDATE ai_settings SET base_url = ''`)
+	check("on without an address", back(), "")
+	exec(t, st.Write(), `UPDATE ai_settings SET base_url = 'ftp://api.example.com'`)
+	check("on with an address that no save takes", back(), "")
+	exec(t, st.Write(), `UPDATE ai_settings SET enabled = 0, base_url = 'https://api.example.com/v1/'`)
+	check("off", back(), "")
+}
+
 func TestCredentialsUnderAnotherKey(t *testing.T) {
 	use := func(k string) {
 		c, err := secrets.New(k)

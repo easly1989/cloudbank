@@ -5352,6 +5352,8 @@ export interface components {
                 memo: string;
             } | null;
             retype: components["schemas"]["AppRetype"];
+            /** @description Where the AI of this backup sends, for the person to read: letters outside ASCII escaped, without a sign-in name, at most 300 characters. Only when the AI was on and the address is one that a save takes: a restore turns the AI off, and PUT /api/v1/ai/settings turns it on again. GET /api/v1/app/restore gives the address of now. Not in the answer about a new backup. */
+            aiAddress?: string;
             /** @description Names the data in a new backup, for unless. What comes before the first - is another after each restore. Not in the answer about a file to restore. */
             state?: string;
         };

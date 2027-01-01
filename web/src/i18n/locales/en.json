@@ -4596,6 +4596,16 @@
       "foundUntil": "{{wallets}} and {{transactions}}, up to {{day}}.",
       "backupOn": "Automatic backup is already on.",
       "ai": "If you used AI, type its key again in Settings: it is not in the backup.",
+      "aiBack": {
+        "off": "AI is off for now",
+        "sends": "In this backup, AI sends your transactions to:",
+        "only": "Turn it on only if you recognise this address.",
+        "turnOn": "I recognise it, turn AI on",
+        "on": "AI is on",
+        "sendsNow": "It sends your transactions to:",
+        "change": "You can turn it off or change it in Settings.",
+        "failed": "It did not work: AI is still off. Try again, or turn it on in Settings."
+      },
       "open": "Open CloudBank",
       "unchanged": "Nothing on this phone has changed.",
       "update": "Update CloudBank",

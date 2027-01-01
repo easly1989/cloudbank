@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/easly1989/cloudbank/server/internal/ai"
 	"github.com/easly1989/cloudbank/server/internal/backup"
 	"github.com/easly1989/cloudbank/server/internal/secrets"
 	"github.com/easly1989/cloudbank/server/internal/store"
@@ -84,6 +85,8 @@ type Contents struct {
 	Last        *TransactionBrief `json:"lastTransaction"`
 	// Retype names the credentials that this server cannot decrypt.
 	Retype []string `json:"retype"`
+	// AIAddress is where the AI would send, when the backup had it on. See quiet.
+	AIAddress string `json:"aiAddress,omitempty"`
 	// State names the data that a new backup has. See stateOf.
 	State string `json:"state,omitempty"`
 }
@@ -685,6 +688,30 @@ func retype(ctx context.Context, q *sql.DB) ([]string, error) {
 		err = nil
 	}
 	return out, err
+}
+
+// quiet turns the AI of a backup off, before anything can use it: the address may
+// be somebody else's (#1060). It says where the AI would send. The address, the
+// key and the rest stay, and the person can turn it on again.
+func quiet(ctx context.Context, q *sql.DB) (string, error) {
+	done, err := q.ExecContext(ctx, `UPDATE ai_settings SET enabled = 0 WHERE enabled <> 0`)
+	if err != nil {
+		return "", err
+	}
+	if n, err := done.RowsAffected(); err != nil || n == 0 {
+		return "", err
+	}
+	return aiAddress(ctx, q)
+}
+
+// aiAddress is where the AI sends, as the person reads it. A phone has one person.
+func aiAddress(ctx context.Context, q *sql.DB) (string, error) {
+	var base string
+	err := q.QueryRowContext(ctx, `SELECT s.base_url FROM ai_settings s JOIN users u ON u.id = s.user_id`).Scan(&base)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return ai.ReadableURL(base), err
 }
 
 // judged gives what Inspect says a code.

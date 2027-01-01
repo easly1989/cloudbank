@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -196,7 +197,9 @@ func (s *Service) Settings(ctx context.Context, userID int64) (Settings, error) 
 		return Settings{}, err
 	}
 	local := false
-	if row.BaseUrl != "" {
+	// A backup restored on a phone brings an address that nobody has accepted yet:
+	// its name server is not asked before the AI is on (#1060).
+	if row.BaseUrl != "" && (row.Enabled != 0 || !s.anyLocal) {
 		local = errors.Is(netguard.CheckURL(ctx, row.BaseUrl, false), netguard.ErrNotPublic)
 	}
 	return Settings{
@@ -319,6 +322,46 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, admin bool, 
 // ErrInvalid is a setting out of range.
 var ErrInvalid = errors.New("ai: invalid setting")
 
+// parseBaseURL reads a provider's address as a save takes it.
+func parseBaseURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, ErrBadURL
+	}
+	return u, nil
+}
+
+// ReadableURL is a provider's address for a person to judge: the host that gets
+// the requests comes first and whole, and no letter can pass for another. It is
+// "" for an address that no save takes, or with a host too long to be one.
+func ReadableURL(raw string) string {
+	const most = 300
+	u, err := parseBaseURL(raw)
+	if err != nil {
+		return ""
+	}
+	ascii := func(s string) string {
+		q := strconv.QuoteToASCII(s)
+		return q[1 : len(q)-1]
+	}
+	out := ascii(u.Host)
+	if u.Scheme != "https" {
+		out = u.Scheme + "://" + out
+	}
+	if len(out) >= most {
+		return ""
+	}
+	rest := u.EscapedPath()
+	if u.RawQuery != "" {
+		rest += "?" + u.RawQuery
+	}
+	out += ascii(strings.TrimRight(rest, "/"))
+	if len(out) > most {
+		out = out[:most-1] + "…"
+	}
+	return out
+}
+
 // checkBaseURL vets a provider URL on save: empty is fine (AI stays off),
 // anything else must be http(s), and on the public internet unless admin.
 func checkBaseURL(ctx context.Context, raw string, admin bool) error {
@@ -326,11 +369,8 @@ func checkBaseURL(ctx context.Context, raw string, admin bool) error {
 		return nil
 	}
 	if admin {
-		u, err := url.Parse(raw)
-		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-			return ErrBadURL
-		}
-		return nil
+		_, err := parseBaseURL(raw)
+		return err
 	}
 	switch err := netguard.CheckURL(ctx, raw, false); {
 	case err == nil:

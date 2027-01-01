@@ -80,7 +80,7 @@ export const updateAISettings = (body: AISettingsInput) =>
   api.put<AISettings>("/api/v1/ai/settings", body);
 
 /** Whether the AI is on and complete. */
-const aiReady = (s: AISettings | undefined): s is AISettings =>
+export const aiReady = (s: AISettings | undefined): s is AISettings =>
   !!s && s.enabled && s.hasKey && s.baseUrl !== "" && s.model !== "";
 
 /** Whether the AI is ready to write reports: on, complete, and reports on. */

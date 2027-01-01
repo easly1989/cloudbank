@@ -4596,6 +4596,16 @@
       "foundUntil": "{{wallets}} et {{transactions}}, jusqu’au {{day}}.",
       "backupOn": "La sauvegarde automatique est déjà activée.",
       "ai": "Si vous utilisiez l’IA, saisissez à nouveau sa clé dans les Paramètres : elle n’est pas dans la sauvegarde.",
+      "aiBack": {
+        "off": "L’IA est éteinte pour l’instant",
+        "sends": "Dans cette sauvegarde, l’IA envoie vos opérations à :",
+        "only": "Ne l’allumez que si vous reconnaissez cette adresse.",
+        "turnOn": "Je la reconnais, allumer l’IA",
+        "on": "L’IA est allumée",
+        "sendsNow": "Elle envoie vos opérations à :",
+        "change": "Vous pouvez l’éteindre ou la modifier dans les Paramètres.",
+        "failed": "Cela n’a pas marché : l’IA est toujours éteinte. Réessayez, ou allumez-la dans les Paramètres."
+      },
       "open": "Ouvrir CloudBank",
       "unchanged": "Rien n’a changé sur ce téléphone.",
       "update": "Mettre à jour CloudBank",

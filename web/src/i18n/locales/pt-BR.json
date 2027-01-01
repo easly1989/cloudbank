@@ -4596,6 +4596,16 @@
       "foundUntil": "{{wallets}} e {{transactions}}, até {{day}}.",
       "backupOn": "O backup automático já está ligado.",
       "ai": "Se você usava a IA, digite a chave dela de novo nas Configurações: ela não está no backup.",
+      "aiBack": {
+        "off": "A IA está desligada por enquanto",
+        "sends": "Neste backup, a IA envia suas transações para:",
+        "only": "Ligue só se você reconhece este endereço.",
+        "turnOn": "Reconheço, ligar a IA",
+        "on": "A IA está ligada",
+        "sendsNow": "Ela envia suas transações para:",
+        "change": "Você pode desligá-la ou mudá-la nas Configurações.",
+        "failed": "Não funcionou: a IA continua desligada. Tente de novo ou ligue nas Configurações."
+      },
       "open": "Abrir o CloudBank",
       "unchanged": "Nada mudou neste celular.",
       "update": "Atualizar o CloudBank",

@@ -1,12 +1,15 @@
 import { IconAlertTriangle, IconCircleCheck, IconFile } from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AI_SETTINGS_KEY, aiReady, getAISettings } from "../api/ai";
 import { type AppBackup, type AppRestore } from "../api/appRestore";
 import { useStoredLook } from "../auth/useStoredLook";
 import { fileSize } from "../fileSize";
 import { openStore, type PhoneBackup, watchBackup } from "../saveFile";
 import classes from "./FirstChoicePage.module.css";
+import { useAiSave } from "./settings/settingsSaves";
 
 /** Why there is no restore: each has a page of its own. */
 export type Why =
@@ -224,6 +227,61 @@ export function RestoreStep(props: {
   );
 }
 
+/**
+ * A restore turns the AI off: the address it sends to comes from the file, and may be somebody
+ * else's (#1060, drawings 7A1 and 7A2). Without its key it cannot be turned on here.
+ */
+function AiBack({ address, retype }: { address: string; retype: boolean }) {
+  const { t } = useTranslation();
+  const settings = useQuery({
+    queryKey: AI_SETTINGS_KEY,
+    queryFn: getAISettings,
+    throwOnError: false, // the button then says that it did not work
+  });
+  const save = useAiSave();
+  // A save changes the settings in the cache before the server has answered: only its word counts.
+  const said = save.data ?? (save.isPending || settings.isError ? undefined : settings.data);
+  const on = aiReady(said);
+  const noKey = retype || settings.data?.hasKey === false;
+  const busy = settings.isLoading || save.isPending;
+  const title = useRef<HTMLHeadingElement>(null);
+  // The button goes away with the focus on it.
+  useEffect(() => {
+    if (save.isSuccess && on) title.current?.focus();
+  }, [save.isSuccess, on]);
+  const turnOn = async () => {
+    if (busy) return;
+    if (!settings.data) await settings.refetch();
+    save.mutate(() => ({ enabled: true }));
+  };
+  return (
+    <>
+      <div className={`${classes.card} ${classes.ai}`}>
+        <div>
+          <h2 ref={title} tabIndex={-1} className={on ? classes.good : undefined}>
+            {t(on ? "inApp.restore.aiBack.on" : "inApp.restore.aiBack.off")}
+          </h2>
+          <p>{t(on ? "inApp.restore.aiBack.sendsNow" : "inApp.restore.aiBack.sends")}</p>
+          <code>{address}</code>
+          <p>{t(on ? "inApp.restore.aiBack.change" : "inApp.restore.aiBack.only")}</p>
+        </div>
+        {!on && !noKey && (
+          // Not disabled, which would take the focus away.
+          <button type="button" className={classes.other} aria-disabled={busy} onClick={turnOn}>
+            {t("inApp.restore.aiBack.turnOn")}
+          </button>
+        )}
+        {!on && (save.isError || save.isSuccess) && (
+          <p role="alert" className={classes.failed}>
+            {t("inApp.restore.aiBack.failed")}
+          </p>
+        )}
+      </div>
+      {noKey && <p className={classes.note}>{t("inApp.restore.ai")}</p>}
+    </>
+  );
+}
+
 /** The accounts are back (drawing 3E). It stays until the person goes on, also when the app was closed meanwhile. */
 export function RestoredPage({ restore, open }: { restore: AppRestore; open: () => void }) {
   const { t, i18n } = useTranslation();
@@ -238,6 +296,7 @@ export function RestoredPage({ restore, open }: { restore: AppRestore; open: () 
     transactions: t("inApp.restore.transactions", { count, n: number(lang, count) }),
   };
   const last = restored?.lastTransaction;
+  const retype = restore.retype.includes("ai");
   return (
     <StartFrame>
       <IconCircleCheck className={classes.good} size={44} stroke={1.6} aria-hidden />
@@ -249,7 +308,11 @@ export function RestoredPage({ restore, open }: { restore: AppRestore; open: () 
             : t("inApp.restore.found", found))}{" "}
         {backup?.on !== false && t("inApp.restore.backupOn")}
       </p>
-      {restore.retype.includes("ai") && <p className={classes.note}>{t("inApp.restore.ai")}</p>}
+      {restored?.aiAddress ? (
+        <AiBack address={restored.aiAddress} retype={retype} />
+      ) : (
+        retype && <p className={classes.note}>{t("inApp.restore.ai")}</p>
+      )}
       <div className={classes.space} />
       <button type="button" className={classes.go} onClick={open}>
         {t("inApp.restore.open")}
