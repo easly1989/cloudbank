@@ -25,6 +25,7 @@
     "@mantine/core": "^9.9.2",
     "@mantine/hooks": "^9.9.2",
     "@mantine/notifications": "^9.9.2",
+    "@tabler/icons-react": "^3.62.0",
     "@tanstack/react-query": "^5.108.10",
     "@tanstack/react-table": "^9.3.8",
     "@tanstack/react-virtual": "^3.15.4",
@@ -40,7 +41,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@tabler/icons-react": "^3.62.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/qrcode": "^1.5.6",
@@ -62,7 +62,7 @@
   },
   "overrides": {
     "workbox-build": {
-      "glob": "^14.0.9"
+      "glob": "^15.0.14"
     },
     "openapi-typescript": {
       "typescript": "$typescript"

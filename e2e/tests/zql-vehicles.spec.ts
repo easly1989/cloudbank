@@ -174,7 +174,12 @@ test("vehicles: the year's figures, the sheet, the report and deleting", async (
     await row(ids.car).click({ button: "right", position: { x: 600, y: 20 } });
     await page.getByRole("menuitem", { name: "Open the report" }).click();
     await expect(page).toHaveURL(new RegExp(`tab=vehicle&v=${ids.car}`));
-    await expect(page.getByTestId("vehicle-cost")).toBeVisible();
+    // The report is of this year, which has no fill yet in January.
+    await expect(
+      now.getMonth() > 0
+        ? page.getByTestId("vehicle-cost")
+        : page.getByText("No fills for this vehicle in this period."),
+    ).toBeVisible();
     await page.goBack();
   });
 

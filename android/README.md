@@ -52,15 +52,20 @@ cd android
 ```
 
 The APK is `app/build/outputs/apk/dev/debug/app-dev-debug.apk`. Gradle does not build the server: after
-a change in `server/` or `web/`, run the steps before it again.
+a change in `server/` or `web/`, run the steps before it again. `build-server.sh` also writes the licences of
+all that is in the app, which the server gives at `/licences.txt` (`server/cmd/licences`). It stops at a licence
+that is not on the list there.
 
 | Variant | Id | Signed with |
 | --- | --- | --- |
 | `devDebug` | `io.github.easly1989.cloudbank.dev` | the debug key of the machine that built it |
-| `realRelease` | `io.github.easly1989.cloudbank` | nothing |
+| `realRelease` | `io.github.easly1989.cloudbank` | the real key, by `release.sh` |
 
 The real id has no debug variant on purpose. An app signed with another key cannot be updated, only
 uninstalled, and that deletes the accounts in it.
+
+These builds say that they are version `dev`, with code 1. Only a release has a number:
+[RELEASING.md](RELEASING.md) says how it is made, signed and tried.
 
 The pages need Chrome 111 or later in Android System WebView, because that is what Vite builds for. When
 Vite's default changes, change the number in `MainActivity.kt` and `PageTest.kt` too.

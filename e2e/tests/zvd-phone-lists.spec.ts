@@ -360,7 +360,8 @@ test("Accounts, Review, Schedules and Bills on a phone", async ({ page }) => {
     const strip = page.getByTestId("kpi-strip");
     await expect(page.getByTestId("schedules-to-pay")).not.toHaveText("");
     await onFirstScreen(page, strip);
-    await expect(strip).toContainText("Overdue");
+    // The figures are of this month, and three days ago can be in the last one.
+    if (now.getDate() > 3) await expect(strip).toContainText("Overdue");
     await expect(strip).toContainText("Coming in");
     await expect(page.getByRole("tab", { name: "Calendar" })).toHaveAttribute(
       "aria-selected",
