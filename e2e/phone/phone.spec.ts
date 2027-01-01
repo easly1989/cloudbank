@@ -127,6 +127,10 @@ test("with it the person is in, and adds a transaction", async ({ page }) => {
     "href",
     "https://github.com/easly1989/cloudbank",
   );
+  const licences = page.locator("#app-licence a");
+  await expect(licences).toHaveAttribute("href", "/licences.txt");
+  await page.goto(`${url}/licences.txt`);
+  await expect(page.locator("body")).toContainText("@mantine/core");
 
   // On a phone's screen the version is in the About list, with no tile above it.
   await page.setViewportSize({ width: 390, height: 844 });

@@ -18,6 +18,8 @@ export const UPGRADE_URL =
   "https://github.com/easly1989/cloudbank/blob/main/docs/backup.md#upgrading";
 export const HOMEBANK_URL = "http://homebank.free.fr";
 export const API_DOCS_URL = "/api/docs";
+// The licence of CloudBank and of all that it contains, made by server/cmd/licences.
+export const LICENCES_URL = "/licences.txt";
 
 /** The running build's version: one query wherever it is shown. */
 export function useVersion(): string | undefined {
