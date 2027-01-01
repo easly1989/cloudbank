@@ -156,7 +156,7 @@ abstract class PageTest : PhoneTest() {
         call.outputStream.use {
             it.write("--edge\r\nContent-Disposition: form-data; name=\"transactionId\"\r\n\r\n1\r\n".toByteArray())
             it.write("--edge\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
-            it.write(bytes)
+            bytes.inputStream().copyTo(it) // in pieces: one write would copy all of it first
             it.write("\r\n--edge--\r\n".toByteArray())
         }
         assertEquals(201, call.responseCode)
