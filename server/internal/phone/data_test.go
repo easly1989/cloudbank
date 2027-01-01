@@ -620,6 +620,23 @@ func TestBadFilesAreRefused(t *testing.T) {
 			`PRAGMA writable_schema = ON`, `UPDATE sqlite_master SET type = 'TRIGGER', name = 'sqlite_x', sql = replace(sql, 'TRIGGER x', 'TRIGGER sqlite_x') WHERE name = 'x'`), "not_backup"},
 		"the same called an index": {database(`CREATE TRIGGER x AFTER INSERT ON payees BEGIN DELETE FROM transactions; END`,
 			`PRAGMA writable_schema = ON`, `UPDATE sqlite_master SET type = 'index', name = 'sqlite_x', sql = replace(sql, 'TRIGGER x', 'TRIGGER sqlite_x') WHERE name = 'x'`), "damaged"},
+		"a UNIQUE gone": {database(`PRAGMA writable_schema = ON`, `DELETE FROM sqlite_master WHERE name = 'sqlite_autoindex_payees_1'`,
+			reworded("payees", `UNIQUE (wallet_id, name)`, `CHECK (1)`), `PRAGMA writable_schema = RESET`, `VACUUM`), "not_backup"},
+		"columns in another order": {database(`PRAGMA writable_schema = ON`, reworded("splits", `amount `, `x `), reworded("splits", `position `, `amount `),
+			reworded("splits", `x `, `position `)), "not_backup"},
+		"a table of another kind": {database(`CREATE TABLE z (id INTEGER PRIMARY KEY, transaction_id INTEGER, category_id INTEGER, amount INTEGER, memo TEXT, position INTEGER) WITHOUT ROWID`,
+			`PRAGMA writable_schema = ON`, `UPDATE sqlite_master AS m SET rootpage = z.rootpage, sql = replace(z.sql, 'TABLE z', 'TABLE splits') FROM sqlite_master z WHERE m.name = 'splits' AND z.name = 'z'`,
+			`DELETE FROM sqlite_master WHERE name = 'z'`, `PRAGMA writable_schema = RESET`, `REINDEX`, `VACUUM`), "damaged"},
+		"no numbers for new rows": {database(`PRAGMA writable_schema = ON`, `UPDATE sqlite_master SET sql = replace(sql, ' AUTOINCREMENT', '') WHERE type = 'table'`,
+			`DELETE FROM sqlite_master WHERE name = 'sqlite_sequence'`, `PRAGMA writable_schema = RESET`, `VACUUM`), "not_backup"},
+		"a table with a name of SQLite's own": {database(`CREATE TABLE z (p REFERENCES payees (id) ON DELETE RESTRICT)`, `INSERT INTO z VALUES (1)`, `PRAGMA writable_schema = ON`,
+			`UPDATE sqlite_master SET name = 'sqlite_x', tbl_name = 'sqlite_x', sql = replace(sql, 'TABLE z', 'TABLE sqlite_x') WHERE name = 'z'`), "not_backup"},
+		"a trigger called statistics": {database(`CREATE TRIGGER x AFTER INSERT ON payees BEGIN DELETE FROM transactions; END`,
+			`PRAGMA writable_schema = ON`, `UPDATE sqlite_master SET name = 'sqlite_stat1', sql = replace(sql, 'TRIGGER x', 'TRIGGER sqlite_stat1') WHERE name = 'x'`), "not_backup"},
+		"statistics that hold a payee": {database(`ANALYZE`, `INSERT INTO sqlite_stat1 VALUES (NULL, NULL, 1)`, `PRAGMA writable_schema = ON`,
+			reworded("sqlite_stat1", `,stat)`, `,stat REFERENCES payees (id) ON DELETE RESTRICT)`)), "not_backup"},
+		"a row that a changed rule let in": {database(`PRAGMA writable_schema = ON`, reworded("payees", `TEXT    NOT NULL`, `TEXT`),
+			`PRAGMA writable_schema = RESET`, `UPDATE payees SET name = NULL`), "damaged"},
 		"another program's database": {edit(dbName, func([]byte) []byte { return changed(t, nil, `CREATE TABLE notes (id)`) }), "not_backup"},
 		"two people":                 {database(`INSERT INTO users (username, password_hash) VALUES ('b', 'x')`), "not_phone"},
 		"an administrator":           {database(`UPDATE users SET is_admin = 1`), "not_phone"},
@@ -688,6 +705,69 @@ func TestBadFilesAreRefused(t *testing.T) {
 	}
 	if err := d.Apply(); code(err) != "nothing_checked" {
 		t.Errorf("apply after a good one and a bad one: %v", err)
+	}
+}
+
+// reworded is the SQL that changes the text of a table, with writable_schema on.
+func reworded(table, old, now string) string {
+	quote := func(s string) string { return `'` + strings.ReplaceAll(s, `'`, `''`) + `'` }
+	return fmt.Sprintf(`UPDATE sqlite_master SET sql = replace(sql, %s, %s) WHERE type = 'table' AND name = %s`, quote(old), quote(now), quote(table))
+}
+
+// rules is what the foreign keys do, and the text of each table.
+const rules = `SELECT concat_ws(' ', m.name, f.seq, f."table", f."from", f."to", f.on_update, f.on_delete, f."match")
+	FROM sqlite_master m, pragma_foreign_key_list(m.name) f WHERE m.type = 'table'
+	UNION ALL SELECT sql FROM sqlite_master WHERE type = 'table' ORDER BY 1`
+
+// Somebody who changes a table's rules could make later work delete what it must
+// not (#1060). The backup still comes back, with our rules.
+func TestChangedRulesAreRepaired(t *testing.T) {
+	from, dir := t.TempDir(), t.TempDir()
+	phoneData(t, from, "new")
+	good := backedUp(t, from)
+	want := dump(t, from)
+	d, st := mustBegin(t, dir)
+	ours := list(t, st.Read(), rules)
+	const payee = `payee_id     INTEGER REFERENCES payees (id) ON DELETE SET NULL`
+	for name, c := range map[string]struct{ table, old, now string }{
+		"deletes with its payee":       {"transactions", `SET NULL`, `CASCADE`},
+		"changes with its payee":       {"transactions", payee, payee + ` ON UPDATE CASCADE`},
+		"a foreign key gone":           {"transactions", payee, `payee_id INTEGER`},
+		"a foreign key more":           {"transactions", `memo         TEXT`, `memo TEXT REFERENCES payees (name) ON DELETE CASCADE`},
+		"another parent":               {"transactions", payee, `payee_id INTEGER REFERENCES tags (id) ON DELETE CASCADE`},
+		"checked later":                {"transactions", payee, payee + ` DEFERRABLE INITIALLY DEFERRED`},
+		"a new row replaces another":   {"payees", `UNIQUE (wallet_id, name)`, `UNIQUE (wallet_id, name) ON CONFLICT REPLACE`},
+		"another default":              {"transactions", `is_split     INTEGER NOT NULL DEFAULT 0`, `is_split INTEGER DEFAULT 1`},
+		"a CHECK gone":                 {"goal_repeats", `unit IN ('day', 'week', 'month', 'year')`, `1`},
+		"the same rule in other words": {"transactions", payee, `"payee_id" INTEGER references "payees"("id") on delete set null`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			all := entries(t, good)
+			i := slices.IndexFunc(all, func(e entry) bool { return e.Name == dbName })
+			all[i].data = changed(t, all[i].data, `PRAGMA writable_schema = ON`, reworded(c.table, c.old, c.now))
+			path := filepath.Join(t.TempDir(), dbName)
+			if err := os.WriteFile(path, all[i].data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if slices.Equal(list(t, raw(t, path), rules), ours) {
+				t.Fatal("nothing is changed: this test shows nothing")
+			}
+			if _, err := d.Stage(t.Context(), bytes.NewReader(zipped(t, all))); err != nil {
+				t.Fatal(err)
+			}
+			if diff := differences(want, dump(t, d.path("restore/new"))); len(diff) > 0 {
+				t.Errorf("the data is not the same: %v", diff)
+			}
+			q := raw(t, d.path("restore/new/"+dbName))
+			defer func() { _ = q.Close() }()
+			if got := list(t, q, rules); !slices.Equal(got, ours) {
+				t.Errorf("the rules are not ours: %s", got)
+			}
+			exec(t, q, `PRAGMA foreign_keys = ON`, `DELETE FROM payees`)
+			if got := list(t, q, `SELECT COUNT(*) || ' ' || COUNT(payee_id) FROM transactions`); got[0] != "1 0" {
+				t.Errorf("transactions, and those with a payee, after deleting the payee: %s", got[0])
+			}
+		})
 	}
 }
 
@@ -796,6 +876,41 @@ func TestOlderBackupIsBroughtUpToDate(t *testing.T) {
 	_, st = mustBegin(t, dir)
 	if got := list(t, st.Read(), `SELECT title || (SELECT MAX(version) FROM schema_migrations) FROM wallets`); !slices.Equal(got, []string{"Old" + newest}) {
 		t.Errorf("wallets = %v, want Old at %s", got, newest)
+	}
+}
+
+// No difference to ours may keep a real backup out, whichever version made it:
+// its migrations are the first of ours, as a released one never changes.
+func TestBackupOfEveryVersionComesBack(t *testing.T) {
+	d, st := mustBegin(t, t.TempDir())
+	ours := list(t, st.Read(), rules)
+	files, err := filepath.Glob("../store/migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		// The app exists since v3.23.0, which has 0090. The two others come before a
+		// migration that makes tables again and renames them.
+		if n := filepath.Base(f)[:4]; n < "0090" && n != "0013" && n != "0082" {
+			continue
+		}
+		dir := oldDatabase(t, filepath.Base(f))
+		for _, tampered := range []bool{false, true} {
+			if tampered {
+				q := raw(t, filepath.Join(dir, dbName))
+				exec(t, q, `PRAGMA writable_schema = ON`, `UPDATE sqlite_master SET sql = replace(sql, 'ON DELETE SET NULL', 'ON DELETE CASCADE')`)
+				_ = q.Close()
+			}
+			if _, err := d.Stage(t.Context(), bytes.NewReader(saved(t, dir, dbName))); err != nil {
+				t.Errorf("%s, changed %v: %v", filepath.Base(f), tampered, err)
+				continue
+			}
+			q := raw(t, d.path("restore/new/"+dbName))
+			if got := list(t, q, rules); !slices.Equal(got, ours) {
+				t.Errorf("%s, changed %v: the rules are not ours: %s", filepath.Base(f), tampered, got)
+			}
+			_ = q.Close()
+		}
 	}
 }
 
