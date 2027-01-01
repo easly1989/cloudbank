@@ -42,6 +42,7 @@ phone, on an address that only the phone can reach. It shows that server's own p
   app that is killed in between neither repeats a reminder nor loses one. When something fails Android calls the
   job again after ten minutes, and then less and less often. Nobody books the job after a start of the phone, an update
   or a change of the clock but `ReminderClock`. The text has no amount and no payee, because a locked phone may show it.
+  A tap comes through `ReminderTap`, a second name of the screen that other apps cannot open.
   A server that the app starts while it is not on the screen gets `CB_APP_CLOSED`: it refreshes no exchange rates and
   does not use the AI by itself until the app is opened.
 - `devicetest/`: the tests for a running phone or emulator. They are an app of their own, which

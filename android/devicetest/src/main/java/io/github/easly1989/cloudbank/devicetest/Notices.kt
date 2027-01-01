@@ -1,5 +1,6 @@
 package io.github.easly1989.cloudbank.devicetest
 
+import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.concurrent.CopyOnWriteArrayList
@@ -15,7 +16,7 @@ class Notices : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(notice: StatusBarNotification) {
-        if (notice.packageName == APP) posted += words(notice)
+        if (ours(notice)) posted += words(notice)
     }
 
     companion object {
@@ -27,10 +28,14 @@ class Notices : NotificationListenerService() {
         val works get() = only != null
 
         /** The ones that are still there. */
-        fun here() = only?.activeNotifications.orEmpty().filter { it.packageName == APP }
+        fun here() = only?.activeNotifications.orEmpty().filter(::ours)
 
         /** As when the person wipes them away. */
         fun wipe() = here().forEach { only?.cancelNotification(it.key) }
+
+        /** Without the heading that Android itself puts above two of them. */
+        private fun ours(notice: StatusBarNotification) =
+            notice.packageName == APP && notice.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0
 
         private fun words(notice: StatusBarNotification) =
             notice.notification.extras.run { "${getCharSequence("android.title")}: ${getCharSequence("android.text")}" }

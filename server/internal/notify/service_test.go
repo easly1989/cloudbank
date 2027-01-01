@@ -261,9 +261,8 @@ func TestNotifyRefOnce(t *testing.T) {
 	}
 }
 
-// A channel that fails does not lose the event in the bell.
-// A server that dies between the mark and the entry has written neither: the
-// next run tells the event, once.
+// A server that dies between the mark, the entry and the delivery has written
+// none of them: the next run tells the event, once.
 func TestNotifyOnceIsOneWrite(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -278,6 +277,17 @@ func TestNotifyOnceIsOneWrite(t *testing.T) {
 	if err := tell(died); !errors.Is(err, died) {
 		t.Fatal(err)
 	}
+	exec := func(query string) {
+		t.Helper()
+		if _, err := f.st.Write().ExecContext(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TRIGGER dies BEFORE INSERT ON notification_deliveries BEGIN SELECT RAISE(ABORT, 'died'); END`)
+	if err := tell(nil); err == nil {
+		t.Fatal("the delivery was not written, and nobody knows")
+	}
+	exec(`DROP TRIGGER dies`)
 	for range 2 {
 		if err := tell(nil); err != nil {
 			t.Fatal(err)
@@ -286,8 +296,13 @@ func TestNotifyOnceIsOneWrite(t *testing.T) {
 	if items, _ := f.bell(t, u.ID); len(items) != 1 || items[0].Title != "Due" || items[0].Kind != KindBills {
 		t.Errorf("bell = %+v, want one", items)
 	}
+	f.svc.deliverDue(ctx)
+	if len(f.push.got) != 1 {
+		t.Errorf("pushes = %d, want 1", len(f.push.got))
+	}
 }
 
+// A channel that fails does not lose the event in the bell.
 func TestNotifyFailingSenderKeepsTheBell(t *testing.T) {
 	f := newFixture(t)
 	f.push.err = errors.New("410")

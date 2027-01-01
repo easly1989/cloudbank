@@ -66,8 +66,8 @@ mode (`tsc -b`) is what actually checks `src/`.
   at each one. Another credential that the phone keeps encrypted needs its line in `retype`, and must not be
   used when it cannot be decrypted. With `CB_APP_CLOSED` the app says that it is not on the screen: what reaches the
   network or the AI by itself goes through `whenOpen` in `phone_on.go` and waits for the first `/app/catch-up`. The
-  morning reminder (`reminders.go`) tells what the bell has, so a new event needs nothing there, but its title may have no
-  amount and no payee. A new file of the person's outside the database and `attachments/` needs
+  morning reminder (`reminders.go`) tells what the bell has, so a new event needs nothing there. Its title goes
+  out as "A notice from CloudBank" unless its kind is in `openTitles`, as a locked phone may show it. A new file of the person's outside the database and `attachments/` needs
   its place in the zip and in `items`.
 - `internal/appsync` — what a linked phone gets: `Tables` lists every table and column, with the
   one condition that keeps wallets apart, and drives the first copy, the changes and the checksums.

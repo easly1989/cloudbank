@@ -37,6 +37,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- How a reminder opens the app. Other apps cannot, so what comes with it is ours. -->
+        <activity-alias
+            android:name=".ReminderTap"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
         <service
             android:name=".BackupJob"
             android:exported="false"

@@ -8,9 +8,9 @@ import { changeReminders, watchReminders } from "../../saveFile";
 import { SettingRow, SettingsGroup } from "./SettingRow";
 import { usePhoneState } from "./usePhoneState";
 
-async function turn(on: boolean) {
+async function turn(on: boolean, wasOn: boolean) {
   // What the bell has by now is no news for the first morning.
-  if (on)
+  if (on && !wasOn)
     try {
       const { items } = await listNotifications();
       await seenReminders(items[0]?.id ?? 0);
@@ -50,7 +50,8 @@ export function AppReminders() {
             size="md"
             aria-label={t("inApp.reminders.title")}
             checked={on && !blocked}
-            onChange={(e) => void turn(e.currentTarget.checked)}
+            // While the phone blocks it, this says "off" and a press asks the phone once more.
+            onChange={(e) => void turn(e.currentTarget.checked, on)}
           />
         }
         open

@@ -30,7 +30,8 @@ class RemindersOnPhoneTest : PageTest() {
         }
     }
 
-    private fun booked() = Regex("JOB \\S+/3:") in sh("dumpsys jobscheduler $APP")
+    /** Android 10 lists the jobs of all apps here, and another one may have a job 3 too. */
+    private fun booked() = Regex("JOB \\S+/3: .*ReminderJob") in sh("dumpsys jobscheduler $APP")
 
     @Test fun withTheAppClosedItComesOnce() {
         begin()
@@ -57,17 +58,18 @@ class RemindersOnPhoneTest : PageTest() {
         begin()
         bill(running(), account, "Rent")
         close()
-        // Shown, but not noted.
-        fun shownAndKilled() {
+        fun noted() = sh("su 0 cat /data/data/$APP/shared_prefs/reminders.xml")
+        // After such a death Android may run the job again by itself, soon and by the phone's own clock.
+        fun killed(at: String, day: String) {
             val before = Notices.posted.size
-            untilTrue("a reminder is shown", 120_000) {
-                reminders("--es clock 2031-03-03T09:00 --ez die true")
+            untilTrue("killed $at it is shown", 120_000) {
+                reminders("--es clock ${day}T09:00 --es die $at")
                 runReminders()
                 // Not again at once: the next run would note it.
-                (1..100).any { Thread.sleep(200).let { Notices.posted.size > before } }
+                (1..100).any { Thread.sleep(200).let { Notices.posted.size > before || at == "before" && "showing" in noted() } }
             }
         }
-        shownAndKilled()
+        killed("after", "2031-03-03")
         morning("2031-03-04")
         assertEquals("the one that is still there", 1, Notices.posted.size)
         assertEquals(1, Notices.here().size)
@@ -75,22 +77,16 @@ class RemindersOnPhoneTest : PageTest() {
         open()
         bill(running(), account, "Water")
         close()
-        shownAndKilled()
+        killed("after", "2031-03-03")
         Notices.wipe()
-        untilTrue("the app knows that it was wiped away") { "gone" in sh("su 0 cat /data/data/$APP/shared_prefs/reminders.xml") }
+        untilTrue("the app knows that it was wiped away") { noted().let { "gone" in it || "</map>" in it && "showing" !in it } }
         morning("2031-03-05")
         assertEquals("the one that the person has wiped away", 2, Notices.posted.size)
 
         open()
         bill(running(), account, "Power")
         close()
-        // Before it is shown: the server has only just begun.
-        until("the job's server") {
-            reminders("--es clock 2031-03-06T09:00")
-            runReminders()
-            servers().firstOrNull()
-        }
-        sh("pidof $APP").let { if (it.isNotEmpty()) kill(it) }
+        killed("before", "2031-03-06")
         morning("2031-03-06")
         assertEquals("the one that was cut off", 3, Notices.posted.size)
     }
@@ -145,6 +141,22 @@ class RemindersOnPhoneTest : PageTest() {
         page("the bill's page", "location.pathname=='/schedules'")
         untilTrue("it is read") { call(running(), "GET", "/api/v1/notifications").getInt("unread") == 0 }
         assertTrue("it is still in the shade", Notices.here().isEmpty())
+
+        // Another app can open the screen too, but that is no tap on the reminder.
+        bill(running(), account, "Water")
+        goTo("/settings/app")
+        close()
+        morning("2031-03-04")
+        fun bell() = call(running(), "GET", "/api/v1/notifications")
+        start("--el entry ${Notices.here().single().tag}")
+        openAgain()
+        page("the bell has one", "!!document.querySelector('button[aria-label*=\\'1 unread\\']')")
+        assertEquals("it is not read", 1, bell().getInt("unread"))
+        assertEquals("/settings/app", js("location.pathname"))
+        sh("cmd statusbar expand-notifications")
+        press(until("the reminder in the shade, with the app open") { find { "${it.text}" == "Bills due" } })
+        page("the bill's page again", "location.pathname=='/schedules'")
+        untilTrue("it is read too") { bell().getInt("unread") == 0 }
     }
 
     @Test fun refusedItSaysSoUntilThePhoneAllowsIt() {

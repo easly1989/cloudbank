@@ -132,9 +132,9 @@ class MainActivity : Activity() {
         fromReminder(intent)
     }
 
-    /** The person has opened a reminder: the page shows what it is about. */
+    /** The person has opened a reminder: the page shows what it is about. Any app may open this screen, but not by that name. */
     private fun fromReminder(intent: Intent) {
-        if (!intent.hasExtra(Reminders.ENTRY)) return
+        if (intent.component?.className != Reminders.TAP) return
         reminders.gone(intent)
         files.openBell(intent.getLongExtra(Reminders.ENTRY, 0))
         if (onScreen) files.giveTap() // else show does

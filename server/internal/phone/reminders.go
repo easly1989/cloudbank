@@ -8,11 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"math"
 	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/easly1989/cloudbank/server/internal/locale"
 	"github.com/easly1989/cloudbank/server/internal/notify"
 	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
@@ -29,6 +29,23 @@ type reminder struct {
 	Body  string `json:"body"`
 	// Entry is the bell's entry, when it is only one.
 	Entry int64 `json:"entry,omitempty"`
+}
+
+// openTitles are the events whose title anyone near the phone may read. Every
+// other one, also a new one, goes by noticeTitles until somebody adds it here.
+var openTitles = map[notify.Kind]bool{
+	notify.KindBills: true, notify.KindReviewWaiting: true, notify.KindAIReport: true,
+	notify.KindSummaryWeekly: true, notify.KindSummaryMonthly: true,
+	notify.KindNewDevice: true, notify.KindTwoFactorOff: true, notify.KindNewAPIToken: true,
+}
+
+var noticeTitles = map[string]string{
+	"en":    "A notice from CloudBank",
+	"it":    "Un avviso da CloudBank",
+	"de":    "Ein Hinweis von CloudBank",
+	"fr":    "Un message de CloudBank",
+	"es":    "Un aviso de CloudBank",
+	"pt-BR": "Um aviso do CloudBank",
 }
 
 // postReminders does what is due, like catchUp and the money watch together, and
@@ -80,9 +97,13 @@ func (a *App) reminder(ctx context.Context) (*reminder, error) {
 			break
 		}
 		if !e.Read {
-			// A locked phone shows this too, so no amount and no payee: only the
-			// entry's own text has them, its title never.
-			events = append(events, notify.Event{Title: e.Title, Body: names[e.WalletID]})
+			// A locked phone shows this too, so nothing about how much money there is
+			// and no payee. The entry's own text may have both.
+			title := e.Title
+			if !openTitles[e.Kind] {
+				title = locale.Pick(noticeTitles, users[0].Locale)
+			}
+			events = append(events, notify.Event{Title: title, Body: names[e.WalletID]})
 			entry = e.ID
 		}
 	}
@@ -112,8 +133,20 @@ func (a *App) seenReminders(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// everything is for reminded: every entry there is.
-const everything = math.MaxInt64
+// remindedOfAll sets the mark to the newest entry. What a backup has there may
+// be beyond its bell, which would keep the reminders quiet for ever. It writes
+// nothing when that is right already: each write makes another data revision.
+func remindedOfAll(ctx context.Context, q *db.Queries) error {
+	top, err := q.MaxNotificationID(ctx)
+	if err != nil {
+		return err
+	}
+	mark := strconv.FormatInt(top, 10)
+	if was, err := q.GetInstanceSetting(ctx, remindedKey); err == nil && was == mark {
+		return nil
+	}
+	return q.SetInstanceSetting(ctx, db.SetInstanceSettingParams{Key: remindedKey, Value: mark})
+}
 
 // reminded keeps the mark, never beyond what is in the bell: a later entry would
 // not be told.

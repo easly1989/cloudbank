@@ -247,6 +247,13 @@ abstract class PageTest : PhoneTest() {
     /** On, and the one of today is done: else, after 8, the job would come by itself in the middle of a test. */
     protected fun remindersOn() = remindersStand("on" to true, "done" to "${LocalDate.now()}")
 
+    /** The bell tells when the account has less than this. */
+    protected fun lowBalance(server: Server, account: Account, under: Int) {
+        val wish = JSONObject().put("kind", "low_balance").put("channel", "inapp").put("enabled", true)
+        call(server, "PUT", "/api/v1/notifications/preferences", wish)
+        call(server, "PUT", "/api/v1/wallets/${account.wallet}/notifications/thresholds/${account.id}", JSONObject().put("lowUnder", under))
+    }
+
     protected fun runReminders() = sh("cmd jobscheduler run -f $APP 3")
 
     /**

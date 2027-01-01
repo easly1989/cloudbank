@@ -261,9 +261,10 @@ func (s *Service) walletOff(ctx context.Context, userID, walletID int64) (bool, 
 }
 
 // NotifyOnce is Notify for an event that mark finds: mark records it as told and
-// returns it, or false when there is nothing new. What mark writes and the entry
-// in the bell are one write, so a server that dies there neither loses the event
-// nor tells it twice. mark may use only q: the write pool has one connection.
+// returns it, or false when there is nothing new. What mark writes, the entry in
+// the bell and the deliveries are one write, so a server that dies there neither
+// loses the event nor tells it twice. Inside, all writes go through q: the write
+// pool has one connection.
 func (s *Service) NotifyOnce(ctx context.Context, userID int64, kind Kind, walletID int64, mark func(q *db.Queries) (Event, bool, error)) error {
 	ev, ok := info(kind)
 	if !ok {
@@ -287,18 +288,17 @@ func (s *Service) NotifyOnce(ctx context.Context, userID int64, kind Kind, walle
 	if err != nil {
 		return err
 	}
-	fresh = fresh && !off
+	if !fresh || off {
+		return tx.Commit()
+	}
 	e.Kind, e.WalletID = kind, walletID
-	if fresh && on[ChannelInApp] {
+	if on[ChannelInApp] {
 		if err := q.InsertNotification(ctx, db.InsertNotificationParams{
 			UserID: userID, Kind: string(kind), Title: e.Title, Body: e.Body, Url: e.URL,
 			WalletID: sql.NullInt64{Int64: walletID, Valid: walletID != 0},
 		}); err != nil {
 			return err
 		}
-	}
-	if err := tx.Commit(); err != nil || !fresh {
-		return err
 	}
 	set, err := s.addressedChannels(ctx, userID)
 	if err != nil {
@@ -321,15 +321,18 @@ func (s *Service) NotifyOnce(ctx context.Context, userID int64, kind Kind, walle
 			continue
 		}
 		if held {
-			if err := s.hold(ctx, userID, ch, e, digest); err != nil {
+			if err := s.hold(ctx, q, userID, ch, e, digest); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := s.enqueue(ctx, userID, ch, e); err != nil {
+		if err := s.enqueue(ctx, q, userID, ch, e); err != nil {
 			return err
 		}
 		queued = true
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	if queued {
 		s.kick()

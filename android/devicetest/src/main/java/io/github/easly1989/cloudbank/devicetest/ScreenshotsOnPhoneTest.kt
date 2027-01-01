@@ -262,14 +262,17 @@ class ScreenshotsOnPhoneTest : PageTest() {
             settings("on", look)
             remindersStand("on" to true)
             settings("today", look)
-            // The notification itself: one entry, and then two.
-            for ((name, payees) in mapOf("one" to listOf("Rent"), "several" to listOf("Water", "Power"))) {
+            // The notification itself: one entry, then two, then one about money, whose title says nothing of it.
+            val shown = listOf("one" to listOf("Rent"), "several" to listOf("Water", "Power"), "money" to emptyList())
+            for ((month, notice) in shown.withIndex()) {
+                val (name, payees) = notice
                 for (payee in payees) {
                     bill(running(), account, "$payee $look")
                     call(running(), "POST", "/api/v1/app/catch-up") // each an entry of its own
                 }
+                if (payees.isEmpty()) lowBalance(running(), account, 100 + i)
                 goHome()
-                morning("2031-0${if (name == "one") 4 else 5}-0${i + 1}")
+                morning("2031-0${4 + month}-0${i + 1}")
                 sh("cmd statusbar expand-notifications")
                 until("the reminder in the shade") { Notices.here().singleOrNull() }
                 picture("reminder-$name-$look".lowercase())

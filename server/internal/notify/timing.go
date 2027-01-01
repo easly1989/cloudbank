@@ -216,12 +216,12 @@ func (s *Service) holdFor(ctx context.Context, userID int64, ev EventInfo, e Eve
 }
 
 // hold keeps an event for one channel until it may leave.
-func (s *Service) hold(ctx context.Context, userID int64, ch Channel, e Event, digest bool) error {
+func (s *Service) hold(ctx context.Context, q *db.Queries, userID int64, ch Channel, e Event, digest bool) error {
 	payload, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
-	return s.q.InsertHeldNotification(ctx, db.InsertHeldNotificationParams{
+	return q.InsertHeldNotification(ctx, db.InsertHeldNotificationParams{
 		UserID: userID, Channel: string(ch), Payload: string(payload), Digest: flag(digest), HeldAt: stamp(s.now()),
 	})
 }
@@ -273,7 +273,7 @@ func (s *Service) releaseHeld(ctx context.Context) {
 			if !ok {
 				continue
 			}
-			if err := s.enqueue(ctx, userID, ch, e); err != nil {
+			if err := s.enqueue(ctx, s.q, userID, ch, e); err != nil {
 				continue
 			}
 			queued = true

@@ -47,7 +47,7 @@ class ProbeReceiver : BroadcastReceiver() {
  * that JSON says, which a page shows when it asks next.
  *
  * With "reminders" the morning reminder stands as that JSON says. With "clock" it goes by that time from now on, and
- * with "die" the app kills itself as soon as the next one is shown. Each of these answers how it then stands.
+ * with "die" the app kills itself just "before" or "after" the next one is shown. Each of these answers how it then stands.
  */
 class PageProbe : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -61,7 +61,7 @@ class PageProbe : BroadcastReceiver() {
         if (listOf("reminders", "clock", "die").any(intent::hasExtra)) {
             val reminders = App.of(context).reminders
             intent.getStringExtra("clock")?.let { clock -> reminders.now = { LocalDateTime.parse(clock).atZone(ZoneId.systemDefault()) } }
-            if (intent.hasExtra("die")) reminders.shown = { Process.killProcess(Process.myPid()) }
+            intent.getStringExtra("die")?.let { at -> reminders.step = { if (it == at) Process.killProcess(Process.myPid()) } }
             text(intent, "reminders")?.let {
                 fill(context, "reminders", it)
                 reminders.book()

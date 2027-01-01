@@ -428,7 +428,7 @@ func (d *Data) Confirm() error {
 		return err
 	}
 	// What was in the bell back then is no news for the morning reminder.
-	if err := reminded(context.Background(), db.New(d.Store.Write()), everything); err != nil {
+	if err := remindedOfAll(context.Background(), db.New(d.Store.Write())); err != nil {
 		slog.Warn("the next reminder may repeat what is in the restored data", "error", err)
 	}
 	if err := d.setMark(mark, markDone); err != nil {

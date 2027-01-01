@@ -412,24 +412,32 @@ func TestPhoneHasOnePerson(t *testing.T) {
 	}
 }
 
+// ask is call as the app, with the answer that is wanted.
+func ask(t *testing.T, method, url, body string, want int) map[string]any {
+	t.Helper()
+	code, answer := call(t, method, url, testSecret, body)
+	if code != want {
+		t.Fatalf("%s %s = %d %s, want %d", method, url, code, answer, want)
+	}
+	var out map[string]any
+	_ = json.Unmarshal([]byte(answer), &out)
+	return out
+}
+
+func id(made map[string]any) string { return fmt.Sprintf("%.0f", made["id"]) }
+
 func TestPhoneReminders(t *testing.T) {
 	c := startApp(t, t.TempDir(), closedEnv+"=1")
 	url := c.address(t)
 	do := func(method, path, body string, want int) map[string]any {
 		t.Helper()
-		code, answer := call(t, method, url+path, testSecret, body)
-		if code != want {
-			t.Fatalf("%s %s = %d %s, want %d", method, path, code, answer, want)
-		}
-		var out map[string]any
-		_ = json.Unmarshal([]byte(answer), &out)
-		return out
+		return ask(t, method, url+path, body, want)
 	}
-	id := func(m map[string]any) string { t.Helper(); return fmt.Sprintf("%.0f", m["id"]) }
 	remind := func(want int) map[string]any { t.Helper(); return do("POST", "/api/v1/app/reminders", "", want) }
 	remind(204) // nobody there yet
 	do("POST", "/api/v1/app/start", "{}", 204)
-	bill := func(wallet, payee string) {
+	// It returns where the account's limits are.
+	bill := func(wallet, payee string) string {
 		t.Helper()
 		w := "/api/v1/wallets/" + id(do("POST", "/api/v1/wallets", `{"title":"`+wallet+`","baseCurrency":"EUR"}`, 201))
 		_, currencies := call(t, "GET", url+w+"/currencies", testSecret, "")
@@ -442,6 +450,7 @@ func TestPhoneReminders(t *testing.T) {
 		template := id(do("POST", w+"/templates", `{"name":"`+payee+`","amount":-98765,"accountId":`+account+`,"payeeId":`+who+`}`, 201))
 		due := time.Now().UTC().Format("2006-01-02")
 		do("POST", w+"/schedules", `{"templateId":`+template+`,"unit":"month","everyN":1,"nextDue":"`+due+`","autoPost":false}`, 201)
+		return w + "/notifications/thresholds/" + account
 	}
 	seen := func(r map[string]any) {
 		t.Helper()
@@ -449,7 +458,7 @@ func TestPhoneReminders(t *testing.T) {
 	}
 
 	remind(204) // somebody, without accounts
-	bill("Casa", "Landlord")
+	limits := bill("Casa", "Landlord")
 	var one map[string]any
 	// The timers look at the same moment; then the app dies before it remembers.
 	together(4, func() { do("POST", "/api/v1/app/catch-up", "", 204) })
@@ -476,7 +485,85 @@ func TestPhoneReminders(t *testing.T) {
 	// Read in the app: nothing left to say, though nobody called seen.
 	do("POST", "/api/v1/notifications/read-all", "", 204)
 	remind(204)
+
+	// The money watch came by when nobody was there, and its next time is minutes away.
+	do("PUT", "/api/v1/notifications/preferences", `{"kind":"low_balance","channel":"inapp","enabled":true}`, 204)
+	do("PUT", limits, `{"lowUnder":100}`, 200)
+	if low := remind(200); low["title"] != "Un avviso da CloudBank" || low["body"] != "Casa" {
+		t.Errorf("a low balance = %v", low)
+	}
+	bill("Garage", "Notary")
+	if both := remind(200); both["body"] != "• Scadenze in arrivo: Garage\n• Un avviso da CloudBank: Casa" {
+		t.Errorf("a low balance and a bill = %v", both)
+	}
 	do("POST", "/api/v1/app/reminders/seen", "no", 400)
+}
+
+// A server for a reminder asks nobody for rates and makes no AI report. Both come
+// as soon as the app is on the screen.
+func TestPhoneSendsNothingForAReminder(t *testing.T) {
+	asked := make(chan struct{}, 100)
+	rates := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked <- struct{}{}
+		_, _ = io.WriteString(w, `{"base":"EUR","date":"2026-01-02","rates":{"USD":1.1}}`)
+	}))
+	defer rates.Close()
+	dir := t.TempDir()
+	c := startApp(t, dir, closedEnv+"=1", "CB_RATE_URL="+rates.URL)
+	api := c.address(t) + "/api/v1"
+	ask(t, "POST", api+"/app/start", "{}", 204)
+	wallet := api + "/wallets/" + id(ask(t, "POST", api+"/wallets", `{"title":"Casa","baseCurrency":"EUR"}`, 201))
+	ask(t, "POST", wallet+"/currencies", `{"isoCode":"USD"}`, 201)
+	<-asked // its first rate: the person adds it
+	ask(t, "PUT", api+"/ai/settings", `{"enabled":true,"baseUrl":"http://127.0.0.1:1","model":"m","features":{"reports":true}}`, 200)
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	// The app would look for unusual transactions as soon as this is turned on.
+	// On the 1st a report is due from 7:00, so it is later than that there.
+	zone := "UTC"
+	if time.Now().UTC().Hour() < 7 {
+		zone = "Etc/GMT-12"
+	}
+	for _, change := range []string{
+		`UPDATE ai_settings SET unusual_on = 1`,
+		`INSERT INTO notification_settings (user_id, timezone) SELECT user_id, '` + zone + `' FROM ai_settings`,
+	} {
+		if _, err := st.Write().ExecContext(t.Context(), change); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// What each of the AI's two timers leaves behind, also when there is nothing to say.
+	runs := func() (reports, looks bool) {
+		t.Helper()
+		err := st.Read().QueryRowContext(t.Context(), `SELECT EXISTS (SELECT 1 FROM ai_report_runs), EXISTS (SELECT 1 FROM ai_unusual_scans)`).Scan(&reports, &looks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return reports, looks
+	}
+
+	ask(t, "POST", api+"/app/reminders", "", 204)
+	if reports, looks := runs(); len(asked) != 0 || reports || looks {
+		t.Fatalf("with the app closed: rates %d, AI reports %v, unusual %v", len(asked), reports, looks)
+	}
+	ask(t, "POST", api+"/app/catch-up", "", 204)
+	select {
+	case <-asked:
+	case <-time.After(20 * time.Second):
+		t.Error("no rates with the app open")
+	}
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		reports, looks := runs()
+		if reports && looks {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("with the app open: AI reports %v, unusual %v", reports, looks)
+		}
+	}
 }
 
 // What may reach the network waits for the app to be on the screen, when the

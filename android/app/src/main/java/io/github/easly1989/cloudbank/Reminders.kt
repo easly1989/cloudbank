@@ -58,9 +58,9 @@ internal class Reminders(
             onChange?.invoke()
         }
 
-    /** The clock, and what comes between showing a reminder and noting it. Only the tests on the emulator change them. */
+    /** The clock, and what comes "before" and "after" a reminder is shown. Only the tests on the emulator change them. */
     @Volatile var now: () -> ZonedDateTime = ZonedDateTime::now
-    @Volatile var shown: () -> Unit = {}
+    @Volatile var step: (String) -> Unit = {}
 
     /** What the person wants. It stays when the phone blocks it, so allowing it there is enough. */
     private val on get() = saved.getBoolean("on", false)
@@ -98,8 +98,8 @@ internal class Reminders(
         if (jobs.getPendingJob(JOB) == null) book()
     }
 
-    /** Takes the place of what was booked. */
-    fun book() {
+    /** Takes the place of what was booked. One at a time, or a job could be left after the person has turned it off. */
+    @Synchronized fun book() {
         if (!on) return jobs.cancel(JOB)
         jobs.schedule(
             JobInfo.Builder(JOB, ComponentName(context, ReminderJob::class.java))
@@ -116,8 +116,9 @@ internal class Reminders(
         } catch (_: Exception) { // no server, or it has died: what is not noted as told comes the next time
             true
         }
-        end(again)
+        // Before the end: after it Android may close the app at any moment, and nothing would be booked.
         if (!again) book()
+        end(again)
     }
 
     private fun remind() {
@@ -149,16 +150,16 @@ internal class Reminders(
         if (!on || blocked) return // turned off meanwhile
         val upTo = news.getLong("upTo")
         note { putLong("showing", upTo).remove("gone") }
+        step("before")
         show(upTo, news)
-        shown()
+        step("after")
         seen(upTo)
     }
 
     private fun show(upTo: Long, news: JSONObject) {
         openChannel()
         val body = news.getString("body")
-        // Only a number: any app may open ours, and no address may come from there.
-        val open = Intent(context, MainActivity::class.java).putExtra(ENTRY, news.optLong("entry")).putExtra(UP_TO, upTo)
+        val open = Intent().setClassName(context, TAP).putExtra(ENTRY, news.optLong("entry")).putExtra(UP_TO, upTo)
         val drop = Intent(context, ReminderGone::class.java).putExtra(UP_TO, upTo)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val notice = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.reminder)
@@ -175,6 +176,9 @@ internal class Reminders(
     }
 
     companion object {
+        /** The app's screen by a name that no other app can open. */
+        const val TAP = "io.github.easly1989.cloudbank.ReminderTap"
+
         /** On the way to the app: the entry of the bell to open, or 0 for all of it. */
         const val ENTRY = "entry"
         private const val UP_TO = "upTo"

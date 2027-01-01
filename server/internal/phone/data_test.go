@@ -378,6 +378,7 @@ func TestARestoreBringsNoOldReminders(t *testing.T) {
 	phoneData(t, from, "Panificio Rossi")
 	_, st := mustBegin(t, from)
 	exec(t, st.Write(), `INSERT INTO notifications (id, user_id, kind, title, body, url) VALUES (7, 1, 'bills', 'Bills due', '', '')`)
+	exec(t, st.Write(), `UPDATE instance_settings SET value = '99' WHERE key = '`+remindedKey+`'`) // no app has written that
 	if err := st.Close(); err != nil {
 		t.Fatal(err)
 	}

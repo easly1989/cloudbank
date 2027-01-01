@@ -152,6 +152,13 @@ describe("the morning reminder", () => {
     expect(app.of("reminders")).toEqual(["state"]);
   });
 
+  it("asks once more while the phone blocks it, and keeps what waits in the bell", () => {
+    reminders({ on: true, blocked: true });
+    fireEvent.click(screen.getByRole("switch"));
+    expect(app.of("reminders")).toEqual(["state", "on"]);
+    expect(server).not.toHaveBeenCalled();
+  });
+
   it("looks again when the person comes back from the phone's settings", () => {
     reminders({ on: true, blocked: true });
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
