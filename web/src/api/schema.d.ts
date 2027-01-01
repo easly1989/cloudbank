@@ -135,9 +135,49 @@ export interface paths {
         put?: never;
         /**
          * Do now what is due (Android app only)
-         * @description Exists only on the server inside the Android app, like /api/v1/app/start. The app calls it when it comes back to the screen, since Android may have held the server's timers still: due schedules, goal repeats and bill reminders. Nothing is done twice, also when several calls and the timers run together.
+         * @description Exists only on the server inside the Android app, like /api/v1/app/start. The app calls it when it comes back to the screen, since Android may have held the server's timers still: due schedules, goal repeats and bill reminders. Nothing is done twice, also when several calls and the timers run together. A server started with CB_APP_CLOSED does not refresh the exchange rates and does not use the AI by itself until the first of these calls.
          */
         post: operations["catchUpApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What the morning reminder says (Android app only)
+         * @description Exists only on the server inside the Android app, like /api/v1/app/start. Does what is due, as /api/v1/app/catch-up does, looks at the money notifications, and answers with what is unread in the bell and newer than the last reminder. The text is in the person's language and has no amount and no payee. The same answer comes again until /api/v1/app/reminders/seen.
+         */
+        post: operations["remindApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/reminders/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The person has seen the bell up to here (Android app only)
+         * @description Exists only on the server inside the Android app, like /api/v1/app/start. The morning reminder leaves out this notification and the earlier ones. It never goes back.
+         */
+        post: operations["seenAppReminders"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8258,6 +8298,99 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    remindApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is something to say. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: int64
+                         * @description For /api/v1/app/reminders/seen, once it is shown.
+                         */
+                        upTo: number;
+                        title: string;
+                        /** @description The wallet; or one line for each notification. */
+                        body: string;
+                        /**
+                         * Format: int64
+                         * @description The notification, when it is only one.
+                         */
+                        entry?: number;
+                    };
+                };
+            };
+            /** @description Nothing new. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description app_only: the request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    seenAppReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    upTo: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not as described. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description app_only: the request did not come from the app. */
             403: {

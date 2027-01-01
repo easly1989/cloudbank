@@ -74,12 +74,14 @@ adb shell log -t cloudbank-tests begin
 failed=
 if [ "${2:-}" = screenshots ]; then
   adb shell rm -rf /data/local/tmp/shots
-  run tests 1800 -e class "$id.ScreenshotsOnPhoneTest" || failed=1
+  run tests 2100 -e class "$id.ScreenshotsOnPhoneTest" || failed=1
 else
   # The pictures are for a person to look at, so they are left out. The tests of the start take
   # long, and hang the server and the WebView: on their own, they cannot keep the others from running.
-  run tests 1080 -e notClass "$id.ScreenshotsOnPhoneTest,$id.StartOnPhoneTest,$id.BackupOnPhoneTest" || failed=1
+  run tests 1080 -e notClass "$id.ScreenshotsOnPhoneTest,$id.StartOnPhoneTest,$id.RemindersOnPhoneTest,$id.BackupOnPhoneTest" || failed=1
   run start 600 -e class "$id.StartOnPhoneTest" || failed=1
+  # Also on their own: they close the app again and again.
+  run reminders 900 -e class "$id.RemindersOnPhoneTest" || failed=1
   # On their own too: they fill the phone and its folders.
   run backup 2100 -e class "$id.BackupOnPhoneTest" || failed=1
 fi
@@ -89,8 +91,8 @@ awk '
   / cloudbank-tests: begin/{ all = bad = pages = skipped = 0 }
   / TestRunner: started: /{ all++ }
   / TestRunner: failed: /{ bad++ }
-  / TestRunner: started: .*(Pages|Files|Backup)OnPhoneTest/{ pages++ }
-  / TestRunner: assumption failed: .*(Pages|Files|Backup)OnPhoneTest/{ skipped++ }
+  / TestRunner: started: .*(Pages|Files|Backup|Reminders)OnPhoneTest/{ pages++ }
+  / TestRunner: assumption failed: .*(Pages|Files|Backup|Reminders)OnPhoneTest/{ skipped++ }
   END {
     print "Tests started: " all + 0 ", failed: " bad + 0
     print "Tests of the pages: " skipped + 0 " of " pages + 0 " skipped"

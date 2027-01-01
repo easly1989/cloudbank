@@ -819,7 +819,8 @@ wallet (never over this one) and checks the wallet for anomalies. **Delete
 wallet**, there for its owner only, asks you to type the wallet's name first.
 Only the owner can change the name or the schedules.
 
-**Settings › App**, only in the Android app, is about the backups of the accounts on
+**Settings › App**, only in the Android app, has the
+[morning reminder](notifications.md#the-morning-reminder-in-the-android-app) and the backups of the accounts on
 the phone: the automatic one and its folder, Google's copy, and the copy you send
 yourself ([the guide](backup.md#on-a-phone-in-the-android-app)).
 

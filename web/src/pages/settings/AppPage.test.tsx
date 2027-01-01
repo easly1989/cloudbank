@@ -1,14 +1,14 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LICENCES_URL, SOURCE_URL } from "../../aboutLinks";
 import { setupStatusQuery } from "../../bootQueries";
 import { i18nReady } from "../../i18n";
 import { makeQueryClient } from "../../queryClient";
-import type { PhoneBackup } from "../../saveFile";
+import type { PhoneBackup, PhoneReminders } from "../../saveFile";
 import { AppSection } from "./AppPage";
 
 vi.mock("../../wallet/WalletProvider", () => ({
@@ -55,17 +55,133 @@ it("is not there in a browser", () => {
   screen.getByText("home");
 });
 
+/** The app's side of the page: it keeps what it is asked, and tell says something to the page. */
+function shell() {
+  const hearing = new Set<(e: MessageEvent<string>) => void>();
+  const asked: { do: string; what: string }[] = [];
+  vi.stubGlobal("cloudbankApp", {
+    postMessage: (m: string) => asked.push(JSON.parse(m) as (typeof asked)[number]),
+    addEventListener: (_: string, hear: (e: MessageEvent<string>) => void) => hearing.add(hear),
+    removeEventListener: (_: string, hear: (e: MessageEvent<string>) => void) =>
+      hearing.delete(hear),
+  });
+  const tell = (said: object) =>
+    act(() => {
+      for (const hear of hearing) hear({ data: JSON.stringify(said) } as MessageEvent<string>);
+    });
+  const of = (name: string) => asked.filter((a) => a.do === name).map((a) => a.what);
+  return { of, tell };
+}
+
+describe("the morning reminder", () => {
+  const off = { on: false, asking: false, blocked: false, today: false };
+  const server = vi.fn();
+  let app: ReturnType<typeof shell>;
+  const reminders = (state: Partial<PhoneReminders>) => {
+    app = shell();
+    vi.stubGlobal("fetch", server);
+    open(true);
+    expect(app.of("reminders")).toEqual(["state"]);
+    app.tell({ reminders: { ...off, ...state } });
+  };
+  const answer = (body: unknown, status = 200) =>
+    server.mockResolvedValueOnce(
+      new Response(status === 204 ? null : JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  beforeEach(() => server.mockReset());
+  afterEach(() => vi.unstubAllGlobals());
+
+  const usual = "Once a day, what is due and the alerts. Also with the app closed.";
+  const then = (when: string) =>
+    `The next one ${when}, if there is something to remind you of. Also with the app closed.`;
+  it.each<[string, Partial<PhoneReminders>, boolean, string[]]>([
+    ["off", {}, false, [usual]],
+    ["off in a phone that blocks it", { blocked: true }, false, [usual]],
+    ["while Android asks", { on: true, asking: true, blocked: true }, true, [usual]],
+    ["on", { on: true }, true, [then("tomorrow morning")]],
+    ["on, before the one of today", { on: true, today: true }, true, [then("today")]],
+    [
+      "refused",
+      { on: true, blocked: true },
+      false,
+      [
+        "The phone blocks CloudBank’s notifications.",
+        "Allow them in the phone’s settings, then come back here.",
+      ],
+    ],
+  ])("%s", (_, state, on, lines) => {
+    reminders(state);
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+      "Where the accounts are",
+      "Reminders",
+      "About",
+    ]);
+    expect(screen.getByRole<HTMLInputElement>("switch", { name: "Morning reminder" }).checked).toBe(
+      on,
+    );
+    expect(
+      [...document.querySelectorAll("#reminders [role=status] > div")].map((d) => d.textContent),
+    ).toEqual(lines);
+    const button = screen.queryByRole("button");
+    expect(button?.textContent).toBe(lines.length > 1 ? "Open the phone’s settings" : undefined);
+    if (button) {
+      fireEvent.click(button);
+      expect(app.of("reminders")).toEqual(["state", "settings"]);
+    }
+  });
+
+  it("leaves out what the bell has before it is turned on", async () => {
+    reminders({});
+    answer({ items: [{ id: 41 }, { id: 7 }], unread: 2 });
+    answer(null, 204);
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() => expect(app.of("reminders")).toEqual(["state", "on"]));
+    expect(server.mock.calls[1][0]).toBe("/api/v1/app/reminders/seen");
+    expect((server.mock.calls[1][1] as RequestInit).body).toBe('{"upTo":41}');
+    app.tell({ reminders: { ...off, on: true } });
+    fireEvent.click(screen.getByRole("switch"));
+    expect(app.of("reminders")).toEqual(["state", "on", "off"]);
+  });
+
+  it("is not turned on when the server does not answer", async () => {
+    reminders({});
+    answer({ error: { code: "internal", message: "no" } }, 500);
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() => expect(server).toHaveBeenCalled());
+    await act(async () => {});
+    expect(app.of("reminders")).toEqual(["state"]);
+  });
+
+  it("asks once more while the phone blocks it, and keeps what waits in the bell", () => {
+    reminders({ on: true, blocked: true });
+    fireEvent.click(screen.getByRole("switch"));
+    expect(app.of("reminders")).toEqual(["state", "on"]);
+    expect(server).not.toHaveBeenCalled();
+  });
+
+  it("looks again when the person comes back from the phone's settings", () => {
+    reminders({ on: true, blocked: true });
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(app.of("reminders")).toEqual(["state", "state"]);
+    app.tell({ reminders: { ...off, on: true } });
+    screen.getByText(then("tomorrow morning"));
+  });
+});
+
 describe("the backups", () => {
-  let asked: string[];
+  let asked: () => string[];
   let tell: (backup: Partial<PhoneBackup>) => void;
 
   /** The page with the app's side of it, which answers with this. */
   function backups(state: Partial<PhoneBackup>) {
-    const hearing = new Set<(e: MessageEvent<string>) => void>();
-    asked = [];
+    const app = shell();
+    asked = () => app.of("backup");
     tell = (backup) =>
-      act(() => {
-        const all = {
+      app.tell({
+        backup: {
           on: true,
           running: false,
           missing: 0,
@@ -74,20 +190,11 @@ describe("the backups", () => {
           size: 3_200_000,
           stuck: [],
           ...backup,
-        };
-        for (const hear of hearing) {
-          hear({ data: JSON.stringify({ backup: all }) } as MessageEvent<string>);
-        }
+        },
       });
-    vi.stubGlobal("cloudbankApp", {
-      postMessage: (m: string) => asked.push((JSON.parse(m) as { what: string }).what),
-      addEventListener: (_: string, hear: (e: MessageEvent<string>) => void) => hearing.add(hear),
-      removeEventListener: (_: string, hear: (e: MessageEvent<string>) => void) =>
-        hearing.delete(hear),
-    });
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 24, 12, 0) });
     open(true);
-    expect(asked).toEqual(["state"]);
+    expect(asked()).toEqual(["state"]);
     tell(state);
   }
   afterEach(() => {
@@ -253,7 +360,7 @@ describe("the backups", () => {
     // One button for all of them. It waits for the app's answer, also when that is the same again.
     const again = () => screen.getByRole<HTMLButtonElement>("button", { name: "Try again" });
     fireEvent.click(again());
-    expect(asked.slice(1)).toEqual(["aside"]);
+    expect(asked().slice(1)).toEqual(["aside"]);
     expect(again().disabled).toBe(true);
     tell({ on: false, stuck });
     expect(again().disabled).toBe(false);
@@ -275,6 +382,6 @@ describe("the backups", () => {
     press("Choose folder");
     press("Use CloudBank");
     fireEvent.click(screen.getByRole("switch", { name: "Automatic backup" }));
-    expect(asked.slice(1)).toEqual(["now", "folder", "send", "off", "folder", "usual", "on"]);
+    expect(asked().slice(1)).toEqual(["now", "folder", "send", "off", "folder", "usual", "on"]);
   });
 });

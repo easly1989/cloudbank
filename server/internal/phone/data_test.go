@@ -32,6 +32,7 @@ import (
 	"github.com/easly1989/cloudbank/server/internal/backup"
 	"github.com/easly1989/cloudbank/server/internal/secrets"
 	"github.com/easly1989/cloudbank/server/internal/store"
+	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
 // raw opens a database file as it is: no migration, no new row.
@@ -135,6 +136,7 @@ func phoneData(t testing.TB, dir, name string) {
 	t.Cleanup(func() { _ = st.Close() })
 	fill(t, st.Write())
 	exec(t, st.Write(), `UPDATE payees SET name = '`+name+`'`,
+		`INSERT INTO instance_settings VALUES ('`+remindedKey+`', '1')`, // as a restore leaves it
 		attachmentRow(2, len(name)))
 	big := make([]byte, 100<<10)
 	_, _ = rand.Read(big)
@@ -367,6 +369,41 @@ func TestBackupComesBackWhole(t *testing.T) {
 	}
 	if left := names(t, filepath.Join(to, "restore")); !slices.Equal(left, []string{found, "done"}) {
 		t.Errorf("left in restore/: %v", left)
+	}
+}
+
+// What is in the bell of a backup was told long ago: no reminder repeats it.
+func TestARestoreBringsNoOldReminders(t *testing.T) {
+	from, to := t.TempDir(), t.TempDir()
+	phoneData(t, from, "Panificio Rossi")
+	_, st := mustBegin(t, from)
+	exec(t, st.Write(), `INSERT INTO notifications (id, user_id, kind, title, body, url) VALUES (7, 1, 'bills', 'Bills due', '', '')`)
+	exec(t, st.Write(), `UPDATE instance_settings SET value = '99' WHERE key = '`+remindedKey+`'`) // no app has written that
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	file := backedUp(t, from)
+	d, st := mustBegin(t, to)
+	if _, err := d.Stage(t.Context(), bytes.NewReader(file)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.Close()
+	_, st = mustBegin(t, to)
+	mark := `SELECT value FROM instance_settings WHERE key = '` + remindedKey + `'`
+	if got := list(t, st.Read(), mark); !slices.Equal(got, []string{"7"}) {
+		t.Errorf("reminded up to %v, want 7", got)
+	}
+	// It never goes back, nor beyond what there is.
+	for upTo, want := range map[int64]string{3: "7", 99: "7"} {
+		if err := reminded(t.Context(), db.New(st.Write()), upTo); err != nil {
+			t.Fatal(err)
+		}
+		if got := list(t, st.Read(), mark); !slices.Equal(got, []string{want}) {
+			t.Errorf("after %d: %v, want %s", upTo, got, want)
+		}
 	}
 }
 

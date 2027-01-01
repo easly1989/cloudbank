@@ -20,6 +20,23 @@ func (q *Queries) GetInstanceSetting(ctx context.Context, key string) (string, e
 	return value, err
 }
 
+const raiseInstanceSetting = `-- name: RaiseInstanceSetting :exec
+INSERT INTO instance_settings (key, value) VALUES (?, ?)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value
+WHERE CAST(excluded.value AS INTEGER) > CAST(instance_settings.value AS INTEGER)
+`
+
+type RaiseInstanceSettingParams struct {
+	Key   string
+	Value string
+}
+
+// A number that only goes up.
+func (q *Queries) RaiseInstanceSetting(ctx context.Context, arg RaiseInstanceSettingParams) error {
+	_, err := q.db.ExecContext(ctx, raiseInstanceSetting, arg.Key, arg.Value)
+	return err
+}
+
 const setInstanceSetting = `-- name: SetInstanceSetting :exec
 INSERT INTO instance_settings (key, value) VALUES (?, ?)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value

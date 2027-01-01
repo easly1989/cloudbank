@@ -3,6 +3,7 @@ package moneyalert
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -162,8 +163,16 @@ func TestLowBalance(t *testing.T) {
 		t.Fatalf("150 € is not below 100 €: %+v", got)
 	}
 	f.spend(ctx, t, -8000, nil)
-	f.sweep(t)
-	f.sweep(t)
+	// The phone's app asks for a sweep while the timer's own runs.
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			if err := f.w.Sweep(ctx, f.now); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
 	got := f.bell(t, f.a, notify.KindLowBalance)
 	if len(got) != 1 || got[0].Body != "Conto corrente è a 70,00 €, sotto 100,00 €." {
 		t.Fatalf("after dropping below = %+v", got)

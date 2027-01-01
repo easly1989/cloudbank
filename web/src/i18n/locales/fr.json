@@ -4507,6 +4507,16 @@
     "versionHint": "Le CloudBank que contient cette application.",
     "licenceHint": "AGPL-3.0 : vous pouvez lire le code, le modifier et le partager aux mêmes conditions.",
     "sourceHint": "Le code de CloudBank, sur GitHub.",
+    "reminders": {
+      "group": "Rappels",
+      "title": "Rappel du matin",
+      "hint": "Une fois par jour, les échéances et les alertes. Même quand l’app est fermée.",
+      "tomorrow": "Le prochain demain matin, s’il y a quelque chose à vous rappeler. Même quand l’app est fermée.",
+      "today": "Le prochain aujourd’hui, s’il y a quelque chose à vous rappeler. Même quand l’app est fermée.",
+      "blocked": "Le téléphone bloque les notifications de CloudBank.",
+      "allow": "Autorisez-les dans les réglages du téléphone, puis revenez ici.",
+      "openSettings": "Ouvrir les réglages du téléphone"
+    },
     "backups": {
       "stuck": {
         "title": "Sauvegarde remise",

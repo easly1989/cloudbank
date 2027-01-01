@@ -21,6 +21,7 @@ import (
 
 	"github.com/easly1989/cloudbank/server/internal/backup"
 	"github.com/easly1989/cloudbank/server/internal/store"
+	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
 // A restore has two halves. The running server unpacks and checks the file in
@@ -425,6 +426,10 @@ func (d *Data) Confirm() error {
 	mark, err := d.mark()
 	if err != nil || !strings.HasPrefix(mark, markApply) {
 		return err
+	}
+	// What was in the bell back then is no news for the morning reminder.
+	if err := remindedOfAll(context.Background(), db.New(d.Store.Write())); err != nil {
+		slog.Warn("the next reminder may repeat what is in the restored data", "error", err)
 	}
 	if err := d.setMark(mark, markDone); err != nil {
 		return err
