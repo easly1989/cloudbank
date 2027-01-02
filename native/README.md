@@ -39,9 +39,8 @@ in `server/`, with a C compiler) and `CLOUDBANK_ROWS` a data folder with many ro
     bash measure.sh run         # ten of each, and the table, which stays in out/
     bash measure.sh undo        # takes away those two apps and its own files, nothing else
 
-It saves with the server as it is (`NORMAL`) and with one that waits for the disk at each save (`FULL`, which the
-start of the app asks for with `--es sync FULL`). In the measured build of today's app the automatic backup is off,
-since it would write in the person's Download folder.
+In the measured build of today's app the automatic backup is off, since it would write in the person's Download
+folder.
 
 To read the times of one start:
 

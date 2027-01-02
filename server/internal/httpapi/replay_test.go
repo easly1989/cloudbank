@@ -315,7 +315,7 @@ var (
 	// What two servers never write the same: when, and random names.
 	moments  = regexp.MustCompile(`\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?Z?`)
 	tokens   = regexp.MustCompile(`"token":"[^"]*"`)
-	notTwins = regexp.MustCompile(`^(sqlite_|sync_|linked_phones|phone_|sessions$)`)
+	notTwins = regexp.MustCompile(`^(sqlite_|sync_|linked_phones|phone_|sessions$|numbered_saves$)`)
 )
 
 // contents is every row of the database, but for the sync's own tables. The

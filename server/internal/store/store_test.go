@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -72,9 +73,15 @@ func TestForeignKeysEnforced(t *testing.T) {
 // Each driver spells the pragmas its own way, and ignores what it does not know.
 func TestStandardPragmas(t *testing.T) {
 	s := newTestStore(t)
-	for pragma, want := range map[string]string{"journal_mode": "wal", "foreign_keys": "1", "busy_timeout": "5000", "synchronous": "1"} {
-		if got := texts(t, s.Read(), `PRAGMA `+pragma); !slices.Equal(got, []string{want}) {
-			t.Errorf("%s = %v, want %s", pragma, got, want)
+	sync := "1" // NORMAL
+	if driverName == "sqlite_c" {
+		sync = "2" // FULL, on a phone
+	}
+	for pragma, want := range map[string]string{"journal_mode": "wal", "foreign_keys": "1", "busy_timeout": "5000", "synchronous": sync} {
+		for name, pool := range map[string]*sql.DB{"read": s.Read(), "write": s.Write()} {
+			if got := texts(t, pool, `PRAGMA `+pragma); !slices.Equal(got, []string{want}) {
+				t.Errorf("%s of the %s pool = %v, want %s", pragma, name, got, want)
+			}
 		}
 	}
 }

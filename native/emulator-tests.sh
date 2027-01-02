@@ -51,8 +51,8 @@ until_true() { # SECONDS COMMAND...
     sleep 1
   done
 }
-server() { # [APP]
-  on ps -A -o PID,PPID,NAME | awk -v app="$(on pidof -s "${1:-$native}")" '$2 == app && /cloudbank/ { print $1 }'
+server() {
+  on ps -A -o PID,PPID,NAME | awk -v app="$(on pidof -s $native)" '$2 == app && /cloudbank/ { print $1 }'
 }
 saved() { # MEMO COUNT: whether the server of the native app has so many rows with it
   local port secret
@@ -157,12 +157,6 @@ measure() {
   on settings put global animator_duration_scale 1 # as on a phone: the emulator starts without animations
   on pm clear $native && on pm clear $today && open_native cloudbank-measure.zip && open_today cloudbank-measure.zip && bash measure.sh run 3
 }
-full() { # both servers get what measure.sh asks for
-  local app
-  for app in $native $today; do
-    start $app --es sync FULL && time_of $app rows && on su 0 cat "/proc/$(server $app)/environ" | tr '\0' '\n' | grep -x CB_SYNCHRONOUS=FULL || return
-  done
-}
 undo() {
   bash measure.sh undo && ! on pm list packages | grep -E "$native|$today" && ! on ls /sdcard/Download/cloudbank-measure.zip &&
     theirs > out/theirs-after.txt && diff out/theirs-before.txt out/theirs-after.txt
@@ -180,7 +174,6 @@ step killed-before-it-was-saved killed_before
 step killed-after-it-was-saved killed_after
 step today open_today cloudbank-small.zip
 step measure measure
-step full full
 step undo undo
 on cmd uimode night no > /dev/null
 [ -z "$bad" ] || { echo "Failed:$bad see out/failed"; exit 1; }

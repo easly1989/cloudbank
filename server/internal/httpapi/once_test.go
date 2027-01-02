@@ -1,12 +1,15 @@
 package httpapi
 
 import (
+	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/easly1989/cloudbank/server/internal/auth"
@@ -83,6 +86,9 @@ func TestANumberedSaveRunsOnce(t *testing.T) {
 	if code, _ := send(srv.URL, "/wallets/1/transactions/duplicates", "b", good); code != http.StatusBadRequest {
 		t.Errorf("a route without numbers: %d", code)
 	}
+	if code, _ := send(srv.URL, path, "b", strings.Repeat(" ", maxJSONBody)+good); code != http.StatusRequestEntityTooLarge {
+		t.Errorf("too large: %d", code)
+	}
 	if code, _ := send(srv.URL, "/wallets/2/transactions", "c", good); code != http.StatusNotFound {
 		t.Errorf("a stranger's wallet: %d", code)
 	}
@@ -124,5 +130,83 @@ func TestANumberedSaveRunsOnce(t *testing.T) {
 	c = next
 	if n := rows("transactions"); n != 2 {
 		t.Errorf("%d transactions after that, want 2", n)
+	}
+}
+
+// twice sends each change with a number, and then again as after a lost answer.
+type twice struct {
+	t    *testing.T
+	sent int
+}
+
+func (w *twice) RoundTrip(r *http.Request) (*http.Response, error) {
+	var body []byte
+	if r.Body != nil {
+		body, _ = io.ReadAll(r.Body)
+	}
+	w.sent++
+	var was string
+	for again := range 2 {
+		next := r.Clone(r.Context())
+		if len(body) > 0 {
+			next.Body = io.NopCloser(bytes.NewReader(body))
+		}
+		next.Header.Set(saveNumber, fmt.Sprint("number ", w.sent))
+		resp, err := http.DefaultTransport.RoundTrip(next)
+		if err != nil {
+			return nil, err
+		}
+		out, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		got := fmt.Sprint(resp.StatusCode, " ", string(out))
+		if again == 1 {
+			if got != was {
+				w.t.Errorf("%s %s again = %s, want %s", r.Method, r.URL.Path, got, was)
+			}
+			resp.Body = io.NopCloser(bytes.NewReader(out))
+			return resp, nil
+		}
+		was = got
+	}
+	panic("unreachable")
+}
+
+// Whatever the app may send with a number changes the data once when it is sent
+// twice, and as it does without one.
+func TestEveryNumberedRouteRunsOnce(t *testing.T) {
+	skipInOps(t)
+	c := seedBase(t)
+	plain, numbered, web := c.twin(), c.twin(), &recorder{testClient: c.twin()}
+	numbered.hc = &http.Client{Jar: c.hc.Jar, Transport: &twice{t: t}}
+	var ran atomic.Int32
+	handler := numbered.replay.h
+	numbered.replay.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ran.Add(1)
+		handler.ServeHTTP(w, r)
+	})
+	everything(web) // TestReplayEveryQueuedRoute sees that no route is missing in it
+	for i, q := range web.queue {
+		if q.File != nil { // as large as a photo
+			photo := *q.File
+			photo.Data = append(slices.Clone(photo.Data), make([]byte, 3<<20)...)
+			q.File = &photo
+		}
+		for _, to := range []*testClient{plain, numbered} {
+			q.Path = to.ownUndo(q)
+			if status, out := to.online(q); status >= 400 {
+				t.Fatalf("%d, %s %s %s = %d %v", i, q.Method, q.Path, q.Body, status, out)
+			}
+		}
+		what := fmt.Sprintf("after %d, %s %s %s", i, q.Method, q.Path, q.Body)
+		sameContents(t, what, contents(t, numbered), contents(t, plain))
+		if int(ran.Load()) != i+1 { // some changes look the same when they are made twice
+			t.Errorf("%s: %d changes ran, want %d", what, ran.Load(), i+1)
+		}
+		if t.Failed() {
+			t.FailNow()
+		}
+	}
+	if a, b := files(t, numbered), files(t, plain); a != b {
+		t.Errorf("%d files with numbers, %d without", a, b)
 	}
 }

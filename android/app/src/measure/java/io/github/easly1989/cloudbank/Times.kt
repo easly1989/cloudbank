@@ -33,7 +33,6 @@ class Times : ContentProvider(), Application.ActivityLifecycleCallbacks {
 
     /** The page that the app opens with is otherwise the overview. */
     override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
-        if (activity.intent.getStringExtra("sync") == "FULL") App.of(activity).more = mapOf("CB_SYNCHRONOUS" to "FULL")
         val place = activity.intent.getStringExtra("place") ?: return
         if (activity is MainActivity) MainActivity::class.java.getDeclaredField("place").apply { isAccessible = true }.set(activity, place)
     }
