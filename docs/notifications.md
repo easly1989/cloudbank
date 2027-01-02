@@ -62,7 +62,8 @@ and **Settings › App › Morning reminder**, which starts off. Once a day, aro
 8 in the morning, it shows what is new in the bell, also while CloudBank is closed.
 
 - **When nothing is new,** nothing comes. What you have read in the bell, or seen in
-  its list, is left out. Each thing comes once.
+  its list, is left out. So is what the bell already has when you turn the reminder
+  on. Each thing comes once.
 - **The moment is not exact.** Android picks it, to save battery: later when the
   phone is not used much. After a morning with the phone off it comes once the phone is on.
 - **No amounts and no names.** It says what it is about and which wallet, since a

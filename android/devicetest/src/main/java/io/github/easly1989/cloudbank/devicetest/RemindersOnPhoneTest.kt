@@ -163,11 +163,12 @@ class RemindersOnPhoneTest : PageTest() {
         assumeTrue("before Android 13 there is nothing to ask for", Build.VERSION.SDK_INT >= 33)
         sh("pm revoke $APP $NOTIFY")
         account = openPages()
-        bill(running(), account, "Rent")
         goTo("/settings/app")
         page("the switch", "(s=>!!s&&(s.click(),true))(document.querySelector('#reminders [role=switch]'))")
         press(until("Android's question") { find { it.viewIdResourceName.orEmpty().endsWith(":id/permission_deny_button") } })
         page("the phone blocks it", "document.body.innerText.includes('The phone blocks')")
+        // Only now: what the bell has when the switch is pressed counts as told, and the app can catch up at any moment.
+        bill(running(), account, "Rent")
         morning("2031-03-03")
         assertEquals(emptyList<String>(), Notices.posted)
 
