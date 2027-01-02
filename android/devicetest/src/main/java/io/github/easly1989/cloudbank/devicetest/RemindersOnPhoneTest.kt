@@ -177,6 +177,22 @@ class RemindersOnPhoneTest : PageTest() {
         openAgain()
         page("it is on", "document.body.innerText.includes('The next one')&&document.querySelector('#reminders [role=switch]').checked")
         morning("2031-03-04")
-        assertEquals("what was due meanwhile is not lost", listOf("Bills due: Phone"), Notices.posted)
+        val came = Notices.posted.toList()
+        val why = if (came.isEmpty()) whyNone("2031-03-04") else ""
+        assertEquals("what was due meanwhile is not lost$why", listOf("Bills due: Phone"), came)
     }
+
+    /**
+     * For a failure that did not come again by day. It tells apart a notification that is late, one that Android
+     * dropped (told, but never here), one not told yet (the server answers 200) and a bell without the bill.
+     */
+    private fun whyNone(day: String) = runCatching {
+        val state = reminders("--es clock ${day}T09:00")
+        val noted = sh("su 0 cat /data/data/$APP/shared_prefs/reminders.xml")
+        val bell = call(running(), "GET", "/api/v1/notifications")
+        Thread.sleep(5_000)
+        val late = "posted ${Notices.posted}, here ${Notices.here().size}"
+        val asked = connect(running(), "POST", "/api/v1/app/reminders", 30_000).responseCode
+        ". State $state. Noted $noted. Bell $bell. 5 s later: $late. The server answers $asked."
+    }.getOrElse { ". And no more to say: $it" }
 }
