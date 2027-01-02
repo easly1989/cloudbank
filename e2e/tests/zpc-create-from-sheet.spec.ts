@@ -169,3 +169,132 @@ test("the entry sheet creates a category and a payee, and saves with them", asyn
     expect(isIncome).toBe(true);
   });
 });
+
+// Typing highlights the top match, so the hands stay on the letters (#1045).
+test("the entry sheet picks a payee and categories from the keyboard", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { walletId, accountId } = await ready(page, "Pick probe");
+  await page.evaluate(async (walletId) => {
+    const make = async (path: string, body: object) =>
+      (
+        await fetch(`/api/v1/wallets/${walletId}/${path}`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: JSON.stringify(body),
+        })
+      ).json();
+    await make("payees", { name: "Old quince shop" });
+    await make("payees", { name: "Quince market" });
+    await make("payees", { name: "Quince market hall" });
+    await make("payees", { name: "QUINCE" });
+    const parent = await make("categories", { name: "Quarry probe" });
+    await make("categories", { name: "Zinnia probe", parentId: parent.id });
+    await make("categories", { name: "Yarrow probe", parentId: parent.id });
+    const other = await make("categories", { name: "Ridge probe" });
+    await make("categories", { name: "Yarrow probe", parentId: other.id });
+  }, walletId);
+  await page.goto(`/transactions?account=${accountId}`);
+
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  await sheet.getByLabel("Amount", { exact: true }).fill("4");
+  const payee = sheet.getByRole("combobox", { name: "Payee" });
+  const category = sheet.getByRole("combobox", { name: "Category" }).first();
+
+  await test.step("Tab picks the name that starts with the text, and moves on", async () => {
+    await payee.focus();
+    await page.keyboard.type("quince m");
+    const top = page.locator("[data-combobox-selected]");
+    await expect(top).toHaveText("Quince market");
+    // What a screen reader is told is the highlighted one.
+    await expect(payee).toHaveAttribute(
+      "aria-activedescendant",
+      (await top.getAttribute("id"))!,
+    );
+    await page.keyboard.press("Tab");
+    await expect(payee).toHaveValue("Quince market");
+    await expect(payee).not.toBeFocused();
+  });
+
+  await test.step("an exact name comes before a longer one", async () => {
+    await payee.fill("quince");
+    await expect(page.locator("[data-combobox-selected]")).toHaveText("QUINCE");
+    await page.keyboard.press("Tab");
+    await expect(payee).toHaveValue("QUINCE");
+  });
+
+  await test.step("Tab leaves a name that only contains the text", async () => {
+    await payee.fill("ince sh");
+    await expect(page.locator("[data-combobox-selected]")).toHaveText(
+      "Old quince shop",
+    );
+    await page.keyboard.press("Tab");
+    await expect(payee).toHaveValue("QUINCE");
+  });
+
+  await test.step("Enter picks a subcategory by its own name, and saves nothing", async () => {
+    await category.focus();
+    await page.keyboard.type("zinn");
+    await page.keyboard.press("Enter");
+    await expect(category).toHaveValue(/Quarry probe › Zinnia probe/);
+    await expect(category).toBeFocused();
+    await expect(sheet).toBeVisible();
+  });
+
+  await test.step("a subcategory is found by its path", async () => {
+    await category.fill("Quarry probe");
+    await page.keyboard.press("Enter");
+    await expect(category).toHaveValue("Quarry probe");
+    await category.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("quarry > zinn");
+    await expect(page.locator("[data-combobox-selected]")).toHaveText(
+      /Quarry probe › Zinnia probe/,
+    );
+    await page.keyboard.press("Tab");
+    await expect(category).toHaveValue(/Quarry probe › Zinnia probe/);
+    await expect(category).not.toBeFocused();
+  });
+
+  await test.step("Tab waits when two subcategories share the name", async () => {
+    await category.fill("yarrow");
+    const top = page.locator("[data-combobox-selected]");
+    await expect(top).toHaveText(/Quarry probe › Yarrow probe/);
+    await page.keyboard.press("Tab");
+    await expect(category).toBeFocused();
+    await expect(category).toHaveValue("yarrow");
+    await page.keyboard.press("ArrowDown");
+    await expect(top).toHaveText(/Ridge probe › Yarrow probe/);
+    await page.keyboard.press("Tab");
+    await expect(category).toHaveValue(/Ridge probe › Yarrow probe/);
+    await expect(category).not.toBeFocused();
+    await category.fill("zinn");
+    await page.keyboard.press("Enter");
+    await expect(category).toHaveValue(/Quarry probe › Zinnia probe/);
+  });
+
+  await test.step("a name that matches nothing creates nothing", async () => {
+    await category.fill("Zinnia probx");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(category).toHaveValue(/Zinnia probe/);
+    const names = await page.evaluate(
+      async (walletId) =>
+        (
+          await (
+            await fetch(`/api/v1/wallets/${walletId}/categories`, {
+              credentials: "same-origin",
+            })
+          ).json()
+        ).map((c: { name: string }) => c.name),
+      walletId,
+    );
+    expect(names).not.toContain("Zinnia probx");
+  });
+});

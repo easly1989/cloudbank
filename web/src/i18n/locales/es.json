@@ -4507,6 +4507,16 @@
     "versionHint": "El CloudBank que contiene esta app.",
     "licenceHint": "AGPL-3.0: puedes leer el código, cambiarlo y compartirlo en las mismas condiciones.",
     "sourceHint": "El código de CloudBank, en GitHub.",
+    "reminders": {
+      "group": "Recordatorios",
+      "title": "Recordatorio de la mañana",
+      "hint": "Una vez al día, los vencimientos y los avisos. También con la app cerrada.",
+      "tomorrow": "El próximo mañana por la mañana, si hay algo que recordarte. También con la app cerrada.",
+      "today": "El próximo hoy, si hay algo que recordarte. También con la app cerrada.",
+      "blocked": "El teléfono bloquea las notificaciones de CloudBank.",
+      "allow": "Permítelas en los ajustes del teléfono y vuelve aquí.",
+      "openSettings": "Abrir los ajustes del teléfono"
+    },
     "backups": {
       "stuck": {
         "title": "Copia devuelta",
@@ -4586,6 +4596,16 @@
       "foundUntil": "{{wallets}} y {{transactions}}, hasta el {{day}}.",
       "backupOn": "La copia de seguridad automática ya está activada.",
       "ai": "Si usabas la IA, escribe de nuevo su clave en Ajustes: no está en la copia.",
+      "aiBack": {
+        "off": "La IA está apagada por ahora",
+        "sends": "En esta copia, la IA envía tus movimientos a:",
+        "only": "Enciéndela solo si reconoces esta dirección.",
+        "turnOn": "La reconozco, encender la IA",
+        "on": "La IA está encendida",
+        "sendsNow": "Envía tus movimientos a:",
+        "change": "Puedes apagarla o cambiarla en Ajustes.",
+        "failed": "No ha funcionado: la IA sigue apagada. Inténtalo de nuevo o enciéndela en Ajustes."
+      },
       "open": "Abrir CloudBank",
       "unchanged": "En este teléfono no ha cambiado nada.",
       "update": "Actualizar CloudBank",

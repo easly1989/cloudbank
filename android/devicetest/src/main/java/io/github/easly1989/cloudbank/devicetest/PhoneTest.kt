@@ -196,8 +196,8 @@ abstract class PhoneTest {
     }
 
     /** Does not wait for anything. am start -W has no limit. */
-    protected fun start() {
-        sh("am start -n $APP/$CODE.MainActivity")
+    protected fun start(extras: String = "") {
+        sh("am start -n $APP/$CODE.MainActivity $extras")
     }
 
     /** What Android knows of the app's screen. Null when it has none. */

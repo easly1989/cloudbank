@@ -30,12 +30,16 @@ func startPhone(*config.Config) (phoneServer, error) { return phoneServer{}, nil
 
 func (phoneServer) close() {}
 
-func (phoneServer) apply(context.Context, *store.Store, *httpapi.Options) error { return nil }
+func (phoneServer) apply(context.Context, *store.Store, *httpapi.Options, func(context.Context, time.Time) error) error {
+	return nil
+}
 
 func (phoneServer) gate(h http.Handler) http.Handler { return h }
 
 func (phoneServer) listen(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }
 
 func (phoneServer) ready(net.Listener, func()) {}
+
+func (phoneServer) whenOpen(_ context.Context, run func()) { run() }
 
 func exitCode(error) int { return 1 }

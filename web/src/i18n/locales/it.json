@@ -4507,6 +4507,16 @@
     "versionHint": "Il CloudBank contenuto in questa app.",
     "licenceHint": "AGPL-3.0: puoi leggere il codice, modificarlo e ridistribuirlo alle stesse condizioni.",
     "sourceHint": "Il codice di CloudBank, su GitHub.",
+    "reminders": {
+      "group": "Promemoria",
+      "title": "Promemoria del mattino",
+      "hint": "Una volta al giorno, le scadenze e gli avvisi. Anche con l’app chiusa.",
+      "tomorrow": "Il prossimo domattina, se c’è qualcosa da ricordarti. Anche con l’app chiusa.",
+      "today": "Il prossimo oggi, se c’è qualcosa da ricordarti. Anche con l’app chiusa.",
+      "blocked": "Il telefono blocca le notifiche di CloudBank.",
+      "allow": "Consentile nelle impostazioni del telefono, poi torna qui.",
+      "openSettings": "Apri le impostazioni del telefono"
+    },
     "backups": {
       "stuck": {
         "title": "Backup tornato",
@@ -4586,6 +4596,16 @@
       "foundUntil": "{{wallets}} e {{transactions}}, fino al {{day}}.",
       "backupOn": "Il backup automatico è già acceso.",
       "ai": "Se usavi l’AI, scrivi di nuovo la sua chiave nelle Impostazioni: nel backup non c’è.",
+      "aiBack": {
+        "off": "L’AI per ora è spenta",
+        "sends": "In questo backup l’AI manda i tuoi movimenti a:",
+        "only": "Accendila solo se riconosci questo indirizzo.",
+        "turnOn": "Lo riconosco, accendi l’AI",
+        "on": "L’AI è accesa",
+        "sendsNow": "Manda i tuoi movimenti a:",
+        "change": "Puoi spegnerla o cambiarla nelle Impostazioni.",
+        "failed": "Non ha funzionato: l’AI è ancora spenta. Riprova, o accendila nelle Impostazioni."
+      },
       "open": "Apri CloudBank",
       "unchanged": "Su questo telefono non è cambiato nulla.",
       "update": "Aggiorna CloudBank",

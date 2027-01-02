@@ -10,6 +10,8 @@ import {
   createTransaction,
   createTransfer,
   getTransfer,
+  listCategories,
+  listPayees,
   updateTransaction,
   updateTransfer,
   type Account,
@@ -456,4 +458,106 @@ it("does not save an edit before the transfer has arrived", async () => {
   );
   expect(to).toHaveValue("Savings");
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+// The templates a new entry can start from (#1076). jsdom has no layout, so the
+// menu counts as hidden once it is placed: its items are looked up as such.
+const menuItem = (name: string) => screen.queryByRole("menuitem", { name, hidden: true });
+const template = (id: number, name: string) =>
+  ({
+    id,
+    name,
+    accountId: 1,
+    amount: -900,
+    paymentMode: 0,
+    status: 0,
+    info: "",
+    memo: `Memo of ${name}`,
+    tags: [],
+    isSplit: false,
+    isTransfer: false,
+  }) as unknown as Template;
+
+async function openTemplates() {
+  open(null, { fresh: true, templates: [template(1, "Rent"), template(2, "Café lunch")] });
+  fireEvent.click(await screen.findByRole("button", { name: "Templates" }));
+  return screen.findByRole("searchbox", { name: "Find a template" });
+}
+
+it("finds a template by part of its name, accents or not, and fills it in", async () => {
+  const find = await openTemplates();
+  expect(menuItem("Rent")).toBeInTheDocument();
+  fireEvent.change(find, { target: { value: "cafe" } });
+  expect(menuItem("Rent")).toBeNull();
+  fireEvent.click(menuItem("Café lunch")!);
+  expect(await screen.findByDisplayValue("Memo of Café lunch")).toBeInTheDocument();
+});
+
+it("says when no template matches, and keeps Save as template", async () => {
+  const find = await openTemplates();
+  fireEvent.change(find, { target: { value: "zzz" } });
+  expect(screen.getByText("No template matches.")).toBeInTheDocument();
+  expect(menuItem("Save as template")).toBeInTheDocument();
+});
+
+it("announces that no template matches", async () => {
+  const find = await openTemplates();
+  // The region is there before its text, or nothing is announced.
+  const status = find.closest("[data-menu-dropdown]")!.querySelector("[role=status]");
+  expect(status).toBeEmptyDOMElement();
+  fireEvent.change(find, { target: { value: "zzz" } });
+  expect(status).toHaveTextContent("No template matches.");
+});
+
+// Typing highlights the top match, so Tab picks it on the way out (#1045).
+it("picks the payee, the category and a split line's category with Tab", async () => {
+  vi.mocked(listPayees).mockResolvedValueOnce([{ id: 3, name: "Corner shop" }] as never);
+  vi.mocked(listCategories).mockResolvedValueOnce([
+    { id: 4, name: "Food" },
+    { id: 5, name: "Groceries", parentId: 4 },
+  ] as never);
+  open(null, { fresh: true });
+  const pick = async (box: HTMLElement, text: string, label: RegExp) => {
+    box.focus();
+    fireEvent.change(box, { target: { value: text } });
+    await waitFor(() =>
+      expect(document.querySelector("[data-combobox-selected]")).toHaveTextContent(label),
+    );
+    fireEvent.keyDown(box, { key: "Tab", code: "Tab" });
+    await waitFor(() => expect((box as HTMLInputElement).value).toMatch(label));
+    box.blur();
+    expect((box as HTMLInputElement).value).toMatch(label);
+  };
+  await pick(await screen.findByRole("combobox", { name: "Payee" }), "cor", /Corner shop/);
+  await pick(screen.getByRole("combobox", { name: /^Category/ }), "gro", /Food › Groceries/);
+  const more = screen.queryByRole("button", { name: /More details/ });
+  if (more?.getAttribute("aria-expanded") === "false") fireEvent.click(more);
+  fireEvent.click(await screen.findByRole("switch", { name: /Split/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add split line" }));
+  const lines = await screen.findAllByRole("combobox", { name: "Category" });
+  await pick(lines.at(-1)!, "foo", /^Food$/);
+  await pick(lines.at(-1)!, "food > gro", /Food › Groceries/);
+  expect(createTransaction).not.toHaveBeenCalled();
+});
+
+it("picks with Enter in the open list without saving, and saves with the next Enter", async () => {
+  vi.mocked(listPayees).mockResolvedValueOnce([{ id: 3, name: "Corner shop" }] as never);
+  await openNew("Payee");
+  const payee = screen.getByRole("combobox", { name: "Payee" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  // Nothing matches, so nothing is highlighted: the list is still open.
+  fireEvent.change(payee, { target: { value: "corx" } });
+  expect(payee).toHaveAttribute("aria-expanded", "true");
+  fireEvent.keyDown(payee, enter);
+  fireEvent.change(payee, { target: { value: "cor" } });
+  await waitFor(() =>
+    expect(document.querySelector("[data-combobox-selected]")).toHaveTextContent("Corner shop"),
+  );
+  fireEvent.keyDown(payee, enter);
+  await waitFor(() => expect(payee).toHaveValue("Corner shop"));
+  expect(payee).toHaveAttribute("aria-expanded", "false");
+  expect(createTransaction).not.toHaveBeenCalled();
+  fireEvent.keyDown(payee, enter);
+  await waitFor(() => expect(createTransaction).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createTransaction).mock.calls[0][1].payeeId).toBe(3);
 });

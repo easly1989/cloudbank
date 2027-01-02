@@ -49,13 +49,13 @@ func (s *Service) RunBillsReminders(ctx context.Context, now time.Time) error {
 				due = sum.Bills
 				sums[w.ID] = due
 			}
-			pending := s.newlyDue(ctx, u.ID, w.ID, due, horizon)
-			if len(pending) == 0 {
-				continue
-			}
-			e := billsEvent(pending, u.Locale)
-			e.WalletID = w.ID
-			if err := s.Notify(ctx, u.ID, e); err != nil {
+			if err := s.NotifyOnce(ctx, u.ID, KindBills, w.ID, func(q *db.Queries) (Event, bool, error) {
+				pending, err := newlyDue(ctx, q, u.ID, w.ID, due, horizon)
+				if err != nil || len(pending) == 0 {
+					return Event{}, false, err
+				}
+				return billsEvent(pending, u.Locale), true, nil
+			}); err != nil {
 				s.logger.Warn("bills reminders: notify", "user", u.ID, "err", err)
 			}
 		}
@@ -65,22 +65,22 @@ func (s *Service) RunBillsReminders(ctx context.Context, now time.Time) error {
 
 // newlyDue is the wallet's bills to announce to this person that were not
 // announced before, recording them as announced.
-func (s *Service) newlyDue(ctx context.Context, userID, walletID int64, due []bills.Bill, horizon string) []bills.Bill {
+func newlyDue(ctx context.Context, q *db.Queries, userID, walletID int64, due []bills.Bill, horizon string) ([]bills.Bill, error) {
 	var pending []bills.Bill
 	for _, b := range due {
 		if b.State == bills.StatePaid || b.DueDate > horizon {
 			continue
 		}
 		ref := fmt.Sprintf("bill:%d:%d:%s", walletID, b.ScheduleID, b.DueDate)
-		n, err := s.q.InsertReminderIfNew(ctx, db.InsertReminderIfNewParams{UserID: userID, Ref: ref})
+		n, err := q.InsertReminderIfNew(ctx, db.InsertReminderIfNewParams{UserID: userID, Ref: ref})
 		if err != nil {
-			continue
+			return nil, err
 		}
 		if n > 0 {
 			pending = append(pending, b)
 		}
 	}
-	return pending
+	return pending, nil
 }
 
 // reminderText is the reminder's wording, one per language (internal/locale's

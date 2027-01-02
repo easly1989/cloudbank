@@ -1,18 +1,22 @@
 package io.github.easly1989.cloudbank
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.Settings
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants.EINVAL
@@ -110,6 +114,7 @@ internal class Files(
     private val activity: Activity,
     private val server: LocalServer,
     private val backup: Backup,
+    private val reminders: Reminders,
     state: Bundle?,
 ) {
     /** For what other apps read. Android may empty it when space is short. */
@@ -132,6 +137,16 @@ internal class Files(
     private val tellBackup: () -> Unit = {
         activity.runOnUiThread { watching?.let { tell(it, JSONObject().put("backup", backup.state())) } }
     }
+
+    /** The page that shows the switch of the reminders. */
+    private var minding: JavaScriptReplyProxy? = null
+    private val tellReminders: () -> Unit = {
+        activity.runOnUiThread { minding?.let { tell(it, JSONObject().put("reminders", reminders.state())) } }
+    }
+
+    /** The page with the bell, and what the person has tapped while there was none. */
+    private var bell: JavaScriptReplyProxy? = null
+    private var tapped: Long? = null
 
     /** Whether the app is on the screen, and whether a copy to send waits for that: from behind another app no screen opens. */
     private var visible = false
@@ -172,7 +187,23 @@ internal class Files(
         reply = null
         choosing = null
         watching = null
+        minding = null
+        bell = null
         if (backup.onChange === tellBackup) backup.onChange = null
+        if (reminders.onChange === tellReminders) reminders.onChange = null
+    }
+
+    /** Has the page open an entry of its bell, or with 0 the bell, as soon as [giveTap] finds one. */
+    fun openBell(entry: Long) {
+        tapped = entry
+    }
+
+    /** When the page can ask its server: after the app was away it may be another one. */
+    fun giveTap() {
+        val entry = tapped ?: return
+        val page = bell ?: return
+        tapped = null
+        tell(page, JSONObject().put("tapped", entry))
     }
 
     /** A wish of the page, see saveFile.ts. Nothing that it says is trusted. */
@@ -199,6 +230,33 @@ internal class Files(
                 backup.onChange = tellBackup
                 change(wish.optString("what"))
             }
+            "reminders" -> {
+                minding = answer
+                reminders.onChange = tellReminders
+                changeReminders(wish.optString("what"))
+            }
+            "bell" -> {
+                bell = answer
+                giveTap()
+            }
+        }
+    }
+
+    private fun changeReminders(what: String) {
+        when (what) {
+            "on" -> {
+                reminders.turn(true)
+                // Before Android 13 there is nothing to ask for.
+                if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED) {
+                    reminders.asking = true
+                    activity.requestPermissions(arrayOf(POST_NOTIFICATIONS), NOTIFY)
+                }
+            }
+            "off" -> reminders.turn(false)
+            "settings" -> activity.openFirst(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName),
+            )
+            else -> tellReminders()
         }
     }
 
@@ -565,6 +623,7 @@ internal class Files(
         const val CHOOSE = 2
         const val PHOTO = 3
         const val FOLDER = 4
+        const val NOTIFY = 5
         const val ANY = "application/octet-stream"
 
         /** In letters of Base64. A page makes only lists and pictures of charts: the server has the large files. */

@@ -234,6 +234,55 @@ class ScreenshotsOnPhoneTest : PageTest() {
         }
     }
 
+    @Test fun reminders() {
+        watchNotices()
+        val account = openPages()
+        fun settings(name: String, look: Look) {
+            goTo("/settings/app")
+            page("$name, $look", "document.body.innerText.includes('${if (look == Look.EN_LIGHT) "Morning reminder" else "Promemoria del mattino"}')")
+            picture("reminders-$name-$look".lowercase())
+        }
+        for ((i, look) in Look.entries.withIndex()) {
+            sh("pm revoke $APP $NOTIFY") // this closes the app
+            sh("pm clear-permission-flags $APP $NOTIFY user-set user-fixed") // or Android asks only twice
+            remindersStand("on" to false)
+            openAgain()
+            dress(look)
+            call(running(), "PATCH", "/api/v1/auth/me", JSONObject().put("locale", look.language.take(2)))
+            settings("off", look)
+            page("the switch", "(s=>!!s&&(s.click(),true))(document.querySelector('#reminders [role=switch]'))")
+            val no = until("Android's question") { find { it.viewIdResourceName.orEmpty().endsWith(":id/permission_deny_button") } }
+            picture("reminders-asking-$look".lowercase())
+            press(no)
+            page("blocked, $look", "!!document.querySelector('#reminders [data-tone=warn]')")
+            picture("reminders-blocked-$look".lowercase())
+            allowNotices()
+            reminders("--es clock 2031-03-0${i + 1}T06:30")
+            remindersStand("on" to true, "done" to "2031-03-0${i + 1}")
+            settings("on", look)
+            remindersStand("on" to true)
+            settings("today", look)
+            // The notification itself: one entry, then two, then one about money, whose title says nothing of it.
+            val shown = listOf("one" to listOf("Rent"), "several" to listOf("Water", "Power"), "money" to emptyList())
+            for ((month, notice) in shown.withIndex()) {
+                val (name, payees) = notice
+                for (payee in payees) {
+                    bill(running(), account, "$payee $look")
+                    call(running(), "POST", "/api/v1/app/catch-up") // each an entry of its own
+                }
+                if (payees.isEmpty()) lowBalance(running(), account, 100 + i)
+                goHome()
+                morning("2031-0${4 + month}-0${i + 1}")
+                sh("cmd statusbar expand-notifications")
+                until("the reminder in the shade") { Notices.here().singleOrNull() }
+                picture("reminder-$name-$look".lowercase())
+                sh("cmd statusbar collapse")
+                Notices.wipe()
+                openAgain()
+            }
+        }
+    }
+
     /** The way from a file to its accounts. The server's answers are the test's own, up to the last page. */
     @Test fun restore() {
         open()

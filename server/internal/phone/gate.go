@@ -39,7 +39,10 @@ type App struct {
 	Schedules *schedule.Service
 	Goals     *goal.Service
 	Notify    *notify.Service
+	Sweep     func(ctx context.Context, now time.Time) error // the money watch, once
 	Data      *Data
+	// Opened, if not nil, is called at each catch-up: the app is on the screen.
+	Opened func()
 
 	making  sync.Mutex             // one Start at a time, so one person
 	session atomic.Pointer[string] // nil until there is a person
@@ -104,6 +107,8 @@ func (a *App) Gate(next http.Handler) http.Handler {
 func (a *App) Routes(r chi.Router) {
 	r.Post("/start", a.start)
 	r.Post("/catch-up", a.catchUp)
+	r.Post("/reminders", a.postReminders)
+	r.Post("/reminders/seen", a.seenReminders)
 	r.Post("/backup", a.Data.handle(a.Data.postBackup))
 	r.Get("/restore", a.Data.handle(a.Data.getRestore))
 	r.Put("/restore", a.Data.handle(a.Data.putRestore))
@@ -147,16 +152,22 @@ func (a *App) makePerson(ctx context.Context, lang string) error {
 // catchUp does what the timers would have done while Android held the server
 // still. Each part is safe to run together with them and with itself.
 func (a *App) catchUp(w http.ResponseWriter, r *http.Request) {
-	// Not cut short when the app goes away: a reminder is marked as told just
-	// before it is told.
-	ctx, now := context.WithoutCancel(r.Context()), time.Now().UTC()
-	_, posted := a.Schedules.RunDue(ctx, now)
-	_, repeated := a.Goals.RunDue(ctx, now)
-	if err := errors.Join(posted, repeated, a.Notify.RunBillsReminders(ctx, now)); err != nil {
+	if a.Opened != nil {
+		a.Opened()
+	}
+	// Not cut short when the app goes away.
+	if err := a.runDue(context.WithoutCancel(r.Context())); err != nil {
 		fail(w, "could not catch up", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *App) runDue(ctx context.Context) error {
+	now := time.Now().UTC()
+	_, posted := a.Schedules.RunDue(ctx, now)
+	_, repeated := a.Goals.RunDue(ctx, now)
+	return errors.Join(posted, repeated, a.Notify.RunBillsReminders(ctx, now))
 }
 
 func fail(w http.ResponseWriter, msg string, err error) {

@@ -27,4 +27,5 @@
     <string name="not_opened">The file could not be opened</string>
     <string name="no_viewer">No app on this phone opens this file</string>
     <string name="no_store">No app store on this phone</string>
+    <string name="reminders">Morning reminder</string>
 </resources>

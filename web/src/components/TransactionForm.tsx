@@ -8,6 +8,7 @@ import {
   Group,
   Menu,
   NumberFormatter,
+  ScrollArea,
   Select,
   Stack,
   Switch,
@@ -23,6 +24,7 @@ import {
   IconChevronDown,
   IconDeviceFloppy,
   IconDots,
+  IconSearch,
   IconSparkles,
   IconSquare,
   IconSquareCheck,
@@ -91,6 +93,7 @@ import {
 import { formatMinor, minorToInput, parseMinor } from "../money";
 import { useDateFormat } from "../dates";
 import { accountFormat } from "../pages/accounts/accountList";
+import { holds } from "../pages/categories/categoryTree";
 import { sameName } from "../sameName";
 import { PAYMENT_MODES } from "../transactionEnums";
 import { useAmountParser } from "../useAmountParser";
@@ -246,6 +249,7 @@ export function TransactionForm({
     )
     .map((a) => ({ value: String(a.id), label: a.name }));
   const phone = useMediaQuery("(max-width: 47.99em)");
+  const touch = useMediaQuery("(pointer: coarse)");
   // The sheet's own messages go where the sheet is not: the default corner,
   // bottom right, is its foot, and a toast there sits on the very buttons the
   // next entry needs — and stays, for as long as the pointer rests on it.
@@ -275,6 +279,8 @@ export function TransactionForm({
   // The template the fields were filled in from, recorded on the new
   // transaction so the templates page can count its uses (#560).
   const [templateId, setTemplateId] = useState<number | null>(null);
+  const [templateSearch, setTemplateSearch] = useState("");
+  const foundTemplates = templates.filter((tpl) => holds(templateSearch, [tpl.name]));
   // "Save and add another" keeps every field instead of clearing them. Off each
   // time the sheet opens: it is for a run of similar entries, not a setting.
   const [keepFields, setKeepFields] = useState(false);
@@ -1067,6 +1073,7 @@ export function TransactionForm({
     category: (
       <div>
         <CreatableSelect
+          pickTop
           label={
             fromPayee !== null && categoryId === fromPayee && !isSplit ? (
               <>
@@ -1111,6 +1118,7 @@ export function TransactionForm({
     payee: (
       <CreatableSelect
         ref={payeeRef}
+        pickTop
         data-autofocus={payeeFirst || undefined}
         // It takes the focus as the sheet opens: the list opens on typing or a
         // click, so Escape still closes the sheet at once.
@@ -1211,15 +1219,36 @@ export function TransactionForm({
                   <IconDots size={18} />
                 </ActionIcon>
               </Menu.Target>
-              <Menu.Dropdown>
+              {/* On a touch screen the menu takes the focus, not its search: that
+                  would bring the keyboard up before anyone wants to type. */}
+              <Menu.Dropdown {...(touch && { "data-autofocus": true })}>
                 {!isEditing && templates.length > 0 && (
                   <>
                     <Menu.Label>{t("templates.apply")}</Menu.Label>
-                    {templates.map((tpl) => (
-                      <Menu.Item key={tpl.id} onClick={() => applyTemplate(String(tpl.id))}>
-                        {tpl.name}
-                      </Menu.Item>
-                    ))}
+                    <Menu.Search
+                      leftSection={<IconSearch size={15} />}
+                      placeholder={t("templates.find")}
+                      aria-label={t("templates.find")}
+                      data-autofocus={!touch || undefined}
+                      value={templateSearch}
+                      onChange={(e) => setTemplateSearch(e.currentTarget.value)}
+                    />
+                    {/* The list scrolls by itself, so what is below it stays on
+                        the screen; 260px is room for that and the header (#1076). */}
+                    <ScrollArea.Autosize mah="min(320px, calc(100dvh - 260px))" type="auto">
+                      {foundTemplates.map((tpl) => (
+                        <Menu.Item key={tpl.id} onClick={() => applyTemplate(String(tpl.id))}>
+                          {tpl.name}
+                        </Menu.Item>
+                      ))}
+                      <div role="status">
+                        {foundTemplates.length === 0 && (
+                          <Text size="sm" c="dimmed" px="sm" py={6}>
+                            {t("templates.noMatch")}
+                          </Text>
+                        )}
+                      </div>
+                    </ScrollArea.Autosize>
                     <Menu.Divider />
                   </>
                 )}
@@ -1454,6 +1483,7 @@ export function TransactionForm({
                     {splits.map((s, i) => (
                       <Group key={i} gap={ENTRY_SHEET.pairGap} wrap="nowrap">
                         <CreatableSelect
+                          pickTop
                           placeholder={t("transactions.category")}
                           aria-label={t("transactions.category")}
                           data={categoryOptions}

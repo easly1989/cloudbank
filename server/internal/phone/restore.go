@@ -21,6 +21,7 @@ import (
 
 	"github.com/easly1989/cloudbank/server/internal/backup"
 	"github.com/easly1989/cloudbank/server/internal/store"
+	"github.com/easly1989/cloudbank/server/internal/store/db"
 )
 
 // A restore has two halves. The running server unpacks and checks the file in
@@ -188,6 +189,9 @@ func (d *Data) unpack(ctx context.Context, file io.Reader) (Contents, error) {
 	}
 	made, _ := time.Parse(time.RFC3339, a.CreatedAt) // open checked it
 	c, named, err := contents(ctx, st.Read(), made)
+	if err == nil {
+		c.AIAddress, err = quiet(ctx, st.Write())
+	}
 	if err = errors.Join(err, st.Close()); err != nil {
 		return Contents{}, err
 	}
@@ -426,6 +430,10 @@ func (d *Data) Confirm() error {
 	if err != nil || !strings.HasPrefix(mark, markApply) {
 		return err
 	}
+	// What was in the bell back then is no news for the morning reminder.
+	if err := remindedOfAll(context.Background(), db.New(d.Store.Write())); err != nil {
+		slog.Warn("the next reminder may repeat what is in the restored data", "error", err)
+	}
 	if err := d.setMark(mark, markDone); err != nil {
 		return err
 	}
@@ -557,8 +565,14 @@ func (d *Data) getRestore(ctx context.Context, _ http.ResponseWriter, _ *http.Re
 	out := map[string]any{"outcome": mark, "retype": again}
 	if mark == markDone {
 		// Without it the page says less.
-		if seen, err := os.ReadFile(d.path("restore/" + found)); err == nil && json.Valid(seen) {
-			out["restored"] = json.RawMessage(seen)
+		var seen Contents
+		if data, err := os.ReadFile(d.path("restore/" + found)); err == nil && json.Unmarshal(data, &seen) == nil {
+			if seen.AIAddress != "" { // it may be another by now, and the page can turn it on
+				if seen.AIAddress, err = aiAddress(ctx, d.Store.Read()); err != nil {
+					return nil, err
+				}
+			}
+			out["restored"] = seen
 		}
 	}
 	return out, err

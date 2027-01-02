@@ -26,12 +26,12 @@ const (
 func stamp(t time.Time) string { return t.UTC().Format(timeLayout) }
 
 // enqueue queues one event for one channel. It survives a restart.
-func (s *Service) enqueue(ctx context.Context, userID int64, ch Channel, e Event) error {
+func (s *Service) enqueue(ctx context.Context, q *db.Queries, userID int64, ch Channel, e Event) error {
 	payload, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
-	return s.q.InsertNotificationDelivery(ctx, db.InsertNotificationDeliveryParams{
+	return q.InsertNotificationDelivery(ctx, db.InsertNotificationDeliveryParams{
 		UserID: userID, Channel: string(ch), Payload: string(payload), NextAt: stamp(s.now()),
 	})
 }

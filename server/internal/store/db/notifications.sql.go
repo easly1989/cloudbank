@@ -863,6 +863,17 @@ func (q *Queries) MarkNotificationRead(ctx context.Context, arg MarkNotification
 	return result.RowsAffected()
 }
 
+const maxNotificationID = `-- name: MaxNotificationID :one
+SELECT CAST(COALESCE(MAX(id), 0) AS INTEGER) FROM notifications
+`
+
+func (q *Queries) MaxNotificationID(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, maxNotificationID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const maxTransactionID = `-- name: MaxTransactionID :one
 SELECT CAST(COALESCE(MAX(id), 0) AS INTEGER) FROM transactions
 `

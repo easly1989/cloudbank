@@ -4507,6 +4507,16 @@
     "versionHint": "Das CloudBank, das in dieser App steckt.",
     "licenceHint": "AGPL-3.0: Du kannst den Code lesen, ändern und zu denselben Bedingungen weitergeben.",
     "sourceHint": "Der Code von CloudBank, auf GitHub.",
+    "reminders": {
+      "group": "Erinnerungen",
+      "title": "Morgendliche Erinnerung",
+      "hint": "Einmal am Tag, Fälligkeiten und Hinweise. Auch bei geschlossener App.",
+      "tomorrow": "Die nächste morgen früh, wenn es etwas gibt, woran du denken solltest. Auch bei geschlossener App.",
+      "today": "Die nächste heute, wenn es etwas gibt, woran du denken solltest. Auch bei geschlossener App.",
+      "blocked": "Das Telefon blockiert die Benachrichtigungen von CloudBank.",
+      "allow": "Erlaube sie in den Einstellungen des Telefons und komm dann hierher zurück.",
+      "openSettings": "Einstellungen des Telefons öffnen"
+    },
     "backups": {
       "stuck": {
         "title": "Zurückgebrachte Sicherung",
@@ -4586,6 +4596,16 @@
       "foundUntil": "{{wallets}} und {{transactions}}, bis {{day}}.",
       "backupOn": "Die automatische Sicherung ist schon an.",
       "ai": "Wenn du die KI genutzt hast, gib ihren Schlüssel in den Einstellungen noch einmal ein: In der Sicherung ist er nicht.",
+      "aiBack": {
+        "off": "Die KI ist vorerst aus",
+        "sends": "In dieser Sicherung schickt die KI deine Buchungen an:",
+        "only": "Schalte sie nur ein, wenn du diese Adresse kennst.",
+        "turnOn": "Ich kenne sie, KI einschalten",
+        "on": "Die KI ist an",
+        "sendsNow": "Sie schickt deine Buchungen an:",
+        "change": "In den Einstellungen kannst du sie ausschalten oder ändern.",
+        "failed": "Das hat nicht geklappt: Die KI ist noch aus. Versuche es noch einmal oder schalte sie in den Einstellungen ein."
+      },
       "open": "CloudBank öffnen",
       "unchanged": "Auf diesem Telefon hat sich nichts geändert.",
       "update": "CloudBank aktualisieren",

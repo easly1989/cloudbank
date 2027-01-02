@@ -26,4 +26,5 @@
     <string name="not_opened">Non è stato possibile aprire il file</string>
     <string name="no_viewer">Nessuna app di questo telefono apre questo file</string>
     <string name="no_store">Su questo telefono non c’è uno store</string>
+    <string name="reminders">Promemoria del mattino</string>
 </resources>
