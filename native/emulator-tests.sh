@@ -125,10 +125,10 @@ search() {
 save() {
   form once1 && says 'Discard' && picture entry && tap $native Save && time_of $native 'saved row' && until_true 10 shown_once once1 && saved once1 1 && picture saved
 }
+# The saved row is among those that the next start shows first. ScreenTest sees them: here the server can be sooner.
 kill_app() {
-  local all
-  start $native && time_of $native rows && all=$(times $native) && echo "$all" &&
-    [ "$(echo "$all" | sed -n 's/^last rows //p')" -lt "$(echo "$all" | sed -n 's/^answer //p')" ] && shown_once once1
+  on am force-stop $native
+  on su 0 grep -c once1 /data/data/$native/files/proof/register && start $native && time_of $native rows && times $native && shown_once once1
 }
 # The server dies while it waits for the database, which someone else holds: nothing can be saved.
 killed_before() {
