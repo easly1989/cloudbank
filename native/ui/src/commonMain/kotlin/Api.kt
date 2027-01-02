@@ -25,7 +25,7 @@ sealed class Failed(message: String, cause: Throwable? = null) : Exception(messa
 /** Nobody knows whether the server did what it was asked. */
 class NoAnswer(cause: Throwable? = null) : Failed("no answer", cause)
 
-class Refused(val status: Int, message: String) : Failed(message)
+class Refused(val status: Int, message: String, val code: String = "") : Failed(message)
 
 /** The phone has no space for a file. */
 class NoSpace(cause: Throwable) : Failed("no space", cause)
@@ -70,7 +70,7 @@ data class Transaction(
 @Serializable data class RegisterPage(val rows: List<Transaction>, val summary: Summary, val total: Int)
 @Serializable private data class Position(val index: Int)
 @Serializable private data class Person(val preferences: JsonObject = JsonObject(emptyMap()))
-@Serializable private data class Problem(val error: Words) { @Serializable data class Words(val message: String = "") }
+@Serializable private data class Problem(val error: Words) { @Serializable data class Words(val code: String = "", val message: String = "") }
 
 internal val json = Json { ignoreUnknownKeys = true }
 
@@ -97,7 +97,8 @@ class Api(private val door: Door, private val work: CoroutineContext = Dispatche
     private suspend inline fun <reified T> read(request: Request): T = withContext(work) {
         val answer = door.ask(Request(request.method, "/api/v1" + request.path, request.body, request.number))
         if (answer.status !in 200..299) {
-            throw Refused(answer.status, runCatching { json.decodeFromString<Problem>(answer.body).error.message }.getOrDefault(""))
+            val why = runCatching { json.decodeFromString<Problem>(answer.body).error }.getOrDefault(Problem.Words())
+            throw Refused(answer.status, why.message, why.code)
         }
         json.decodeFromString(answer.body)
     }

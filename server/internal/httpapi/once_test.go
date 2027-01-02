@@ -4,7 +4,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/easly1989/cloudbank/server/internal/auth"
@@ -17,13 +19,13 @@ func TestANumberedSaveRunsOnce(t *testing.T) {
 	c := newTestAPI(t)
 	setupAdmin(c)
 	send := func(base, path, number, body string) (int, string) {
-		t.Helper()
 		req, _ := http.NewRequest(http.MethodPost, base+"/api/v1"+path, strings.NewReader(body))
 		req.Header.Set("X-Requested-With", "test")
 		req.Header.Set(saveNumber, number)
 		resp, err := c.hc.Do(req)
 		if err != nil {
-			t.Fatal(err)
+			t.Error(err) // not Fatal: two are sent at once
+			return 0, ""
 		}
 		defer resp.Body.Close()
 		out, _ := io.ReadAll(resp.Body)
@@ -39,11 +41,15 @@ func TestANumberedSaveRunsOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	srv := httptest.NewServer(New(Options{
-		Auth: auth.NewService(db.New(c.st.Write())), Once: c.replay,
-		Wallets: wallet.NewService(c.st.Write()), Transactions: transaction.NewService(c.st.Write()),
-	}))
-	t.Cleanup(srv.Close)
+	serve := func(c *testClient) *httptest.Server {
+		srv := httptest.NewServer(New(Options{
+			Auth: auth.NewService(db.New(c.st.Write())), Once: c.replay,
+			Wallets: wallet.NewService(c.st.Write()), Transactions: transaction.NewService(c.st.Write()),
+		}))
+		t.Cleanup(srv.Close)
+		return srv
+	}
+	srv := serve(c)
 	rows := func(table string) (n int) {
 		t.Helper()
 		if err := c.st.Write().QueryRow(`SELECT COUNT(*) FROM ` + table).Scan(&n); err != nil {
@@ -79,5 +85,44 @@ func TestANumberedSaveRunsOnce(t *testing.T) {
 	}
 	if code, _ := send(srv.URL, "/wallets/2/transactions", "c", good); code != http.StatusNotFound {
 		t.Errorf("a stranger's wallet: %d", code)
+	}
+
+	// The same one twice at once, as two taps or a lost answer and the next try.
+	answers := make([]string, 8)
+	var all sync.WaitGroup
+	for i := range answers {
+		all.Go(func() { _, answers[i] = send(srv.URL, path, "d", good) })
+	}
+	all.Wait()
+	if n := rows("transactions"); n != 2 || len(slices.Compact(answers)) != 1 {
+		t.Errorf("sent %d times at once: %d transactions, want 2, and answers %q", len(answers), n, answers)
+	}
+
+	// Another person's number is not theirs, even in the same wallet.
+	c.do(http.MethodPost, "/api/v1/admin/users", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
+	bob := c.fork()
+	bob.do(http.MethodPost, "/api/v1/auth/login", map[string]any{"username": "bob", "password": "bobssecret"}, true).Body.Close()
+	if _, err := c.st.Write().Exec(`INSERT INTO wallet_members (wallet_id, user_id, role) VALUES (1, 2, 'owner')`); err != nil {
+		t.Fatal(err)
+	}
+	mine := c.hc
+	c.hc = bob.hc
+	if code, out := send(srv.URL, path, "a", good); code != http.StatusConflict || out == first {
+		t.Errorf("another person with that number: %d %s", code, out)
+	}
+	c.hc = mine
+
+	// The server ends after the save, and the next one still knows it.
+	srv.Close()
+	if err := c.st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	next := openTestAPI(t, c.dir)
+	if code, again := send(serve(next).URL, path, "a", good); code != http.StatusCreated || again != first {
+		t.Errorf("sent again to the next server: %d %s, want %s", code, again, first)
+	}
+	c = next
+	if n := rows("transactions"); n != 2 {
+		t.Errorf("%d transactions after that, want 2", n)
 	}
 }

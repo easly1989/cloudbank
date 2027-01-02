@@ -14,6 +14,9 @@ internal class Pretend(rows: Int) : Door {
         Transaction(it.toLong(), dateOf(newest - (rows - it) / 3), -it * 100L, payeeName = "Payee $it", categoryName = "Food", memo = if (it % 50 == 0) "Gift" else "", runningBalance = it * 1000L)
     }.toMutableList()
     val asked = mutableListOf<Request>()
+
+    /** All rows are in the first. */
+    var accounts = listOf(euro)
     private val answers = mutableMapOf<String, Pair<String?, Answer>>()
 
     /** What to do with the next change, or with all requests. */
@@ -33,13 +36,14 @@ internal class Pretend(rows: Int) : Door {
         return when {
             request.method == "POST" -> save(request)
             path.endsWith("/wallets") -> Answer(200, """[{"id":1,"title":"Home"}]""")
-            path.endsWith("/accounts") -> Answer(200, json.encodeToString(listOf(euro)))
+            path.endsWith("/accounts") -> Answer(200, json.encodeToString(accounts))
             path.endsWith("/me") -> Answer(200, """{"id":1,"preferences":{"dateFormat":"dmy"}}""")
             path.endsWith("/payees") -> Answer(200, json.encodeToString(listOf(Payee(7, "Bar", 3), Payee(8, "Bank"))))
             path.endsWith("/categories") -> Answer(200, json.encodeToString(listOf(Category(3, "Food"), Category(4, "Rent"))))
+            path.endsWith("/position") && query["accountId"] != "1" -> Answer(404, """{"error":{"code":"not_found","message":"not found"}}""")
             path.endsWith("/position") -> Answer(200, """{"index":${rows.indexOfFirst { it.id == query["transactionId"]!!.toLong() }}}""")
             else -> {
-                val kept = rows.filter { it.memo.contains(query["q"]!!) && it.date >= query["from"]!! }
+                val kept = rows.filter { query["accountId"] == "1" && it.memo.contains(query["q"]!!) && it.date >= query["from"]!! }
                 Answer(200, json.encodeToString(RegisterPage(kept.drop(query["offset"]!!.toInt()).take(query["limit"]!!.toInt()), Summary(1, 2, 3), kept.size)))
             }
         }

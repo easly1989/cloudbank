@@ -17,7 +17,7 @@ JDK 21, and the SDK platform `android-37.1`. First the web pages (`npm run build
 and the server (`android/build-server.sh`), then here:
 
     ./gradlew :app:assembleRelease      # app/build/outputs/apk/release, signed with the debug key
-    cd ../android && ./gradlew :app:assembleDevDebug
+    cd ../android && ./gradlew :app:assembleDevMeasure
 
 ## Checks
 
@@ -31,17 +31,23 @@ in `server/`, with a C compiler) and `CLOUDBANK_ROWS` a data folder with many ro
 
 ## Times
 
-`python make-backup.py SERVER NEW_FOLDER` makes 57,000 rows and the backup `NEW_FOLDER/backup/cloudbank.zip`. Put it on the
-phone and open it in both apps, in a new install of each. Then, for each app, several times:
+`measure.sh` measures both apps on one phone, each as a release with the same server (`:app:assembleDevMeasure` in
+`android/`, its own id too). It needs `proof.apk`, `today.apk` and `cloudbank.zip` in `out/`. The last one is a backup:
+`python make-backup.py SERVER NEW_FOLDER` makes 57,000 rows and `NEW_FOLDER/backup/cloudbank.zip`.
 
-    adb shell am force-stop io.github.easly1989.cloudbank.proof
-    adb shell am start -W -n io.github.easly1989.cloudbank.proof/.MainActivity
-    adb shell am force-stop io.github.easly1989.cloudbank.dev
-    adb shell am start -W -n io.github.easly1989.cloudbank.dev/io.github.easly1989.cloudbank.MainActivity --es place /transactions
+    bash measure.sh install     # then open the backup by hand in both apps, until each shows its accounts
+    bash measure.sh run         # ten of each, and the table, which stays in out/
+    bash measure.sh undo        # takes away those two apps and its own files, nothing else
+
+It saves with the server as it is (`NORMAL`) and with one that waits for the disk at each save (`FULL`, which the
+start of the app asks for with `--es sync FULL`). In the measured build of today's app the automatic backup is off,
+since it would write in the person's Download folder.
+
+To read the times of one start:
+
     adb logcat -s cloudbank-times ActivityTaskManager
 
-Each line has the milliseconds since Android began the app's process. The native app is a release here and today's is not:
-only its test build has these lines, and most of its work is in the page and the server, which are the same in both.
+Each line has the milliseconds since Android began the app's process.
 
 | Line | What was there |
 | --- | --- |
@@ -52,3 +58,19 @@ only its test build has these lines, and most of its work is in the page and the
 | `answer` | the first answer of the register |
 | `rows` | the rows from the server are drawn: the first usable row |
 | `save`, `saved row` | the tap on Save, and the new row is drawn: the time is between the two |
+
+## Frames
+
+Android's own frame timeline (Perfetto) counts the frames of both apps in the same way: a WebView draws inside the
+frame of its app. `frames.sql` takes the rate from the first second in which the list moves, and says how long it
+moved: when that differs much between the two, the flings were not the same and the rates say little. What no count
+shows is a row that is not there yet: both apps then show an empty place, in time. `measure.sh` films a fling of each
+app for that (`out/fling-*.mp4`).
+
+## On an emulator
+
+`emulator-tests.sh` plays the app through: a backup, the register, a date, a search, a save, and the app or the server
+killed at the worst moment. Then it tries `measure.sh`, and that its `undo` leaves another CloudBank alone. The numbers of
+an emulator say nothing about a phone. The job `native` of `android.yml` runs it. By hand, with pictures:
+
+    gh workflow run android.yml --ref BRANCH -f native=true

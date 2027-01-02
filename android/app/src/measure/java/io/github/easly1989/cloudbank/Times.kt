@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -16,19 +17,23 @@ import android.view.ViewGroup
 import android.webkit.WebView
 
 /**
- * Test builds only: logs when the register's rows were there, in milliseconds since the app's process
- * began, as native/README.md says. A provider, because Android starts those before any screen.
+ * Only in the build that is measured: logs when the register's rows were there, in milliseconds since the app's
+ * process began, as native/README.md says. A provider, because Android starts those before any screen.
  */
 class Times : ContentProvider(), Application.ActivityLifecycleCallbacks {
     private val hand = Handler(Looper.getMainLooper())
+    private var pause = 50L
 
     override fun onCreate(): Boolean {
         (context!!.applicationContext as Application).registerActivityLifecycleCallbacks(this)
+        // Else Backup.kt would put made-up rows in Download/CloudBank, where the person's own backups can be.
+        context!!.getSharedPreferences("backup", Context.MODE_PRIVATE).edit().putBoolean("on", false).apply()
         return true
     }
 
     /** The page that the app opens with is otherwise the overview. */
     override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
+        if (activity.intent.getStringExtra("sync") == "FULL") App.of(activity).more = mapOf("CB_SYNCHRONOUS" to "FULL")
         val place = activity.intent.getStringExtra("place") ?: return
         if (activity is MainActivity) MainActivity::class.java.getDeclaredField("place").apply { isAccessible = true }.set(activity, place)
     }
@@ -39,9 +44,13 @@ class Times : ContentProvider(), Application.ActivityLifecycleCallbacks {
     private fun look(activity: Activity) {
         webView(activity.window.decorView)?.evaluateJavascript(SCRIPT) { answer ->
             val began = System.currentTimeMillis() - SystemClock.elapsedRealtime() + Process.getStartElapsedRealtime()
-            Regex("([a-z ]+) (\\d+)").findAll(answer).forEach { Log.i("cloudbank-times", "${it.groupValues[1]} ${it.groupValues[2].toLong() - began}") }
+            Regex("([a-z ]+) (\\d+)").findAll(answer).forEach {
+                val (_, what, time) = it.groupValues
+                Log.i("cloudbank-times", "$what ${time.toLong() - began}")
+                if (what == "rows") pause = 1_000 // it must not slow down what is measured next
+            }
         }
-        hand.postDelayed({ look(activity) }, 50)
+        hand.postDelayed({ look(activity) }, pause)
     }
 
     private fun webView(view: View): WebView? = when (view) {
@@ -67,7 +76,8 @@ class Times : ContentProvider(), Application.ActivityLifecycleCallbacks {
             if (window.cbTimes) return window.cbTimes.splice(0).join(';')
             const times = window.cbTimes = ['server ' + Math.round(performance.timeOrigin), 'page ' + Date.now()]
             const drawn = (what) => requestAnimationFrame(() => requestAnimationFrame(() => times.push(what + ' ' + Date.now())))
-            let rows = false, saved = null
+            const newest = () => Math.max(0, ...[...document.querySelectorAll('[data-row-id]')].map((row) => +row.dataset.rowId))
+            let rows = false, before = null // the newest row at the tap on Save, until a newer one is there
             const look = () => {
                 if (!rows && document.querySelector('[data-row-id]')) {
                     rows = true
@@ -75,12 +85,14 @@ class Times : ContentProvider(), Application.ActivityLifecycleCallbacks {
                     if (answer) times.push('answer ' + Math.round(performance.timeOrigin + answer.responseEnd))
                     drawn('rows')
                 }
-                const id = document.querySelector('.cb-row-arrived')?.dataset.rowId
-                if (id && id !== saved) { saved = id; drawn('saved row') }
+                if (before !== null && newest() > before) { before = null; drawn('saved row') }
             }
-            new MutationObserver(look).observe(document, { subtree: true, childList: true, attributeFilter: ['class'] })
+            new MutationObserver(look).observe(document, { subtree: true, childList: true, attributeFilter: ['data-row-id'] })
             document.addEventListener('click', (e) => {
-                if (e.target.closest('.cb-entry-foot [aria-keyshortcuts="Enter"]')) times.push('save ' + Date.now())
+                if (e.target.closest('.cb-entry-foot [aria-keyshortcuts="Enter"]')) {
+                    before = newest()
+                    times.push('save ' + Date.now())
+                }
             }, true)
             look()
         })()"""

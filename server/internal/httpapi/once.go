@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -48,7 +49,8 @@ func (p *Replay) once(next http.Handler) http.Handler {
 			writeError(w, http.StatusBadRequest, "invalid_body", "the request did not come whole, or is too large")
 			return
 		}
-		sum := sha256.Sum256([]byte(r.Method + " " + r.URL.RequestURI() + "\n" + string(body)))
+		user := strconv.FormatInt(userFromContext(r.Context()).ID, 10) // nobody gets the answer to another's save
+		sum := sha256.Sum256([]byte(user + " " + r.Method + " " + r.URL.RequestURI() + "\n" + string(body)))
 		hash := hex.EncodeToString(sum[:])
 
 		rec := httptest.NewRecorder()

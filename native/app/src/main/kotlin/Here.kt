@@ -33,7 +33,7 @@ private const val USER = "proof"
 
 /** What the screens show, once in the app: a save goes on when Android makes the screen again. */
 internal class Here private constructor(private val context: Context) {
-    private val app = App.of(context)
+    private val app = App.of(context).apply { backup.onScreen = true } // its server need not hold back
     private val scope: CoroutineScope = MainScope()
     private val files = Folder(File(context.filesDir, "proof"))
     private val server = ServerDoor(::start)
@@ -59,8 +59,8 @@ internal class Here private constructor(private val context: Context) {
             if (first) {
                 first = false
                 launch { onServer { start() } } // beside what follows, not after it
+                entry.restore() // first: with the rows there a new entry could take the place of a draft without an answer
                 register.showLast()
-                entry.restore()
             } else onServer { start().catchUp() } // Android may have held its timers
             register.connect()
         }

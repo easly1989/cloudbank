@@ -4,8 +4,10 @@ import io.github.easly1989.cloudbank.ui.Keep
 import io.github.easly1989.cloudbank.ui.NoSpace
 import java.io.File
 import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardOpenOption.READ
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -31,17 +33,23 @@ internal class Folder(private val folder: File) : Keep {
             val file = File(folder, name)
             if (text == null) file.delete()
             else try {
-                folder.mkdirs()
+                if (folder.mkdirs()) sync(folder.parentFile!!)
                 val part = File(folder, "$name.part")
                 part.outputStream().use {
                     it.write(text.toByteArray())
                     it.fd.sync()
                 }
                 Files.move(part.toPath(), file.toPath(), ATOMIC_MOVE)
+                sync(folder)
             } catch (e: IOException) {
                 throw NoSpace(e)
             }
             Unit
         }
+    }
+
+    /** Without it a phone that loses its power can have the file under its old name. Windows, in the tests, cannot. */
+    private fun sync(folder: File) {
+        if (File.separatorChar == '/') FileChannel.open(folder.toPath(), READ).use { it.force(true) }
     }
 }

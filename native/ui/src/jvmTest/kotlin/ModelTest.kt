@@ -19,7 +19,7 @@ class ModelTest {
     private var numbers = 0
     private fun TestScope.api(door: Door) = Api(door, coroutineContext)
     private fun TestScope.register(door: Door) = RegisterModel(api(door), files, this) { "2026-06-15" }
-    private fun TestScope.entry(door: Door, saved: MutableList<Long> = mutableListOf()) = EntryModel(api(door), files, this, { "number ${++numbers}" }) { saved += it }
+    private fun TestScope.entry(door: Door, saved: MutableList<Long> = mutableListOf()) = EntryModel(api(door), files, this, { "number ${++numbers}" }) { _, id -> saved += id }
 
     /** Everything on the screen is a row of the search, in its place. */
     private fun RegisterModel.check(server: Pretend, rows: IntRange, text: String = "") {
@@ -139,7 +139,7 @@ class ModelTest {
 
     @Test fun `the next entry does not wait for the register`() = runTest {
         val server = Pretend(10)
-        val model = EntryModel(api(server), files, this, { "number ${++numbers}" }) { delay(5_000) }
+        val model = EntryModel(api(server), files, this, { "number ${++numbers}" }) { _, _ -> delay(5_000) }
         model.open(1, euro, "2026-06-15")
         model.change { copy(amount = "1") }
         model.save()
@@ -151,6 +151,46 @@ class ModelTest {
         model.save()
         advanceUntilIdle()
         assertEquals(12, server.rows.size)
+    }
+
+    @Test fun `a draft of another account is saved there, and shown there`() = runTest {
+        val server = Pretend(10)
+        val other = euro.copy(id = 2, name = "Savings")
+        server.accounts = listOf(euro, other)
+        val register = register(server).apply { connect() }
+        val model = EntryModel(api(server), files, this, { "one" }, register::saved)
+        model.open(1, euro, "2026-06-15")
+        model.change { copy(amount = "1") }
+        model.close()
+        register.choose(other)
+        advanceUntilIdle()
+        assertEquals(other to 0, register.run { account to total })
+        model.open(1, other, "2026-06-15")
+        // Its register cannot be read at first: that is no failed save.
+        server.wait = { if ("/position" in it) throw NoAnswer() }
+        model.save()
+        advanceUntilIdle()
+        assertEquals(Trouble.NOT_SHOWN, register.trouble)
+        assertNull(model.draft)
+        server.wait = {}
+        register.saved(euro, 11)
+        register.connect()
+        assertEquals(listOf(euro, 11, 11L, null), register.run { listOf(account, total, arrived, trouble) })
+        assertEquals(1, server.changes.size)
+    }
+
+    @Test fun `a number that the server has for another text ends the draft`() = runTest {
+        val server = Pretend(10)
+        val model = entry(server).apply { open(1, euro, "2026-06-15"); change { copy(amount = "1") } }
+        server.refuse = Answer(409, """{"error":{"code":"number_reused","message":"reused"}}""")
+        model.save()
+        advanceUntilIdle()
+        assertTrue(model.savedBefore)
+        assertNull(model.draft)
+        assertEquals(emptyMap(), files.texts)
+        model.understood()
+        model.open(1, euro, "2026-06-15")
+        assertEquals("number 2", model.draft!!.number)
     }
 
     @Test fun `a second tap sends nothing`() = runTest {

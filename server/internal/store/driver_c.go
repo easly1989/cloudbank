@@ -5,6 +5,7 @@ package store
 import (
 	"database/sql"
 	"net/url"
+	"os"
 
 	"github.com/mattn/go-sqlite3"
 )
@@ -26,10 +27,14 @@ func init() {
 
 // dataSource names the database file with the pragmas of driver_go.go.
 func dataSource(dbPath string) string {
+	sync := "NORMAL"
+	if os.Getenv("CB_SYNCHRONOUS") == "FULL" { // only to measure it (native/README.md)
+		sync = "FULL"
+	}
 	return "file:" + dbPath + "?" + url.Values{
 		"_journal_mode": {"WAL"},
 		"_foreign_keys": {"on"},
 		"_busy_timeout": {"5000"},
-		"_synchronous":  {"NORMAL"},
+		"_synchronous":  {sync},
 	}.Encode()
 }

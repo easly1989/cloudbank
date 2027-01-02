@@ -20,6 +20,16 @@ android {
         create("dev") { applicationIdSuffix = ".dev" }
         create("real")
     }
+    buildTypes {
+        // To measure beside the native app (native/README.md, "Times"). A release, which also logs its times.
+        create("measure") {
+            initWith(getByName("release"))
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "src/measure/keep.pro")
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
     // The server is a program, not a library: Android lets an app run one only
     // from the folder that it unpacks native libraries into.
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libcloudbank.so" } }
@@ -35,7 +45,11 @@ android {
 // The real id signed with a debug key would have to be uninstalled, accounts
 // included, before the real app: it is built only as an unsigned release.
 androidComponents.beforeVariants {
-    it.enable = (it.buildType == "debug") == (it.productFlavors.single().second == "dev")
+    it.enable = (it.buildType == "release") == (it.productFlavors.single().second == "real")
+}
+// Not the dev id, which may have accounts on the phone that measures.
+androidComponents.onVariants(androidComponents.selector().withBuildType("measure")) {
+    it.applicationId = "io.github.easly1989.cloudbank.today"
 }
 
 dependencies {

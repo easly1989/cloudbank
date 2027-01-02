@@ -19,12 +19,14 @@ android {
         versionCode = 1
         versionName = "proof"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("main") {
         kotlin.directories += "$today/java"
         res.directories += "$today/res"
         jniLibs.directories += "$today/jniLibs" // android/build-server.sh puts the server there
     }
+    sourceSets.getByName("test") { kotlin.directories += "src/androidTest/kotlin" }
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -33,8 +35,12 @@ android {
             signingConfig = signingConfigs.getByName("debug") // it is only for measuring
         }
     }
+    lint { disable += "NotificationPermission" } // of today's reminders, which nothing here starts
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libcloudbank.so" } } // as in android/
 }
+
+// The names of the tests have spaces, which Android takes from 11 on (but no commas).
+androidComponents.beforeVariants(androidComponents.selector().withBuildType("debug")) { it.minSdk = 30 }
 
 kotlin {
     jvmToolchain(21)
@@ -50,4 +56,5 @@ dependencies {
     implementation("androidx.core:core:1.18.0")
     implementation("androidx.webkit:webkit:1.18.0")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.7.0")
 }

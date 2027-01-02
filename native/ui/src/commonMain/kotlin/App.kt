@@ -38,7 +38,14 @@ fun App(register: RegisterModel, entry: EntryModel, texts: Texts, outside: Outsi
         val trouble = register.trouble
         when {
             restoring -> Message(texts.restoring)
-            trouble != null -> Message((if (badBackup) texts.badBackup + "\n\n" else "") + if (trouble == Trouble.NO_ACCOUNT) texts.noAccount else texts.noServer) {
+            entry.savedBefore -> Message(texts.savedBefore) {
+                Button({ entry.understood(); outside.tryAgain() }, colors = filled) { Text(texts.toRegister) }
+            }
+            trouble != null -> Message((if (badBackup) texts.badBackup + "\n\n" else "") + when (trouble) {
+                Trouble.NO_ACCOUNT -> texts.noAccount
+                Trouble.NO_SERVER -> texts.noServer
+                Trouble.NOT_SHOWN -> texts.notShown
+            }) {
                 if (trouble == Trouble.NO_ACCOUNT) Button(outside.openBackup, colors = filled) { Text(texts.openBackup) }
                 OutlinedButton(outside.tryAgain) { Text(texts.tryAgain) }
             }

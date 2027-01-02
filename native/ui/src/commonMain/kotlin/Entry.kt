@@ -39,7 +39,7 @@ class EntryModel(
     private val keep: Keep,
     private val scope: CoroutineScope,
     private val newNumber: () -> String,
-    private val onSaved: suspend (Long) -> Unit,
+    private val onSaved: suspend (Account, Long) -> Unit,
 ) {
     var draft by mutableStateOf<Draft?>(null)
         private set
@@ -50,6 +50,10 @@ class EntryModel(
 
     /** Why the server refused the last save. */
     var refusal by mutableStateOf<String?>(null)
+        private set
+
+    /** The last save had another text, and the server has that one. */
+    var savedBefore by mutableStateOf(false)
         private set
     var payees by mutableStateOf(emptyList<Payee>())
         private set
@@ -83,6 +87,11 @@ class EntryModel(
     /** The draft stays for the next time. */
     fun close() {
         open = false
+    }
+
+    /** The person has read of [savedBefore]. */
+    fun understood() {
+        savedBefore = false
     }
 
     fun discard() {
@@ -128,8 +137,12 @@ class EntryModel(
             } catch (_: NoSpace) {
                 refusal = ""
             } catch (e: Refused) {
-                // After an error of its own the server may have saved it, for all that this knows.
-                if (e.status < 500) {
+                if (e.code == "number_reused") {
+                    keep.write(DRAFT, null)
+                    draft = null
+                    open = false
+                    savedBefore = true
+                } else if (e.status < 500) { // after an error of its own the server may have saved it, for all that this knows
                     refusal = e.message
                     val again = now.copy(sent = null)
                     draft = again
@@ -142,7 +155,7 @@ class EntryModel(
             } finally {
                 saving = false
             }
-            saved?.let { onSaved(it) } // the next entry does not wait for it
+            saved?.let { onSaved(now.account, it) } // the next entry does not wait for it
         }
     }
 

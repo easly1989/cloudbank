@@ -108,7 +108,7 @@ private fun RegisterModel.startsDay(at: Int): Boolean {
 
 @Composable
 private fun TopBar(register: RegisterModel, texts: Texts, onAdd: () -> Unit) {
-    var searching by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(register.search != "") } // Android may have made the screen again
     var choosing by remember { mutableStateOf(false) }
     var jumping by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(52.dp).background(colors.surface).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {

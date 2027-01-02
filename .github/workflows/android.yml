@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - "native/**"
       - "server/**"
       - "web/**"
       - "api/**"
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "native/**"
       - "server/**"
       - "web/**"
       - "api/**"
@@ -28,6 +30,10 @@ on:
     inputs:
       screenshots:
         description: Only take pictures of the app's screens, on Android 16
+        type: boolean
+        default: false
+      native:
+        description: Only the native app
         type: boolean
         default: false
 
@@ -43,15 +49,119 @@ jobs:
   # secrets. What it signs stays in it: the real app may leave only with the real key.
   release-dry-run:
     name: Release, dry run
-    if: ${{ !inputs.screenshots }}
+    if: ${{ !inputs.screenshots && !inputs.native }}
     permissions:
       contents: read
     uses: ./.github/workflows/android-release.yml
     with:
       tag: v9.87.65
 
+  # The native app (native/README.md). Its own job, for it is a build of its own and measures both apps.
+  native:
+    name: Native app
+    if: ${{ !inputs.screenshots }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Build the web app
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Build the server for both ABIs and for this computer
+        run: |
+          ndk=$(sed -n 's/^ *NDK_VERSION: //p' .github/workflows/ci.yml)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" "platforms;android-37.1" > /dev/null
+          bash android/build-server.sh
+          cd server && CGO_ENABLED=1 go build -tags phone -o "$RUNNER_TEMP/cloudbank-phone" ./cmd/cloudbank
+      - name: Make the backups
+        run: |
+          python3 native/make-backup.py "$RUNNER_TEMP/cloudbank-phone" "$RUNNER_TEMP/rows"
+          python3 native/make-backup.py "$RUNNER_TEMP/cloudbank-phone" "$RUNNER_TEMP/few" 2000
+      - name: Build the apps
+        run: |
+          (cd native && ./gradlew :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest)
+          (cd android && ./gradlew :app:assembleDevMeasure :app:assembleDevDebug)
+          mkdir -p native/out
+          cp native/app/build/outputs/apk/release/app-release.apk native/out/proof.apk
+          cp native/app/build/outputs/apk/debug/app-debug.apk native/out/debug.apk
+          cp native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk native/out/debug-test.apk
+          cp android/app/build/outputs/apk/dev/measure/app-dev-measure.apk native/out/today.apk
+          cp android/app/build/outputs/apk/dev/debug/app-dev-debug.apk native/out/dev.apk
+          cp "$RUNNER_TEMP/rows/backup/cloudbank.zip" native/out/cloudbank.zip
+          cp "$RUNNER_TEMP/few/backup/cloudbank.zip" native/out/small.zip
+          # Measured with the same server.
+          for app in proof today; do unzip -p native/out/$app.apk lib/x86_64/libcloudbank.so | sha256sum; done | uniq | wc -l | grep -x 1
+      - name: Tests, lint and the iPhone compile
+        id: checks
+        continue-on-error: true # the emulator is tried all the same, and the last step fails the job
+        working-directory: native
+        env:
+          CLOUDBANK_PHONE: ${{ runner.temp }}/cloudbank-phone
+          CLOUDBANK_ROWS: ${{ runner.temp }}/rows
+        run: >-
+          ./gradlew --continue :ui:jvmTest :app:testDebugUnitTest :app:lintRelease
+          :ui:compileKotlinIosArm64 :ui:compileKotlinIosSimulatorArm64
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Play it through on the emulator
+        timeout-minutes: 50
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
+          profile: pixel_6
+          script: bash native/emulator-tests.sh ${{ github.event_name == 'workflow_dispatch' && 'pictures' || '' }}
+      - name: Upload the pictures
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-pictures
+          path: |
+            native/out/shots/
+            native/out/results-*
+            native/out/memory.txt
+            native/out/fling-*.mp4
+          retention-days: 2
+          if-no-files-found: ignore
+      - name: Upload the logs of a failed run
+        if: failure() || cancelled() || steps.checks.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-logs
+          path: |
+            native/out/failed/
+            native/out/*.txt
+            native/out/*.log
+            native/*/build/reports/
+          retention-days: 2
+          if-no-files-found: ignore
+      - name: The tests and lint passed
+        if: always() && steps.checks.outcome == 'failure'
+        run: exit 1
+
   emulator:
     name: ${{ matrix.name }}
+    if: ${{ !inputs.native }}
     runs-on: ubuntu-latest
     timeout-minutes: 91
     strategy:

@@ -14,9 +14,5 @@
             android:name=".ProbeJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-        <provider
-            android:name=".Times"
-            android:authorities="${applicationId}.times"
-            android:exported="false" />
     </application>
 </manifest>

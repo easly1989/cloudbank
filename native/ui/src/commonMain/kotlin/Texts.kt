@@ -11,7 +11,7 @@ class Texts(
     val empty: String, val noMatch: String,
     val newTransaction: String, val expense: String, val income: String, val payee: String, val amount: String, val category: String, val date: String,
     val account: String, val status: String, val memo: String, val save: String, val cancel: String, val discard: String, val close: String, val confirm: String, val none: String,
-    val starting: String, val unanswered: String, val notSaved: String,
+    val starting: String, val unanswered: String, val notSaved: String, val savedBefore: String, val toRegister: String, val notShown: String,
     val noAccount: String, val noServer: String, val tryAgain: String, val openBackup: String, val restoring: String, val badBackup: String,
 )
 
@@ -27,6 +27,8 @@ private val english = Texts(
     "CloudBank is starting. You can already type.",
     "CloudBank did not answer, so this may be saved or not. Tap Save again: it is never saved twice.",
     "Not saved.",
+    "This transaction was saved before, as you sent it the first time. Check it in the register.", "Go to the register",
+    "The transaction is saved, but CloudBank could not show it.",
     "There are no accounts here yet.", "CloudBank did not start.", "Try again", "Open a backup", "Opening the backup…", "This file cannot be used. Nothing was changed.",
 )
 
@@ -42,6 +44,8 @@ private val italian = Texts(
     "CloudBank si sta avviando. Puoi già scrivere.",
     "CloudBank non ha risposto: può essere salvata oppure no. Tocca di nuovo Salva: non viene mai salvata due volte.",
     "Non salvata.",
+    "Questa transazione era già stata salvata, come l'hai inviata la prima volta. Controllala nel registro.", "Vai al registro",
+    "La transazione è salvata, ma CloudBank non è riuscito a mostrarla.",
     "Qui non ci sono ancora conti.", "CloudBank non si è avviato.", "Riprova", "Apri un backup", "Apertura del backup…", "Questo file non si può usare. Non è cambiato niente.",
 )
 

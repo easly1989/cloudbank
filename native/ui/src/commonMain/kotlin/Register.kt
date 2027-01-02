@@ -28,7 +28,8 @@ private const val SEEN = "register"
 /** What the register showed last, for the next start, until the server is there. */
 @Serializable private data class Seen(val wallet: Long, val account: Account, val dates: String, val page: RegisterPage)
 
-enum class Trouble { NO_ACCOUNT, NO_SERVER }
+/** With [NOT_SHOWN] a transaction is saved, but its register could not be read. */
+enum class Trouble { NO_ACCOUNT, NO_SERVER, NOT_SHOWN }
 
 /** Scrolls the list to a row. Each is another one, or the same place could not be asked for twice. */
 class Place(val row: Int)
@@ -163,18 +164,19 @@ class RegisterModel(private val api: Api, private val keep: Keep, private val sc
         if (row(row) != null || read(text, row)) place = Place(row)
     }
 
-    /** Shows the register anew, at the row that was saved. */
-    suspend fun saved(transaction: Long) {
+    /** Shows the register of [into] anew, at the row that was saved there: the draft can be from another one. */
+    suspend fun saved(into: Account, transaction: Long) {
+        account = into
         search = ""
         searching?.cancel()
         try {
-            val row = api.position(wallet, account?.id ?: return, today(), transaction)
+            val row = api.position(wallet, into.id, today(), transaction)
             if (!read("", row)) return
             arrived = transaction
             place = Place(row)
             remember()
         } catch (_: Failed) {
-            trouble = Trouble.NO_SERVER
+            trouble = Trouble.NOT_SHOWN
         }
     }
 
@@ -182,7 +184,7 @@ class RegisterModel(private val api: Api, private val keep: Keep, private val sc
         try {
             what()
         } catch (_: Failed) {
-            trouble = Trouble.NO_SERVER
+            if (trouble == null) trouble = Trouble.NO_SERVER
         }
     }
 

@@ -68,6 +68,7 @@ that is not on the list there.
 | Variant | Id | Signed with |
 | --- | --- | --- |
 | `devDebug` | `io.github.easly1989.cloudbank.dev` | the debug key of the machine that built it |
+| `devMeasure` | `io.github.easly1989.cloudbank.today` | the same key; a release to measure beside the native app (`native/README.md`) |
 | `realRelease` | `io.github.easly1989.cloudbank` | the real key, by `release.sh` |
 
 The real id has no debug variant on purpose. An app signed with another key cannot be updated, only
