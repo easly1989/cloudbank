@@ -41,6 +41,18 @@ updates:
       android:
         update-types: ["minor", "patch"]
 
+  # The native app, a proof
+  - package-ecosystem: "gradle"
+    directory: "/native"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      native:
+        update-types: ["minor", "patch"]
+
   # Container base image
   - package-ecosystem: "docker"
     directory: "/"

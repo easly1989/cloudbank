@@ -619,6 +619,14 @@ type NotificationWalletsOff struct {
 	WalletID int64
 }
 
+type NumberedSafe struct {
+	Seq    int64
+	Number string
+	Hash   string
+	Status int64
+	Answer string
+}
+
 type OidcSetting struct {
 	ID            int64
 	Issuer        string

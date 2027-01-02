@@ -28,6 +28,7 @@ type Querier interface {
 	AccountBalanceDeltas(ctx context.Context, arg AccountBalanceDeltasParams) ([]AccountBalanceDeltasRow, error)
 	AddAIWalletOff(ctx context.Context, arg AddAIWalletOffParams) error
 	AddAssignmentTag(ctx context.Context, arg AddAssignmentTagParams) error
+	AddNumberedSave(ctx context.Context, arg AddNumberedSaveParams) (int64, error)
 	// A ref the bank gives as pending, for a transaction that carries it or that it
 	// was merged into. Not for one with a booked form merged into it: that one says
 	// the movement has booked, whatever the bank still gives of the other.
@@ -206,6 +207,7 @@ type Querier interface {
 	FindMailboxByAddress(ctx context.Context, arg FindMailboxByAddressParams) (Mailbox, error)
 	FindNotificationCode(ctx context.Context, arg FindNotificationCodeParams) (FindNotificationCodeRow, error)
 	FindTransactionByImportRef(ctx context.Context, arg FindTransactionByImportRefParams) (int64, error)
+	ForgetNumberedSaves(ctx context.Context, seq int64) error
 	ForgetSyncReceipts(ctx context.Context, arg ForgetSyncReceiptsParams) error
 	GetAIProposal(ctx context.Context, arg GetAIProposalParams) (GetAIProposalRow, error)
 	GetAISend(ctx context.Context, arg GetAISendParams) (GetAISendRow, error)
@@ -242,6 +244,7 @@ type Querier interface {
 	GetMailbox(ctx context.Context, arg GetMailboxParams) (Mailbox, error)
 	GetNotificationChannel(ctx context.Context, arg GetNotificationChannelParams) (NotificationChannel, error)
 	GetNotificationSettings(ctx context.Context, userID int64) (NotificationSetting, error)
+	GetNumberedSave(ctx context.Context, number string) (GetNumberedSaveRow, error)
 	GetOIDCSettings(ctx context.Context) (GetOIDCSettingsRow, error)
 	GetPasskeyUserHandle(ctx context.Context, userID int64) ([]byte, error)
 	GetPayee(ctx context.Context, id int64) (Payee, error)

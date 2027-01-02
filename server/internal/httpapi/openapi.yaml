@@ -3495,6 +3495,7 @@ paths:
     post:
       operationId: createTransaction
       summary: Create a transaction
+      parameters: [{ $ref: "#/components/parameters/SaveNumber" }]
       requestBody:
         required: true
         content:
@@ -3504,6 +3505,7 @@ paths:
         "201": { description: Created., content: { application/json: { schema: { $ref: "#/components/schemas/Transaction" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "number_reused: another change was saved under this number.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/wallets/{walletId}/transactions/bulk:
     parameters:
       - { name: walletId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -5282,6 +5284,15 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 components:
   parameters:
+    SaveNumber:
+      name: X-Save-Number
+      in: header
+      schema: { type: string, maxLength: 64 }
+      description: >-
+        Only the server inside the Android app reads it (#1098). The change runs at
+        most once under this number: asked again, it gives the first answer and
+        changes nothing. A refused change leaves its number free. The last 1,000
+        numbers are kept.
     ReconciledLimit:
       name: X-Reconciled-Limit
       in: header

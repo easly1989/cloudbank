@@ -69,6 +69,9 @@ type Options struct {
 	// Replay, if non-nil, runs what they recorded offline (requires AppSync and
 	// Currencies).
 	Replay *Replay
+	// Once, if non-nil, takes changes with a number, and runs each at most once
+	// (#1098): for the Android app, which asks again when an answer was lost.
+	Once *Replay
 	// Wallets, if non-nil, mounts the wallet endpoints (requires Auth).
 	Wallets *wallet.Service
 	// Currencies, if non-nil, mounts the currency endpoints (requires Wallets).
@@ -266,6 +269,9 @@ func New(opts Options) http.Handler {
 			// endpoints and the wallet endpoints.
 			r.Group(func(pr chi.Router) {
 				pr.Use(ah.requireAuth)
+				if opts.Once != nil {
+					pr.Use(opts.Once.once)
+				}
 				ah.protectedRoutes(pr)
 				if opts.Import != nil {
 					xhb := pr.With()
