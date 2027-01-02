@@ -671,7 +671,7 @@ class BackupOnPhoneTest : PageTest() {
             val new = sumOf(MADE)
             val there = sumsIn(USUAL)
             // Past midnight the new one is of another day, and the old one stays as the backup of its own.
-            val later = there.any { (name, sum) -> sum == new && !name.startsWith(today.removeSuffix(".zip")) }
+            val later = there.any { (name, sum) -> sum == new && !name.startsWith(".") && !name.startsWith(today.removeSuffix(".zip")) }
             new != old && there.values.sorted() == (back + new + if (later) listOf(old) else emptyList()).sorted()
         }
     }

@@ -169,6 +169,7 @@ class RemindersOnPhoneTest : PageTest() {
         page("the phone blocks it", "document.body.innerText.includes('The phone blocks')")
         // Only now: what the bell has when the switch is pressed counts as told, and the app can catch up at any moment.
         bill(running(), account, "Rent")
+        call(running(), "POST", "/api/v1/app/catch-up") // in the bell, and not told
         morning("2031-03-03")
         assertEquals(emptyList<String>(), Notices.posted)
 
