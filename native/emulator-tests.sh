@@ -16,6 +16,7 @@ timeout 120 bash -c 'held=0; while [ $held -lt 10 ]; do # as android/emulator-te
   if [ "$('"$adb"' shell getprop sys.boot_completed 2> /dev/null | tr -d "\r")" = 1 ]; then held=$((held + 1)); else held=0; fi
   sleep 1
 done'
+[[ "$("$adb" get-serialno)" == emulator-* ]] || { echo "Only for an emulator: this removes apps and writes in Download." >&2; exit 1; }
 "$adb" logcat -G 16M
 "$adb" logcat > out/logcat.txt 2>&1 &
 log=$!

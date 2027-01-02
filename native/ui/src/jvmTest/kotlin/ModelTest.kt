@@ -179,6 +179,18 @@ class ModelTest {
         assertEquals(1, server.changes.size)
     }
 
+    @Test fun `an account shown by a save while the app connects stays`() = runTest {
+        val server = Pretend(10)
+        val other = euro.copy(id = 2, name = "Savings")
+        server.accounts = listOf(euro, other)
+        val register = register(server).apply { connect(); choose(other) }
+        advanceUntilIdle()
+        server.wait = { if (it.endsWith("/accounts")) { server.wait = {}; register.saved(euro, 10) } }
+        register.connect()
+        assertEquals(euro to 10, register.run { account to total })
+        assertEquals(euro to 10, register(server).apply { showLast() }.run { account to total })
+    }
+
     @Test fun `a number that the server has for another text ends the draft`() = runTest {
         val server = Pretend(10)
         val model = entry(server).apply { open(1, euro, "2026-06-15"); change { copy(amount = "1") } }

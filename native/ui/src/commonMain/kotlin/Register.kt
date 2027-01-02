@@ -66,6 +66,7 @@ class RegisterModel(private val api: Api, private val keep: Keep, private val sc
 
     private val pages = mutableStateMapOf<Int, List<Transaction>>()
     private var text = "" // the search that the rows are for
+    private var of: Long? = null // and their account
     private var wanted = 0..0
     private var round = 0 // an answer to an earlier question is not shown
     private var loading: Job? = null
@@ -88,15 +89,15 @@ class RegisterModel(private val api: Api, private val keep: Keep, private val sc
     suspend fun connect() {
         trouble = null
         try {
-            val last = account
             // What is on the screen comes first.
-            if (last != null) try { read() } catch (_: Refused) { }
+            if (account != null) try { read() } catch (_: Refused) { }
             wallet = api.wallets().firstOrNull()?.id ?: return nothing(Trouble.NO_ACCOUNT)
             accounts = api.accounts(wallet)
             dates = api.dateFormat()
-            val now = accounts.find { it.id == last?.id } ?: accounts.firstOrNull() ?: return nothing(Trouble.NO_ACCOUNT)
+            val shown = account?.id // a save can have shown another one meanwhile
+            val now = accounts.find { it.id == shown } ?: accounts.firstOrNull() ?: return nothing(Trouble.NO_ACCOUNT)
             account = now
-            if (!live || now.id != last?.id) read()
+            if (!live || now.id != shown) read()
             remember()
         } catch (_: Failed) {
             nothing(Trouble.NO_SERVER)
@@ -193,9 +194,11 @@ class RegisterModel(private val api: Api, private val keep: Keep, private val sc
     /** Reads the page that has the row [at], and lets the others go. False when something else was asked for since. */
     private suspend fun read(text: String = this.text, at: Int = wanted.first): Boolean {
         val mine = ++round
+        val whose = account?.id
         val answer = ask(text, at / PAGE * PAGE)
         if (mine != round++) return false // and what was asked for meanwhile is for the rows before
         this.text = text
+        of = whose
         pages.clear()
         live = true
         show(at / PAGE, answer)
@@ -211,7 +214,7 @@ class RegisterModel(private val api: Api, private val keep: Keep, private val sc
 
     private suspend fun remember() {
         val account = account ?: return
-        val first = pages[0].takeIf { text == "" }?.let { RegisterPage(it, summary!!, total) } ?: ask("", 0)
+        val first = pages[0].takeIf { text == "" && of == account.id }?.let { RegisterPage(it, summary!!, total) } ?: ask("", 0)
         try {
             keep.write(SEEN, json.encodeToString(Seen(wallet, account, dates, first)))
         } catch (_: NoSpace) {
