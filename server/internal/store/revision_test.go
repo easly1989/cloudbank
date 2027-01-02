@@ -33,6 +33,7 @@ var unrevisioned = map[string]string{
 	"sync_epochs":               "what linked phones still have to fetch",
 	"sync_receipts":             "which requests of a linked phone have run",
 	"sync_aliases":              "which requests of a linked phone have run",
+	"numbered_saves":            "which changes of the Android app have run",
 }
 
 // Every table either moves a revision on insert, update and delete, or is

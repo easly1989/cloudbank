@@ -8052,6 +8052,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Only the server inside the Android app reads it (#1098). The change runs at most once under this number: asked again, it gives the first answer and changes nothing. A refused change leaves its number free. The last 1,000 numbers are kept. */
+        SaveNumber: string;
         /** @description Refuse the change (409 `touches_reconciled`, nothing is written) if it touches more reconciled transactions than this. 0 refuses any. A transfer's edit and any delete touch both sides of the transfer; marking a transaction reconciled touches none. Without the header nothing is refused. */
         ReconciledLimit: number;
         /** @description The version the app speaks. The server answers only its own, which /app-sync/status says. */
@@ -14444,7 +14446,10 @@ export interface operations {
     createTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Only the server inside the Android app reads it (#1098). The change runs at most once under this number: asked again, it gives the first answer and changes nothing. A refused change leaves its number free. The last 1,000 numbers are kept. */
+                "X-Save-Number"?: components["parameters"]["SaveNumber"];
+            };
             path: {
                 walletId: number;
             };
@@ -14467,6 +14472,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            /** @description number_reused: another change was saved under this number. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     bulkEditTransactions: {

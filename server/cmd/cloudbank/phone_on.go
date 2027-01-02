@@ -66,7 +66,7 @@ func startPhone(cfg *config.Config) (*phoneServer, error) {
 // apply leaves out what a phone has no use for, and lets its person in.
 func (p *phoneServer) apply(ctx context.Context, st *store.Store, opts *httpapi.Options) error {
 	opts.AppSync = nil
-	opts.Replay = nil
+	opts.Once, opts.Replay = opts.Replay, nil
 	opts.OIDC = nil
 	opts.OIDCSettings = nil
 	opts.OIDCEnv = nil
