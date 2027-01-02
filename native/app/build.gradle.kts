@@ -53,7 +53,7 @@ dependencies {
     implementation("org.jetbrains.compose.ui:ui:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // For today's sources.
-    implementation("androidx.core:core:1.18.0")
+    implementation("androidx.core:core:1.20.0")
     implementation("androidx.webkit:webkit:1.18.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
