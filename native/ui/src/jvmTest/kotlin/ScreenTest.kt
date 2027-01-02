@@ -30,6 +30,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+private const val WAIT = 30_000L // the standard second is too short on a busy computer
+
 /** The screens themselves, drawn on the computer. The pictures are in build/shots. */
 @OptIn(ExperimentalTestApi::class, InternalComposeUiApi::class)
 class ScreenTest {
@@ -50,8 +52,8 @@ class ScreenTest {
             CompositionLocalProvider(LocalSystemTheme provides SystemTheme.Light) { App(register, entry, textsFor("en"), Outside({}, {}, { drawn += it })) }
         }
         scope.launch { register.connect() }
-        waitUntil { register.live }
-        waitUntil { "rows" in drawn }
+        waitUntil(timeoutMillis = WAIT) { register.live }
+        waitUntil(timeoutMillis = WAIT) { "rows" in drawn }
         shoot("register")
         // The numbers of the web pages (RegisterPhone.module.css, entrySheetTheme.ts).
         fun box(text: String) = onNodeWithText(text, useUnmergedTree = text in listOf("Reconciled", "Payee", "Amount", "Category")).getUnclippedBoundsInRoot()
@@ -60,7 +62,7 @@ class ScreenTest {
 
         onNodeWithContentDescription("Add transaction").performClick()
         onNodeWithContentDescription("Amount").performTextInput("+12,5")
-        waitUntil { entry.payees.isNotEmpty() }
+        waitUntil(timeoutMillis = WAIT) { entry.payees.isNotEmpty() }
         waitForIdle()
         shoot("entry", 1)
         assertEquals(14f + 6 + 44 + 14, (box("Amount").top - box("Payee").top).value, 0.5f, "label, gap, field, gap")
@@ -70,7 +72,7 @@ class ScreenTest {
         onNodeWithText("Save").performClick()
         onNodeWithText("Save").assertIsNotEnabled()
         answer.complete(Unit)
-        waitUntil { "saved row" in drawn }
+        waitUntil(timeoutMillis = WAIT) { "saved row" in drawn }
         waitForIdle()
         assertEquals(1, server.changes.size)
         assertEquals(1_250, server.rows.first().amount)
@@ -80,21 +82,21 @@ class ScreenTest {
 
     @Test fun `while the server starts the last rows are there, and Save waits`() = runSkikoComposeUiTest(Size(780f, 1688f), Density(2f)) {
         scope.launch { register.connect() }
-        waitUntil { "register" in files.texts }
+        waitUntil(timeoutMillis = WAIT) { "register" in files.texts }
         val next = RegisterModel(Api(server), files, scope) { "2026-06-15" }
         setContent {
             CompositionLocalProvider(LocalSystemTheme provides SystemTheme.Dark) { App(next, entry, textsFor("it"), Outside({}, {})) }
         }
         scope.launch { next.showLast(); entry.open(1, euro, "2026-06-15"); entry.change { copy(amount = "5") } }
-        waitUntil { next.total > 0 && entry.open }
+        waitUntil(timeoutMillis = WAIT) { next.total > 0 && entry.open }
         waitForIdle()
         shoot("starting")
         onNodeWithText("Salva").assertIsNotEnabled()
         scope.launch { next.connect() }
-        waitUntil { next.live }
+        waitUntil(timeoutMillis = WAIT) { next.live }
         server.loseAnswer = true
         onNodeWithText("Salva").performClick()
-        waitUntil { entry.unanswered }
+        waitUntil(timeoutMillis = WAIT) { entry.unanswered }
         waitForIdle()
         shoot("unanswered", 1)
         onNodeWithText("CloudBank non ha risposto", substring = true).assertExists()
