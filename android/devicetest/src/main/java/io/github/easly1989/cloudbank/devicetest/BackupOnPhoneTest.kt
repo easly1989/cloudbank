@@ -492,7 +492,7 @@ class BackupOnPhoneTest : PageTest() {
         untilOnly(today)
         untilTrue("the copy for Google") { sumOf(COPY) == sumOf(MADE) }
         openAgain()
-        repeat(3) { attach(account, running(), "part-$it.bin", "application/octet-stream", Random.nextBytes(9_000_000)) }
+        attachParts(account, running(), 3)
         goHome()
         untilTrue("the larger backup", 120_000) { size(MADE) > 25_000_000 && whole(today) }
         untilTrue("no older copy") { sumOf(COPY).isEmpty() }
@@ -602,7 +602,7 @@ class BackupOnPhoneTest : PageTest() {
         open()
         if (chrome() >= OLDEST_CHROME) waitForPage()
         val account = Account(running()).apply { save(running(), "first") }
-        repeat(attachments) { attach(account, running(), "part-$it.bin", "application/octet-stream", Random.nextBytes(9_000_000)) }
+        attachParts(account, running(), attachments)
         leave()
         untilOnly(today)
         untilTrue("the copy for Google") { sumOf(COPY) == sumOf(MADE) }
