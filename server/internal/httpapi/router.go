@@ -270,7 +270,8 @@ func New(opts Options) http.Handler {
 			r.Group(func(pr chi.Router) {
 				pr.Use(ah.requireAuth)
 				if opts.Once != nil {
-					pr.Use(opts.Once.once)
+					rates := &currencyHandlers{svc: opts.Currencies, provider: opts.RateProvider}
+					pr.Use(func(next http.Handler) http.Handler { return opts.Once.once(next, rates) })
 				}
 				ah.protectedRoutes(pr)
 				if opts.Import != nil {

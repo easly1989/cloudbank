@@ -256,6 +256,17 @@ func everything(p *recorder) {
 	}})
 }
 
+// ownUndo is the path of q with c's own token: each server makes another one.
+func (c *testClient) ownUndo(q replayRequest) string {
+	path, _, ok := strings.Cut(q.Path, "token=")
+	if !ok || q.Method != "DELETE" {
+		return q.Path
+	}
+	var undo string
+	_ = c.st.Read().QueryRow(`SELECT json_extract(undo, '$.token') FROM transaction_merges`).Scan(&undo)
+	return path + "token=" + undo
+}
+
 // Every request the app may queue gives the data it gives online: the server
 // that gets them from the phone and one that gets them from the web are alike
 // after each.
@@ -275,13 +286,7 @@ func TestReplayEveryQueuedRoute(t *testing.T) {
 	seen := map[string]bool{}
 	for i, q := range phone.queue {
 		allDone(t, []replayRequest{q}, replay(t, c, credential, m.cursor, q))
-		if web.queue[i].Method == "DELETE" && strings.Contains(web.queue[i].Path, "token=") {
-			// Each server has a token of its own.
-			var undo string
-			_ = online.st.Read().QueryRow(`SELECT json_extract(undo, '$.token') FROM transaction_merges`).Scan(&undo)
-			web.queue[i].Path, _, _ = strings.Cut(web.queue[i].Path, "token=")
-			web.queue[i].Path += "token=" + undo
-		}
+		web.queue[i].Path = online.ownUndo(web.queue[i])
 		if status, out := online.online(web.queue[i]); status >= 400 {
 			t.Fatalf("online %s %s %s = %d %v", q.Method, web.queue[i].Path, web.queue[i].Body, status, out)
 		}

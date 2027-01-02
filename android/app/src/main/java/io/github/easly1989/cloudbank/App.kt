@@ -15,9 +15,6 @@ class App private constructor(private val context: Context) {
     /** The server's folder, with all that the person has. */
     val data by lazy { File(context.filesDir, "cloudbank") }
 
-    /** What else the server gets. Only the apps that are measured set it (native/README.md). */
-    internal var more = emptyMap<String, String>()
-
     val server: LocalServer by lazy {
         val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val door = File(context.filesDir, "port-door")
@@ -34,7 +31,7 @@ class App private constructor(private val context: Context) {
                     "GOMEMLIMIT" to "200MiB",
                     // Started for a backup or a reminder, it sends nothing by itself until the app is opened.
                     "CB_APP_CLOSED" to if (backup.onScreen) "" else "1",
-                ) + more
+                )
             },
             // The phone's log ends up in bug reports.
             log = { if (debuggable) Log.i("cloudbank", it) },

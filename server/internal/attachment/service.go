@@ -102,7 +102,17 @@ func (s *Service) Create(ctx context.Context, walletID, txnID int64, filename, c
 	}
 	// Copy at most maxSize+1 so we can detect an over-limit upload.
 	n, copyErr := io.Copy(f, io.LimitReader(r, s.maxSize+1))
+	// On the disk before its row is, or a power cut could leave a row without it.
+	if copyErr == nil {
+		copyErr = f.Sync()
+	}
 	closeErr := f.Close()
+	for _, name := range []string{s.walletDir(walletID), s.dir} {
+		if d, err := os.Open(name); err == nil {
+			_ = d.Sync() // not every system can do this with a folder
+			_ = d.Close()
+		}
+	}
 	if copyErr != nil {
 		_ = os.Remove(full)
 		return Attachment{}, copyErr

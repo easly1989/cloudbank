@@ -53,12 +53,12 @@ tap() { # APP WORDS [TRIES]
   at=$(locate "$2" "${3:-15}") && touch_in "$1" tap $at
 }
 
-start() { # APP [EXTRAS...]: opens it on the register, and prints the milliseconds to its first frame
+start() { # APP: opens it on the register, and prints the milliseconds to its first frame
   local class=.MainActivity
   [ "$1" = $today ] || class=.proof.MainActivity
   on am force-stop "$1"
   sleep 2
-  on am start -W -n "$1/io.github.easly1989.cloudbank$class" --es place /transactions "${@:2}" |
+  on am start -W -n "$1/io.github.easly1989.cloudbank$class" --es place /transactions |
     sed -n 's/^TotalTime: //p'
 }
 

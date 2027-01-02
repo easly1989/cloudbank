@@ -98,14 +98,14 @@ memory() { # APP RENDERERS: of all its processes. Those renderers were there bef
   note "10 memory after the flings, MB" "$1" $((all / 1024))
 }
 
-one_save() { # APP NTH AMOUNT MODE: the nth since the app was started
+one_save() { # APP NTH AMOUNT: the nth since the app was started
   local drawn tapped
   sleep 2
   touch_in "$1" tap $add && sleep 2 && touch_in "$1" tap $amount && sleep 1 && touch_in "$1" text "$3" && sleep 1 && touch_in "$1" tap $save &&
-    drawn=$(time_of "$1" 'saved row' "$2") && tapped=$(time_of "$1" save "$2") && note "11 save to its row, $4, ms" "$1" $((drawn - tapped))
+    drawn=$(time_of "$1" 'saved row' "$2") && tapped=$(time_of "$1" save "$2") && note "11 save to its row, ms" "$1" $((drawn - tapped))
 }
 
-saves() { # APP N MODE: how the server writes: NORMAL as it does today, or FULL, which waits for the disk
+saves() { # APP N
   local i nth=0 add amount save
   start "$1" > /dev/null
   time_of "$1" rows > /dev/null
@@ -121,14 +121,14 @@ saves() { # APP N MODE: how the server writes: NORMAL as it does today, or FULL,
   save=$(locate 'Save|Salva')
   touch_in "$1" tap $save
   time_of "$1" 'saved row' > /dev/null
-  start "$1" --es sync "$3" > /dev/null
+  start "$1" > /dev/null
   time_of "$1" rows > /dev/null
   for i in $(seq "$2"); do
     nth=$((nth + 1))
-    one_save "$1" $nth $((7000 + i)) "$3" && continue
+    one_save "$1" $nth $((7000 + i)) && continue
     echo "Save $i of $1 is not counted" >&2
     nth=0
-    start "$1" --es sync "$3" > /dev/null
+    start "$1" > /dev/null
     time_of "$1" rows > /dev/null
   done
 }
@@ -173,7 +173,7 @@ case "${1:-}" in
       memory $app "$others"
       film $app
     done
-    for mode in NORMAL FULL; do for app in $native $today; do saves $app "$n" $mode; done; done
+    for app in $native $today; do saves $app "$n"; done
     on am force-stop $native
     on am force-stop $today
     ;;
