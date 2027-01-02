@@ -12,6 +12,7 @@ import android.util.Base64
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -148,7 +149,10 @@ abstract class PageTest : PhoneTest() {
         if (good(node)) node
         else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, good) } }
 
-    protected fun attach(account: Account, server: Server, name: String, type: String, bytes: ByteArray) {
+    protected fun attach(account: Account, server: Server, name: String, type: String, bytes: ByteArray) =
+        attach(account, server, name, type) { bytes.inputStream().copyTo(it) } // in pieces: one write would copy all of it first
+
+    private fun attach(account: Account, server: Server, name: String, type: String, write: (OutputStream) -> Unit) {
         val call = connect(server, "POST", "/api/v1/wallets/${account.wallet}/attachments", 60_000)
         call.setRequestProperty("Content-Type", "multipart/form-data; boundary=edge")
         call.doOutput = true
@@ -156,11 +160,16 @@ abstract class PageTest : PhoneTest() {
         call.outputStream.use {
             it.write("--edge\r\nContent-Disposition: form-data; name=\"transactionId\"\r\n\r\n1\r\n".toByteArray())
             it.write("--edge\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
-            bytes.inputStream().copyTo(it) // in pieces: one write would copy all of it first
+            write(it)
             it.write("\r\n--edge--\r\n".toByteArray())
         }
         assertEquals(201, call.responseCode)
         call.disconnect()
+    }
+
+    /** Attachments of 9 MB each, which do not get smaller in a zip. None is ever whole in the memory of the tests. */
+    protected fun attachParts(account: Account, server: Server, count: Int) = repeat(count) { part ->
+        attach(account, server, "part-$part.bin", "application/octet-stream") { out -> repeat(90) { out.write(Random.nextBytes(100_000)) } }
     }
 
     /** Presses a button of the page by its words. */
@@ -171,7 +180,7 @@ abstract class PageTest : PhoneTest() {
     protected fun fill(account: Account, server: Server) {
         ask("off") // or each look at the phone's files would make a backup of all this meanwhile
         account.save(server, "with files")
-        repeat(PARTS) { attach(account, server, "part-$it.bin", "application/octet-stream", Random.nextBytes(9_000_000)) }
+        attachParts(account, server, PARTS)
     }
 
     /** Puts a file in Download, as a browser does. */
